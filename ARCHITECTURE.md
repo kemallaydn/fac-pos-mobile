@@ -1,0 +1,19 @@
+# Mobile architecture v0
+
+## Target layers
+app/navigation, screens, features, domain, application, data/repositories, infrastructure/http, infrastructure/sqlite, integrations/legacy, integrations/devices/{vendor}, design-system.
+
+React Native CLI + TypeScript, Android first. Use react-navigation or supported equivalent only after native app bootstraps. Use repository interfaces for sales, products, terminal and payments. Backend API contract is source of truth; vendor bridges normalize native responses into typed domain events.
+
+## Financial flow (proposed)
+Customer basket -> immutable price quote -> provider payment intent -> provider confirmed / uncertain -> sale record persisted -> receipt generated/printed -> outbox synchronized -> reconciliation complete.
+On provider timeout: show pending/uncertain, query provider state, do not trigger a duplicate payment. Durable journal state must survive process death.
+
+## Offline approach
+SQLite transactions persist journal and outbox atomically where applicable; background worker processes only permitted transitions. Network availability alone is not proof that backend is reachable. Use exponential backoff with jitter, bounded attempts, dead-letter/manual review and idempotency keys.
+
+## UI
+Reusable typography, semantic spacing, colors, form widgets, payment status, keypad, barcode input and terminal responsiveness. Accessibility and hardware keypad/buzzer/receipt feedback must be validated. Keep UI free of provider endpoint details.
+
+## Device compatibility
+Do not directly copy legacy .aar/.jar/.so binaries or signing keys. Verify licenses, ABI, min/target SDK, AGP, Android requirements, native bridge & new-architecture support with manufacturer docs and hardware.
