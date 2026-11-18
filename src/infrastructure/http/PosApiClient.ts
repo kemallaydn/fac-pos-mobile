@@ -198,14 +198,14 @@ export function createPosApiClient(options: PosApiOptions) {
 
   function validPasswordRequest(email: string, password: string): boolean {
     return typeof email === 'string' && email.length <= 254 &&
-      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
       typeof password === 'string' && password.length > 0 && password.length <= 256;
   }
 
   function decodePasswordSession(value: unknown): PosPasswordSession {
     if (!strictObject(value, ['accessToken', 'accessTokenExpiresAt', 'user']) ||
         typeof value.accessToken !== 'string' || !value.accessToken.trim() ||
-        value.accessToken.length > 8192 || /[\\s]/.test(value.accessToken) ||
+        value.accessToken.length > 8192 || /[\s]/.test(value.accessToken) ||
         typeof value.accessTokenExpiresAt !== 'string' ||
         !Number.isFinite(Date.parse(value.accessTokenExpiresAt)) ||
         Date.parse(value.accessTokenExpiresAt) <= Date.now() ||
