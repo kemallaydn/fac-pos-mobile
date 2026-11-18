@@ -9,7 +9,7 @@ if [[ -e "$ROOT/android" || -e "$ROOT/ios" || -e "$ROOT/package.json" ]]; then
 fi
 command -v node >/dev/null || { echo 'Node.js 24+ required' >&2; exit 1; }
 command -v npm >/dev/null || { echo 'npm required' >&2; exit 1; }
-node -e 'if (+process.versions.node.split(".")[0] < 24) process.exit(1)' || {
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a < 24 || (a === 24 && b < 3)) process.exit(1)' || {
   echo 'Node.js 24+ required for this bootstrap' >&2; exit 1;
 }
 # Avoid filling an already constrained self-hosted Mac disk.
@@ -22,7 +22,11 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 (
   cd "$TMP_DIR"
-  npx --yes @react-native-community/cli@20.2.0 init FacPosMobile --version 0.88.1 --pm npm --skip-install
+  # Explicitly disable BOTH dependency installation and CocoaPods prompts in CI.
+  # Limit npm stalls: a failed registry/timeout must fail, not hang the runner.
+  npm_config_fetch_retries=0 npm_config_fetch_timeout=20000 npx --yes \
+    @react-native-community/cli@20.2.0 init FacPosMobile \
+    --version 0.88.1 --pm npm --skip-install --install-pods false --skip-git-init true
 )
 APP="$TMP_DIR/FacPosMobile"
 [[ -f "$APP/package.json" && -d "$APP/android" && -d "$APP/ios" ]] || {
@@ -31,7 +35,8 @@ APP="$TMP_DIR/FacPosMobile"
 }
 # Resolve a reproducible lockfile without downloading the full native
 # dependency tree (the Android build belongs in a later runner job).
-npm --prefix "$APP" install --package-lock-only --ignore-scripts --no-audit --no-fund
+npm_config_fetch_retries=0 npm_config_fetch_timeout=20000 \
+  npm --prefix "$APP" install --package-lock-only --ignore-scripts --no-audit --no-fund
 [[ -f "$APP/package-lock.json" ]] || {
   echo 'npm did not generate a package-lock.json' >&2
   exit 1
