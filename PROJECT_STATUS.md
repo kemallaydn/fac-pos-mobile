@@ -1,5 +1,14 @@
 # Project status
 
+## POS-MOB-003: Responsive POS shell / no financial operation (2026-11-18)
+
+- Branch `feat/pos-mob-003-app-shell-20261118` introduces `src/app/PosAppShell.tsx`, semantic dark/light design tokens and deterministic tablet breakpoint (768 dp) with minimum 56 dp touch targets.
+- Replaced the generated RN demo `App.tsx` with a Turkish local-only app shell: Başlangıç, İşlemler, Ayarlar. Features without backend/vendor contracts are INFORMATIONAL and NON-INTERACTIVE. No sale, payment, refund, receipt or provider calls exist in this shell.
+- Includes 4 pure Node model tests (viewport, bounded routes, planned operation guards, light/dark tokens) and one React Native Jest render/navigation smoke test. CI pending for this branch; no claim of emulator, Android native build, screen-reader or physical POS device validation.
+- Backend currently ships only `GET /api/v1/system/ping` and `GET /api/v1/auth/me`; login/store/terminal/catalog/sale HTTP routes are NOT shipped. No fake sign-in, backend URL, credential or mock success flows introduced.
+- Next: PASS exact-head JavaScript CI, verify phone/tablet screens on simulator/device, implement authenticated POS-MOB-004 only after backend contract approval, then barcode/catalog integration when available.
+
+
 ## 2026-11-18: POS-MOB-002 JavaScript quality gate
 
 - New feature PR adds `.github/workflows/pos-mobile-javascript-verify.yml`, using the **existing** self-hosted macOS ARM64 `fac-pos-mobile` runner.
