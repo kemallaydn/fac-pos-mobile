@@ -1,5 +1,15 @@
 # Project status
 
+## 2026-11-18: POS-INT-004 landed and combined main CI verified
+
+- [x] Strict read-only `GET /api/v1/auth/context` TypeScript client merged in [PR #9](https://github.com/kemallaydn/fac-pos-mobile/pull/9), main SHA `092d73874c9a87720e9513b427bbaa4a9a3b2465`.
+- [x] [Post-merge source contracts CI #44330838089](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44330838089): **success**.
+- [x] [Post-merge JS baseline CI #44330838066](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44330838066): **success** (npm ci, TypeScript, ESLint and Jest).
+- [x] Backend main SHA `5cae46231cc9e4e5cc60f2ef33bb961bc3a94e7f`: [Java25/PostgreSQL16 CI #44329578420](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44329578420) success.
+- All context use is opt-in from an existing verified JWT; **no login UI/session issuing, no merchant/store user selection UI and no terminal activation/certification yet**. No APK, native device or financial transactions verified.
+- Next: operator-approved identity-login entrypoint and secure token/session lifecycle on backend; then authenticated mobile store picker scoped by the context DTO, then terminal attestation and device tests.
+
+
 ## POS-INT-004: Read-only authenticated merchant/store context client (2026-11-18)
 
 - Backend PR [#34](https://github.com/kemallaydn/fac-pos-backend/pull/34) introduced GET /api/v1/auth/context on backend main at `5cae4623`, exact-head Java25/PostgreSQL16 CI [#44328974282](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44328974282) PASS: 267/267 tests.
