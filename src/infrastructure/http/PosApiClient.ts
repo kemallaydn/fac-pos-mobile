@@ -1,10 +1,27 @@
 /**
- * POS-INT-003. The ONLY currently shipped FAC POS backend HTTP endpoints.
+ * POS-INT-003/004. Only shipped read-only FAC POS backend HTTP endpoints.
  * Contract: fac-pos-backend/src/main/resources/contracts/openapi/fac-pos-v1.yaml
  * No sale/payment/provider endpoint is available; never fabricate one.
  */
 export type SystemPing = Readonly<{status: 'UP'}>;
 export type CurrentPosUser = Readonly<{id: string; displayName: string}>;
+
+/**
+ * Read-only server-authorized merchant/store selections.
+ * This is NOT terminal activation, permission to charge or payment readiness.
+ */
+export type PosMerchantRole = 'OWNER' | 'MANAGER' | 'CASHIER' | 'AUDITOR';
+export type AuthorizedPosStore = Readonly<{id: string; code: string; name: string}>;
+export type AuthorizedPosMerchant = Readonly<{
+  id: string;
+  name: string;
+  role: PosMerchantRole;
+  stores: readonly AuthorizedPosStore[];
+}>;
+export type CurrentPosContext = Readonly<{
+  userId: string;
+  merchants: readonly AuthorizedPosMerchant[];
+}>;
 
 export type PosApiFailureKind =
   | 'CONFIGURATION'
@@ -51,6 +68,52 @@ export type PosApiOptions = Readonly<{
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+const POS_ROLES = new Set(['OWNER', 'MANAGER', 'CASHIER', 'AUDITOR']);
+
+function verifiedAccessToken(value: string): string {
+  if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value)) {
+    throw new PosApiFailure('CONFIGURATION');
+  }
+  return value;
+}
+
+function validText(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && !!value.trim() && value.length <= maxLength;
+}
+
+/** Fail closed on malformed or unexpected server scope fields. */
+function decodePosContext(value: unknown): CurrentPosContext {
+  if (!strictObject(value, ['userId', 'merchants']) ||
+      typeof value.userId !== 'string' || !UUID.test(value.userId) ||
+      !Array.isArray(value.merchants)) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+
+  const seenMerchants = new Set<string>();
+  const merchants: AuthorizedPosMerchant[] = value.merchants.map((entry: unknown) => {
+    if (!strictObject(entry, ['id', 'name', 'role', 'stores']) ||
+        typeof entry.id !== 'string' || !UUID.test(entry.id) ||
+        !validText(entry.name, 200) ||
+        typeof entry.role !== 'string' || !POS_ROLES.has(entry.role) ||
+        !Array.isArray(entry.stores) || seenMerchants.has(entry.id.toLowerCase())) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    seenMerchants.add(entry.id.toLowerCase());
+    const seenStores = new Set<string>();
+    const stores: AuthorizedPosStore[] = entry.stores.map((store: unknown) => {
+      if (!strictObject(store, ['id', 'code', 'name']) ||
+          typeof store.id !== 'string' || !UUID.test(store.id) ||
+          !validText(store.code, 40) || !validText(store.name, 200) ||
+          seenStores.has(store.id.toLowerCase())) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      seenStores.add(store.id.toLowerCase());
+      return {id: store.id, code: store.code, name: store.name};
+    });
+    return {id: entry.id, name: entry.name, role: entry.role as PosMerchantRole, stores};
+  });
+  return {userId: value.userId, merchants};
+}
 
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
@@ -81,7 +144,7 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  async function get(path: '/api/v1/system/ping' | '/api/v1/auth/me', token?: string): Promise<unknown> {
+  async function get(path: '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context', token?: string): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = {Accept: 'application/json'};
@@ -117,10 +180,7 @@ export function createPosApiClient(options: PosApiOptions) {
       return {status: 'UP'};
     },
     async me(accessToken: string): Promise<CurrentPosUser> {
-      if (typeof accessToken !== 'string' || !accessToken.trim() || /[\r\n]/.test(accessToken)) {
-        throw new PosApiFailure('CONFIGURATION');
-      }
-      const value = await get('/api/v1/auth/me', accessToken);
+      const value = await get('/api/v1/auth/me', verifiedAccessToken(accessToken));
       if (!strictObject(value, ['id', 'displayName']) ||
           typeof value.id !== 'string' || !UUID.test(value.id) ||
           typeof value.displayName !== 'string' || !value.displayName.trim() ||
@@ -128,6 +188,14 @@ export function createPosApiClient(options: PosApiOptions) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return {id: value.id, displayName: value.displayName};
+    },
+    /**
+     * Read-only context after identity-login has already established a session.
+     * Does not obtain tokens or unlock a terminal or financial UI.
+     */
+    async context(accessToken: string): Promise<CurrentPosContext> {
+      const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
+      return decodePosContext(value);
     },
   });
 }

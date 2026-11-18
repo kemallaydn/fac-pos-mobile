@@ -1,5 +1,15 @@
 # Project status
 
+## POS-INT-004: Read-only authenticated merchant/store context client (2026-11-18)
+
+- Backend PR [#34](https://github.com/kemallaydn/fac-pos-backend/pull/34) introduced GET /api/v1/auth/context on backend main at `5cae4623`, exact-head Java25/PostgreSQL16 CI [#44328974282](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44328974282) PASS: 267/267 tests.
+- New versioned mobile `PosApiClient.context(accessToken)` validates only this deployed backend OpenAPI DTO: `{userId, merchants:[{id,name,role,stores:[{id,code,name}]}]}`. Exact UUIDs, role enum, schema field allowlist and merchant/store uniqueness enforced; malformed/forged attributes reject.
+- Bearer token must be explicitly provided by a future verified identity-login session. No login or session creation, merchant ID input, terminal credential, payment/PSP/TMS operation or persistent token store in the mobile source.
+- Valid empty tenant list remains empty. A successful context response is read-only membership information, NOT proof of authorized terminal or ability to sell.
+- Node contract tests added. Exact mobile branch CI and integrated backend-main CI to be checked separately. Native device/build and live auth round trip NOT VERIFIED.
+- Store selection UI remains blocked until actual safe identity-login flow, operator provisioning and terminal eligibility contract are implemented.
+
+
 ## POS-MOB-004A: Opt-in read-only backend ping diagnostic (2026-11-18)
 
 - Adds a Settings-only HTTPS endpoint input and explicit user-initiated anonymous `GET /api/v1/system/ping` check, using existing `createPosApiClient`.

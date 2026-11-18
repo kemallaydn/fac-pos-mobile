@@ -5,7 +5,7 @@
 - [ ] POS-MOB-002 Real npm/TypeScript/ESLint/Jest CI staged on existing Mac runner; Android emulator/debug baseline and physical device smoke still OPEN.
 - [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
 - [ ] POS-MOB-003 Accessible dark/light shell, responsive phone/tablet navigation and fail-closed unavailable operation cards implemented in branch (source). CI and on-device layout/a11y validation required before final completion.
-- [ ] POS-MOB-004 Implement auth/store/terminal selection against new backend. (POS-MOB-004A adds only a user-triggered anonymous HTTPS ping diagnostic; auth/store/terminal endpoints remain unavailable.)
+- [ ] POS-MOB-004 Auth/store/terminal selection: POS-MOB-004A manual ping merged. POS-INT-004 adds read-only authenticated merchant/store context DTO after backend PR #34; actual login/session provisioning, safe mobile store selector UI and hardware terminal authorization remain OPEN.
 - [ ] POS-MOB-005 Implement catalog, barcode scan and cart with characterized unit tests.
 - [ ] POS-MOB-006 Implement sale/payment state machine (without real charging until certified).
 - [ ] POS-MOB-007 Implement SQLite sale journal + sync outbox with process-kill/restart tests.
@@ -18,3 +18,5 @@
 Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coordinate API changes via backend contract PR.
 
 - [ ] POS-INT-003 Read-only `/api/v1/system/ping` and `/api/v1/auth/me` TypeScript client source + 11 local unit tests staged. Real backend/mobile E2E, session security and native smoke NOT verified.
+
+- [ ] POS-INT-004 Typed read-only GET /api/v1/auth/context client and fail-closed schema tests implemented in branch; exact-head Mac CI, backend-main CI and integration session tests pending. No payment eligibility inferred.

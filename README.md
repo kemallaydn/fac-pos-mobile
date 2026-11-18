@@ -19,7 +19,7 @@ Read AGENTS.md, PROJECT_CONTEXT.md and PROJECT_STATUS.md before making changes.
 
 ## Read-only backend client (POS-INT-003)
 
-The current TypeScript foundation implements only shipped `GET /api/v1/system/ping` and `GET /api/v1/auth/me`. See [client and test evidence](docs/POS_INT_003_READONLY_CLIENT.md). To run source-only tests with Node 22.10+:
+The TypeScript client supports shipped `GET /api/v1/system/ping`, `GET /api/v1/auth/me`, and the backend PR #34 `GET /api/v1/auth/context` (requires a verified bearer). See [client and test evidence](docs/POS_INT_003_READONLY_CLIENT.md). To run source-only tests with Node 22.10+:
 
 ```sh
 node --experimental-strip-types --test tests/pos-api-client.test.mjs
@@ -38,3 +38,8 @@ The default RN welcome screen is replaced with a Turkish POS shell. It supports 
 ## POS-MOB-004A manual backend ping
 
 In Settings, enter a **HTTPS root origin** and explicitly tap **Yalnızca ping kontrolü**. The app calls only `GET /api/v1/system/ping` through the existing strict API client. No address/token is persisted; the app never attempts sign-in, checkout, terminal activation or money movement. `UP` means only that the backend process answered. Timeout or network failure must not be interpreted as a declined payment. This check is optional, manual and not a substitute for staging E2E or TLS/device verification.
+
+
+## POS-INT-004 authenticated read-only tenant/store context
+
+`createPosApiClient(...).context(accessToken)` performs a bearer-authenticated GET to `/api/v1/auth/context`, strictly validating the backend OpenAPI object and nested store identifiers. It accepts no client-selected merchant, store, terminal, total or payment parameters; it **cannot issue a token or initiate a sale**. A verified identity-login token and active POS user must be provisioned by the backend before a real request is possible. This client method is NOT called by the current mobile UI and does not enable checkout. See [implementation contract](docs/POS_INT_004_CONTEXT_CLIENT.md).
