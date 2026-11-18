@@ -10,6 +10,9 @@ import {
 
 type Props = Readonly<{
   palette: PosPalette;
+  baseUrl: string;
+  onBaseUrlChange(value: string): void;
+  locked: boolean;
 }>;
 
 function makeStyles(p: PosPalette) {
@@ -52,8 +55,9 @@ function makeStyles(p: PosPalette) {
 }
 
 /** No address or token persisted. Read-only ping is initiated only by touch. */
-export default function ConnectivityPanel({palette}: Props) {
-  const [baseUrl, setBaseUrl] = useState('');
+export default function ConnectivityPanel({
+  palette, baseUrl, onBaseUrlChange, locked,
+}: Props) {
   const [stage, setStage] = useState<ConnectionStage>('idle');
   const generation = useRef(0);
   const s = makeStyles(palette);
@@ -67,7 +71,7 @@ export default function ConnectivityPanel({palette}: Props) {
 
   function changeBaseUrl(value: string) {
     generation.current += 1;
-    setBaseUrl(value);
+    if (!locked) onBaseUrlChange(value);
     setStage('idle');
   }
 
@@ -95,12 +99,18 @@ export default function ConnectivityPanel({palette}: Props) {
         Oturum, banka veya kasa hazır olduğunu kanıtlamaz.
       </Text>
       <Text style={s.fieldLabel}>Sunucu HTTPS adresi</Text>
+      {locked ? (
+        <Text style={s.description}>
+          Aktif oturum varken sunucu değiştirilemez. Önce çıkış yap.
+        </Text>
+      ) : null}
       <TextInput
         testID="backend-base-url-input"
         accessibilityLabel="Sunucu HTTPS adresi"
         accessibilityHint="Örnek: https://pos.example.com"
         value={baseUrl}
         onChangeText={changeBaseUrl}
+        editable={!locked}
         placeholder="https://pos.example.com"
         placeholderTextColor={palette.muted}
         autoCapitalize="none"
