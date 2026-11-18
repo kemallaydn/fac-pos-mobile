@@ -145,7 +145,8 @@ function stylesFor(p: PosPalette, tablet: boolean) {
 export default function PosAppShell() {
   const {width} = useWindowDimensions();
   const tablet = getPosViewport(width) === 'tablet';
-  const palette = getPosPalette(useColorScheme());
+  const scheme = useColorScheme();
+  const palette = getPosPalette(scheme);
   const s = stylesFor(palette, tablet);
   const [route, setRoute] = useState<PosRoute>('home');
 
@@ -180,7 +181,7 @@ export default function PosAppShell() {
       <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
         <StatusBar
           backgroundColor={palette.surface}
-          barStyle={useColorScheme() === 'dark' ? 'light-content' : 'dark-content'}
+          barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
         />
         <View style={s.shell}>
           {tablet ? (
