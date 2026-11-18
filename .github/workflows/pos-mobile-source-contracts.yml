@@ -1,0 +1,40 @@
+name: POS Mobile source contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pos-mobile-source-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    # Source-only contract checks; no emulator, APK or payment network.
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Node 24 from macOS Homebrew
+        shell: bash
+        run: |
+          for dir in /opt/homebrew/opt/node@24/bin /usr/local/opt/node@24/bin /opt/homebrew/bin /usr/local/bin; do
+            if [ -x "$dir/node" ]; then
+              export PATH="$dir:$PATH"
+              if node -e 'const [major,minor]=process.versions.node.split(".").map(Number);process.exit(major>22 || (major===22 && minor>=10) ? 0 : 1)'; then
+                echo "$dir" >> "$GITHUB_PATH"
+                echo "Using compatible Node: $(node --version) at $dir"
+                exit 0
+              fi
+            fi
+          done
+          echo '::error::No suitable Node 22.10+/24+ executable found. Check Homebrew node@24 installation and runner PATH.'
+          exit 1
+      - name: Verify read-only backend HTTP client contracts
+        shell: bash
+        run: node --experimental-strip-types --test tests/pos-api-client.test.mjs
