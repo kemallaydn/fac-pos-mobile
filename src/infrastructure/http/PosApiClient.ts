@@ -1,9 +1,14 @@
 /**
- * POS-INT-003/004. Only shipped read-only FAC POS backend HTTP endpoints.
+ * POS-INT-003/004, POS-MOB-004B. Admitted FAC POS backend HTTP routes.
  * Contract: fac-pos-backend/src/main/resources/contracts/openapi/fac-pos-v1.yaml
  * No sale/payment/provider endpoint is available; never fabricate one.
  */
 export type SystemPing = Readonly<{status: 'UP'}>;
+export type PosPasswordSession = Readonly<{
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  user: CurrentPosUser;
+}>;
 export type CurrentPosUser = Readonly<{id: string; displayName: string}>;
 
 /**
@@ -51,10 +56,11 @@ export type HttpResponse = Readonly<{
 export type HttpTransport = (
   url: string,
   init: {
-    method: 'GET';
+    method: 'GET' | 'POST';
     headers: Record<string, string>;
     redirect: 'error';
     signal: AbortSignal;
+    body?: string;
   },
 ) => Promise<HttpResponse>;
 
@@ -144,31 +150,75 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  async function get(path: '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context', token?: string): Promise<unknown> {
+  type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context';
+  type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout';
+
+  async function request(
+    path: GetPath | PostPath, method: 'GET' | 'POST',
+    token?: string, payload?: Readonly<Record<string, string>>,
+    expectedStatus: 200 | 204 = 200,
+  ): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = {Accept: 'application/json'};
-    if (token !== undefined) headers.Authorization = 'Bearer ' + token;
+    if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
+    if (payload !== undefined) headers['Content-Type'] = 'application/json';
     try {
       let response: HttpResponse;
       try {
         response = await transport(origin + path, {
-          method: 'GET', headers, redirect: 'error', signal: controller.signal,
+          method, headers, redirect: 'error', signal: controller.signal,
+          ...(payload === undefined ? {} : {body: JSON.stringify(payload)}),
         });
       } catch {
         throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK_UNAVAILABLE');
       }
       if (response.status === 401) throw new PosApiFailure('UNAUTHORIZED', 401);
       if (response.status === 403) throw new PosApiFailure('FORBIDDEN', 403);
-      if (!response.ok || response.status !== 200) throw new PosApiFailure('HTTP_ERROR', response.status);
+      if (!response.ok || response.status !== expectedStatus) {
+        throw new PosApiFailure('HTTP_ERROR', response.status);
+      }
+      if (expectedStatus === 204) return undefined;
       try {
-        return await response.json();
-      } catch {
+        const result = await response.json();
+        if (controller.signal.aborted) throw new PosApiFailure('TIMEOUT');
+        return result;
+      } catch (error) {
+        if (error instanceof PosApiFailure) throw error;
         throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
       }
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  function get(path: GetPath, token?: string): Promise<unknown> {
+    return request(path, 'GET', token);
+  }
+
+  function validPasswordRequest(email: string, password: string): boolean {
+    return typeof email === 'string' && email.length <= 254 &&
+      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) &&
+      typeof password === 'string' && password.length > 0 && password.length <= 256;
+  }
+
+  function decodePasswordSession(value: unknown): PosPasswordSession {
+    if (!strictObject(value, ['accessToken', 'accessTokenExpiresAt', 'user']) ||
+        typeof value.accessToken !== 'string' || !value.accessToken.trim() ||
+        value.accessToken.length > 8192 || /[\\s]/.test(value.accessToken) ||
+        typeof value.accessTokenExpiresAt !== 'string' ||
+        !Number.isFinite(Date.parse(value.accessTokenExpiresAt)) ||
+        Date.parse(value.accessTokenExpiresAt) <= Date.now() ||
+        !strictObject(value.user, ['id', 'displayName']) ||
+        typeof value.user.id !== 'string' || !UUID.test(value.user.id) ||
+        !validText(value.user.displayName, 160)) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    return {
+      accessToken: value.accessToken,
+      accessTokenExpiresAt: value.accessTokenExpiresAt,
+      user: {id: value.user.id, displayName: value.user.displayName},
+    };
   }
 
   return Object.freeze({
@@ -196,6 +246,18 @@ export function createPosApiClient(options: PosApiOptions) {
     async context(accessToken: string): Promise<CurrentPosContext> {
       const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
       return decodePosContext(value);
+    },
+    /** Staging only: pre-provisioned, verified email account. No refresh token. */
+    async passwordLogin(email: string, password: string): Promise<PosPasswordSession> {
+      if (!validPasswordRequest(email, password)) throw new PosApiFailure('CONFIGURATION');
+      const value = await request('/api/v1/auth/password-login', 'POST', undefined,
+        {email, password});
+      return decodePasswordSession(value);
+    },
+    /** Explicit server logout; caller must clear volatile memory even on network failure. */
+    async logout(accessToken: string): Promise<void> {
+      await request('/api/v1/auth/logout', 'POST', verifiedAccessToken(accessToken),
+        undefined, 204);
     },
   });
 }
