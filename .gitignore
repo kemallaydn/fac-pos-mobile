@@ -1,0 +1,17 @@
+node_modules/
+android/.gradle/
+android/app/build/
+android/local.properties
+ios/Pods/
+ios/build/
+*.ipa
+*.apk
+*.aab
+*.keystore
+*.jks
+*.mobileprovision
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
