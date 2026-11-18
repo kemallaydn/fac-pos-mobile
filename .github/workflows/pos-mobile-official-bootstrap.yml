@@ -1,0 +1,51 @@
+name: Generate official FAC POS React Native CLI skeleton
+
+on:
+  push:
+    branches: [feat/pos-mob-001-cli-bootstrap-20261118]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fac-pos-mobile-official-template
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: ${{ !contains(github.event.head_commit.message, 'generated official RN 0.88.1 template') }}
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Select Homebrew Node 24
+        shell: bash
+        run: |
+          test -x /opt/homebrew/opt/node@24/bin/node || { echo '::error::Homebrew Node 24 required'; exit 1; }
+          echo '/opt/homebrew/opt/node@24/bin' >> "$GITHUB_PATH"
+      - name: Generate official React Native 0.88.1 native source, no APK
+        shell: bash
+        run: |
+          bash -n scripts/bootstrap-react-native.sh
+          bash scripts/bootstrap-react-native.sh
+          node -e 'const p=require("./package.json"); if(p.dependencies?.["react-native"]!=="0.88.1") process.exit(1)'
+          test -f package-lock.json
+          test -d android && test -d ios
+      - name: Commit generated native skeleton to this feature branch only
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for path in android ios App.tsx index.js app.json babel.config.js metro.config.js tsconfig.json jest.config.js package.json package-lock.json Gemfile Gemfile.lock .watchmanconfig .eslintrc.js .prettierrc.js react-native.config.js; do
+            if [ -e "$path" ]; then git add -- "$path"; fi
+          done
+          if git diff --cached --quiet; then
+            echo '::error::CLI did not generate any new tracked files'
+            exit 1
+          fi
+          git diff --cached --stat
+          git commit -m 'feat(POS-MOB-001): generated official RN 0.88.1 template'
+          git push origin "HEAD:$GITHUB_REF_NAME"
