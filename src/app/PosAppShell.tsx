@@ -12,6 +12,11 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
+import PosSessionPanel from '../features/session/PosSessionPanel';
+import type {
+  PosSessionSnapshot,
+  PosStoreSelection,
+} from '../features/session/posSessionModel';
 import {
   getPosViewport,
   NAV_ITEMS,
@@ -150,6 +155,16 @@ export default function PosAppShell() {
   const palette = getPosPalette(scheme);
   const s = stylesFor(palette, tablet);
   const [route, setRoute] = useState<PosRoute>('home');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [session, setSession] = useState<PosSessionSnapshot | null>(null);
+  const [selectedStore, setSelectedStore] = useState<PosStoreSelection | null>(null);
+
+  function changeBaseUrl(value: string) {
+    // Never reuse a live access token across two different origins.
+    if (session) return;
+    setBaseUrl(value);
+    setSelectedStore(null);
+  }
 
   function menu() {
     return (
@@ -209,10 +224,25 @@ export default function PosAppShell() {
                     <View style={s.banner}>
                       <Text style={s.bannerTitle}>Terminal henüz etkinleştirilmedi</Text>
                       <Text style={s.bannerBody}>
-                        Oturum, mağaza ve kasa seçimi yeni backend ile doğrulanmadan işlem açılmaz.
-                        Bu ekran çevrimiçi olunduğunu veya ödeme hazır olduğunu iddia etmez.
+                        İşletme ve mağaza listesi doğrulanmış POS oturumundan okunur.
+                        Terminal, ödeme ve kasa aktivasyonu henüz kapalıdır.
                       </Text>
                     </View>
+                    <PosSessionPanel
+                      palette={palette}
+                      baseUrl={baseUrl}
+                      session={session}
+                      selectedStore={selectedStore}
+                      onAuthenticated={result => {
+                        setSession(result);
+                        setSelectedStore(null);
+                      }}
+                      onLocalLogout={() => {
+                        setSession(null);
+                        setSelectedStore(null);
+                      }}
+                      onSelect={setSelectedStore}
+                    />
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama kabuğu</Text>
@@ -223,7 +253,8 @@ export default function PosAppShell() {
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Backend ve kimlik</Text>
                       <Text style={s.cardDetail}>
-                        API istemcisi hazır; canlı oturum, mağaza, terminal ve sağlık kontrolü bu ekrana bağlanmadı.
+                        Oturum açma ve yetkili mağaza seçimi yalnızca staging'de çalışabilecek.
+                        Terminal güveni ve satış yetkisi henüz etkin değil.
                       </Text>
                     </View>
                     <View style={s.card}>
@@ -262,11 +293,17 @@ export default function PosAppShell() {
                       <Text style={s.cardTitle}>Uygulama</Text>
                       <Text style={s.cardDetail}>FAC POS Mobile · React Native CLI · TypeScript</Text>
                     </View>
-                    <ConnectivityPanel palette={palette} />
+                    <ConnectivityPanel
+                      palette={palette}
+                      baseUrl={baseUrl}
+                      onBaseUrlChange={changeBaseUrl}
+                      locked={session !== null}
+                    />
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Oturum</Text>
                       <Text style={s.cardDetail}>
-                        Kimlik doğrulama ve mağaza/kasa seçimi henüz etkin değil. Ping sonucu oturum açmaz.
+                        Giriş ve yetkili mağaza seçimi Başlangıç ekranında.
+                        Ping sonucu oturum açmaz; terminal veya ödeme izni vermez.
                       </Text>
                     </View>
                     <View style={s.card}>

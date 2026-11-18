@@ -1,0 +1,52 @@
+import type {
+  AuthorizedPosMerchant,
+  AuthorizedPosStore,
+  CurrentPosContext,
+  CurrentPosUser,
+} from '../../infrastructure/http/PosApiClient.ts';
+
+/** A volatile, on-screen-only authentication snapshot. Never persist or log. */
+export type PosSessionSnapshot = Readonly<{
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  user: CurrentPosUser;
+  context: CurrentPosContext;
+}>;
+
+/** A read-only local selection. Never a terminal or sale authorization. */
+export type PosStoreSelection = Readonly<{
+  merchantId: string;
+  storeId: string;
+  merchantName: string;
+  storeName: string;
+}>;
+
+export function sessionHasValidScope(
+  session: PosSessionSnapshot | null,
+  now: number = Date.now(),
+): boolean {
+  return !!session &&
+    session.user.id.toLowerCase() === session.context.userId.toLowerCase() &&
+    Number.isFinite(Date.parse(session.accessTokenExpiresAt)) &&
+    Date.parse(session.accessTokenExpiresAt) > now;
+}
+
+export function selectAuthorizedStore(
+  context: CurrentPosContext,
+  merchantId: string,
+  storeId: string,
+): PosStoreSelection | null {
+  const merchant: AuthorizedPosMerchant | undefined = context.merchants.find(
+    m => m.id === merchantId,
+  );
+  const store: AuthorizedPosStore | undefined = merchant?.stores.find(
+    item => item.id === storeId,
+  );
+  if (!merchant || !store) return null;
+  return {
+    merchantId: merchant.id,
+    storeId: store.id,
+    merchantName: merchant.name,
+    storeName: store.name,
+  };
+}

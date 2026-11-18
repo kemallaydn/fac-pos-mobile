@@ -43,3 +43,7 @@ In Settings, enter a **HTTPS root origin** and explicitly tap **Yalnızca ping k
 ## POS-INT-004 authenticated read-only tenant/store context
 
 `createPosApiClient(...).context(accessToken)` performs a bearer-authenticated GET to `/api/v1/auth/context`, strictly validating the backend OpenAPI object and nested store identifiers. It accepts no client-selected merchant, store, terminal, total or payment parameters; it **cannot issue a token or initiate a sale**. A verified identity-login token and active POS user must be provisioned by the backend before a real request is possible. This client method is NOT called by the current mobile UI and does not enable checkout. See [implementation contract](docs/POS_INT_004_CONTEXT_CLIENT.md).
+
+## POS-MOB-004B staging-only login and store selector
+
+Backend PR #36 adds a disabled-by-default pre-provisioned email/password login and verified session logout; mobile handles only these admitted endpoints and the existing read-only scoped context. Set the HTTPS root server in Ayarlar, then log in from Başlangıç. Successful login lists only the server-authorized merchant and store rows. Selection cannot activate a POS terminal or process payments. Tokens/passwords are never stored on disk; app restart requires re-login. Backend production auth remains disabled pending independent security approval. See docs/POS_MOB_004B_SESSION_PICKER.md.

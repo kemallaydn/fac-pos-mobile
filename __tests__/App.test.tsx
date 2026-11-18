@@ -32,6 +32,11 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   }
 
   expect(screenExists('screen-home')).toBe(true);
+  expect(screenExists('pos-session-login')).toBe(true);
+  const submit = renderer.root.findAllByProps({testID: 'pos-login-submit'})
+    .find(item => typeof item.props.onPress === 'function');
+  expect(submit).toBeDefined();
+  expect(submit!.props.disabled).toBe(true);
   expect(screenExists('nav-operations')).toBe(true);
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
@@ -44,5 +49,12 @@ test('renders a non-financial POS shell with local phone navigation', () => {
     .find(item => typeof item.props.onPress === 'function');
   expect(pingButton).toBeDefined();
   expect(pingButton!.props.disabled).toBe(true);
+  const urlInput = renderer.root.findAllByProps({testID: 'backend-base-url-input'})
+    .find(item => typeof item.props.onChangeText === 'function');
+  expect(urlInput).toBeDefined();
+  act(() => urlInput!.props.onChangeText('https://staging.example.test'));
+  pressTab('nav-home');
+  expect(screenExists('pos-session-login')).toBe(true);
+  expect(screenExists('pos-session-authenticated')).toBe(false);
   act(() => renderer.unmount());
 });

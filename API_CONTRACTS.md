@@ -34,3 +34,7 @@ Authoritative source: `fac-pos-backend/src/main/resources/contracts/openapi/fac-
 A CASHIER/AUDITOR receives only stores from active same-merchant assignments. OWNER/MANAGER see their active tenant stores under the current provisional business role policy. A valid bearer without active POS user receives 403. No self-registration, password/token issuance, terminal activation, catalog, payment or refund HTTP route has been approved.
 
 `PosApiClient.context` is a typed, runtime-validated reader; it never stores bearer tokens, issues permissions or turns context data into payment authorization.
+
+## POS-MOB-004B staged admission, not live production
+
+After Backend PR #36 merges and staging is explicitly approved, POST /api/v1/auth/password-login accepts pre-provisioned EMAIL/password over HTTPS and returns `{accessToken,accessTokenExpiresAt,user:{id,displayName}}` only (no refresh token). POST /api/v1/auth/logout revokes the verified bearer session and refresh family (204). Identity Login broad web endpoints remain OFF. Login returns 503 when disabled (including production), 401 for invalid credentials or unprovisioned POS identity. GET /api/v1/auth/context remains the only source of allowed merchant/store selections; it is NOT terminal authorization. The mobile client does not generate any provider or sales request.

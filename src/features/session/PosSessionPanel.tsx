@@ -1,0 +1,304 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient,
+  PosApiFailure,
+  type CurrentPosContext,
+  type PosPasswordSession,
+} from '../../infrastructure/http/PosApiClient';
+import {
+  selectAuthorizedStore,
+  sessionHasValidScope,
+  type PosSessionSnapshot,
+  type PosStoreSelection,
+} from './posSessionModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot | null;
+  selectedStore: PosStoreSelection | null;
+  onAuthenticated(session: PosSessionSnapshot): void;
+  onLocalLogout(): void;
+  onSelect(store: PosStoreSelection): void;
+}>;
+
+function stylesFor(p: PosPalette) {
+  return StyleSheet.create({
+    card: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: p.border,
+      backgroundColor: p.surface,
+      padding: space.lg,
+      marginTop: space.lg,
+    },
+    title: {fontSize: 18, fontWeight: '800', color: p.ink},
+    detail: {color: p.muted, marginTop: space.sm, fontSize: 14, lineHeight: 21},
+    label: {fontWeight: '700', color: p.ink, marginTop: space.lg, marginBottom: space.sm},
+    input: {
+      minHeight: layoutTokens.minTouchTarget,
+      paddingHorizontal: space.md,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: p.border,
+      backgroundColor: p.canvas,
+      color: p.ink,
+      fontSize: 16,
+    },
+    button: {
+      minHeight: layoutTokens.minTouchTarget,
+      borderRadius: 10,
+      backgroundColor: p.accent,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: space.lg,
+      paddingHorizontal: space.md,
+    },
+    disabled: {opacity: 0.45},
+    buttonText: {color: p.canvas, fontSize: 16, fontWeight: '800'},
+    mutedButton: {backgroundColor: p.surfaceAlt, borderWidth: 1, borderColor: p.border},
+    mutedButtonText: {color: p.ink},
+    item: {
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: p.border,
+      minHeight: layoutTokens.minTouchTarget,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      justifyContent: 'center',
+      marginTop: space.md,
+    },
+    selected: {backgroundColor: p.accentSoft, borderColor: p.accent},
+    merchantName: {color: p.muted, fontSize: 12, fontWeight: '700'},
+    storeName: {color: p.ink, fontWeight: '700', fontSize: 16},
+    feedback: {marginTop: space.md, color: p.caution, lineHeight: 21},
+    highlighted: {color: p.accent, fontWeight: '700', marginTop: space.md},
+  });
+}
+
+function describeSignInFailure(error: unknown): string {
+  if (error instanceof PosApiFailure) {
+    if (error.kind === 'CONFIGURATION') {
+      return 'Ayarlar bölümüne geçerli bir HTTPS sunucu adresi ve e-posta gir.';
+    }
+    if (error.kind === 'UNAUTHORIZED') return 'E-posta veya şifre doğrulanamadı.';
+    if (error.kind === 'FORBIDDEN') return 'Bu kimliğe etkin POS kullanıcı erişimi tanımlı değil.';
+    if (error.status === 503) return 'Sunucuda POS parola girişi henüz etkinleştirilmemiş.';
+    if (error.kind === 'INVALID_RESPONSE') return 'Sunucu oturum veya mağaza yanıtı geçersiz.';
+    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
+      return 'Sunucuya erişilemedi. Oturumun oluşturulmuş olabileceği doğrulanamadı.';
+    }
+  }
+  return 'Giriş işlemi doğrulanamadı. Sunucu durumunu kontrol et.';
+}
+
+/**
+ * No AsyncStorage, Redux persistence, token logging, password caching or
+ * automatic retries. Store choices are read-only data, NOT terminal admission.
+ */
+export default function PosSessionPanel({
+  palette, baseUrl, session, selectedStore,
+  onAuthenticated, onLocalLogout, onSelect,
+}: Props) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const generation = useRef(0);
+  const s = stylesFor(palette);
+  const valid = sessionHasValidScope(session);
+  const canSignIn = !busy && !!baseUrl.trim() && !!email.trim() && !!password;
+
+  useEffect(() => () => {
+    generation.current += 1;
+  }, []);
+
+  async function signIn() {
+    const request = ++generation.current;
+    setBusy(true);
+    setNotice('');
+    let received: PosPasswordSession | undefined;
+    let api: ReturnType<typeof createPosApiClient> | undefined;
+    try {
+      api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
+      received = await api.passwordLogin(email.trim(), password);
+      // Even a valid JWT does not assign an arbitrary tenant. Validate the
+      // exact current user's scoped context before showing store choices.
+      const context: CurrentPosContext = await api.context(received.accessToken);
+      if (context.userId.toLowerCase() !== received.user.id.toLowerCase()) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      if (request !== generation.current) {
+        void api.logout(received.accessToken).catch(() => undefined);
+        return;
+      }
+      setPassword('');
+      onAuthenticated({
+        accessToken: received.accessToken,
+        accessTokenExpiresAt: received.accessTokenExpiresAt,
+        user: received.user,
+        context,
+      });
+    } catch (error) {
+      // A password may have been correct before a later context failure.
+      // Revoke that just-issued session instead of silently retaining it.
+      if (received && api) {
+        try {
+          await api.logout(received.accessToken);
+        } catch {
+          // Local token is discarded regardless; server revocation unconfirmed.
+        }
+      }
+      if (request === generation.current) {
+        setPassword('');
+        setNotice(describeSignInFailure(error));
+      }
+    } finally {
+      if (request === generation.current) setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    if (!session) return;
+    ++generation.current;
+    setPassword('');
+    setNotice('Yerel oturum kapatıldı; sunucu çıkışı doğrulanıyor.');
+    onLocalLogout();
+    try {
+      await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
+        .logout(session.accessToken);
+      setNotice('Sunucu oturumu da iptal edildi.');
+    } catch {
+      setNotice('Yerel oturum kapatıldı; sunucudaki iptal doğrulanamadı. Oturum süresini bekle veya yöneticiye bildir.');
+    }
+  }
+
+  if (session) {
+    return (
+      <View style={s.card} testID="pos-session-authenticated">
+        <Text style={s.title}>İşletme ve mağaza seçimi</Text>
+        <Text style={s.detail}>{session.user.displayName}</Text>
+        <Text style={s.detail}>
+          Mağaza listesi sunucudan doğrulanmış oturum için alındı.
+          Seçim kasa, terminal veya ödeme yetkisi sağlamaz.
+        </Text>
+        {!valid ? (
+          <Text style={s.feedback} testID="session-expired">
+            Oturum süresi doldu veya sunucu kimlik kapsamı eşleşmedi.
+            Mağaza seçimi kapalı. Çıkış yapıp yeniden giriş yap.
+          </Text>
+        ) : session.context.merchants.length === 0 ? (
+          <Text style={s.feedback} testID="no-authorized-stores">
+            Yetkili aktif mağaza bulunamadı. POS yöneticisinin atama yapması gerekiyor.
+          </Text>
+        ) : (
+          session.context.merchants.map(merchant => (
+            <View key={merchant.id} testID={'merchant-' + merchant.id}>
+              <Text style={s.label}>{merchant.name} · {merchant.role}</Text>
+              {merchant.stores.map(store => {
+                const isSelected = selectedStore?.merchantId === merchant.id &&
+                  selectedStore?.storeId === store.id;
+                return (
+                  <Pressable
+                    key={store.id}
+                    testID={'store-' + store.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{checked: isSelected}}
+                    accessibilityLabel={store.name + ', ' + merchant.name}
+                    onPress={() => {
+                      if (!sessionHasValidScope(session)) return;
+                      const choice = selectAuthorizedStore(
+                        session.context, merchant.id, store.id);
+                      if (choice) onSelect(choice);
+                    }}
+                    style={[s.item, isSelected && s.selected]}>
+                    <Text style={s.merchantName}>{merchant.name}</Text>
+                    <Text style={s.storeName}>{store.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))
+        )}
+        {selectedStore && valid ? (
+          <Text style={s.highlighted}>
+            Seçili: {selectedStore.merchantName} / {selectedStore.storeName}
+            {'\n'}Terminal henüz atanmadı; satış kapalı.
+          </Text>
+        ) : null}
+        <Pressable
+          testID="pos-logout-button"
+          accessibilityRole="button"
+          onPress={() => {void signOut();}}
+          style={[s.button, s.mutedButton]}>
+          <Text style={[s.buttonText, s.mutedButtonText]}>Oturumu kapat</Text>
+        </Pressable>
+        {!!notice && <Text style={s.feedback}>{notice}</Text>}
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.card} testID="pos-session-login">
+      <Text style={s.title}>POS kullanıcı girişi</Text>
+      <Text style={s.detail}>
+        Yalnızca önceden yetkilendirilmiş e-posta hesabı.
+        Kayıt ve parola sıfırlama bu uygulamada açık değil.
+      </Text>
+      {!baseUrl.trim() ? (
+        <Text style={s.feedback}>
+          Önce Ayarlar ekranına HTTPS sunucu adresini gir.
+        </Text>
+      ) : null}
+      <Text style={s.label}>E-posta</Text>
+      <TextInput
+        testID="pos-login-email"
+        accessibilityLabel="POS kullanıcı e-posta adresi"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        maxLength={254}
+        placeholder="operator@example.com"
+        placeholderTextColor={palette.muted}
+        editable={!busy}
+        style={s.input}
+      />
+      <Text style={s.label}>Şifre</Text>
+      <TextInput
+        testID="pos-login-password"
+        accessibilityLabel="POS kullanıcı şifresi"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={256}
+        editable={!busy}
+        style={s.input}
+      />
+      <Pressable
+        testID="pos-login-submit"
+        accessibilityLabel="POS oturum aç"
+        accessibilityRole="button"
+        accessibilityState={{disabled: !canSignIn}}
+        disabled={!canSignIn}
+        onPress={() => {void signIn();}}
+        style={[s.button, !canSignIn && s.disabled]}>
+        <Text style={s.buttonText}>
+          {busy ? 'Oturum doğrulanıyor…' : 'Giriş yap'}
+        </Text>
+      </Pressable>
+      {!!notice && (
+        <Text accessibilityLiveRegion="polite" style={s.feedback}>{notice}</Text>
+      )}
+      <Text style={s.detail}>
+        Token ve parola diske kaydedilmez. Oturum yalnızca uygulama açıkken geçerlidir.
+        Kart tahsilatı ve POS cihazı kullanımı kapalıdır.
+      </Text>
+    </View>
+  );
+}
