@@ -18,15 +18,26 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   act(() => {
     renderer = ReactTestRenderer.create(<App />);
   });
-  expect(renderer.root.findAllByProps({testID: 'screen-home'})).toHaveLength(1);
-  expect(renderer.root.findAllByProps({testID: 'nav-operations'})).toHaveLength(1);
-  act(() => {
-    renderer.root.findByProps({testID: 'nav-operations'}).props.onPress();
-  });
-  expect(renderer.root.findAllByProps({testID: 'screen-operations'})).toHaveLength(1);
-  act(() => {
-    renderer.root.findByProps({testID: 'nav-settings'}).props.onPress();
-  });
-  expect(renderer.root.findAllByProps({testID: 'screen-settings'})).toHaveLength(1);
+
+  function screenExists(testID: string) {
+    return renderer.root.findAllByProps({testID}).length > 0;
+  }
+
+  function pressTab(testID: string) {
+    const candidate = renderer.root
+      .findAllByProps({testID})
+      .find(item => typeof item.props.onPress === 'function');
+    expect(candidate).toBeDefined();
+    act(() => candidate!.props.onPress());
+  }
+
+  expect(screenExists('screen-home')).toBe(true);
+  expect(screenExists('nav-operations')).toBe(true);
+  pressTab('nav-operations');
+  expect(screenExists('screen-operations')).toBe(true);
+  expect(screenExists('screen-home')).toBe(false);
+  pressTab('nav-settings');
+  expect(screenExists('screen-settings')).toBe(true);
+  expect(screenExists('screen-operations')).toBe(false);
   act(() => renderer.unmount());
 });
