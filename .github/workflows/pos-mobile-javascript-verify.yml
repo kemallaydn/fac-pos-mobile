@@ -1,0 +1,57 @@
+name: POS Mobile JavaScript baseline verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pos-mobile-js-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-and-types:
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select compatible Node 24
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR=/opt/homebrew/opt/node@24/bin
+          test -x "$DIR/node" || { echo '::error::Node 24 missing'; exit 1; }
+          echo "$DIR" >> "$GITHUB_PATH"
+          "$DIR/node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===24&&b>=3?0:1)'
+      - name: Verify free disk and npm lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          FREE_KB="$(df -Pk . | awk 'NR==2 {print $4}')"
+          test "$FREE_KB" -ge 4194304 || { echo '::error::At least 4 GiB free disk required for npm ci'; exit 1; }
+          node --experimental-strip-types --test tests/*.test.mjs
+      - name: Install JavaScript dependencies without native scripts
+        shell: bash
+        env:
+          npm_config_fetch_retries: '1'
+          npm_config_fetch_timeout: '30000'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: TypeScript check
+        shell: bash
+        run: ./node_modules/.bin/tsc --noEmit
+      - name: ESLint check
+        shell: bash
+        run: npm run lint
+      - name: Jest check
+        shell: bash
+        run: npm test -- --runInBand --passWithNoTests
+      - name: Clean npm dependencies from self-hosted runner workspace
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- node_modules
