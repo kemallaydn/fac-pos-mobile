@@ -15,16 +15,26 @@ concurrency:
 
 jobs:
   contracts:
-    # Uses the existing FAC POS Mobile runner; no emulator, APK or payment network.
+    # Source-only contract checks; no emulator, APK or payment network.
     runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Verify Node.js availability
+      - name: Select Node 24 from macOS Homebrew
         shell: bash
         run: |
-          node --version
-          node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if (major<22 || (major===22 && minor<10)) process.exit(1)'
+          for dir in /opt/homebrew/opt/node@24/bin /usr/local/opt/node@24/bin /opt/homebrew/bin /usr/local/bin; do
+            if [ -x "$dir/node" ]; then
+              export PATH="$dir:$PATH"
+              if node -e 'const [major,minor]=process.versions.node.split(".").map(Number);process.exit(major>22 || (major===22 && minor>=10) ? 0 : 1)'; then
+                echo "$dir" >> "$GITHUB_PATH"
+                echo "Using compatible Node: $(node --version) at $dir"
+                exit 0
+              fi
+            fi
+          done
+          echo '::error::No suitable Node 22.10+/24+ executable found. Check Homebrew node@24 installation and runner PATH.'
+          exit 1
       - name: Verify read-only backend HTTP client contracts
         shell: bash
         run: node --experimental-strip-types --test tests/pos-api-client.test.mjs
