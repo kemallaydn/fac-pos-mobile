@@ -1,5 +1,5 @@
 /** POS-MOB-003. Navigation is local only; no network or financial command. */
-import {layoutTokens} from '../../design-system/posTheme';
+import {layoutTokens} from '../../design-system/posTheme.ts';
 
 export const NAV_ITEMS = [
   {id: 'home', title: 'Başlangıç', hint: 'Kurulum ve servis durumu'},
