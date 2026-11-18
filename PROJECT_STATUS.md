@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-004B: Staged authenticated login and store picker (2026-11-18)
+
+- App shell gains pre-provisioned email/password login, validated scoped merchant/store picker, in-memory-only short-lived bearer, explicit logout and host-change lock.
+- Depends on staging-only Backend PR #36, hard OFF in production; no app uses a refresh token. No public self-register, session persistence or payment action.
+- New HTTP/Node/model/Jest contract tests added. Exact-head CI NOT YET VERIFIED. No device, native build, bank, terminal or financial testing.
+- See docs/POS_MOB_004B_SESSION_PICKER.md. The store selection is information only, NEVER a sales permission.
+
+
 ## 2026-11-18: POS-INT-004 landed and combined main CI verified
 
 - [x] Strict read-only `GET /api/v1/auth/context` TypeScript client merged in [PR #9](https://github.com/kemallaydn/fac-pos-mobile/pull/9), main SHA `092d73874c9a87720e9513b427bbaa4a9a3b2465`.
