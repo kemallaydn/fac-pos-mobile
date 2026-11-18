@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
+import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import {
   getPosViewport,
   NAV_ITEMS,
@@ -261,10 +262,11 @@ export default function PosAppShell() {
                       <Text style={s.cardTitle}>Uygulama</Text>
                       <Text style={s.cardDetail}>FAC POS Mobile · React Native CLI · TypeScript</Text>
                     </View>
+                    <ConnectivityPanel palette={palette} />
                     <View style={s.card}>
-                      <Text style={s.cardTitle}>Bağlantı ve oturum</Text>
+                      <Text style={s.cardTitle}>Oturum</Text>
                       <Text style={s.cardDetail}>
-                        Uç nokta ve kimlik bilgisi girilmedi. Bağlantı testi başlatılmadı.
+                        Kimlik doğrulama ve mağaza/kasa seçimi henüz etkin değil. Ping sonucu oturum açmaz.
                       </Text>
                     </View>
                     <View style={s.card}>
