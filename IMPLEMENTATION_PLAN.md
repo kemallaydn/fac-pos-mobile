@@ -4,7 +4,7 @@
 - [ ] POS-MOB-001 Official RN CLI 0.88.1 native skeleton + lockfile generated in PR #5; portable lockfile and source contract tests staged. **Still requires npm ci, TS/Jest and Android smoke build before marking complete.**
 - [ ] POS-MOB-002 Real npm/TypeScript/ESLint/Jest CI staged on existing Mac runner; Android emulator/debug baseline and physical device smoke still OPEN.
 - [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
-- [ ] POS-MOB-003 Implement design system + phone/tablet navigation.
+- [ ] POS-MOB-003 Accessible dark/light shell, responsive phone/tablet navigation and fail-closed unavailable operation cards implemented in branch (source). CI and on-device layout/a11y validation required before final completion.
 - [ ] POS-MOB-004 Implement auth/store/terminal selection against new backend.
 - [ ] POS-MOB-005 Implement catalog, barcode scan and cart with characterized unit tests.
 - [ ] POS-MOB-006 Implement sale/payment state machine (without real charging until certified).
