@@ -1,8 +1,7 @@
 name: Generate official FAC POS React Native CLI skeleton
 
 on:
-  push:
-    branches: [feat/pos-mob-001-cli-bootstrap-20261118]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,7 +12,7 @@ concurrency:
 
 jobs:
   bootstrap:
-    if: ${{ !contains(github.event.head_commit.message, 'generated official RN 0.88.1 template') && !contains(github.event.head_commit.message, 'record safe native bootstrap failure stage') }}
+    # Only intended for new clean checkout. Template is now generated on PR #5.
     runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
     timeout-minutes: 12
     steps:

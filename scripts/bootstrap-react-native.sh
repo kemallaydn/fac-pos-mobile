@@ -35,8 +35,8 @@ APP="$TMP_DIR/FacPosMobile"
 }
 # Resolve a reproducible lockfile without downloading the full native
 # dependency tree (the Android build belongs in a later runner job).
-npm_config_fetch_retries=0 npm_config_fetch_timeout=20000 \
-  npm --prefix "$APP" install --package-lock-only --ignore-scripts --no-audit --no-fund
+( cd "$APP" && npm_config_fetch_retries=0 npm_config_fetch_timeout=20000 \
+  npm install --package-lock-only --ignore-scripts --no-audit --no-fund )
 [[ -f "$APP/package-lock.json" ]] || {
   echo 'npm did not generate a package-lock.json' >&2
   exit 1

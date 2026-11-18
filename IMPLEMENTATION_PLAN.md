@@ -1,7 +1,7 @@
 # Implementation plan
 
 - [x] POS-MOB-000 Bootstrap project governance, UI/SDK migration docs.
-- [ ] POS-MOB-001 Generate actual RN CLI TypeScript app from a pinned verified 0.88.x template; commit android/ios with a lockfile.
+- [ ] POS-MOB-001 Official RN CLI 0.88.1 native skeleton + lockfile generated in PR #5; portable lockfile and source contract tests staged. **Still requires npm ci, TS/Jest and Android smoke build before marking complete.**
 - [ ] POS-MOB-002 Build Android emulator/debug baseline and test harness on dedicated self-hosted runner.
 - [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
 - [ ] POS-MOB-003 Implement design system + phone/tablet navigation.
