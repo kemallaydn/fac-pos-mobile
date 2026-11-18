@@ -39,5 +39,10 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
   expect(screenExists('screen-operations')).toBe(false);
+  expect(screenExists('connectivity-panel')).toBe(true);
+  const pingButton = renderer.root.findAllByProps({testID: 'backend-ping-button'})
+    .find(item => typeof item.props.onPress === 'function');
+  expect(pingButton).toBeDefined();
+  expect(pingButton!.props.disabled).toBe(true);
   act(() => renderer.unmount());
 });
