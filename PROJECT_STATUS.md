@@ -1,5 +1,13 @@
 # Project status
 
+## 2026-11-18: POS-MOB-002 JavaScript quality gate
+
+- New feature PR adds `.github/workflows/pos-mobile-javascript-verify.yml`, using the **existing** self-hosted macOS ARM64 `fac-pos-mobile` runner.
+- Checks: real `npm ci --ignore-scripts` from the committed, normalized lockfile, `tsc --noEmit`, ESLint, Jest and standalone POS backend contract tests. The job cleans `node_modules` afterward to save Mac disk.
+- JavaScript CI outcome: **NOT YET VERIFIED** on this branch; no claim of passing dependency install or native build until Actions finishes.
+- Android APK/emulator, POS vendor SDK, live financial endpoints and provider integration remain untouched.
+
+
 ## 2026-11-18: Native CLI bootstrap checkpoint (POS-MOB-001)
 
 - Official Community CLI `20.2.0` generated React Native `0.88.1` source on the existing Mac `fac-pos-mobile` runner. Successful generator run: [#44318027539](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44318027539). Android/iOS native source, TypeScript starter `App.tsx`, `package.json` and npm lockfile were committed to PR #5.
