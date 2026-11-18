@@ -3,7 +3,7 @@
 - [x] POS-MOB-000 Bootstrap project governance, UI/SDK migration docs.
 - [ ] POS-MOB-001 Generate actual RN CLI TypeScript app from a pinned verified 0.88.x template; commit android/ios with a lockfile.
 - [ ] POS-MOB-002 Build Android emulator/debug baseline and test harness on dedicated self-hosted runner.
-- [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states.
+- [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
 - [ ] POS-MOB-003 Implement design system + phone/tablet navigation.
 - [ ] POS-MOB-004 Implement auth/store/terminal selection against new backend.
 - [ ] POS-MOB-005 Implement catalog, barcode scan and cart with characterized unit tests.
@@ -16,3 +16,5 @@
 - [ ] POS-MOB-011 UX, performance tracing, stability hardening, accessibility and release tests.
 
 Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coordinate API changes via backend contract PR.
+
+- [ ] POS-INT-003 Read-only `/api/v1/system/ping` and `/api/v1/auth/me` TypeScript client source + 11 local unit tests staged. Real backend/mobile E2E, session security and native smoke NOT verified.
