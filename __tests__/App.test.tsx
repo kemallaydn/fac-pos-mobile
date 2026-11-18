@@ -1,0 +1,43 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import App from '../App';
+
+jest.mock('react-native-safe-area-context', () => {
+  const ReactLib = require('react');
+  const Native = require('react-native');
+  return {
+    SafeAreaProvider: ({children}: {children: React.ReactNode}) =>
+      ReactLib.createElement(Native.View, null, children),
+    SafeAreaView: ({children}: {children: React.ReactNode}) =>
+      ReactLib.createElement(Native.View, null, children),
+  };
+});
+
+test('renders a non-financial POS shell with local phone navigation', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(<App />);
+  });
+
+  function screenExists(testID: string) {
+    return renderer.root.findAllByProps({testID}).length > 0;
+  }
+
+  function pressTab(testID: string) {
+    const candidate = renderer.root
+      .findAllByProps({testID})
+      .find(item => typeof item.props.onPress === 'function');
+    expect(candidate).toBeDefined();
+    act(() => candidate!.props.onPress());
+  }
+
+  expect(screenExists('screen-home')).toBe(true);
+  expect(screenExists('nav-operations')).toBe(true);
+  pressTab('nav-operations');
+  expect(screenExists('screen-operations')).toBe(true);
+  expect(screenExists('screen-home')).toBe(false);
+  pressTab('nav-settings');
+  expect(screenExists('screen-settings')).toBe(true);
+  expect(screenExists('screen-operations')).toBe(false);
+  act(() => renderer.unmount());
+});
