@@ -180,7 +180,6 @@ export default function PosAppShell() {
     <SafeAreaProvider>
       <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
         <StatusBar
-          backgroundColor={palette.surface}
           barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
         />
         <View style={s.shell}>
