@@ -1,5 +1,16 @@
 # Project status
 
+## 2026-11-18: Native CLI bootstrap checkpoint (POS-MOB-001)
+
+- Official Community CLI `20.2.0` generated React Native `0.88.1` source on the existing Mac `fac-pos-mobile` runner. Successful generator run: [#44318027539](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44318027539). Android/iOS native source, TypeScript starter `App.tsx`, `package.json` and npm lockfile were committed to PR #5.
+- npm's `--prefix` invocation had leaked a disposable temporary directory into lockfile package keys. Lockfile has been normalized to portable `node_modules/` entries, and future bootstrap now runs npm **inside** the generated app directory.
+- `tests/rn-template-contract.test.mjs` validates manifest/lockfile/source structure on Mac CI. This is source-level verification, **not** Android app compilation.
+- Native generator workflow is now manual-only and guarded against overwriting an existing project; it no longer self-triggers when feature branch changes.
+- **Not verified:** `npm ci`, TypeScript app build, Jest app runtime, Android emulator/debug build, iOS Xcode build, hardware, SDK adapters, bank/payment. No APK created. Production remains NO-GO.
+
+---
+
+
 Date: 2026-11-15
 Branch: chore/pos-001-bootstrap
 Phase: POS-MOB-000 governance and migration analysis

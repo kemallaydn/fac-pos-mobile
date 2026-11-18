@@ -37,4 +37,4 @@ jobs:
           exit 1
       - name: Verify read-only backend HTTP client contracts
         shell: bash
-        run: node --experimental-strip-types --test tests/pos-api-client.test.mjs
+        run: node --experimental-strip-types --test tests/*.test.mjs

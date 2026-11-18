@@ -1,0 +1,98 @@
+name: Generate official FAC POS React Native CLI skeleton
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fac-pos-mobile-official-template
+  cancel-in-progress: true
+
+jobs:
+  bootstrap:
+    # Only intended for new clean checkout. Template is now generated on PR #5.
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Select Homebrew Node 24
+        shell: bash
+        run: |
+          test -x /opt/homebrew/opt/node@24/bin/node || { echo '::error::Homebrew Node 24 required'; exit 1; }
+          echo '/opt/homebrew/opt/node@24/bin' >> "$GITHUB_PATH"
+      - name: Check npm registry and native template prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'preflight' > .pos-bootstrap-stage
+          node --version
+          npm --version
+          FREE_KB="$(df -Pk . | awk 'NR==2 { print $4 }')"
+          test "$FREE_KB" -ge 4194304 || { echo '::error::Less than 4 GiB free disk'; exit 1; }
+          echo 'npm connectivity probe (max 20s)'
+          npm_config_fetch_retries=0 npm_config_fetch_timeout=15000 npm ping --fetch-retries=0 --fetch-timeout=15000
+          echo 'npm registry reachable'
+      - name: Generate official React Native 0.88.1 native source, no APK
+        shell: bash
+        run: |
+          bash -n scripts/bootstrap-react-native.sh
+          echo 'generating RN CLI template' > .pos-bootstrap-stage
+          bash scripts/bootstrap-react-native.sh
+          echo 'generated template' > .pos-bootstrap-stage
+          node -e 'const p=require("./package.json"); if(p.dependencies?.["react-native"]!=="0.88.1") process.exit(1)'
+          test -f package-lock.json
+          test -d android && test -d ios
+      - name: Commit generated native skeleton to this feature branch only
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for path in android ios App.tsx index.js app.json babel.config.js metro.config.js tsconfig.json jest.config.js package.json package-lock.json Gemfile Gemfile.lock .watchmanconfig .eslintrc.js .prettierrc.js react-native.config.js; do
+            if [ -e "$path" ]; then git add -- "$path"; fi
+          done
+          if git diff --cached --quiet; then
+            echo '::error::CLI did not generate any new tracked files'
+            exit 1
+          fi
+          git diff --cached --stat
+          git commit -m 'feat(POS-MOB-001): generated official RN 0.88.1 template'
+          # Branch may advance during CLI generation. Never use force-push.
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME" || {
+              echo '::error::Generated template conflicts with newer source; not force pushing.'
+              git rebase --abort || true
+              exit 1
+            }
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              echo 'Official template safely pushed.'
+              exit 0
+            fi
+            echo "Push raced with branch update; attempt $attempt"
+          done
+          echo '::error::Could not push generated template after three safe attempts.'
+          exit 1
+
+      - name: Record sanitized bootstrap failure stage to branch
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '# POS-MOB-001 bootstrap diagnostic\n\n' > docs/BOOTSTRAP_CI_FAILURE.md
+          printf 'Date: 2026-11-18 (runner CI attempt).\n\n' >> docs/BOOTSTRAP_CI_FAILURE.md
+          if [ -f .pos-bootstrap-stage ]; then
+            printf 'Last completed stage: %s\n\n' "$(cat .pos-bootstrap-stage | tr -cd 'a-zA-Z0-9 ._-')" >> docs/BOOTSTRAP_CI_FAILURE.md
+          else
+            printf 'Last completed stage: none (checkout/Node/environment failure).\n\n' >> docs/BOOTSTRAP_CI_FAILURE.md
+          fi
+          printf 'See Actions job logs for exact exit reason; no secrets or raw npm logs committed.\n' >> docs/BOOTSTRAP_CI_FAILURE.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/BOOTSTRAP_CI_FAILURE.md
+          git commit -m 'ci(POS-MOB-001): record safe native bootstrap failure stage' || exit 0
+          git push origin "HEAD:$GITHUB_REF_NAME"
