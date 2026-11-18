@@ -34,3 +34,7 @@ The new macOS self-hosted CI runs `npm ci --ignore-scripts`, `tsc --noEmit`, ESL
 ## POS-MOB-003 application shell
 
 The default RN welcome screen is replaced with a Turkish POS shell. It supports a handheld bottom navigation or tablet sidebar at 768 dp and accessible 56 dp targets, plus dark/light semantic themes. Başlangıç, İşlemler and Ayarlar are local-only screens. No checkout, bank call, terminal activation or receipt action can be triggered. Planned operations are displayed as unavailable until a server-authoritative API and certified device support exist. Layout and behavior have source/Jest tests; hardware and native build are not yet validated.
+
+## POS-MOB-004A manual backend ping
+
+In Settings, enter a **HTTPS root origin** and explicitly tap **Yalnızca ping kontrolü**. The app calls only `GET /api/v1/system/ping` through the existing strict API client. No address/token is persisted; the app never attempts sign-in, checkout, terminal activation or money movement. `UP` means only that the backend process answered. Timeout or network failure must not be interpreted as a declined payment. This check is optional, manual and not a substitute for staging E2E or TLS/device verification.
