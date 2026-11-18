@@ -1,0 +1,30 @@
+name: POS Mobile source contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pos-mobile-source-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    # Uses the existing FAC POS Mobile runner; no emulator, APK or payment network.
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Node.js availability
+        shell: bash
+        run: |
+          node --version
+          node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if (major<22 || (major===22 && minor<10)) process.exit(1)'
+      - name: Verify read-only backend HTTP client contracts
+        shell: bash
+        run: node --experimental-strip-types --test tests/pos-api-client.test.mjs
