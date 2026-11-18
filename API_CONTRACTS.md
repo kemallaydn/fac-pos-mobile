@@ -20,3 +20,17 @@ Rules:
 3. Fixtures must be sanitized and marked SAMPLE; no secrets or real customer/terminal data.
 4. Record every endpoint's URL path (not live host), method, content-type, request headers, request/response, error variants and owner in contract inventory.
 5. Never return a fabricated successful response for unimplemented provider flows.
+
+## Shipped FAC POS backend HTTP contract (2026-11-18)
+
+Authoritative source: `fac-pos-backend/src/main/resources/contracts/openapi/fac-pos-v1.yaml` at backend main commit `5cae4623`, merged PR #34. Only these routes exist:
+
+| Endpoint | Authentication | Returned data | Explicit limitations |
+|---|---|---|---|
+| GET /api/v1/system/ping | Anonymous | `{status:"UP"}` | Process only, not merchant/terminal/payment ready |
+| GET /api/v1/auth/me | Verified bearer, provisioned POS user | `{id,displayName}` | Does not provide login |
+| GET /api/v1/auth/context | Verified bearer, provisioned POS user | `{userId,merchants:[{id,name,role,stores:[{id,code,name}]}]}` | Scoped active merchant/store discovery only; not terminal or sale permission |
+
+A CASHIER/AUDITOR receives only stores from active same-merchant assignments. OWNER/MANAGER see their active tenant stores under the current provisional business role policy. A valid bearer without active POS user receives 403. No self-registration, password/token issuance, terminal activation, catalog, payment or refund HTTP route has been approved.
+
+`PosApiClient.context` is a typed, runtime-validated reader; it never stores bearer tokens, issues permissions or turns context data into payment authorization.

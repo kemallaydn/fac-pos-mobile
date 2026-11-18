@@ -3,7 +3,7 @@
 Date: 2026-11-18. Lifecycle: SOURCE CODE IMPLEMENTED, NO DEVICE BUILD.
 
 Source of truth: `fac-pos-backend/src/main/resources/contracts/openapi/fac-pos-v1.yaml` on backend main.
-Only two HTTP endpoints actually exist:
+At POS-INT-003 creation, only two HTTP endpoints existed (historical; POS-INT-004 added authenticated context later):
 - `GET /api/v1/system/ping` without auth, response `{ "status": "UP" }`.
 - `GET /api/v1/auth/me` with identity-login bearer, response `{ "id": "UUID", "displayName": "..." }`.
 
