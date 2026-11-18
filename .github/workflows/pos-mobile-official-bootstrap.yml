@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: fac-pos-mobile-official-template
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   bootstrap:
@@ -62,7 +62,22 @@ jobs:
           fi
           git diff --cached --stat
           git commit -m 'feat(POS-MOB-001): generated official RN 0.88.1 template'
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          # Branch may advance during CLI generation. Never use force-push.
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME" || {
+              echo '::error::Generated template conflicts with newer source; not force pushing.'
+              git rebase --abort || true
+              exit 1
+            }
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              echo 'Official template safely pushed.'
+              exit 0
+            fi
+            echo "Push raced with branch update; attempt $attempt"
+          done
+          echo '::error::Could not push generated template after three safe attempts.'
+          exit 1
 
       - name: Record sanitized bootstrap failure stage to branch
         if: ${{ failure() }}
