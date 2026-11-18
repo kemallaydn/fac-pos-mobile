@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   bootstrap:
-    if: ${{ !contains(github.event.head_commit.message, 'generated official RN 0.88.1 template') }}
+    if: ${{ !contains(github.event.head_commit.message, 'generated official RN 0.88.1 template') && !contains(github.event.head_commit.message, 'record safe native bootstrap failure stage') }}
     runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
     timeout-minutes: 12
     steps:
