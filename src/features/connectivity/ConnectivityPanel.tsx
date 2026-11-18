@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import {getPosPalette, space, type PosPalette} from '../../design-system/posTheme';
+import {space, type PosPalette} from '../../design-system/posTheme';
 import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
 import {
   classifyPingError,
