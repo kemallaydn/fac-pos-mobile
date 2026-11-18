@@ -1,5 +1,14 @@
 # Project status
 
+## POS-MOB-004A: Opt-in read-only backend ping diagnostic (2026-11-18)
+
+- Adds a Settings-only HTTPS endpoint input and explicit user-initiated anonymous `GET /api/v1/system/ping` check, using existing `createPosApiClient`.
+- No default URL, stored address, token, login request, retries, provider call, payment, or financial action. Input is limited to 250 characters and never logged.
+- Late ping responses are ignored after address changes or component unmount. Timeout/network/configuration/invalid-response states have distinct user-facing messages that NEVER label ping as terminal/payment readiness.
+- Adds source-level state classification tests and a Jest smoke assertion that the ping action starts disabled. macOS self-hosted CI pending for exact HEAD.
+- Full auth/login, store/cash register provisioning, catalog, sale, offline journal and physical SDK checks remain NOT implemented.
+
+
 ## POS-MOB-003: Responsive POS shell / no financial operation (2026-11-18)
 
 - Branch `feat/pos-mob-003-app-shell-20261118` introduces `src/app/PosAppShell.tsx`, semantic dark/light design tokens and deterministic tablet breakpoint (768 dp) with minimum 56 dp touch targets.
