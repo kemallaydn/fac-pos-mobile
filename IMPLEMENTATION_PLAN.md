@@ -2,7 +2,7 @@
 
 - [x] POS-MOB-000 Bootstrap project governance, UI/SDK migration docs.
 - [ ] POS-MOB-001 Official RN CLI 0.88.1 native skeleton + lockfile generated in PR #5; portable lockfile and source contract tests staged. **Still requires npm ci, TS/Jest and Android smoke build before marking complete.**
-- [ ] POS-MOB-002 Build Android emulator/debug baseline and test harness on dedicated self-hosted runner.
+- [ ] POS-MOB-002 Real npm/TypeScript/ESLint/Jest CI staged on existing Mac runner; Android emulator/debug baseline and physical device smoke still OPEN.
 - [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
 - [ ] POS-MOB-003 Implement design system + phone/tablet navigation.
 - [ ] POS-MOB-004 Implement auth/store/terminal selection against new backend.
