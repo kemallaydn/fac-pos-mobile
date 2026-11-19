@@ -1,5 +1,15 @@
 # Project status
 
+## 2026-11-19: Authoritative POS-MOB-004D mobile main verification
+
+- [x] [PR #13](https://github.com/kemallaydn/fac-pos-mobile/pull/13) merged as mobile `main` SHA `524e9f18b7d13a0082e50522b1152d1142e48e5b`. The app handles 429 account/source throttling and generic fail-closed 503 without account enumeration or unsafe retries.
+- [x] Exact feature PR source + JavaScript checks [#44510227719 and #44510227739](https://github.com/kemallaydn/fac-pos-mobile/pull/13/checks): **SUCCESS**.
+- [x] Post-merge `main` source [#44510412761](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412761) and npm/TypeScript/ESLint/Jest [#44510412837](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412837): **SUCCESS**.
+- [x] Backend POS-BE-013 merged `bb464a44`, post-merge Java25/PostgreSQL16 [CI #44509990150](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44509990150) SUCCESS.
+- **Still OPEN:** actual Android APK and phone/tablet tests, authenticated staging identity provisioning E2E, trusted perimeter throttling, human security review, terminal proof and financial/fiscal/provider certification. Production login remains OFF.
+- Older PENDING sections are historic; this verified checkpoint is newer.
+
+
 ## POS-MOB-004D: POS login 429/503 operator guidance (2026-11-19)
 
 - Backend [PR #38](https://github.com/kemallaydn/fac-pos-backend/pull/38) merged at `bb464a4489dddd49b978fa009c3b85c863d71e13`. Java25/PostgreSQL16 feature CI [#44509592159](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44509592159) passed 286/286 tests.

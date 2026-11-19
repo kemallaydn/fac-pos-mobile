@@ -5,7 +5,7 @@
 - [ ] POS-MOB-002 Real npm/TypeScript/ESLint/Jest CI staged on existing Mac runner; Android emulator/debug baseline and physical device smoke still OPEN.
 - [ ] POS-INT-001 Inventory all legacy screens, request/response fixtures, amount units, error states. (Partial API/source inventory exists.)
 - [ ] POS-MOB-003 Accessible dark/light shell, responsive phone/tablet navigation and fail-closed unavailable operation cards implemented in branch (source). CI and on-device layout/a11y validation required before final completion.
-- [ ] POS-MOB-004D: Map backend POS-BE-013 HTTP 429/503 to safe Turkish admission feedback (no account enumeration). Source/tests staged; exact-head Mac CI pending.
+- [x] POS-MOB-004D: Safe Turkish 429/503 login guidance without account enumeration. Merged PR #13; mobile main source CI #44510412761 and JS/TS/ESLint/Jest CI #44510412837 PASS. Device E2E still OPEN.
 - [ ] POS-MOB-004C: Session expiry and foreground revalidation in mobile shell; stale JWT/selection clear with no persistence, no auto-refresh, no financial capability. Source+tests staged; exact-head Mac CI pending.
 - [ ] POS-MOB-004 Auth/store/terminal selection: (POS-MOB-004B staging-only email/password, volatile session and read-only store selector implemented; requires backend PR #36 and full device E2E.)  POS-MOB-004A manual ping merged. POS-INT-004 adds read-only authenticated merchant/store context DTO after backend PR #34; actual login/session provisioning, safe mobile store selector UI and hardware terminal authorization remain OPEN.
 - [ ] POS-MOB-005 Implement catalog, barcode scan and cart with characterized unit tests.
