@@ -55,3 +55,7 @@ The app shell now monitors the JWT accessTokenExpiresAt deadline across all tabs
 ## POS-MOB-004D: HTTP 429/503 password admission messages
 
 Login now displays generic retry advice for HTTP 429 from server-side PostgreSQL/HMAC account/source throttling. HTTP 503 is treated as temporarily unavailable, not automatically as a disabled feature, because a missing HMAC secret or unavailable database also fails closed. Credential and server messages are never logged, and backend production admission remains OFF. See `src/features/session/describeSignInFailure.ts` and `tests/pos-login-feedback.test.mjs`.
+
+## POS-MOB-004D verified main (2026-11-19)
+
+[PR #13](https://github.com/kemallaydn/fac-pos-mobile/pull/13) merged as `524e9f18`. Post-merge source [CI #44510412761](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412761) and npm/TypeScript/ESLint/Jest [CI #44510412837](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412837) are SUCCESS. 429/503 messages are safe; no Android APK, physical POS or payment approval claimed.
