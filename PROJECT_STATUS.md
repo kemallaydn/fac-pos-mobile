@@ -1,5 +1,16 @@
 # Project status
 
+## POS-MOB-004C: Auto-expire volatile session and store selection (2026-11-19)
+
+- Scoped POS password login and store picker are already on `main` (PR #11, commit `58433e71`); backend staging-only session contract is merged (PR #36, commit `02a7769e`).
+- Previous code checked JWT expiry only during render/press, leaving an expired access token and selected store in component memory when the app stayed on another tab.
+- This branch adds an application-shell session guard which clears the access token AND selected store automatically at the server-issued expiration deadline, regardless of tab, and re-checks when Android/iOS returns to foreground (where suspended JS timers may have missed expiry).
+- Guards obsolete timer generations from erasing a newer login; an expired JWT cannot be accepted after a slow context lookup; the form prevents a double-submit before React updates `busy`. Password field clears immediately on submit.
+- Test plan: pure Node expiry boundary/2^31 timer bounds, React Jest fake-timer deadline/foreground/old-session/unmount, plus full npm/TypeScript/ESLint/Jest and source contracts on exact PR SHA.
+- **Exact-head PR CI PENDING** at time of authoring. Native APK, real device login, production credential rollout and bank/terminal integrations NOT VERIFIED. Production login remains disabled.
+- Next: review and merge on green CI; staging operator provisioning + ingress credential rate limits + authenticated device E2E, then independent security review.
+
+
 ## POS-MOB-004B: Staged authenticated login and store picker (2026-11-18)
 
 - App shell gains pre-provisioned email/password login, validated scoped merchant/store picker, in-memory-only short-lived bearer, explicit logout and host-change lock.

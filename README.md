@@ -47,3 +47,7 @@ In Settings, enter a **HTTPS root origin** and explicitly tap **Yalnızca ping k
 ## POS-MOB-004B staging-only login and store selector
 
 Backend PR #36 adds a disabled-by-default pre-provisioned email/password login and verified session logout; mobile handles only these admitted endpoints and the existing read-only scoped context. Set the HTTPS root server in Ayarlar, then log in from Başlangıç. Successful login lists only the server-authorized merchant and store rows. Selection cannot activate a POS terminal or process payments. Tokens/passwords are never stored on disk; app restart requires re-login. Backend production auth remains disabled pending independent security approval. See docs/POS_MOB_004B_SESSION_PICKER.md.
+
+## POS-MOB-004C: Expiring in-memory sessions
+
+The app shell now monitors the JWT accessTokenExpiresAt deadline across all tabs and releases the access token and selected store from React memory at expiry. Android can suspend JS timers while the app is backgrounded, so foreground resume performs a fresh expiry check. If token expires during the context HTTP request, it is rejected rather than admitted. The login button also prevents duplicate submissions before a React render. No refresh token, secure-storage dependency, login retry or backend/provider mutation has been added. This is a local safety guard, not server-side session certification. See docs/POS_MOB_004C_EXPIRY_GUARD.md.
