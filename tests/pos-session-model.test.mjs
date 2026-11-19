@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectAuthorizedStore, sessionHasValidScope} from '../src/features/session/posSessionModel.ts';
+import {selectAuthorizedStore, sessionHasValidScope, sessionExpiryTimerDelayMs} from '../src/features/session/posSessionModel.ts';
 
 const userId = 'd05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
 const merchantId = '47b92363-b8a2-4cc3-8dc1-a27782a282c1';
@@ -42,4 +42,14 @@ test('store selection never includes terminal activation, money or sale flags', 
   const choice = selectAuthorizedStore(context, merchantId, storeId);
   assert.deepEqual(Object.keys(choice).sort(),
     ['merchantId', 'merchantName', 'storeId', 'storeName']);
+});
+
+test('bounded timer expires at exact deadline and rejects invalid clock values', () => {
+  const start = Date.parse('2098-12-31T23:59:59Z');
+  assert.equal(sessionExpiryTimerDelayMs(snapshot, start), 1000);
+  assert.equal(sessionExpiryTimerDelayMs(snapshot, start + 1000), 0);
+  assert.equal(sessionExpiryTimerDelayMs(snapshot, start + 1001), 0);
+  assert.equal(sessionExpiryTimerDelayMs(snapshot, Date.parse('2026-01-01T00:00:00Z')), 2147483647);
+  assert.equal(sessionExpiryTimerDelayMs({...snapshot, accessTokenExpiresAt: 'broken'}, start), 0);
+  assert.equal(sessionExpiryTimerDelayMs(snapshot, NaN), 0);
 });

@@ -50,3 +50,16 @@ export function selectAuthorizedStore(
     storeName: store.name,
   };
 }
+
+/**
+ * A JS timer can overflow at >2^31-1 ms. Long-lived values are re-checked
+ * when the timer wakes or the app resumes; no clock-only check grants access.
+ */
+export function sessionExpiryTimerDelayMs(
+  session: PosSessionSnapshot,
+  now: number = Date.now(),
+): number {
+  const expiresAt = Date.parse(session.accessTokenExpiresAt);
+  if (!Number.isFinite(expiresAt) || !Number.isFinite(now)) return 0;
+  return Math.max(0, Math.min(expiresAt - now, 2_147_483_647));
+}

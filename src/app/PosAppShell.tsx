@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   Pressable,
   ScrollView,
@@ -13,6 +13,7 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
+import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
   PosSessionSnapshot,
   PosStoreSelection,
@@ -158,10 +159,21 @@ export default function PosAppShell() {
   const [baseUrl, setBaseUrl] = useState('');
   const [session, setSession] = useState<PosSessionSnapshot | null>(null);
   const [selectedStore, setSelectedStore] = useState<PosStoreSelection | null>(null);
+  const [sessionNotice, setSessionNotice] = useState('');
+  const sessionRef = useRef<PosSessionSnapshot | null>(null);
+
+  usePosSessionExpiry(session, expired => {
+    // Ignore an obsolete timer from a previous login/logout generation.
+    if (sessionRef.current !== expired) return;
+    sessionRef.current = null;
+    setSession(null);
+    setSelectedStore(null);
+    setSessionNotice('Oturum süresi doldu. Tekrar giriş yap.');
+  });
 
   function changeBaseUrl(value: string) {
     // Never reuse a live access token across two different origins.
-    if (session) return;
+    if (sessionRef.current) return;
     setBaseUrl(value);
     setSelectedStore(null);
   }
@@ -228,18 +240,28 @@ export default function PosAppShell() {
                         Terminal, ödeme ve kasa aktivasyonu henüz kapalıdır.
                       </Text>
                     </View>
+                    {sessionNotice ? (
+                      <View style={s.banner} testID="session-expiry-notice"
+                        accessibilityLiveRegion="polite">
+                        <Text style={s.bannerTitle}>{sessionNotice}</Text>
+                      </View>
+                    ) : null}
                     <PosSessionPanel
                       palette={palette}
                       baseUrl={baseUrl}
                       session={session}
                       selectedStore={selectedStore}
                       onAuthenticated={result => {
+                        sessionRef.current = result;
                         setSession(result);
                         setSelectedStore(null);
+                        setSessionNotice('');
                       }}
                       onLocalLogout={() => {
+                        sessionRef.current = null;
                         setSession(null);
                         setSelectedStore(null);
+                        setSessionNotice('');
                       }}
                       onSelect={setSelectedStore}
                     />

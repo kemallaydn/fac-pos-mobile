@@ -107,6 +107,9 @@ export default function PosSessionPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
+  // State updates need not be synchronous. This ref prevents double-submit
+  // before React renders the disabled button.
+  const inFlight = useRef(false);
   const s = stylesFor(palette);
   const valid = sessionHasValidScope(session);
   const canSignIn = !busy && !!baseUrl.trim() && !!email.trim() && !!password;
@@ -116,14 +119,18 @@ export default function PosSessionPanel({
   }, []);
 
   async function signIn() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const request = ++generation.current;
+    const enteredPassword = password;
+    setPassword('');
     setBusy(true);
     setNotice('');
     let received: PosPasswordSession | undefined;
     let api: ReturnType<typeof createPosApiClient> | undefined;
     try {
       api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
-      received = await api.passwordLogin(email.trim(), password);
+      received = await api.passwordLogin(email.trim(), enteredPassword);
       // Even a valid JWT does not assign an arbitrary tenant. Validate the
       // exact current user's scoped context before showing store choices.
       const context: CurrentPosContext = await api.context(received.accessToken);
@@ -134,13 +141,18 @@ export default function PosSessionPanel({
         void api.logout(received.accessToken).catch(() => undefined);
         return;
       }
-      setPassword('');
-      onAuthenticated({
+      const accepted: PosSessionSnapshot = {
         accessToken: received.accessToken,
         accessTokenExpiresAt: received.accessTokenExpiresAt,
         user: received.user,
         context,
-      });
+      };
+      // A token may expire during the second HTTP round trip.
+      // Never admit a stale session even for one render.
+      if (!sessionHasValidScope(accepted)) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      onAuthenticated(accepted);
     } catch (error) {
       // A password may have been correct before a later context failure.
       // Revoke that just-issued session instead of silently retaining it.
@@ -156,6 +168,7 @@ export default function PosSessionPanel({
         setNotice(describeSignInFailure(error));
       }
     } finally {
+      inFlight.current = false;
       if (request === generation.current) setBusy(false);
     }
   }
