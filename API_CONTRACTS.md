@@ -38,3 +38,7 @@ A CASHIER/AUDITOR receives only stores from active same-merchant assignments. OW
 ## POS-MOB-004B staged admission, not live production
 
 After Backend PR #36 merges and staging is explicitly approved, POST /api/v1/auth/password-login accepts pre-provisioned EMAIL/password over HTTPS and returns `{accessToken,accessTokenExpiresAt,user:{id,displayName}}` only (no refresh token). POST /api/v1/auth/logout revokes the verified bearer session and refresh family (204). Identity Login broad web endpoints remain OFF. Login returns 503 when disabled (including production), 401 for invalid credentials or unprovisioned POS identity. GET /api/v1/auth/context remains the only source of allowed merchant/store selections; it is NOT terminal authorization. The mobile client does not generate any provider or sales request.
+
+## POS-BE-013 shared staging login throttling (2026-11-19)
+
+The shipped backend password-login endpoint may return **429** after 8 account or 30 servlet remote-socket source attempts per 60 seconds. The server uses a shared PostgreSQL16 atomic limiter and HMAC-only fingerprints. **503** now covers staging feature OFF, invalid/missing HMAC key or failed DB admission; clients must not infer the precise cause. HTTP **401** continues to mean generic rejected credentials/provisioning. Mobile emits only generic Turkish UI guidance for these codes, never an account existence claim. No automated retry or persistent token/credentials added. Production login remains explicitly disabled.
