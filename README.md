@@ -51,3 +51,7 @@ Backend PR #36 adds a disabled-by-default pre-provisioned email/password login a
 ## POS-MOB-004C: Expiring in-memory sessions
 
 The app shell now monitors the JWT accessTokenExpiresAt deadline across all tabs and releases the access token and selected store from React memory at expiry. Android can suspend JS timers while the app is backgrounded, so foreground resume performs a fresh expiry check. If token expires during the context HTTP request, it is rejected rather than admitted. The login button also prevents duplicate submissions before a React render. No refresh token, secure-storage dependency, login retry or backend/provider mutation has been added. This is a local safety guard, not server-side session certification. See docs/POS_MOB_004C_EXPIRY_GUARD.md.
+
+## POS-MOB-004D: HTTP 429/503 password admission messages
+
+Login now displays generic retry advice for HTTP 429 from server-side PostgreSQL/HMAC account/source throttling. HTTP 503 is treated as temporarily unavailable, not automatically as a disabled feature, because a missing HMAC secret or unavailable database also fails closed. Credential and server messages are never logged, and backend production admission remains OFF. See `src/features/session/describeSignInFailure.ts` and `tests/pos-login-feedback.test.mjs`.

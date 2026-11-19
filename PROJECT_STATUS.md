@@ -1,5 +1,14 @@
 # Project status
 
+## POS-MOB-004D: POS login 429/503 operator guidance (2026-11-19)
+
+- Backend [PR #38](https://github.com/kemallaydn/fac-pos-backend/pull/38) merged at `bb464a4489dddd49b978fa009c3b85c863d71e13`. Java25/PostgreSQL16 feature CI [#44509592159](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44509592159) passed 286/286 tests.
+- The staging-only password endpoint now returns generic 429 when account (8/60s) or actual socket source (30/60s) attempt counter is exhausted. 503 can mean disabled feature, invalid/missing HMAC limiter key or database unavailable. Backend production login remains hard OFF.
+- Mobile localizes 429 into neutral retry guidance without guessing whether the e-mail/account exists, and 503 into generic service-unavailable guidance without misleading users about a feature flag. Existing 401/403, TLS/config, timeout and unknown-session wording is preserved.
+- Moved text mapping from JSX into a pure feature helper with Node contract tests, keeping UI and network actions unchanged.
+- **Exact-head Mac TypeScript/ESLint/Jest + Node CI PENDING** as documented. No production authorization, native APK, physical POS hardware or financial action is enabled.
+
+
 ## POS-MOB-004C: Auto-expire volatile session and store selection (2026-11-19)
 
 - Scoped POS password login and store picker are already on `main` (PR #11, commit `58433e71`); backend staging-only session contract is merged (PR #36, commit `02a7769e`).

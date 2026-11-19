@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {describeSignInFailure} from './describeSignInFailure';
 import {
   createPosApiClient,
   PosApiFailure,
@@ -78,21 +79,6 @@ function stylesFor(p: PosPalette) {
   });
 }
 
-function describeSignInFailure(error: unknown): string {
-  if (error instanceof PosApiFailure) {
-    if (error.kind === 'CONFIGURATION') {
-      return 'Ayarlar bölümüne geçerli bir HTTPS sunucu adresi ve e-posta gir.';
-    }
-    if (error.kind === 'UNAUTHORIZED') return 'E-posta veya şifre doğrulanamadı.';
-    if (error.kind === 'FORBIDDEN') return 'Bu kimliğe etkin POS kullanıcı erişimi tanımlı değil.';
-    if (error.status === 503) return 'Sunucuda POS parola girişi henüz etkinleştirilmemiş.';
-    if (error.kind === 'INVALID_RESPONSE') return 'Sunucu oturum veya mağaza yanıtı geçersiz.';
-    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
-      return 'Sunucuya erişilemedi. Oturumun oluşturulmuş olabileceği doğrulanamadı.';
-    }
-  }
-  return 'Giriş işlemi doğrulanamadı. Sunucu durumunu kontrol et.';
-}
 
 /**
  * No AsyncStorage, Redux persistence, token logging, password caching or
