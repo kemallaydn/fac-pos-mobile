@@ -6,7 +6,7 @@ import {
   type CatalogIdentityItem, type EligiblePosTerminal,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
-import {catalogDraftItemCount} from './catalogDraftModel';
+import {canAddCatalogItem, catalogDraftItemCount} from './catalogDraftModel';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
@@ -92,7 +92,11 @@ export default function CatalogPanel({
   const [found, setFound] = useState<CatalogIdentityItem | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [quickScan, setQuickScan] = useState(false);
   const requestVersion = useRef(0);
+  const activeLookup = useRef<number | null>(null);
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
   const s = stylesFor(palette);
 
   useEffect(() => () => {requestVersion.current++;}, []);
@@ -100,6 +104,7 @@ export default function CatalogPanel({
   // Invalidate outstanding terminal/barcode requests when authentication scope changes.
   useEffect(() => {
     requestVersion.current++;
+    activeLookup.current = null;
     setTerminalId('');
     setTerminals([]);
     setTerminalsLoaded(false);
@@ -113,6 +118,7 @@ export default function CatalogPanel({
     if (!session || !selectedStore || !sessionHasValidScope(session) ||
         loadingTerminals || busy) return;
     const version = ++requestVersion.current;
+    activeLookup.current = null;
     setTerminals([]);
     setTerminalsLoaded(false);
     setTerminalId('');
@@ -148,6 +154,7 @@ export default function CatalogPanel({
     if (!sessionHasValidScope(session) ||
         !terminals.some(t => t.id === terminal.id && t.code === terminal.code)) return;
     requestVersion.current++;
+    activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
     setTerminalId(terminal.id);
     setFound(null);
@@ -157,17 +164,29 @@ export default function CatalogPanel({
 
   function editBarcode(value: string) {
     requestVersion.current++;
+    activeLookup.current = null;
     setBarcode(value);
     setFound(null);
     setBusy(false);
     setNotice('');
   }
 
-  async function lookup() {
+  function toggleQuickScan() {
+    requestVersion.current++;
+    activeLookup.current = null;
+    setQuickScan(current => !current);
+    setBusy(false);
+    setFound(null);
+    setNotice('');
+  }
+
+  async function lookup(autoAdd = false) {
     if (!session || !selectedStore || !sessionHasValidScope(session) ||
         !UUID.test(terminalId) || !terminals.some(t => t.id === terminalId) ||
-        !BARCODE.test(barcode) || busy || loadingTerminals) return;
+        !BARCODE.test(barcode) || busy || loadingTerminals ||
+        activeLookup.current !== null) return;
     const currentRequest = ++requestVersion.current;
+    activeLookup.current = currentRequest;
     setBusy(true);
     setFound(null);
     setNotice('');
@@ -184,8 +203,25 @@ export default function CatalogPanel({
         return;
       }
       if (result.status === 'FOUND') {
-        setFound(result.item);
-        setNotice('Ürün kimliği doğrulandı. Fiyat ve stok henüz doğrulanmadı.');
+        if (!result.item || result.item.barcode !== barcode) {
+          setNotice('PMS farklı barkod döndürdü. Ürün güvenlik nedeniyle eklenmedi.');
+        } else if (autoAdd) {
+          if (!canAddCatalogItem(linesRef.current, result.item)) {
+            setNotice('Ürün kimliği değişti veya liste sınırına ulaşıldı. Eklenmedi.');
+          } else {
+            try {
+              onAdd(result.item);
+              setFound(null);
+              setBarcode('');
+              setNotice('Barkod doğrulandı ve ürün listeye eklendi. Ödeme kapalı.');
+            } catch {
+              setNotice('Ürün listeye eklenemedi.');
+            }
+          }
+        } else {
+          setFound(result.item);
+          setNotice('Ürün kimliği doğrulandı. Fiyat ve stok henüz doğrulanmadı.');
+        }
       } else if (result.status === 'NOT_FOUND') {
         setNotice('Bu barkod için ürün bulunamadı.');
       } else {
@@ -196,6 +232,7 @@ export default function CatalogPanel({
         setNotice(describeLookupError(error));
       }
     } finally {
+      if (activeLookup.current === currentRequest) activeLookup.current = null;
       if (currentRequest === requestVersion.current) setBusy(false);
     }
   }
@@ -252,6 +289,21 @@ export default function CatalogPanel({
                 ))}
               </View>
             ) : null}
+            <Pressable
+              testID="catalog-quick-scan-toggle"
+              accessibilityRole="switch"
+              accessibilityLabel="Hızlı barkod okutma"
+              accessibilityState={{checked: quickScan}}
+              onPress={toggleQuickScan}
+              style={[s.action, s.secondary]}>
+              <Text style={[s.actionText, s.secondaryText]}>
+                {'Hızlı tarama: ' + (quickScan ? 'AÇIK' : 'KAPALI')}
+              </Text>
+            </Pressable>
+            <Text style={s.hint}>
+              Hızlı modda barkodu okutunca Enter ile yalnızca doğrulanmış
+              ürün kimliği listeye eklenir. Fiyat ve ödeme yoktur.
+            </Text>
             <Text style={s.label}>Barkod</Text>
             <TextInput
               testID="catalog-barcode-input"
@@ -264,7 +316,7 @@ export default function CatalogPanel({
               autoCapitalize="none"
               autoCorrect={false}
               maxLength={64}
-              onSubmitEditing={() => {void lookup();}}
+              onSubmitEditing={() => {void lookup(quickScan);}}
             />
             <Pressable
               testID="catalog-search-button" accessibilityRole="button"
@@ -285,11 +337,8 @@ export default function CatalogPanel({
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
-                    const existing = lines.find(line => line.barcode === found.barcode);
-                    if ((existing && (existing.quantity >= 999 ||
-                          existing.stockCode !== found.stockCode ||
-                          existing.description !== found.description)) ||
-                        (!existing && lines.length >= 80)) {
+                    if (found.barcode !== barcode ||
+                        !canAddCatalogItem(linesRef.current, found)) {
                       setNotice('Liste sınırına ulaşıldı veya ürün kimliği değişti.');
                       return;
                     }
