@@ -71,6 +71,16 @@ export function changeCatalogQuantity(
     : lines.map(line => line.barcode === barcode ? {...line, quantity} : line);
 }
 
+/** View-only, Turkish-aware basket lookup. Never mutates or discards lines. */
+export function searchCatalogDraft(
+  lines: readonly CatalogDraftLine[], query: string,
+): readonly CatalogDraftLine[] {
+  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  if (!needle) return lines;
+  return lines.filter(line => [line.barcode, line.stockCode, line.description]
+    .some(value => value.toLocaleLowerCase('tr-TR').includes(needle)));
+}
+
 export function catalogDraftItemCount(lines: readonly CatalogDraftLine[]): number {
   return lines.reduce((total, line) => total + line.quantity, 0);
 }
