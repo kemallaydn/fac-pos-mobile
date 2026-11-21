@@ -212,6 +212,14 @@ export default function CatalogPanel({
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
+                    const existing = lines.find(line => line.barcode === found.barcode);
+                    if ((existing && (existing.quantity >= 999 ||
+                          existing.stockCode !== found.stockCode ||
+                          existing.description !== found.description)) ||
+                        (!existing && lines.length >= 80)) {
+                      setNotice('Liste sınırına ulaşıldı veya ürün kimliği değişti.');
+                      return;
+                    }
                     try {
                       onAdd(found);
                       setFound(null);
