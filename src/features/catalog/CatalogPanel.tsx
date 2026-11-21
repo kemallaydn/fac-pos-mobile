@@ -1,0 +1,280 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure,
+  type CatalogIdentityItem,
+} from '../../infrastructure/http/PosApiClient';
+import type {CatalogDraftLine} from './catalogDraftModel';
+import {catalogDraftItemCount} from './catalogDraftModel';
+import {
+  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
+} from '../session/posSessionModel';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot | null;
+  selectedStore: PosStoreSelection | null;
+  lines: readonly CatalogDraftLine[];
+  onAdd(item: CatalogIdentityItem): void;
+  onQuantity(barcode: string, quantity: number): void;
+  onClear(): void;
+}>;
+
+function stylesFor(p: PosPalette) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: p.surface, borderColor: p.border, borderWidth: 1,
+      borderRadius: 16, padding: space.lg, marginTop: space.md,
+    },
+    title: {fontSize: 18, fontWeight: '800', color: p.ink},
+    label: {color: p.ink, fontWeight: '700', marginTop: space.lg, marginBottom: space.sm},
+    hint: {color: p.muted, fontSize: 14, lineHeight: 21, marginTop: space.sm},
+    input: {
+      minHeight: layoutTokens.minTouchTarget, backgroundColor: p.canvas,
+      borderRadius: 10, borderWidth: 1, borderColor: p.border,
+      paddingHorizontal: space.md, color: p.ink, fontSize: 16,
+    },
+    action: {
+      minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
+      alignItems: 'center', borderRadius: 10, backgroundColor: p.accent,
+      marginTop: space.md, paddingHorizontal: space.md,
+    },
+    actionText: {color: p.canvas, fontWeight: '800', fontSize: 15},
+    secondary: {backgroundColor: p.surfaceAlt, borderWidth: 1, borderColor: p.border},
+    secondaryText: {color: p.ink},
+    disabled: {opacity: 0.45},
+    row: {flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap'},
+    qtyButton: {
+      minHeight: layoutTokens.minTouchTarget, minWidth: layoutTokens.minTouchTarget,
+      justifyContent: 'center', alignItems: 'center', backgroundColor: p.surfaceAlt,
+      borderRadius: 10, borderWidth: 1, borderColor: p.border,
+    },
+    qtyText: {color: p.ink, fontSize: 17, fontWeight: '800'},
+    lineTitle: {color: p.ink, fontSize: 16, fontWeight: '700'},
+    warning: {
+      color: p.caution, backgroundColor: p.cautionSoft,
+      borderRadius: 8, padding: space.md, marginTop: space.md, lineHeight: 22,
+    },
+  });
+}
+
+function describeLookupError(error: unknown): string {
+  if (error instanceof PosApiFailure) {
+    if (error.kind === 'FORBIDDEN') {
+      return 'Mağaza veya terminal yetkisi doğrulanamadı. Önce yetkili terminali etkinleştir.';
+    }
+    if (error.kind === 'UNAUTHORIZED') return 'Oturum geçersiz. Tekrar giriş yap.';
+    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
+      return 'Sunucuya ulaşılamadı; ürün doğrulanmadı.';
+    }
+    if (error.kind === 'CONFIGURATION') return 'Barkod, terminal veya HTTPS adresi geçersiz.';
+  }
+  return 'Ürün sorgusu doğrulanamadı. Ürün sepete eklenmedi.';
+}
+
+/**
+ * A scanner acting as a keyboard can populate barcode input. No native scanner,
+ * fiscal receipt or price quote integration is claimed by this panel.
+ */
+export default function CatalogPanel({
+  palette, baseUrl, session, selectedStore, lines, onAdd, onQuantity, onClear,
+}: Props) {
+  const [terminalId, setTerminalId] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [found, setFound] = useState<CatalogIdentityItem | null>(null);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const requestVersion = useRef(0);
+  const s = stylesFor(palette);
+
+  useEffect(() => () => {requestVersion.current++;}, []);
+
+  function editTerminal(value: string) {
+    requestVersion.current++;
+    setTerminalId(value);
+    setFound(null);
+    setBusy(false);
+    setNotice('');
+  }
+
+  function editBarcode(value: string) {
+    requestVersion.current++;
+    setBarcode(value);
+    setFound(null);
+    setBusy(false);
+    setNotice('');
+  }
+
+  async function lookup() {
+    if (!session || !selectedStore || !sessionHasValidScope(session) ||
+        !UUID.test(terminalId) || !BARCODE.test(barcode) || busy) return;
+    const currentRequest = ++requestVersion.current;
+    setBusy(true);
+    setFound(null);
+    setNotice('');
+    try {
+      const result = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).lookupCatalog({
+        accessToken: session.accessToken, merchantId: selectedStore.merchantId,
+        storeId: selectedStore.storeId, terminalId, barcode,
+      });
+      if (currentRequest !== requestVersion.current) return;
+      if (!sessionHasValidScope(session)) {
+        setNotice('Oturum süresi doldu. Yeniden giriş yap.');
+        return;
+      }
+      if (result.status === 'FOUND') {
+        setFound(result.item);
+        setNotice('Ürün kimliği doğrulandı. Fiyat ve stok henüz doğrulanmadı.');
+      } else if (result.status === 'NOT_FOUND') {
+        setNotice('Bu barkod için ürün bulunamadı.');
+      } else {
+        setNotice('PMS ürün durumu belirsiz. Ürün listeye eklenemez.');
+      }
+    } catch (error) {
+      if (currentRequest === requestVersion.current) {
+        setNotice(describeLookupError(error));
+      }
+    } finally {
+      if (currentRequest === requestVersion.current) setBusy(false);
+    }
+  }
+
+  const canLookup = sessionHasValidScope(session) && !!selectedStore &&
+    UUID.test(terminalId) && BARCODE.test(barcode) && !busy;
+
+  return (
+    <View testID="catalog-panel">
+      <View style={s.card}>
+        <Text style={s.title}>Barkodla ürün sorgula</Text>
+        {!session || !selectedStore ? (
+          <Text style={s.warning} testID="catalog-locked">
+            Önce Başlangıç ekranında oturum aç ve yetkili mağazanı seç.
+          </Text>
+        ) : (
+          <>
+            <Text style={s.hint}>
+              {selectedStore.merchantName + ' / ' + selectedStore.storeName}
+            </Text>
+            <Text style={s.hint}>
+              Önceden atanmış ve etkinleştirilmiş terminalin UUID kimliğini gir.
+              Bu alan terminali etkinleştirmez veya yeni yetki vermez.
+            </Text>
+            <Text style={s.label}>Yetkili terminal ID</Text>
+            <TextInput
+              testID="catalog-terminal-input"
+              accessibilityLabel="Yetkili terminal kimliği"
+              style={s.input}
+              value={terminalId}
+              onChangeText={editTerminal}
+              placeholder="Terminal UUID"
+              placeholderTextColor={palette.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={36}
+            />
+            <Text style={s.label}>Barkod</Text>
+            <TextInput
+              testID="catalog-barcode-input"
+              accessibilityLabel="Ürün barkodu"
+              style={s.input}
+              value={barcode}
+              onChangeText={editBarcode}
+              placeholder="Barkod gir veya klavye tarayıcısıyla okut"
+              placeholderTextColor={palette.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={64}
+              onSubmitEditing={() => {void lookup();}}
+            />
+            <Pressable
+              testID="catalog-search-button" accessibilityRole="button"
+              accessibilityState={{disabled: !canLookup}}
+              disabled={!canLookup}
+              onPress={() => {void lookup();}}
+              style={[s.action, !canLookup && s.disabled]}>
+              <Text style={s.actionText}>{busy ? 'Sorgulanıyor…' : 'Ürünü sorgula'}</Text>
+            </Pressable>
+            {!!notice && (
+              <Text style={s.warning} testID="catalog-notice"
+                accessibilityLiveRegion="polite">{notice}</Text>
+            )}
+            {found && sessionHasValidScope(session) ? (
+              <View testID="catalog-found-item" style={s.card}>
+                <Text style={s.lineTitle}>{found.description}</Text>
+                <Text style={s.hint}>{found.stockCode + ' · ' + found.barcode}</Text>
+                <Pressable
+                  testID="catalog-add-button" accessibilityRole="button"
+                  onPress={() => {
+                    try {
+                      onAdd(found);
+                      setFound(null);
+                      setBarcode('');
+                      setNotice('Ürün kimliği listeye eklendi. Satış ve ödeme kapalı.');
+                    } catch {
+                      setNotice('Ürün kimliği listeye eklenemedi. Adet veya kayıt sınırını kontrol et.');
+                    }
+                  }}
+                  style={s.action}>
+                  <Text style={s.actionText}>Ürünü taslağa ekle</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
+        )}
+      </View>
+      <View style={s.card} testID="catalog-basket">
+        <Text style={s.title}>Ürün listesi · {catalogDraftItemCount(lines)} adet</Text>
+        <Text style={s.warning}>
+          Bu liste yalnızca bu oturumda ürün kimliği taslağıdır.
+          Fiyat, KDV, stok ve tahsilat hesaplanmaz. Satış başlatılamaz.
+        </Text>
+        {lines.map(line => (
+          <View key={line.barcode} style={s.card} testID={'basket-line-' + line.barcode}>
+            <Text style={s.lineTitle}>{line.description}</Text>
+            <Text style={s.hint}>{line.stockCode + ' · ' + line.barcode}</Text>
+            <View style={s.row}>
+              <Pressable
+                testID={'basket-minus-' + line.barcode}
+                accessibilityRole="button"
+                accessibilityLabel={line.description + ' adedi azalt'}
+                onPress={() => onQuantity(line.barcode, line.quantity - 1)}
+                style={s.qtyButton}>
+                <Text style={s.qtyText}>−</Text>
+              </Pressable>
+              <Text style={s.qtyText}>{line.quantity}</Text>
+              <Pressable
+                testID={'basket-plus-' + line.barcode}
+                accessibilityRole="button"
+                accessibilityLabel={line.description + ' adedi artır'}
+                disabled={line.quantity >= 999}
+                onPress={() => onQuantity(line.barcode, line.quantity + 1)}
+                style={[s.qtyButton, line.quantity >= 999 && s.disabled]}>
+                <Text style={s.qtyText}>+</Text>
+              </Pressable>
+              <Pressable
+                testID={'basket-remove-' + line.barcode}
+                accessibilityRole="button"
+                onPress={() => onQuantity(line.barcode, 0)}
+                style={[s.qtyButton, {paddingHorizontal: space.md}]}>
+                <Text style={s.qtyText}>Kaldır</Text>
+              </Pressable>
+            </View>
+          </View>
+        ))}
+        {lines.length > 0 ? (
+          <Pressable testID="basket-clear" accessibilityRole="button"
+            onPress={onClear} style={[s.action, s.secondary]}>
+            <Text style={[s.actionText, s.secondaryText]}>Listeyi temizle</Text>
+          </Pressable>
+        ) : <Text style={s.hint}>Henüz ürün eklenmedi.</Text>}
+      </View>
+    </View>
+  );
+}
