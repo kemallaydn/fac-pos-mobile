@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addCatalogItem, changeCatalogQuantity, catalogDraftItemCount,
+  addCatalogItem, canAddCatalogItem, changeCatalogQuantity, catalogDraftItemCount,
 } from '../src/features/catalog/catalogDraftModel.ts';
 
 const item = {barcode: '8690000000001', stockCode: 'SKU-1', description: 'Örnek ürün'};
@@ -56,4 +56,19 @@ test('draft allows at most 80 unique products and 999 units per product', () => 
     /CATALOG_DRAFT_FULL/);
   const atMax = changeCatalogQuantity(addCatalogItem([], item), item.barcode, 999);
   assert.throws(() => addCatalogItem(atMax, item), /MAX_QUANTITY/);
+});
+
+test('rapid scan preflight agrees with actual item limits and identity check', () => {
+  const one = addCatalogItem([], item);
+  assert.equal(canAddCatalogItem([], item), true);
+  assert.equal(canAddCatalogItem(one, item), true);
+  assert.equal(canAddCatalogItem(one, {...item, stockCode: 'OTHER'}), false);
+  assert.equal(canAddCatalogItem(one, {...item, description: 'Other label'}), false);
+  assert.equal(canAddCatalogItem(one, {...item, barcode: '/bad'}), false);
+  assert.equal(canAddCatalogItem(changeCatalogQuantity(one, item.barcode, 999), item), false);
+  let maxLines = [];
+  for (let i = 0; i < 80; i++) {
+    maxLines = addCatalogItem(maxLines, {...item, barcode: String(i).padStart(13, '0')});
+  }
+  assert.equal(canAddCatalogItem(maxLines, {...item, barcode: 'new'}), false);
 });

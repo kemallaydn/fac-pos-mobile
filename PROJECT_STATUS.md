@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-007: Rapid barcode scan/auto-add (2026-11-21)
+
+- Opt-in keyboard-wedge Enter auto-adds only exact-barcode, server-FOUND identity results to nonfinancial quantity draft; explicit search remains manual. Invalid/UNKNOWN/NOT_FOUND/mismatched items cannot be added.
+- Immediate request lock prevents duplicate Enter lookups. Barcode, terminal and session changes invalidate stale responses. The model enforces 80 unique/999 quantity bound and unchanged identity.
+- React Jest and pure model tests added; PR exact-head CI PENDING at author time. Backend POS-BE-017 independently checks barcode affinity; real provider price/tax and device authorization still OPEN.
+- See docs/POS_MOB_007_RAPID_SCAN.md.
+
+
 ## POS-MOB-006: Verified terminal picker (2026-11-21)
 
 - Replaced manual POS terminal UUID entry with authenticated backend GET /api/v1/terminals/eligible list and accessible POS code selection, based on verified store scope.
