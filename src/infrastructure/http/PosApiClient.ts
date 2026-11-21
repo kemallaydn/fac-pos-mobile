@@ -295,14 +295,14 @@ function checkedDraftLines(lines: readonly IdentityDraftLine[]): IdentityDraftLi
     if (!strictObject(line, ['barcode', 'stockCode', 'description', 'quantity']) ||
         typeof line.barcode !== 'string' || !BARCODE.test(line.barcode) ||
         !validText(line.stockCode, 100) || !validText(line.description, 300) ||
-        !Number.isSafeInteger(line.quantity) || line.quantity < 1 ||
-        line.quantity > 999 || seen.has(line.barcode)) {
+        !Number.isSafeInteger(line.quantity) || (line.quantity as number) < 1 ||
+        (line.quantity as number) > 999 || seen.has(line.barcode)) {
       throw new PosApiFailure('CONFIGURATION');
     }
     seen.add(line.barcode);
     return {
       barcode: line.barcode, stockCode: line.stockCode,
-      description: line.description, quantity: line.quantity,
+      description: line.description, quantity: line.quantity as number,
     };
   });
 }
