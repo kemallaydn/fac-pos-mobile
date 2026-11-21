@@ -27,10 +27,6 @@ export function resolvePosRoute(candidate: unknown): PosRoute {
 
 export const PLANNED_OPERATIONS = [
   {
-    title: 'Ürün ve barkod',
-    detail: 'Yeni katalog API sözleşmesi ve cihaz tarayıcısı doğrulaması bekleniyor.',
-  },
-  {
     title: 'Satış ve sepet',
     detail: 'Sunucu kontrollü fiyat, vergi ve kalıcı işlem kimliği henüz bağlı değil.',
   },
