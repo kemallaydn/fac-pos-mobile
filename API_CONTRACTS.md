@@ -52,3 +52,8 @@ Shipped backend fac-pos-backend PR #41: `GET /api/v1/catalog/items/lookup` with 
 ## POS-MOB-006 authorized terminal picker (2026-11-21)
 
 `GET /api/v1/terminals/eligible?merchantId=UUID&storeId=UUID` with verified bearer returns `{terminals:[{id:UUID,code:string}]}` and no credentials. User must have active SELL store permission; server filters ACTIVE terminals through full trusted activation/key/expiry checks. Empty list never implies sale readiness; changing terminal invalidates nonmonetary draft. Backend POS-BE-016 PR #42 merged.
+
+
+## POS-MOB-008 server identity-only drafts (2026-11-21)
+
+Backend POS-BE-018: POST /api/v1/identity-drafts (server generates UUID), PUT /api/v1/identity-drafts/{id} (expectedVersion optimistic CAS), GET /api/v1/identity-drafts/{id}, GET /api/v1/identity-drafts/recent (scoped latest saved draft). Requires verified JWT, active trusted terminal and original author. Response status is UNPRICED; item lines only barcode, stockCode, description, quantity. Money and payment data are rejected. No automatic retries after unknown network outcomes.
