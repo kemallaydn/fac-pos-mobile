@@ -8,7 +8,7 @@ import {
   type CatalogIdentityItem, type EligiblePosTerminal,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
-import {canAddCatalogItem, catalogDraftItemCount} from './catalogDraftModel';
+import {canAddCatalogItem, catalogDraftItemCount, searchCatalogDraft} from './catalogDraftModel';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
@@ -93,6 +93,7 @@ export default function CatalogPanel({
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const [terminalsLoaded, setTerminalsLoaded] = useState(false);
   const [barcode, setBarcode] = useState('');
+  const [basketSearch, setBasketSearch] = useState('');
   const [found, setFound] = useState<CatalogIdentityItem | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -251,6 +252,7 @@ export default function CatalogPanel({
     }
   }
 
+  const visibleLines = searchCatalogDraft(lines, basketSearch);
   const canLookup = sessionHasValidScope(session) && !!selectedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
@@ -375,11 +377,28 @@ export default function CatalogPanel({
       </View>
       <View style={s.card} testID="catalog-basket">
         <Text style={s.title}>Ürün listesi · {catalogDraftItemCount(lines)} adet</Text>
+        <TextInput
+          testID="basket-search-input"
+          accessibilityLabel="Listedeki ürünleri ara"
+          style={s.input}
+          value={basketSearch}
+          onChangeText={setBasketSearch}
+          placeholder="Ad, barkod veya stok kodu ara"
+          placeholderTextColor={palette.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={64}
+        />
+        {basketSearch.trim() ? (
+          <Text style={s.hint} testID="basket-search-count">
+            {visibleLines.length + ' / ' + lines.length + ' ürün gösteriliyor'}
+          </Text>
+        ) : null}
         <Text style={s.warning}>
           Bu liste yalnızca bu oturumda ürün kimliği taslağıdır.
           Fiyat, KDV, stok ve tahsilat hesaplanmaz. Satış başlatılamaz.
         </Text>
-        {lines.map(line => (
+        {visibleLines.map(line => (
           <View key={line.barcode} style={s.card} testID={'basket-line-' + line.barcode}>
             <Text style={s.lineTitle}>{line.description}</Text>
             <Text style={s.hint}>{line.stockCode + ' · ' + line.barcode}</Text>
@@ -419,6 +438,11 @@ export default function CatalogPanel({
             />
           </View>
         ))}
+        {lines.length > 0 && visibleLines.length === 0 ? (
+          <Text testID="basket-search-empty" style={s.hint}>
+            Aramayla eşleşen ürün yok. Listedeki ürünler silinmedi.
+          </Text>
+        ) : null}
         {lines.length > 0 ? (
           <>
             <Pressable testID="basket-clear" accessibilityRole="button"
