@@ -42,3 +42,8 @@ After Backend PR #36 merges and staging is explicitly approved, POST /api/v1/aut
 ## POS-BE-013 shared staging login throttling (2026-11-19)
 
 The shipped backend password-login endpoint may return **429** after 8 account or 30 servlet remote-socket source attempts per 60 seconds. The server uses a shared PostgreSQL16 atomic limiter and HMAC-only fingerprints. **503** now covers staging feature OFF, invalid/missing HMAC key or failed DB admission; clients must not infer the precise cause. HTTP **401** continues to mean generic rejected credentials/provisioning. Mobile emits only generic Turkish UI guidance for these codes, never an account existence claim. No automated retry or persistent token/credentials added. Production login remains explicitly disabled.
+
+
+## POS-MOB-005 read-only catalog identity (2026-11-21)
+
+Shipped backend fac-pos-backend PR #41: `GET /api/v1/catalog/items/lookup` with verified JWT, merchant/store/terminal UUID selectors and barcode. Returns {status: FOUND|NOT_FOUND|UNKNOWN, item: {barcode, stockCode, description}|null}; no authorized price, VAT, stock count, cart totals or payment. Untrusted terminal/membership is rejected before PMS. The mobile strict client refuses unknown fields and malformed items. The local quantity list is not a sale.
