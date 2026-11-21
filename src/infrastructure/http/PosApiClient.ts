@@ -45,6 +45,16 @@ export type CatalogLookupQuery = Readonly<{
   terminalId: string;
   barcode: string;
 }>;
+/** Eligible terminal identifiers only. Not proof of device possession or financial authority. */
+export type EligiblePosTerminal = Readonly<{id: string; code: string}>;
+export type EligiblePosTerminalsResponse = Readonly<{
+  terminals: readonly EligiblePosTerminal[];
+}>;
+export type EligiblePosTerminalQuery = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  storeId: string;
+}>;
 
 export type PosApiFailureKind =
   | 'CONFIGURATION'
@@ -166,6 +176,28 @@ function decodeCatalogIdentity(value: unknown): CatalogIdentityResult {
   };
 }
 
+/** Refuse forged/ambiguous terminal choices or unexpected credentials. */
+function decodeEligibleTerminals(value: unknown): EligiblePosTerminalsResponse {
+  if (!strictObject(value, ['terminals']) ||
+      !Array.isArray(value.terminals) || value.terminals.length > 100) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const ids = new Set<string>();
+  const codes = new Set<string>();
+  const terminals: EligiblePosTerminal[] = value.terminals.map((terminal: unknown) => {
+    if (!strictObject(terminal, ['id', 'code']) ||
+        typeof terminal.id !== 'string' || !UUID.test(terminal.id) ||
+        !validText(terminal.code, 40) ||
+        ids.has(terminal.id.toLowerCase()) || codes.has(terminal.code)) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    ids.add(terminal.id.toLowerCase());
+    codes.add(terminal.code);
+    return {id: terminal.id, code: terminal.code};
+  });
+  return {terminals};
+}
+
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
   try {
@@ -196,7 +228,7 @@ export function createPosApiClient(options: PosApiOptions) {
   const transport: HttpTransport = options.transport ?? fetch;
 
   type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
-    '/api/v1/catalog/items/lookup';
+    '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout';
 
   async function request(
@@ -293,6 +325,17 @@ export function createPosApiClient(options: PosApiOptions) {
     async context(accessToken: string): Promise<CurrentPosContext> {
       const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
       return decodePosContext(value);
+    },
+    /** Only currently scoped and trusted terminal IDs. Fresh lookup still rechecks trust. */
+    async eligibleTerminals(input: EligiblePosTerminalQuery): Promise<EligiblePosTerminalsResponse> {
+      if (!input || !UUID.test(input.merchantId) || !UUID.test(input.storeId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId);
+      const result = await request('/api/v1/terminals/eligible', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeEligibleTerminals(result);
     },
     /** Read-only product identity; requires server-authorized activated terminal. */
     async lookupCatalog(input: CatalogLookupQuery): Promise<CatalogIdentityResult> {
