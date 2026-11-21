@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
-  type CatalogIdentityItem,
+  type CatalogIdentityItem, type EligiblePosTerminal,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
 import {catalogDraftItemCount} from './catalogDraftModel';
@@ -85,6 +85,9 @@ export default function CatalogPanel({
   palette, baseUrl, session, selectedStore, lines, onAdd, onQuantity, onClear,
 }: Props) {
   const [terminalId, setTerminalId] = useState('');
+  const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
+  const [loadingTerminals, setLoadingTerminals] = useState(false);
+  const [terminalsLoaded, setTerminalsLoaded] = useState(false);
   const [barcode, setBarcode] = useState('');
   const [found, setFound] = useState<CatalogIdentityItem | null>(null);
   const [notice, setNotice] = useState('');
@@ -94,9 +97,59 @@ export default function CatalogPanel({
 
   useEffect(() => () => {requestVersion.current++;}, []);
 
-  function editTerminal(value: string) {
+  // Invalidate outstanding terminal/barcode requests when authentication scope changes.
+  useEffect(() => {
     requestVersion.current++;
-    setTerminalId(value);
+    setTerminalId('');
+    setTerminals([]);
+    setTerminalsLoaded(false);
+    setLoadingTerminals(false);
+    setFound(null);
+    setBusy(false);
+    setNotice('');
+  }, [baseUrl, session, selectedStore]);
+
+  async function loadTerminals() {
+    if (!session || !selectedStore || !sessionHasValidScope(session) ||
+        loadingTerminals || busy) return;
+    const version = ++requestVersion.current;
+    setTerminals([]);
+    setTerminalsLoaded(false);
+    setTerminalId('');
+    setFound(null);
+    setNotice('');
+    setLoadingTerminals(true);
+    onClear();
+    try {
+      const result = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).eligibleTerminals({
+        accessToken: session.accessToken, merchantId: selectedStore.merchantId,
+        storeId: selectedStore.storeId,
+      });
+      if (version !== requestVersion.current) return;
+      if (!sessionHasValidScope(session)) {
+        setNotice('Oturum süresi doldu. Tekrar giriş yap.');
+        return;
+      }
+      setTerminals(result.terminals);
+      setTerminalsLoaded(true);
+      if (result.terminals.length === 0) {
+        setNotice('Bu mağazada güveni doğrulanmış etkin terminal bulunamadı.');
+      }
+    } catch (error) {
+      if (version === requestVersion.current) setNotice(describeLookupError(error));
+    } finally {
+      if (version === requestVersion.current) setLoadingTerminals(false);
+    }
+  }
+
+  function chooseTerminal(terminal: EligiblePosTerminal) {
+    if (!sessionHasValidScope(session) ||
+        !terminals.some(t => t.id === terminal.id && t.code === terminal.code)) return;
+    requestVersion.current++;
+    if (terminalId !== terminal.id) onClear();
+    setTerminalId(terminal.id);
     setFound(null);
     setBusy(false);
     setNotice('');
@@ -112,7 +165,8 @@ export default function CatalogPanel({
 
   async function lookup() {
     if (!session || !selectedStore || !sessionHasValidScope(session) ||
-        !UUID.test(terminalId) || !BARCODE.test(barcode) || busy) return;
+        !UUID.test(terminalId) || !terminals.some(t => t.id === terminalId) ||
+        !BARCODE.test(barcode) || busy || loadingTerminals) return;
     const currentRequest = ++requestVersion.current;
     setBusy(true);
     setFound(null);
@@ -147,7 +201,8 @@ export default function CatalogPanel({
   }
 
   const canLookup = sessionHasValidScope(session) && !!selectedStore &&
-    UUID.test(terminalId) && BARCODE.test(barcode) && !busy;
+    UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
+    BARCODE.test(barcode) && !busy && !loadingTerminals;
 
   return (
     <View testID="catalog-panel">
@@ -163,22 +218,40 @@ export default function CatalogPanel({
               {selectedStore.merchantName + ' / ' + selectedStore.storeName}
             </Text>
             <Text style={s.hint}>
-              Önceden atanmış ve etkinleştirilmiş terminalin UUID kimliğini gir.
-              Bu alan terminali etkinleştirmez veya yeni yetki vermez.
+              Sunucudan mağazana atanmış ve güveni doğrulanmış terminalleri getir.
+              Listeden seçim fiziksel cihaz doğrulaması veya ödeme yetkisi değildir.
             </Text>
-            <Text style={s.label}>Yetkili terminal ID</Text>
-            <TextInput
-              testID="catalog-terminal-input"
-              accessibilityLabel="Yetkili terminal kimliği"
-              style={s.input}
-              value={terminalId}
-              onChangeText={editTerminal}
-              placeholder="Terminal UUID"
-              placeholderTextColor={palette.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={36}
-            />
+            <Pressable
+              testID="catalog-terminal-load"
+              accessibilityRole="button"
+              disabled={busy || loadingTerminals}
+              accessibilityState={{disabled: busy || loadingTerminals}}
+              onPress={() => {void loadTerminals();}}
+              style={[s.action, (busy || loadingTerminals) && s.disabled]}>
+              <Text style={s.actionText}>
+                {loadingTerminals ? 'Terminaller yükleniyor…' : 'Yetkili terminalleri getir'}
+              </Text>
+            </Pressable>
+            {terminalsLoaded && terminals.length > 0 ? (
+              <View testID="catalog-terminal-choices">
+                <Text style={s.label}>Terminal seç</Text>
+                {terminals.map(terminal => (
+                  <Pressable
+                    key={terminal.id}
+                    testID={'catalog-terminal-choice-' + terminal.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{selected: terminalId === terminal.id}}
+                    accessibilityLabel={'Terminal ' + terminal.code}
+                    onPress={() => chooseTerminal(terminal)}
+                    style={[s.action, s.secondary,
+                      terminalId === terminal.id && {borderColor: palette.accent}]}>
+                    <Text style={[s.actionText, s.secondaryText]}>
+                      {terminal.code + (terminalId === terminal.id ? ' · SEÇİLİ' : '')}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <Text style={s.label}>Barkod</Text>
             <TextInput
               testID="catalog-barcode-input"
