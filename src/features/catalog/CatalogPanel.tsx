@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import IdentityDraftPanel from './IdentityDraftPanel';
+import QuantityEditor from './QuantityEditor';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -399,6 +400,13 @@ export default function CatalogPanel({
                 <Text style={s.qtyText}>Kaldır</Text>
               </Pressable>
             </View>
+            <QuantityEditor
+              palette={palette}
+              barcode={line.barcode}
+              description={line.description}
+              quantity={line.quantity}
+              onQuantity={quantity => onQuantity(line.barcode, quantity)}
+            />
           </View>
         ))}
         {lines.length > 0 ? (

@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-009: Direct numerical basket quantity entry (2026-11-21)
+
+- Operations > product line supports number-pad entry and explicit Uygula or Enter to set 1-999 whole units, no repeated taps. Invalid/empty/zero/decimal entries are never committed.
+- Existing +/-/remove and nonfinancial identity-basket constraints unchanged; external quantity changes refresh editor. React Jest tests added.
+- No priced quote, tax, inventory, sale or payment. Exact-head mobile CI PENDING at author time; see docs/POS_MOB_009_QUANTITY_EDITOR.md.
+
+
 ## POS-MOB-008: Server-persisted UNPRICED drafts (2026-11-21)
 
 - Authenticated cashier can save item/quantity-only basket on server with server-issued UUID; subsequent updates use expectedVersion CAS and 409 requires refresh.
