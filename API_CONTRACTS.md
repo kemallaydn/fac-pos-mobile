@@ -47,3 +47,8 @@ The shipped backend password-login endpoint may return **429** after 8 account o
 ## POS-MOB-005 read-only catalog identity (2026-11-21)
 
 Shipped backend fac-pos-backend PR #41: `GET /api/v1/catalog/items/lookup` with verified JWT, merchant/store/terminal UUID selectors and barcode. Returns {status: FOUND|NOT_FOUND|UNKNOWN, item: {barcode, stockCode, description}|null}; no authorized price, VAT, stock count, cart totals or payment. Untrusted terminal/membership is rejected before PMS. The mobile strict client refuses unknown fields and malformed items. The local quantity list is not a sale.
+
+
+## POS-MOB-006 authorized terminal picker (2026-11-21)
+
+`GET /api/v1/terminals/eligible?merchantId=UUID&storeId=UUID` with verified bearer returns `{terminals:[{id:UUID,code:string}]}` and no credentials. User must have active SELL store permission; server filters ACTIVE terminals through full trusted activation/key/expiry checks. Empty list never implies sale readiness; changing terminal invalidates nonmonetary draft. Backend POS-BE-016 PR #42 merged.

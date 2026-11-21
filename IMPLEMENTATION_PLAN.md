@@ -9,6 +9,7 @@
 - [ ] POS-MOB-004C: Session expiry and foreground revalidation in mobile shell; stale JWT/selection clear with no persistence, no auto-refresh, no financial capability. Source+tests staged; exact-head Mac CI pending.
 - [ ] POS-MOB-004 Auth/store/terminal selection: (POS-MOB-004B staging-only email/password, volatile session and read-only store selector implemented; requires backend PR #36 and full device E2E.)  POS-MOB-004A manual ping merged. POS-INT-004 adds read-only authenticated merchant/store context DTO after backend PR #34; actual login/session provisioning, safe mobile store selector UI and hardware terminal authorization remain OPEN.
 - [ ] POS-MOB-005: Barcode text/keyboard-wedge lookup, strict backend identity DTO and editable in-memory quantity-only basket staged with tests. Real PMS/activated terminal, authorized price/stock quote, native scanner and financial checkout remain OPEN. See docs/POS_MOB_005_CATALOG_BASKET.md.
+- [ ] POS-MOB-006A Verified terminal picker (existing POS-MOB-005 catalog UI) source/tests staged; terminal SDK attestation/device binding and native tests still open. See docs/POS_MOB_006_TERMINAL_PICKER.md.
 - [ ] POS-MOB-006 Implement sale/payment state machine (without real charging until certified).
 - [ ] POS-MOB-007 Implement SQLite sale journal + sync outbox with process-kill/restart tests.
 - [ ] POS-MOB-008 Implement manufacturer-specific Android POS bridges/adapters, gated on vendor SDK ABI/build tests.
