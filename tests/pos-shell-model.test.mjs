@@ -31,8 +31,8 @@ test('navigation limits itself to the three implemented local screens', () => {
   assert.equal(resolvePosRoute(null), 'home');
 });
 
-test('unimplemented financial operations are only non-actionable informational records', () => {
-  assert.equal(PLANNED_OPERATIONS.length, 4);
+test('still-unimplemented operations remain non-actionable informational records', () => {
+  assert.equal(PLANNED_OPERATIONS.length, 3);
   for (const operation of PLANNED_OPERATIONS) {
     assert.deepEqual(Object.keys(operation).sort(), ['detail', 'title']);
     assert.ok(operation.detail.length > 10);
