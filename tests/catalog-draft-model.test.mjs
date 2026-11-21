@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addCatalogItem, canAddCatalogItem, changeCatalogQuantity, catalogDraftItemCount,
+  searchCatalogDraft,
 } from '../src/features/catalog/catalogDraftModel.ts';
 
 const item = {barcode: '8690000000001', stockCode: 'SKU-1', description: 'Örnek ürün'};
@@ -71,4 +72,21 @@ test('rapid scan preflight agrees with actual item limits and identity check', (
     maxLines = addCatalogItem(maxLines, {...item, barcode: String(i).padStart(13, '0')});
   }
   assert.equal(canAddCatalogItem(maxLines, {...item, barcode: 'new'}), false);
+});
+
+test('basket search matches Turkish description, stock code and exact barcode text', () => {
+  const rows = [
+    {...item, description: 'Işık', barcode: '0869000000001', stockCode: 'I-01', quantity: 2},
+    {...item, description: 'İçecek', barcode: '0869000000002', stockCode: 'WATER-2', quantity: 3},
+    {...item, description: 'Çikolata', barcode: '0869000000003', stockCode: 'C-03', quantity: 1},
+  ];
+  assert.deepEqual(searchCatalogDraft(rows, 'ıŞı'), [rows[0]]);
+  assert.deepEqual(searchCatalogDraft(rows, 'içe'), [rows[1]]);
+  assert.deepEqual(searchCatalogDraft(rows, 'water'), [rows[1]]);
+  assert.deepEqual(searchCatalogDraft(rows, '0000003'), [rows[2]]);
+  assert.deepEqual(searchCatalogDraft(rows, 'YOK'), []);
+  assert.deepEqual(searchCatalogDraft(rows, '   '), rows);
+  assert.notStrictEqual(searchCatalogDraft(rows, ''), rows);
+  assert.equal(catalogDraftItemCount(rows), 6);
+  assert.equal(rows.length, 3);
 });
