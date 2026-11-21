@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-010: Loss-prevention basket UX (2026-11-21)
+
+- Clearing a nonempty quantity basket requires two explicit confirmations, with cancellation and invalidation on basket edits.
+- A stale asynchronous server draft restore cannot overwrite a basket changed during the HTTP request; the overwrite confirmation is bound to the exact prior basket snapshot.
+- Jest regression added; exact-head mobile CI PENDING at authoring time. No payment, stock or monetary data.
+- Docs: docs/POS_MOB_010_BASKET_SAFETY.md.
+
+
 ## POS-MOB-009: Direct numerical basket quantity entry (2026-11-21)
 
 - Operations > product line supports number-pad entry and explicit Uygula or Enter to set 1-999 whole units, no repeated taps. Invalid/empty/zero/decimal entries are never committed.
