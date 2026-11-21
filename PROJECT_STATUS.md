@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-005: Barcode + quantity-only basket (2026-11-21)
+
+- Operations screen adds a real barcode entry, authenticated GET catalogue lookup and a local editable item-identity draft. Non-FOUND results never create products. Selected-store/terminal/identity information must be server-authorized; backend POS-BE-015 PR #41 merged.
+- User can add a verified identity, increment/decrement quantity, remove and clear list. Draft resets on expiry/login/logout/tenant switch and is never persisted. No fake price, VAT, paid amount or payment route.
+- Typed client and model contract tests, Jest shell guard added. Native scanner hardware, terminal distribution, PMS provider connectivity and monetary quote are **OPEN**. Exact-head mobile Mac CI pending at authoring time.
+- Docs: docs/POS_MOB_005_CATALOG_BASKET.md
+
+
 ## 2026-11-19: Authoritative POS-MOB-004D mobile main verification
 
 - [x] [PR #13](https://github.com/kemallaydn/fac-pos-mobile/pull/13) merged as mobile `main` SHA `524e9f18b7d13a0082e50522b1152d1142e48e5b`. The app handles 429 account/source throttling and generic fail-closed 503 without account enumeration or unsafe retries.

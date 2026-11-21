@@ -12,6 +12,10 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
+import CatalogPanel from '../features/catalog/CatalogPanel';
+import {
+  addCatalogItem, changeCatalogQuantity, type CatalogDraftLine,
+} from '../features/catalog/catalogDraftModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
@@ -159,6 +163,7 @@ export default function PosAppShell() {
   const [baseUrl, setBaseUrl] = useState('');
   const [session, setSession] = useState<PosSessionSnapshot | null>(null);
   const [selectedStore, setSelectedStore] = useState<PosStoreSelection | null>(null);
+  const [catalogDraft, setCatalogDraft] = useState<CatalogDraftLine[]>([]);
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionRef = useRef<PosSessionSnapshot | null>(null);
 
@@ -168,6 +173,7 @@ export default function PosAppShell() {
     sessionRef.current = null;
     setSession(null);
     setSelectedStore(null);
+    setCatalogDraft([]);
     setSessionNotice('Oturum süresi doldu. Tekrar giriş yap.');
   });
 
@@ -176,6 +182,7 @@ export default function PosAppShell() {
     if (sessionRef.current) return;
     setBaseUrl(value);
     setSelectedStore(null);
+    setCatalogDraft([]);
   }
 
   function menu() {
@@ -255,15 +262,20 @@ export default function PosAppShell() {
                         sessionRef.current = result;
                         setSession(result);
                         setSelectedStore(null);
+                        setCatalogDraft([]);
                         setSessionNotice('');
                       }}
                       onLocalLogout={() => {
                         sessionRef.current = null;
                         setSession(null);
                         setSelectedStore(null);
+                        setCatalogDraft([]);
                         setSessionNotice('');
                       }}
-                      onSelect={setSelectedStore}
+                      onSelect={store => {
+                        setSelectedStore(store);
+                        setCatalogDraft([]);
+                      }}
                     />
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
                     <View style={s.card}>
@@ -290,10 +302,22 @@ export default function PosAppShell() {
                   <View testID="screen-operations">
                     <Text style={s.title}>İşlemler</Text>
                     <Text style={s.subtitle}>
-                      Önce güvenli katalog, oturum ve cihaz sözleşmeleri tamamlanacak.
-                      Aşağıdaki özellikler kullanıma kapalıdır.
+                      Barkod sorgulama ve yerel ürün listesi hazır. Satış için
+                      doğrulanmış fiyat, stok ve terminal sözleşmeleri bekleniyor.
                     </Text>
-                    <Text style={s.sectionTitle}>Planlanan işlemler</Text>
+                    <CatalogPanel
+                      key={(session?.user.id ?? 'signed-out') + ':' + (selectedStore?.storeId ?? 'no-store')}
+                      palette={palette}
+                      baseUrl={baseUrl}
+                      session={session}
+                      selectedStore={selectedStore}
+                      lines={catalogDraft}
+                      onAdd={item => setCatalogDraft(current => addCatalogItem(current, item))}
+                      onQuantity={(barcode, quantity) =>
+                        setCatalogDraft(current => changeCatalogQuantity(current, barcode, quantity))}
+                      onClear={() => setCatalogDraft([])}
+                    />
+                    <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
                       <View key={item.title} style={s.card}>
                         <Text style={s.cardTitle}>{item.title}</Text>

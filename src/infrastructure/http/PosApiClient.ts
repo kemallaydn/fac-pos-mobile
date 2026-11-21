@@ -28,6 +28,24 @@ export type CurrentPosContext = Readonly<{
   merchants: readonly AuthorizedPosMerchant[];
 }>;
 
+/** Identity only: the PMS response contains no verified price or tax. */
+export type CatalogIdentityItem = Readonly<{
+  barcode: string;
+  stockCode: string;
+  description: string;
+}>;
+export type CatalogIdentityResult = Readonly<{
+  status: 'FOUND' | 'NOT_FOUND' | 'UNKNOWN';
+  item: CatalogIdentityItem | null;
+}>;
+export type CatalogLookupQuery = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  storeId: string;
+  terminalId: string;
+  barcode: string;
+}>;
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -75,6 +93,7 @@ export type PosApiOptions = Readonly<{
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const POS_ROLES = new Set(['OWNER', 'MANAGER', 'CASHIER', 'AUDITOR']);
+const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
 
 function verifiedAccessToken(value: string): string {
   if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value)) {
@@ -121,6 +140,32 @@ function decodePosContext(value: unknown): CurrentPosContext {
   return {userId: value.userId, merchants};
 }
 
+/** Never turn UNKNOWN or NOT_FOUND into a zero-priced cart item. */
+function decodeCatalogIdentity(value: unknown): CatalogIdentityResult {
+  if (!strictObject(value, ['status', 'item']) ||
+      (value.status !== 'FOUND' && value.status !== 'NOT_FOUND' && value.status !== 'UNKNOWN')) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  if (value.status !== 'FOUND') {
+    if (value.item !== null) throw new PosApiFailure('INVALID_RESPONSE');
+    return {status: value.status, item: null};
+  }
+  if (!strictObject(value.item, ['barcode', 'stockCode', 'description']) ||
+      typeof value.item.barcode !== 'string' || !BARCODE.test(value.item.barcode) ||
+      !validText(value.item.stockCode, 100) ||
+      !validText(value.item.description, 300)) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {
+    status: 'FOUND',
+    item: {
+      barcode: value.item.barcode,
+      stockCode: value.item.stockCode,
+      description: value.item.description,
+    },
+  };
+}
+
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
   try {
@@ -150,13 +195,15 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context';
+  type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
+    '/api/v1/catalog/items/lookup';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout';
 
   async function request(
     path: GetPath | PostPath, method: 'GET' | 'POST',
     token?: string, payload?: Readonly<Record<string, string>>,
     expectedStatus: 200 | 204 = 200,
+    query = '',
   ): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -166,7 +213,7 @@ export function createPosApiClient(options: PosApiOptions) {
     try {
       let response: HttpResponse;
       try {
-        response = await transport(origin + path, {
+        response = await transport(origin + path + query, {
           method, headers, redirect: 'error', signal: controller.signal,
           ...(payload === undefined ? {} : {body: JSON.stringify(payload)}),
         });
@@ -246,6 +293,20 @@ export function createPosApiClient(options: PosApiOptions) {
     async context(accessToken: string): Promise<CurrentPosContext> {
       const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
       return decodePosContext(value);
+    },
+    /** Read-only product identity; requires server-authorized activated terminal. */
+    async lookupCatalog(input: CatalogLookupQuery): Promise<CatalogIdentityResult> {
+      if (!input || !UUID.test(input.merchantId) || !UUID.test(input.storeId) ||
+          !UUID.test(input.terminalId) || !BARCODE.test(input.barcode)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId) +
+        '&barcode=' + encodeURIComponent(input.barcode);
+      const value = await request('/api/v1/catalog/items/lookup', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeCatalogIdentity(value);
     },
     /** Staging only: pre-provisioned, verified email account. No refresh token. */
     async passwordLogin(email: string, password: string): Promise<PosPasswordSession> {

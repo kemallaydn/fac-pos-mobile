@@ -41,6 +41,11 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
   expect(screenExists('screen-home')).toBe(false);
+  expect(screenExists('catalog-panel')).toBe(true);
+  expect(screenExists('catalog-basket')).toBe(true);
+  expect(screenExists('catalog-locked')).toBe(true);
+  expect(screenExists('catalog-add-button')).toBe(false);
+  expect(screenExists('catalog-search-button')).toBe(false);
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
   expect(screenExists('screen-operations')).toBe(false);
