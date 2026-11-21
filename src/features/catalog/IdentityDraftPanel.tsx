@@ -42,9 +42,15 @@ export default function IdentityDraftPanel({
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
   const pending = useRef(false);
+  const restoreFingerprint = useRef<string | null>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    // A changed cart invalidates an earlier overwrite confirmation.
+    restoreFingerprint.current = null;
+    setConfirmOverwrite(false);
+  }, [lines]);
 
   const s = StyleSheet.create({
     card: {
@@ -109,7 +115,10 @@ export default function IdentityDraftPanel({
 
   async function restore() {
     if (pending.current || !current()) return;
-    if (linesRef.current.length > 0 && !confirmOverwrite) {
+    const fingerprint = JSON.stringify(linesRef.current);
+    if (linesRef.current.length > 0 &&
+        (!confirmOverwrite || restoreFingerprint.current !== fingerprint)) {
+      restoreFingerprint.current = fingerprint;
       setConfirmOverwrite(true);
       setNotice('Mevcut ürün listen değişecek. Onaylamak için geri yüklemeye tekrar bas.');
       return;
@@ -118,11 +127,16 @@ export default function IdentityDraftPanel({
     pending.current = true;
     setBusy(true);
     setNotice('');
+    restoreFingerprint.current = null;
     setConfirmOverwrite(false);
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .recentIdentityDraft(scope());
       if (id !== generation.current || !current()) return;
+      if (JSON.stringify(linesRef.current) !== fingerprint) {
+        setNotice('Liste geri yükleme sırasında değişti; yeni ürünlerin korunması için geri yükleme iptal edildi.');
+        return;
+      }
       setSaved(result);
       onReplace(result.items.map(item => ({
         barcode: item.barcode, stockCode: item.stockCode,
