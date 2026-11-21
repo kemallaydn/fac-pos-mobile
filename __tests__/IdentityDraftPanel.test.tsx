@@ -1,0 +1,116 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import IdentityDraftPanel from '../src/features/catalog/IdentityDraftPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+
+const merchantId = '47b92363-b8a2-4cc3-8dc1-a27782a282c1';
+const storeId = 'cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
+const terminalId = '3f3a7267-eb6d-47e1-a29b-a90c73c2c98a';
+const userId = 'd05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
+const draftId = '7824fb0d-f924-491d-9c75-92c546fbb936';
+const item = {barcode: '0869000000001', stockCode: 'SKU-1', description: 'Ürün', quantity: 2};
+const session: PosSessionSnapshot = {
+  accessToken: 'jwt-draft-test',
+  accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+  user: {id: userId, displayName: 'Cashier'},
+  context: {userId, merchants: [{
+    id: merchantId, name: 'Market', role: 'CASHIER',
+    stores: [{id: storeId, name: 'Merkez', code: 'MERKEZ'}],
+  }]},
+};
+const store: PosStoreSelection = {merchantId, storeId, merchantName: 'Market', storeName: 'Merkez'};
+const snapshot = {
+  draftId, merchantId, storeId, terminalId, version: 1 as const,
+  status: 'UNPRICED' as const, items: [item], updatedAt: '2026-11-21T12:00:00Z',
+};
+
+function render(lines = [item], onReplace = jest.fn()) {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  function component(rows: typeof lines) {
+    return <IdentityDraftPanel
+      palette={getPosPalette('light')}
+      baseUrl="https://pos.example.test"
+      session={session} store={store} terminalId={terminalId}
+      lines={rows} onReplace={onReplace}
+    />;
+  }
+  act(() => {renderer = ReactTestRenderer.create(component(lines));});
+  function button(id: string) {
+    const node = renderer.root.findAllByProps({testID: id})
+      .find(item => typeof item.props.onPress === 'function');
+    expect(node).toBeDefined();
+    return node!;
+  }
+  return {renderer, button, update: (next: typeof lines) => {
+    act(() => {renderer.update(component(next));});
+  }, onReplace};
+}
+
+test('save then update uses server-issued id and optimistic version, no money fields', async () => {
+  const saveIdentityDraft = jest.fn()
+    .mockResolvedValueOnce(snapshot)
+    .mockResolvedValueOnce({...snapshot, version: 2});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(saveIdentityDraft).toHaveBeenNthCalledWith(1, {
+    accessToken: session.accessToken, merchantId, storeId, terminalId,
+    lines: [item],
+  });
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
+    .toContain('1');
+
+  const changed = {...item, quantity: 5};
+  view.update([changed]);
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenNthCalledWith(2, {
+    accessToken: session.accessToken, merchantId, storeId, terminalId,
+    draftId, expectedVersion: 1, lines: [changed],
+  });
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
+    .toContain('2');
+  act(() => view.renderer.unmount());
+});
+
+test('restore explicitly confirms overwriting local basket, then applies only unpriced lines', async () => {
+  const recentIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    recentIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onReplace = jest.fn();
+  const view = render([item], onReplace);
+  await act(async () => {view.button('identity-draft-restore').props.onPress();});
+  expect(recentIdentityDraft).not.toHaveBeenCalled();
+  expect(onReplace).not.toHaveBeenCalled();
+  expect(view.button('identity-draft-restore').findAllByType(
+    require('react-native').Text)[0].props.children).toContain('Listeyi değiştirip');
+  await act(async () => {view.button('identity-draft-restore').props.onPress();});
+  expect(recentIdentityDraft).toHaveBeenCalledWith({
+    accessToken: session.accessToken, merchantId, storeId, terminalId,
+  });
+  expect(onReplace).toHaveBeenCalledTimes(1);
+  expect(onReplace).toHaveBeenCalledWith([item]);
+  act(() => view.renderer.unmount());
+});
+
+test('empty basket permits restore but disallows saving an empty draft', async () => {
+  const recentIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    recentIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([]);
+  expect(view.button('identity-draft-save').props.disabled).toBe(true);
+  await act(async () => {view.button('identity-draft-restore').props.onPress();});
+  expect(recentIdentityDraft).toHaveBeenCalledTimes(1);
+  act(() => view.renderer.unmount());
+});

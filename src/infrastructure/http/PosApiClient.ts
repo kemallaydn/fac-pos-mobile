@@ -56,6 +56,31 @@ export type EligiblePosTerminalQuery = Readonly<{
   storeId: string;
 }>;
 
+/** Persisted but UNPRICED, UNVERIFIED identity metadata. Never sell from this. */
+export type IdentityDraftLine = CatalogIdentityItem & Readonly<{quantity: number}>;
+export type IdentityDraftSnapshot = Readonly<{
+  draftId: string;
+  merchantId: string;
+  storeId: string;
+  terminalId: string;
+  version: number;
+  status: 'UNPRICED';
+  items: readonly IdentityDraftLine[];
+  updatedAt: string;
+}>;
+export type IdentityDraftScope = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  storeId: string;
+  terminalId: string;
+}>;
+export type IdentityDraftSaveRequest = IdentityDraftScope & Readonly<{
+  lines: readonly IdentityDraftLine[];
+  draftId?: string;
+  expectedVersion?: number;
+}>;
+
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -84,7 +109,7 @@ export type HttpResponse = Readonly<{
 export type HttpTransport = (
   url: string,
   init: {
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PUT';
     headers: Record<string, string>;
     redirect: 'error';
     signal: AbortSignal;
@@ -198,6 +223,90 @@ function decodeEligibleTerminals(value: unknown): EligiblePosTerminalsResponse {
   return {terminals};
 }
 
+/** Strict, immutable projection. Never accept a claimed price or financial status. */
+function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
+  if (!strictObject(value, ['draftId', 'merchantId', 'storeId', 'terminalId',
+      'version', 'status', 'items', 'updatedAt']) ||
+      typeof value.draftId !== 'string' || !UUID.test(value.draftId) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+      typeof value.terminalId !== 'string' || !UUID.test(value.terminalId) ||
+      value.status !== 'UNPRICED' ||
+      !Number.isSafeInteger(value.version) || (value.version as number) < 1 ||
+      typeof value.updatedAt !== 'string' ||
+      !Number.isFinite(Date.parse(value.updatedAt)) ||
+      !Array.isArray(value.items) || value.items.length < 1 ||
+      value.items.length > 80) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const seen = new Set<string>();
+  const items: IdentityDraftLine[] = value.items.map((entry: unknown) => {
+    if (!strictObject(entry, ['barcode', 'stockCode', 'description', 'quantity']) ||
+        typeof entry.barcode !== 'string' || !BARCODE.test(entry.barcode) ||
+        !validText(entry.stockCode, 100) || !validText(entry.description, 300) ||
+        !Number.isSafeInteger(entry.quantity) ||
+        (entry.quantity as number) < 1 || (entry.quantity as number) > 999 ||
+        seen.has(entry.barcode)) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    seen.add(entry.barcode);
+    return {
+      barcode: entry.barcode, stockCode: entry.stockCode,
+      description: entry.description, quantity: entry.quantity as number,
+    };
+  });
+  return {
+    draftId: value.draftId,
+    merchantId: value.merchantId,
+    storeId: value.storeId,
+    terminalId: value.terminalId,
+    version: value.version as number,
+    status: 'UNPRICED',
+    items,
+    updatedAt: value.updatedAt,
+  };
+}
+
+function checkedDraftScope(input: IdentityDraftScope): string {
+  if (!input || !UUID.test(input.merchantId) ||
+      !UUID.test(input.storeId) || !UUID.test(input.terminalId)) {
+    throw new PosApiFailure('CONFIGURATION');
+  }
+  return verifiedAccessToken(input.accessToken);
+}
+
+function requireSameDraftScope(draft: IdentityDraftSnapshot, input: IdentityDraftScope,
+    draftId?: string): IdentityDraftSnapshot {
+  if (draft.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+      draft.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+      draft.terminalId.toLowerCase() !== input.terminalId.toLowerCase() ||
+      (draftId && draft.draftId.toLowerCase() !== draftId.toLowerCase())) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return draft;
+}
+
+function checkedDraftLines(lines: readonly IdentityDraftLine[]): IdentityDraftLine[] {
+  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 80) {
+    throw new PosApiFailure('CONFIGURATION');
+  }
+  const seen = new Set<string>();
+  return lines.map(line => {
+    if (!strictObject(line, ['barcode', 'stockCode', 'description', 'quantity']) ||
+        typeof line.barcode !== 'string' || !BARCODE.test(line.barcode) ||
+        !validText(line.stockCode, 100) || !validText(line.description, 300) ||
+        !Number.isSafeInteger(line.quantity) || (line.quantity as number) < 1 ||
+        (line.quantity as number) > 999 || seen.has(line.barcode)) {
+      throw new PosApiFailure('CONFIGURATION');
+    }
+    seen.add(line.barcode);
+    return {
+      barcode: line.barcode, stockCode: line.stockCode,
+      description: line.description, quantity: line.quantity as number,
+    };
+  });
+}
+
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
   try {
@@ -228,12 +337,15 @@ export function createPosApiClient(options: PosApiOptions) {
   const transport: HttpTransport = options.transport ?? fetch;
 
   type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
-    '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible';
-  type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout';
+    '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
+    '/api/v1/identity-drafts/recent' | `/api/v1/identity-drafts/${string}`;
+  type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
+    '/api/v1/identity-drafts';
+  type PutPath = `/api/v1/identity-drafts/${string}`;
 
   async function request(
-    path: GetPath | PostPath, method: 'GET' | 'POST',
-    token?: string, payload?: Readonly<Record<string, string>>,
+    path: GetPath | PostPath | PutPath, method: 'GET' | 'POST' | 'PUT',
+    token?: string, payload?: unknown,
     expectedStatus: 200 | 204 = 200,
     query = '',
   ): Promise<unknown> {
@@ -350,6 +462,60 @@ export function createPosApiClient(options: PosApiOptions) {
       const value = await request('/api/v1/catalog/items/lookup', 'GET',
         verifiedAccessToken(input.accessToken), undefined, 200, query);
       return decodeCatalogIdentity(value);
+    },
+    /** Save identity-only draft. The initial UUID comes securely from backend. */
+    async saveIdentityDraft(input: IdentityDraftSaveRequest): Promise<IdentityDraftSnapshot> {
+      const token = checkedDraftScope(input);
+      const items = checkedDraftLines(input.lines);
+      if (input.draftId !== undefined && !UUID.test(input.draftId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      if (input.expectedVersion !== undefined &&
+          (!input.draftId || !Number.isSafeInteger(input.expectedVersion) ||
+            input.expectedVersion < 1)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const updating = input.expectedVersion !== undefined;
+      const body = {
+        ...(input.draftId === undefined ? {} : {draftId: input.draftId}),
+        merchantId: input.merchantId,
+        storeId: input.storeId,
+        terminalId: input.terminalId,
+        ...(updating ? {expectedVersion: input.expectedVersion} : {}),
+        items,
+      };
+      const result = await request(
+        updating
+          ? `/api/v1/identity-drafts/${encodeURIComponent(input.draftId!)}`
+          : '/api/v1/identity-drafts',
+        updating ? 'PUT' : 'POST', token, body);
+      const draft = requireSameDraftScope(decodeIdentityDraft(result), input, input.draftId);
+      if ((updating && draft.version !== input.expectedVersion! + 1) ||
+          (!updating && draft.version !== 1)) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return draft;
+    },
+    /** Resume the most recent same-operator, same-terminal UNPRICED draft. */
+    async recentIdentityDraft(input: IdentityDraftScope): Promise<IdentityDraftSnapshot> {
+      const token = checkedDraftScope(input);
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId);
+      const result = await request('/api/v1/identity-drafts/recent',
+        'GET', token, undefined, 200, query);
+      return requireSameDraftScope(decodeIdentityDraft(result), input);
+    },
+    async getIdentityDraft(input: IdentityDraftScope & {draftId: string}): Promise<IdentityDraftSnapshot> {
+      const token = checkedDraftScope(input);
+      if (!UUID.test(input.draftId)) throw new PosApiFailure('CONFIGURATION');
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId);
+      const result = await request(
+        `/api/v1/identity-drafts/${encodeURIComponent(input.draftId)}`,
+        'GET', token, undefined, 200, query);
+      return requireSameDraftScope(decodeIdentityDraft(result), input, input.draftId);
     },
     /** Staging only: pre-provisioned, verified email account. No refresh token. */
     async passwordLogin(email: string, password: string): Promise<PosPasswordSession> {

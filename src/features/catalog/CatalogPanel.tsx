@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import IdentityDraftPanel from './IdentityDraftPanel';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -23,6 +24,7 @@ type Props = Readonly<{
   onAdd(item: CatalogIdentityItem): void;
   onQuantity(barcode: string, quantity: number): void;
   onClear(): void;
+  onReplace(items: CatalogDraftLine[]): void;
 }>;
 
 function stylesFor(p: PosPalette) {
@@ -82,7 +84,8 @@ function describeLookupError(error: unknown): string {
  * fiscal receipt or price quote integration is claimed by this panel.
  */
 export default function CatalogPanel({
-  palette, baseUrl, session, selectedStore, lines, onAdd, onQuantity, onClear,
+  palette, baseUrl, session, selectedStore, lines, onAdd, onQuantity,
+  onClear, onReplace,
 }: Props) {
   const [terminalId, setTerminalId] = useState('');
   const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
@@ -405,6 +408,20 @@ export default function CatalogPanel({
           </Pressable>
         ) : <Text style={s.hint}>Henüz ürün eklenmedi.</Text>}
       </View>
+      {session && selectedStore && sessionHasValidScope(session) &&
+       UUID.test(terminalId) && terminals.some(t => t.id === terminalId) ? (
+        <IdentityDraftPanel
+          key={session.user.id + ':' + selectedStore.merchantId + ':' +
+            selectedStore.storeId + ':' + terminalId}
+          palette={palette}
+          baseUrl={baseUrl}
+          session={session}
+          store={selectedStore}
+          terminalId={terminalId}
+          lines={lines}
+          onReplace={onReplace}
+        />
+      ) : null}
     </View>
   );
 }

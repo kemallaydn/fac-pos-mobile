@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-008: Server-persisted UNPRICED drafts (2026-11-21)
+
+- Authenticated cashier can save item/quantity-only basket on server with server-issued UUID; subsequent updates use expectedVersion CAS and 409 requires refresh.
+- Last draft restoration survives app restart via scoped /api/v1/identity-drafts/recent; local nonempty basket needs explicit second confirmation before overwrite. 404/401/403/network failures never fabricate a successful save/restore. Strict DTO denies price/tax/money fields and tenant mismatch.
+- New read-only/session-scoped UI and Node/Jest tests. Backend counterpart POS-BE-018 PR #44 OPEN at authoring time; exact-head mobile CI PENDING.
+- No payment, fiscal receipt, verified price or native offline journal. See docs/POS_MOB_008_PERSISTED_DRAFTS.md.
+
+
 ## POS-MOB-007: Rapid barcode scan/auto-add (2026-11-21)
 
 - Opt-in keyboard-wedge Enter auto-adds only exact-barcode, server-FOUND identity results to nonfinancial quantity draft; explicit search remains manual. Invalid/UNKNOWN/NOT_FOUND/mismatched items cannot be added.

@@ -316,6 +316,7 @@ export default function PosAppShell() {
                       onQuantity={(barcode, quantity) =>
                         setCatalogDraft(current => changeCatalogQuantity(current, barcode, quantity))}
                       onClear={() => setCatalogDraft([])}
+                      onReplace={items => setCatalogDraft(items)}
                     />
                     <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
