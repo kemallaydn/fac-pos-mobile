@@ -17,6 +17,20 @@ function validItem(item: CatalogIdentityItem): boolean {
     !!item.description.trim();
 }
 
+/** Matches the same limits as addCatalogItem, for honest UI preflight. */
+export function canAddCatalogItem(
+  lines: readonly CatalogDraftLine[],
+  item: CatalogIdentityItem,
+): boolean {
+  if (!validItem(item)) return false;
+  const existing = lines.find(line => line.barcode === item.barcode);
+  return existing
+    ? existing.stockCode === item.stockCode &&
+      existing.description === item.description &&
+      existing.quantity < MAX_QUANTITY
+    : lines.length < MAX_UNIQUE;
+}
+
 export function addCatalogItem(
   lines: readonly CatalogDraftLine[],
   item: CatalogIdentityItem,
