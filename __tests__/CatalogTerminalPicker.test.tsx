@@ -96,3 +96,100 @@ test('empty eligible terminal list keeps barcode request disabled', async () => 
   expect(submit?.props.disabled).toBe(true);
   act(() => renderer.unmount());
 });
+
+test('quick scan adds only exact matched FOUND barcode once, without payment', async () => {
+  const barcode = '8690000000012';
+  const onAdd = jest.fn();
+  const lookupCatalog = jest.fn().mockResolvedValue({
+    status: 'FOUND',
+    item: {barcode, stockCode: 'SKU-12', description: 'Test Item'},
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals: jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    }),
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CatalogPanel
+        palette={getPosPalette('light')}
+        baseUrl="https://pos.example.test"
+        session={session}
+        selectedStore={selectedStore}
+        lines={[]}
+        onAdd={onAdd}
+        onQuantity={jest.fn()}
+        onClear={jest.fn()}
+      />,
+    );
+  });
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!;
+  await act(async () => {button('catalog-terminal-load').props.onPress();});
+  act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+  act(() => {button('catalog-quick-scan-toggle').props.onPress();});
+  expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked).toBe(true);
+  act(() => {
+    renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.onChangeText(barcode);
+  });
+  await act(async () => {
+    const scan = renderer.root.findByProps({testID: 'catalog-barcode-input'});
+    scan.props.onSubmitEditing();
+    scan.props.onSubmitEditing();
+  });
+  expect(lookupCatalog).toHaveBeenCalledTimes(1);
+  expect(lookupCatalog).toHaveBeenCalledWith({
+    merchantId, storeId, terminalId, barcode, accessToken: 'jwt-test',
+  });
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(onAdd).toHaveBeenCalledWith({
+    barcode, stockCode: 'SKU-12', description: 'Test Item',
+  });
+  expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.value).toBe('');
+  act(() => renderer.unmount());
+});
+
+test('quick scan never adds a mismatching or unverified provider product', async () => {
+  const onAdd = jest.fn();
+  const scanned = '8690000000012';
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals: jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    }),
+    lookupCatalog: jest.fn().mockResolvedValue({
+      status: 'FOUND',
+      item: {barcode: '8690000099999', stockCode: 'OTHER', description: 'Wrong Item'},
+    }),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CatalogPanel
+        palette={getPosPalette('light')}
+        baseUrl="https://pos.example.test"
+        session={session}
+        selectedStore={selectedStore}
+        lines={[]}
+        onAdd={onAdd}
+        onQuantity={jest.fn()}
+        onClear={jest.fn()}
+      />,
+    );
+  });
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!;
+  await act(async () => {button('catalog-terminal-load').props.onPress();});
+  act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+  act(() => {button('catalog-quick-scan-toggle').props.onPress();});
+  act(() => {
+    renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.onChangeText(scanned);
+  });
+  await act(async () => {
+    renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.onSubmitEditing();
+  });
+  expect(onAdd).not.toHaveBeenCalled();
+  expect(renderer.root.findAllByProps({testID: 'catalog-found-item'})).toHaveLength(0);
+  act(() => renderer.unmount());
+});
