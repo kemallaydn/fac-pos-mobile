@@ -97,6 +97,8 @@ export default function CatalogPanel({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearFingerprint = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
   const linesRef = useRef(lines);
@@ -105,10 +107,18 @@ export default function CatalogPanel({
 
   useEffect(() => () => {requestVersion.current++;}, []);
 
+  // Quantity edits, scans, or restores revoke any previous clear confirmation.
+  useEffect(() => {
+    clearFingerprint.current = null;
+    setConfirmClear(false);
+  }, [lines]);
+
   // Invalidate outstanding terminal/barcode requests when authentication scope changes.
   useEffect(() => {
     requestVersion.current++;
     activeLookup.current = null;
+    clearFingerprint.current = null;
+    setConfirmClear(false);
     setTerminalId('');
     setTerminals([]);
     setTerminalsLoaded(false);
@@ -410,10 +420,41 @@ export default function CatalogPanel({
           </View>
         ))}
         {lines.length > 0 ? (
-          <Pressable testID="basket-clear" accessibilityRole="button"
-            onPress={onClear} style={[s.action, s.secondary]}>
-            <Text style={[s.actionText, s.secondaryText]}>Listeyi temizle</Text>
-          </Pressable>
+          <>
+            <Pressable testID="basket-clear" accessibilityRole="button"
+              onPress={() => {
+                const fingerprint = JSON.stringify(lines);
+                if (!confirmClear || clearFingerprint.current !== fingerprint) {
+                  clearFingerprint.current = fingerprint;
+                  setConfirmClear(true);
+                } else {
+                  clearFingerprint.current = null;
+                  setConfirmClear(false);
+                  onClear();
+                }
+              }}
+              style={[s.action, s.secondary]}>
+              <Text style={[s.actionText, s.secondaryText]}>
+                {confirmClear ? 'Tüm ürünleri silmeyi onayla' : 'Listeyi temizle'}
+              </Text>
+            </Pressable>
+            {confirmClear ? (
+              <>
+                <Text testID="basket-clear-warning" style={s.warning}>
+                  Bu işlem geçerli ürün listesini siler. Geri almak için
+                  sunucuda ayrıca kaydedilmiş bir taslak gerekir.
+                </Text>
+                <Pressable testID="basket-clear-cancel" accessibilityRole="button"
+                  onPress={() => {
+                    clearFingerprint.current = null;
+                    setConfirmClear(false);
+                  }}
+                  style={[s.action, s.secondary]}>
+                  <Text style={[s.actionText, s.secondaryText]}>Vazgeç</Text>
+                </Pressable>
+              </>
+            ) : null}
+          </>
         ) : <Text style={s.hint}>Henüz ürün eklenmedi.</Text>}
       </View>
       {session && selectedStore && sessionHasValidScope(session) &&
