@@ -64,3 +64,8 @@ Login now displays generic retry advice for HTTP 429 from server-side PostgreSQL
 ## POS-MOB-005 barcode identity lookup + local item list
 
 The İşlemler tab now offers a barcode input (including keyboard-wedge scanner input) and a non-monetary, volatile item list with quantity controls. Authenticated operators must first select an authorized store and supply an already activated terminal UUID; the server validates scope and responds with product identity or explicit unknown. No PMS fallback, fabricated price, real POS SDK or financial operation is enabled. See [catalog/basket boundaries](docs/POS_MOB_005_CATALOG_BASKET.md).
+
+
+## Fast barcode entry (POS-MOB-007)
+
+Operations offers opt-in **Hızlı tarama** for keyboard-wedge scanners. Enter fetches authenticated server product identity and automatically adds a matching FOUND barcode to the temporary quantity-only list; unexpected products, unavailable providers and retries never create a sale. See [rapid scan rules](docs/POS_MOB_007_RAPID_SCAN.md).
