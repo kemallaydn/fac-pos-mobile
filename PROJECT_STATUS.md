@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-006: Verified terminal picker (2026-11-21)
+
+- Replaced manual POS terminal UUID entry with authenticated backend GET /api/v1/terminals/eligible list and accessible POS code selection, based on verified store scope.
+- Strict typed client validates 100-item bound, unique UUID/code and rejects secrets. A missing/denied terminal cannot unlock barcode lookup; outstanding requests invalidate on session/store change.
+- Local identity-only draft clears on terminal refresh/selection; finance remains OFF. Backend POS-BE-016 PR #42 merged as a0049b15, Java25/PostgreSQL16 feature CI SUCCESS. Mobile exact-head TypeScript/ESLint/Jest/source CI pending at author time.
+- See docs/POS_MOB_006_TERMINAL_PICKER.md; physical terminal binding, PMS priced quote and SDK integration still OPEN.
+
+
 ## POS-MOB-005: Barcode + quantity-only basket (2026-11-21)
 
 - Operations screen adds a real barcode entry, authenticated GET catalogue lookup and a local editable item-identity draft. Non-FOUND results never create products. Selected-store/terminal/identity information must be server-authorized; backend POS-BE-015 PR #41 merged.
