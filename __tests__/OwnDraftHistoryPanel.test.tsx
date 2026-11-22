@@ -131,7 +131,12 @@ test('destructive discard requires separate confirmation; 204 removes history on
   act(() => {view.button('draft-history-delete-'+draftId).props.onPress();});
   expect(deleteIdentityDraft).not.toHaveBeenCalled();
   expect(view.button('draft-history-delete-confirm')).toBeDefined();
-  await act(async () => {view.button('draft-history-delete-confirm').props.onPress();});
+  // A second tap before React commits must not dispatch a second DELETE.
+  await act(async () => {
+    const confirmation = view.button('draft-history-delete-confirm');
+    confirmation.props.onPress();
+    confirmation.props.onPress();
+  });
   expect(deleteIdentityDraft).toHaveBeenCalledTimes(1);
   expect(deleteIdentityDraft).toHaveBeenCalledWith({
     accessToken:session.accessToken, merchantId,storeId,terminalId,draftId,expectedVersion:3,
