@@ -30,17 +30,17 @@ const snapshot={draftId,version:3,status:'UNPRICED' as const,
 
 function render(
   lines:typeof line[]=[line],
-  onReplace:(rows:typeof line[])=>void=jest.fn(),
+  onRestore:(rows:typeof line[])=>void=jest.fn(),
 ) {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const component=(rows:typeof line[])=><OwnDraftHistoryPanel
     palette={getPosPalette('light')} baseUrl="https://pos.example.test"
     session={session} store={store} terminalId={terminalId}
-    lines={rows} onReplace={onReplace}/>;
+    lines={rows} onRestore={onRestore}/>;
   act(()=>{renderer=ReactTestRenderer.create(component(lines));});
   const button=(id:string)=>renderer.root.findAllByProps({testID:id})
     .find(node=>typeof node.props.onPress==='function')!;
-  return {renderer,button,onReplace,update:(next:typeof line[])=>{
+  return {renderer,button,onRestore,update:(next:typeof line[])=>{
     act(()=>renderer.update(component(next)));
   }};
 }
@@ -51,8 +51,8 @@ test('lists only server-returned owned summaries and restores selected ID after 
   jest.mocked(createPosApiClient).mockReturnValue({
     ownIdentityDraftHistory,getIdentityDraft,
   } as unknown as ReturnType<typeof createPosApiClient>);
-  const onReplace=jest.fn();
-  const view=render([line],onReplace);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
   await act(async()=>{view.button('draft-history-load').props.onPress();});
   expect(ownIdentityDraftHistory).toHaveBeenCalledWith({
     accessToken:'jwt-history-test',merchantId,storeId,terminalId,limit:10,
@@ -60,13 +60,13 @@ test('lists only server-returned owned summaries and restores selected ID after 
   expect(view.button('draft-history-row-'+draftId)).toBeDefined();
   act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
   expect(getIdentityDraft).not.toHaveBeenCalled();
-  expect(onReplace).not.toHaveBeenCalled();
+  expect(onRestore).not.toHaveBeenCalled();
   await act(async()=>{view.button('draft-history-confirm').props.onPress();});
   expect(getIdentityDraft).toHaveBeenCalledWith({
     accessToken:'jwt-history-test',merchantId,storeId,terminalId,draftId,
   });
-  expect(onReplace).toHaveBeenCalledTimes(1);
-  expect(onReplace).toHaveBeenCalledWith([line]);
+  expect(onRestore).toHaveBeenCalledTimes(1);
+  expect(onRestore).toHaveBeenCalledWith(snapshot);
   expect(view.renderer.root.findAllByProps({testID:'draft-history-confirm'})).toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
@@ -89,14 +89,14 @@ test('changes in local basket invalidate old overwrite confirmation',async()=>{
     ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
     getIdentityDraft,
   } as unknown as ReturnType<typeof createPosApiClient>);
-  const onReplace=jest.fn();
-  const view=render([line],onReplace);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
   await act(async()=>{view.button('draft-history-load').props.onPress();});
   act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
   view.update([{...line,quantity:5}]);
   expect(view.renderer.root.findAllByProps({testID:'draft-history-confirm'})).toHaveLength(0);
   expect(getIdentityDraft).not.toHaveBeenCalled();
-  expect(onReplace).not.toHaveBeenCalled();
+  expect(onRestore).not.toHaveBeenCalled();
   act(()=>view.renderer.unmount());
 });
 
@@ -106,12 +106,12 @@ test('if saved draft version changed since listing, decline stale overwrite',asy
     ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
     getIdentityDraft,
   } as unknown as ReturnType<typeof createPosApiClient>);
-  const onReplace=jest.fn();
-  const view=render([line],onReplace);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
   await act(async()=>{view.button('draft-history-load').props.onPress();});
   act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
   await act(async()=>{view.button('draft-history-confirm').props.onPress();});
-  expect(onReplace).not.toHaveBeenCalled();
+  expect(onRestore).not.toHaveBeenCalled();
   expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
     .toContain('değişti');
   act(()=>view.renderer.unmount());
