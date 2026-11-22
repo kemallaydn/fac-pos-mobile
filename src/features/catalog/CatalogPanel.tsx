@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import IdentityDraftPanel from './IdentityDraftPanel';
+import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import QuantityEditor from './QuantityEditor';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
@@ -497,6 +498,7 @@ export default function CatalogPanel({
       </View>
       {session && selectedStore && sessionHasValidScope(session) &&
        UUID.test(terminalId) && terminals.some(t => t.id === terminalId) ? (
+        <>
         <IdentityDraftPanel
           key={session.user.id + ':' + selectedStore.merchantId + ':' +
             selectedStore.storeId + ':' + terminalId}
@@ -508,6 +510,18 @@ export default function CatalogPanel({
           lines={lines}
           onReplace={onReplace}
         />
+        <OwnDraftHistoryPanel
+          key={'history:' + session.user.id + ':' + selectedStore.merchantId + ':' +
+            selectedStore.storeId + ':' + terminalId}
+          palette={palette}
+          baseUrl={baseUrl}
+          session={session}
+          store={selectedStore}
+          terminalId={terminalId}
+          lines={lines}
+          onReplace={onReplace}
+        />
+        </>
       ) : null}
     </View>
   );
