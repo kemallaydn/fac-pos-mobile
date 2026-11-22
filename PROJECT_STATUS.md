@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-017: Save a separate unpriced draft (2026-11-22)
+- A cashier can save the current barcode/quantity list as an independent new server draft, without changing the ID or revision of a previously restored draft. Subsequent normal save uses the new server-issued ID and CAS version.
+- POST is not auto-retried after timeout; no financial amount, tax, stock reservation, fiscal receipt or payment is sent.
+- Jest covers independent old/new ID, new-draft version and disabled empty list. Stacked on POS-MOB-016 PR #26; exact-head CI pending. See docs/POS_MOB_017_DRAFT_SAVE_AS.md.
+
+
 ## POS-MOB-016: Saved draft history picker (2026-11-22)
 
 - A cashier with a verified JWT, store and terminal can list up to 10 own UNPRICED historical draft summaries, select one and explicitly confirm before re-fetching the draft ID.
