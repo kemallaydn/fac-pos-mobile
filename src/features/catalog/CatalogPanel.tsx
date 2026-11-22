@@ -102,11 +102,22 @@ export default function CatalogPanel({
   const clearFingerprint = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
+  const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const s = stylesFor(palette);
 
   useEffect(() => () => {requestVersion.current++;}, []);
+
+  // Hardware keyboard-wedge scanners need a focused input to send keystrokes.
+  // Focus only for an authenticated operator with an explicitly selected,
+  // server-returned terminal. Never auto-focus a locked/foreign store.
+  useEffect(() => {
+    if (quickScan && sessionHasValidScope(session) && selectedStore &&
+        terminals.some(t => t.id === terminalId)) {
+      barcodeInputRef.current?.focus();
+    }
+  }, [quickScan, terminalId, terminals, session, selectedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
   useEffect(() => {
@@ -323,6 +334,9 @@ export default function CatalogPanel({
             <Text style={s.label}>Barkod</Text>
             <TextInput
               testID="catalog-barcode-input"
+              ref={barcodeInputRef}
+              submitBehavior="submit"
+              returnKeyType="done"
               accessibilityLabel="Ürün barkodu"
               style={s.input}
               value={barcode}
