@@ -8,6 +8,13 @@
 - Dependencies still OPEN: backend PR #44 verified server drafts, pricing/stock authority, trusted physical device, offline financial journal, payment and fiscal receipt. See docs/POS_MOB_013_BASKET_UNDO.md.
 
 
+## POS-MOB-012: Basket text search (2026-11-21)
+
+- Cashier can filter current 1–80 identity-only basket lines by Turkish product description, stock code or barcode without changing the underlying quantities/order or persisted nonfinancial server draft.
+- Explicit match count and empty-filter feedback; no scan, checkout, price or payment behavior is altered.
+- Pure Node tests verify Turkish casing, barcode matching and immutable source; Jest shell test verifies visible cashier search field. Exact HEAD CI PENDING.
+
+
 ## POS-MOB-010: Loss-prevention basket UX (2026-11-21)
 
 - Clearing a nonempty quantity basket requires two explicit confirmations, with cancellation and invalidation on basket edits.

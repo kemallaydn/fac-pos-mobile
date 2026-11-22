@@ -70,7 +70,6 @@ The İşlemler tab now offers a barcode input (including keyboard-wedge scanner 
 
 Operations offers opt-in **Hızlı tarama** for keyboard-wedge scanners. Enter fetches authenticated server product identity and automatically adds a matching FOUND barcode to the temporary quantity-only list; unexpected products, unavailable providers and retries never create a sale. See [rapid scan rules](docs/POS_MOB_007_RAPID_SCAN.md).
 
-
 ## POS-MOB-013 | Basket undo
 
 The cashier can undo one recent product add, quantity edit or individual line removal. Explicit full-basket clear, server restore, terminal/store switch and logout revoke history; there is no cross-session undo or money/receipt persistence. See [scope and tests](docs/POS_MOB_013_BASKET_UNDO.md).
