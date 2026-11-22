@@ -82,3 +82,8 @@ The cashier can undo one recent product add, quantity edit or individual line re
 ## POS-MOB-015 | Basket sort
 
 Cashiers can sort the identity-only basket by original insertion order, Turkish product name or quantity without changing the underlying products, amounts (still unavailable), or server draft. See [basket sort rules](docs/POS_MOB_015_BASKET_SORT.md).
+
+
+## POS-MOB-017: Farklı Kaydet
+
+The cashier can create a new, separate UNPRICED product-identity draft instead of overwriting an existing saved version. The server issues the new draft ID; later normal saves use its optimistic version. No payment or price is stored. See [draft save-as contract](docs/POS_MOB_017_DRAFT_SAVE_AS.md).
