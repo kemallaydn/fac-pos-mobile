@@ -25,7 +25,8 @@ const session:PosSessionSnapshot={
 const store:PosStoreSelection={merchantId,storeId,merchantName:'Market',storeName:'Merkez'};
 const summary={draftId,version:3,itemCount:1,status:'UNPRICED' as const,
   updatedAt:'2026-11-21T12:00:00Z'};
-const snapshot={...summary,merchantId,storeId,terminalId,items:[line]};
+const snapshot={draftId,version:3,status:'UNPRICED' as const,
+  updatedAt:summary.updatedAt,merchantId,storeId,terminalId,items:[line]};
 
 function render(
   lines:typeof line[]=[line],
