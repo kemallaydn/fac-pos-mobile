@@ -40,6 +40,17 @@ export default function OwnDraftHistoryPanel({
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
   useEffect(() => {
+    // Any bearer, user, store or terminal scope change makes previous options
+    // and all in-flight replies untrusted. No cross-scope restore.
+    generation.current++;
+    pending.current = false;
+    setBusy(false);
+    setHistory(null);
+    setConfirmed(null);
+    setNotice('');
+  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
+      store.merchantId, store.storeId, terminalId, baseUrl]);
+  useEffect(() => {
     setConfirmed(null);
   }, [lines]);
 
@@ -98,8 +109,10 @@ export default function OwnDraftHistoryPanel({
     } catch (error) {
       if (token === generation.current) setNotice(message(error));
     } finally {
-      pending.current = false;
-      if (token === generation.current) setBusy(false);
+      if (token === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -141,8 +154,10 @@ export default function OwnDraftHistoryPanel({
     } catch (error) {
       if (token === generation.current) setNotice(message(error));
     } finally {
-      pending.current = false;
-      if (token === generation.current) setBusy(false);
+      if (token === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
