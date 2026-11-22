@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
-  type OwnIdentityDraftSummary,
+  type OwnIdentityDraftSummary, type IdentityDraftSnapshot,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
 import {
@@ -17,7 +17,7 @@ type Props = Readonly<{
   store: PosStoreSelection;
   terminalId: string;
   lines: readonly CatalogDraftLine[];
-  onReplace(lines: CatalogDraftLine[]): void;
+  onRestore(snapshot: IdentityDraftSnapshot): void;
 }>;
 
 /**
@@ -26,7 +26,7 @@ type Props = Readonly<{
  * before replacing the volatile basket. This is NOT an invoice or paid sale.
  */
 export default function OwnDraftHistoryPanel({
-  palette, baseUrl, session, store, terminalId, lines, onReplace,
+  palette, baseUrl, session, store, terminalId, lines, onRestore,
 }: Props) {
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -146,10 +146,9 @@ export default function OwnDraftHistoryPanel({
         setNotice('Taslak veya yerel ürünler değişti. Listeyi yenile ve tekrar seç.');
         return;
       }
-      onReplace(restored.items.map(item => ({
-        barcode: item.barcode, stockCode: item.stockCode,
-        description: item.description, quantity: item.quantity,
-      })));
+      // Inform the parent of BOTH the items and server-issued ID/version, so
+      // subsequent saves cannot silently target some other draft.
+      onRestore(restored);
       setNotice('Seçilen fiyatsız ürün taslağı yüklendi. Fiyat ve stok doğrulanmadı.');
     } catch (error) {
       if (token === generation.current) setNotice(message(error));
