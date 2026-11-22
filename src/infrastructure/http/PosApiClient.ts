@@ -120,7 +120,7 @@ export type HttpResponse = Readonly<{
 export type HttpTransport = (
   url: string,
   init: {
-    method: 'GET' | 'POST' | 'PUT';
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
     headers: Record<string, string>;
     redirect: 'error';
     signal: AbortSignal;
@@ -380,9 +380,10 @@ export function createPosApiClient(options: PosApiOptions) {
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
+  type DeletePath = `/api/v1/identity-drafts/${string}`;
 
   async function request(
-    path: GetPath | PostPath | PutPath, method: 'GET' | 'POST' | 'PUT',
+    path: GetPath | PostPath | PutPath | DeletePath, method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     token?: string, payload?: unknown,
     expectedStatus: 200 | 204 = 200,
     query = '',
@@ -550,6 +551,22 @@ export function createPosApiClient(options: PosApiOptions) {
       const result = await request('/api/v1/identity-drafts',
         'GET', token, undefined, 200, query);
       return decodeOwnIdentityDraftHistory(result, limit);
+    },
+    /** Permanently discard ONLY an exact-revision nonmonetary owned draft. No retry. */
+    async deleteIdentityDraft(
+      input: IdentityDraftScope & {draftId: string; expectedVersion: number},
+    ): Promise<void> {
+      const token = checkedDraftScope(input);
+      if (!UUID.test(input.draftId) || !Number.isSafeInteger(input.expectedVersion) ||
+          input.expectedVersion < 1) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId) +
+        '&expectedVersion=' + encodeURIComponent(String(input.expectedVersion));
+      await request(`/api/v1/identity-drafts/${encodeURIComponent(input.draftId)}`,
+        'DELETE', token, undefined, 204, query);
     },
     /** Resume the most recent same-operator, same-terminal UNPRICED draft. */
     async recentIdentityDraft(input: IdentityDraftScope): Promise<IdentityDraftSnapshot> {
