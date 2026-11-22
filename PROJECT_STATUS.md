@@ -8,6 +8,14 @@
 - Dependencies still OPEN: backend PR #44 verified server drafts, pricing/stock authority, trusted physical device, offline financial journal, payment and fiscal receipt. See docs/POS_MOB_013_BASKET_UNDO.md.
 
 
+## POS-MOB-011: Acknowledged vs unsaved product-draft status (2026-11-21)
+
+- A product draft is shown as saved ONLY after a server-confirmed snapshot. Any later quantity/product change switches status to explicitly unsaved.
+- Timeout/409/network failure never marks the local changes as stored, and keeps the previous confirmed version visible. Restoring a confirmed server snapshot resets the status only when the parent basket actually matches returned lines.
+- React Native Jest tests cover success, edit, rejected save, and restoring a version. This is nonmonetary; no local offline payment journal or unverified price authority.
+- Backend PR #44 (server-held identity drafts) still requires Java25/PostgreSQL16 CI and merging before real end-to-end feature is enabled.
+
+
 ## POS-MOB-012: Basket text search (2026-11-21)
 
 - Cashier can filter current 1–80 identity-only basket lines by Turkish product description, stock code or barcode without changing the underlying quantities/order or persisted nonfinancial server draft.

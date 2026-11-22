@@ -37,6 +37,9 @@ export default function IdentityDraftPanel({
   palette, baseUrl, session, store, terminalId, lines, onReplace,
 }: Props) {
   const [saved, setSaved] = useState<IdentityDraftSnapshot | null>(null);
+  // Compare against the exact last server-acknowledged product list, not
+  // a local optimistic change. NEVER show "saved" on timeout or conflict.
+  const [acknowledgedLines, setAcknowledgedLines] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [notice, setNotice] = useState('');
@@ -101,6 +104,7 @@ export default function IdentityDraftPanel({
         });
       if (id !== generation.current || !current()) return;
       setSaved(result);
+      setAcknowledgedLines(JSON.stringify(result.items));
       const changedDuringSave = JSON.stringify(linesRef.current) !== JSON.stringify(captured);
       setNotice(changedDuringSave
         ? 'Önceki liste sürümü kaydedildi; yerel liste değişti. Yeniden kaydet.'
@@ -138,6 +142,7 @@ export default function IdentityDraftPanel({
         return;
       }
       setSaved(result);
+      setAcknowledgedLines(JSON.stringify(result.items));
       onReplace(result.items.map(item => ({
         barcode: item.barcode, stockCode: item.stockCode,
         description: item.description, quantity: item.quantity,
@@ -151,6 +156,8 @@ export default function IdentityDraftPanel({
     }
   }
 
+  const dirty = matchesSaved && acknowledgedLines !== null &&
+    JSON.stringify(lines) !== acknowledgedLines;
   const canSave = current() && !busy && lines.length > 0;
   const canRestore = current() && !busy;
 
@@ -162,9 +169,19 @@ export default function IdentityDraftPanel({
         Oturum, fiyat, stok veya tahsilat yetkisi saklanmaz.
       </Text>
       {saved && matchesSaved && (
-        <Text testID="identity-draft-version" style={s.caption}>
-          {'Taslak sürümü: ' + saved.version + ' · UNPRICED'}
-        </Text>
+        <>
+          <Text testID="identity-draft-version" style={s.caption}>
+            {'Taslak sürümü: ' + saved.version + ' · UNPRICED'}
+          </Text>
+          <Text
+            testID="identity-draft-save-status"
+            accessibilityLiveRegion="polite"
+            style={dirty ? s.warning : s.caption}>
+            {dirty
+              ? 'Kaydedilmemiş ürün değişiklikleri var. Son sunucu sürümü ayrı saklanıyor.'
+              : 'Ürün listesi son kaydedilen sunucu sürümüyle aynı.'}
+          </Text>
+        </>
       )}
       <Pressable
         testID="identity-draft-save" accessibilityRole="button"
