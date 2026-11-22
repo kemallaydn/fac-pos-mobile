@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-015: Cashier basket view sort (2026-11-22)
+
+- Cashier can change the visible identity-only basket order between insertion, Turkish product-name A-Z and quantity descending with barcode tie-breaks. Existing product search applies first.
+- Rendering only: source array, server draft/order/version, quantities and operation permissions are unchanged; no price/stock/payment interpretation.
+- Node and React Jest regression tests added; exact-head CI PENDING and Android device tests remain open. See docs/POS_MOB_015_BASKET_SORT.md.
+
+
 ## POS-MOB-012: Basket text search (2026-11-21)
 
 - Cashier can filter current 1–80 identity-only basket lines by Turkish product description, stock code or barcode without changing the underlying quantities/order or persisted nonfinancial server draft.
