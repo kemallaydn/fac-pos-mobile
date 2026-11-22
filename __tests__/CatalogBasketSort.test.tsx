@@ -24,10 +24,12 @@ test('cashier sorts the visible basket without changing identity, quantities or 
       />,
     );
   });
-  const keys = () => renderer.root
+  // RN's test renderer can expose both a styled View and its host View
+  // with the same testID. Count logical basket rows, not renderer layers.
+  const keys = () => [...new Set(renderer.root
     .findAll(node => typeof node.props.testID === 'string' &&
       node.props.testID.startsWith('basket-line-'))
-    .map(node => node.props.testID);
+    .map(node => node.props.testID as string))];
   const click = (id: string) => {
     const button = renderer.root.findAllByProps({testID: id})
       .find(node => typeof node.props.onPress === 'function');
