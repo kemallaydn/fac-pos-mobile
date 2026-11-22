@@ -69,3 +69,8 @@ The İşlemler tab now offers a barcode input (including keyboard-wedge scanner 
 ## Fast barcode entry (POS-MOB-007)
 
 Operations offers opt-in **Hızlı tarama** for keyboard-wedge scanners. Enter fetches authenticated server product identity and automatically adds a matching FOUND barcode to the temporary quantity-only list; unexpected products, unavailable providers and retries never create a sale. See [rapid scan rules](docs/POS_MOB_007_RAPID_SCAN.md).
+
+
+## POS-MOB-014 continuous barcode input
+
+With an authorized store and trusted terminal selected, opt-in rapid scan focuses the barcode input and keeps focus after scanner Enter, allowing the next scanned barcode to be entered without an extra tap. Actual vendor device tests remain open. See [scanner focus guide](docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md).

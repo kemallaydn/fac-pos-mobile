@@ -63,6 +63,8 @@ test('terminal is loaded from verified backend and selected, never typed by UUID
   expect(button('catalog-terminal-choice-' + terminalId)).toBeDefined();
   act(() => {button('catalog-terminal-choice-' + terminalId)!.props.onPress();});
   const barcode = renderer.root.findByProps({testID: 'catalog-barcode-input'});
+  expect(barcode.props.submitBehavior).toBe('submit');
+  expect(barcode.props.returnKeyType).toBe('done');
   act(() => {barcode.props.onChangeText('8690000000012');});
   expect(button('catalog-search-button')?.props.disabled).toBe(false);
   expect(onClear).toHaveBeenCalled();
@@ -134,6 +136,8 @@ test('quick scan adds only exact matched FOUND barcode once, without payment', a
   act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
   act(() => {button('catalog-quick-scan-toggle').props.onPress();});
   expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked).toBe(true);
+  expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.submitBehavior)
+    .toBe('submit');
   act(() => {
     renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.onChangeText(barcode);
   });
