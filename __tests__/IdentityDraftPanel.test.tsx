@@ -31,7 +31,10 @@ const snapshot = {
   status: 'UNPRICED' as const, items: [item], updatedAt: '2026-11-21T12:00:00Z',
 };
 
-function render(lines = [item], onReplace = jest.fn()) {
+function render(
+  lines: typeof item[] = [item],
+  onReplace: (rows: typeof item[]) => void = jest.fn(),
+) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function component(rows: typeof lines) {
     return <IdentityDraftPanel
