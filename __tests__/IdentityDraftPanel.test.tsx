@@ -31,14 +31,18 @@ const snapshot = {
   status: 'UNPRICED' as const, items: [item], updatedAt: '2026-11-21T12:00:00Z',
 };
 
-function render(lines = [item], onReplace = jest.fn()) {
+function render(
+  lines: typeof item[] = [item],
+  onReplace: (rows: typeof item[]) => void = jest.fn(),
+  adoptedDraft: typeof snapshot | null = null,
+) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function component(rows: typeof lines) {
     return <IdentityDraftPanel
       palette={getPosPalette('light')}
       baseUrl="https://pos.example.test"
       session={session} store={store} terminalId={terminalId}
-      lines={rows} onReplace={onReplace}
+      lines={rows} onReplace={onReplace} adoptedDraft={adoptedDraft}
     />;
   }
   act(() => {renderer = ReactTestRenderer.create(component(lines));});
@@ -56,7 +60,7 @@ function render(lines = [item], onReplace = jest.fn()) {
 test('save then update uses server-issued id and optimistic version, no money fields', async () => {
   const saveIdentityDraft = jest.fn()
     .mockResolvedValueOnce(snapshot)
-    .mockResolvedValueOnce({...snapshot, version: 2});
+    .mockResolvedValueOnce({...snapshot, version: 2, items: [{...item, quantity: 5}]});
   jest.mocked(createPosApiClient).mockReturnValue({
     saveIdentityDraft,
   } as unknown as ReturnType<typeof createPosApiClient>);
@@ -69,9 +73,13 @@ test('save then update uses server-issued id and optimistic version, no money fi
   });
   expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
     .toContain('1');
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('son kaydedilen');
 
   const changed = {...item, quantity: 5};
   view.update([changed]);
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('Kaydedilmemiş');
   await act(async () => {view.button('identity-draft-save').props.onPress();});
   expect(saveIdentityDraft).toHaveBeenNthCalledWith(2, {
     accessToken: session.accessToken, merchantId, storeId, terminalId,
@@ -79,6 +87,8 @@ test('save then update uses server-issued id and optimistic version, no money fi
   });
   expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
     .toContain('2');
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('son kaydedilen');
   act(() => view.renderer.unmount());
 });
 
@@ -112,5 +122,63 @@ test('empty basket permits restore but disallows saving an empty draft', async (
   expect(view.button('identity-draft-save').props.disabled).toBe(true);
   await act(async () => {view.button('identity-draft-restore').props.onPress();});
   expect(recentIdentityDraft).toHaveBeenCalledTimes(1);
+  act(() => view.renderer.unmount());
+});
+
+test('failed save never marks unsaved changes as server-acknowledged', async () => {
+  const saveIdentityDraft = jest.fn()
+    .mockResolvedValueOnce(snapshot)
+    .mockRejectedValueOnce(new Error('transport interrupted'));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  const changed = {...item, quantity: 8};
+  view.update([changed]);
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('Kaydedilmemiş');
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
+    .toContain('1');
+  act(() => view.renderer.unmount());
+});
+
+test('restored version is acknowledged only when parent applies server lines', async () => {
+  jest.mocked(createPosApiClient).mockReturnValue({
+    recentIdentityDraft: jest.fn().mockResolvedValue(snapshot),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const restored: typeof item[] = [];
+  const view = render([], rows => restored.splice(0, restored.length, ...rows));
+  await act(async () => {view.button('identity-draft-restore').props.onPress();});
+  expect(restored).toEqual([item]);
+  view.update([item]);
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('son kaydedilen');
+  view.update([{...item, quantity: 7}]);
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
+    .toContain('Kaydedilmemiş');
+  act(() => view.renderer.unmount());
+});
+
+test('after restoring historical draft, next save updates that exact ID with its version', async () => {
+  const historical = {...snapshot, version: 4};
+  const saveIdentityDraft = jest.fn().mockResolvedValue({...snapshot, version: 5});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([item], jest.fn(), historical);
+  expect(view.renderer.root.findByProps({testID:'identity-draft-version'}).props.children)
+    .toContain('4');
+  expect(view.renderer.root.findByProps({testID:'identity-draft-save-status'}).props.children)
+    .toContain('son kaydedilen');
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(saveIdentityDraft).toHaveBeenCalledWith({
+    accessToken:session.accessToken, merchantId,storeId,terminalId,
+    draftId,expectedVersion:4,lines:[item],
+  });
+  expect(view.renderer.root.findByProps({testID:'identity-draft-version'}).props.children)
+    .toContain('5');
   act(() => view.renderer.unmount());
 });
