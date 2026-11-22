@@ -27,3 +27,5 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 - [ ] POS-INT-003 Read-only `/api/v1/system/ping` and `/api/v1/auth/me` TypeScript client source + 11 local unit tests staged. Real backend/mobile E2E, session security and native smoke NOT verified.
 
 - [ ] POS-INT-004 Typed read-only GET /api/v1/auth/context client and fail-closed schema tests implemented in branch; exact-head Mac CI, backend-main CI and integration session tests pending. No payment eligibility inferred.
+
+- [ ] POS-MOB-015: View-only basket sorting by insertion, Turkish name or quantity; regression tests staged, exact-head CI and device review pending.
