@@ -6,7 +6,7 @@ import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
-  type CatalogIdentityItem, type EligiblePosTerminal,
+  type CatalogIdentityItem, type EligiblePosTerminal, type IdentityDraftSnapshot,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
 import {canAddCatalogItem, catalogDraftItemCount, searchCatalogDraft} from './catalogDraftModel';
@@ -90,6 +90,7 @@ export default function CatalogPanel({
   onClear, onReplace,
 }: Props) {
   const [terminalId, setTerminalId] = useState('');
+  const [loadedHistoryDraft, setLoadedHistoryDraft] = useState<IdentityDraftSnapshot | null>(null);
   const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const [terminalsLoaded, setTerminalsLoaded] = useState(false);
@@ -133,6 +134,7 @@ export default function CatalogPanel({
     clearFingerprint.current = null;
     setConfirmClear(false);
     setTerminalId('');
+    setLoadedHistoryDraft(null);
     setTerminals([]);
     setTerminalsLoaded(false);
     setLoadingTerminals(false);
@@ -149,6 +151,7 @@ export default function CatalogPanel({
     setTerminals([]);
     setTerminalsLoaded(false);
     setTerminalId('');
+    setLoadedHistoryDraft(null);
     setFound(null);
     setNotice('');
     setLoadingTerminals(true);
@@ -183,6 +186,7 @@ export default function CatalogPanel({
     requestVersion.current++;
     activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
+    setLoadedHistoryDraft(null);
     setTerminalId(terminal.id);
     setFound(null);
     setBusy(false);
@@ -509,6 +513,7 @@ export default function CatalogPanel({
           terminalId={terminalId}
           lines={lines}
           onReplace={onReplace}
+          adoptedDraft={loadedHistoryDraft}
         />
         <OwnDraftHistoryPanel
           key={'history:' + session.user.id + ':' + selectedStore.merchantId + ':' +
@@ -519,7 +524,13 @@ export default function CatalogPanel({
           store={selectedStore}
           terminalId={terminalId}
           lines={lines}
-          onReplace={onReplace}
+          onRestore={snapshot => {
+            onReplace(snapshot.items.map(item => ({
+              barcode: item.barcode, stockCode: item.stockCode,
+              description: item.description, quantity: item.quantity,
+            })));
+            setLoadedHistoryDraft(snapshot);
+          }}
         />
         </>
       ) : null}
