@@ -59,7 +59,7 @@ function render(
 test('save then update uses server-issued id and optimistic version, no money fields', async () => {
   const saveIdentityDraft = jest.fn()
     .mockResolvedValueOnce(snapshot)
-    .mockResolvedValueOnce({...snapshot, version: 2});
+    .mockResolvedValueOnce({...snapshot, version: 2, items: [{...item, quantity: 5}]});
   jest.mocked(createPosApiClient).mockReturnValue({
     saveIdentityDraft,
   } as unknown as ReturnType<typeof createPosApiClient>);
