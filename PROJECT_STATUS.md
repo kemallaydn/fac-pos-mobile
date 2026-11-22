@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-016: Saved draft history picker (2026-11-22)
+
+- A cashier with a verified JWT, store and terminal can list up to 10 own UNPRICED historical draft summaries, select one and explicitly confirm before re-fetching the draft ID.
+- Both client and server verify scope; a changed local basket, stale version, malformed history, revoked device or expired token never silently overwrites the list.
+- Requires backend POS-BE-019 PR #45, and exact HEAD Java/Postgres + mobile Jest/TS/ESLint/Node contract CI. Device test, PMS price authority, fiscal receipt/payment remain OPEN.
+- See docs/POS_MOB_016_SAVED_DRAFT_PICKER.md.
+
+
 ## POS-MOB-015: Cashier basket view sort (2026-11-22)
 
 - Cashier can change the visible identity-only basket order between insertion, Turkish product-name A-Z and quantity descending with barcode tie-breaks. Existing product search applies first.

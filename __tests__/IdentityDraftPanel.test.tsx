@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import IdentityDraftPanel from '../src/features/catalog/IdentityDraftPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, type IdentityDraftSnapshot} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
@@ -34,6 +34,7 @@ const snapshot = {
 function render(
   lines: typeof item[] = [item],
   onReplace: (rows: typeof item[]) => void = jest.fn(),
+  adoptedDraft: IdentityDraftSnapshot | null = null,
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function component(rows: typeof lines) {
@@ -41,7 +42,7 @@ function render(
       palette={getPosPalette('light')}
       baseUrl="https://pos.example.test"
       session={session} store={store} terminalId={terminalId}
-      lines={rows} onReplace={onReplace}
+      lines={rows} onReplace={onReplace} adoptedDraft={adoptedDraft}
     />;
   }
   act(() => {renderer = ReactTestRenderer.create(component(lines));});
@@ -157,5 +158,27 @@ test('restored version is acknowledged only when parent applies server lines', a
   view.update([{...item, quantity: 7}]);
   expect(view.renderer.root.findByProps({testID: 'identity-draft-save-status'}).props.children)
     .toContain('Kaydedilmemiş');
+  act(() => view.renderer.unmount());
+});
+
+test('after restoring historical draft, next save updates that exact ID with its version', async () => {
+  const historical = {...snapshot, version: 4};
+  const saveIdentityDraft = jest.fn().mockResolvedValue({...snapshot, version: 5});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([item], jest.fn(), historical);
+  expect(view.renderer.root.findByProps({testID:'identity-draft-version'}).props.children)
+    .toContain('4');
+  expect(view.renderer.root.findByProps({testID:'identity-draft-save-status'}).props.children)
+    .toContain('son kaydedilen');
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(saveIdentityDraft).toHaveBeenCalledWith({
+    accessToken:session.accessToken, merchantId,storeId,terminalId,
+    draftId,expectedVersion:4,lines:[item],
+  });
+  expect(view.renderer.root.findByProps({testID:'identity-draft-version'}).props.children)
+    .toContain('5');
   act(() => view.renderer.unmount());
 });

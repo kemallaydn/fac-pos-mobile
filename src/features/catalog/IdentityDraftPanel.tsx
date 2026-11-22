@@ -17,6 +17,8 @@ type Props = Readonly<{
   terminalId: string;
   lines: readonly CatalogDraftLine[];
   onReplace(lines: CatalogDraftLine[]): void;
+  /** Selected, independently fetched historical draft. Keeps next save on its actual ID/version. */
+  adoptedDraft?: IdentityDraftSnapshot | null;
 }>;
 
 function explain(error: unknown): string {
@@ -34,7 +36,7 @@ function explain(error: unknown): string {
 
 /** Remote identity metadata, NEVER financial checkout or offline journal. */
 export default function IdentityDraftPanel({
-  palette, baseUrl, session, store, terminalId, lines, onReplace,
+  palette, baseUrl, session, store, terminalId, lines, onReplace, adoptedDraft,
 }: Props) {
   const [saved, setSaved] = useState<IdentityDraftSnapshot | null>(null);
   // Compare against the exact last server-acknowledged product list, not
@@ -54,6 +56,22 @@ export default function IdentityDraftPanel({
     restoreFingerprint.current = null;
     setConfirmOverwrite(false);
   }, [lines]);
+  useEffect(() => {
+    if (!adoptedDraft || !sessionHasValidScope(session) ||
+        adoptedDraft.merchantId !== store.merchantId ||
+        adoptedDraft.storeId !== store.storeId ||
+        adoptedDraft.terminalId !== terminalId) return;
+    // Cancel old save/recent-restore callbacks; acknowledge exactly what the
+    // separately verified by-id historical restore returned.
+    generation.current++;
+    pending.current = false;
+    restoreFingerprint.current = null;
+    setBusy(false);
+    setConfirmOverwrite(false);
+    setSaved(adoptedDraft);
+    setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
+    setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
+  }, [adoptedDraft, session, store.merchantId, store.storeId, terminalId]);
 
   const s = StyleSheet.create({
     card: {
@@ -112,8 +130,10 @@ export default function IdentityDraftPanel({
     } catch (error) {
       if (id === generation.current) setNotice(explain(error));
     } finally {
-      pending.current = false;
-      if (id === generation.current) setBusy(false);
+      if (id === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -151,8 +171,10 @@ export default function IdentityDraftPanel({
     } catch (error) {
       if (id === generation.current) setNotice(explain(error));
     } finally {
-      pending.current = false;
-      if (id === generation.current) setBusy(false);
+      if (id === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
