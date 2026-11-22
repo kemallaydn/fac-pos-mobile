@@ -75,6 +75,10 @@ Operations offers opt-in **Hızlı tarama** for keyboard-wedge scanners. Enter f
 
 With an authorized store and trusted terminal selected, opt-in rapid scan focuses the barcode input and keeps focus after scanner Enter, allowing the next scanned barcode to be entered without an extra tap. Actual vendor device tests remain open. See [scanner focus guide](docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md).
 
+## POS-MOB-013 | Basket undo
+
+The cashier can undo one recent product add, quantity edit or individual line removal. Explicit full-basket clear, server restore, terminal/store switch and logout revoke history; there is no cross-session undo or money/receipt persistence. See [scope and tests](docs/POS_MOB_013_BASKET_UNDO.md).
+
 ## POS-MOB-015 | Basket sort
 
 Cashiers can sort the identity-only basket by original insertion order, Turkish product name or quantity without changing the underlying products, amounts (still unavailable), or server draft. See [basket sort rules](docs/POS_MOB_015_BASKET_SORT.md).

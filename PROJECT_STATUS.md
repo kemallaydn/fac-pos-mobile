@@ -7,6 +7,22 @@
 - Node and React Jest regression tests added; exact-head CI PENDING and Android device tests remain open. See docs/POS_MOB_015_BASKET_SORT.md.
 
 
+## POS-MOB-013: Single-step local basket undo (2026-11-22)
+
+- Product/add, quantity change and individual line deletion now have a single memory-only undo action in the cashier Operations shell, implemented with a pure reducer. It never invents price/payment data.
+- Whole-list clear, server draft restore, app host change, session expiration, login/logout and merchant/store/terminal selection changes revoke undo history. Restored data is limited to barcode/stockCode/description/quantity.
+- Node and React Jest regression tests cover history, duplicate undo refusal, restoration, tenant isolation, malformed/maximum quantities and UI actions. Exact-head Mac Node/TypeScript/ESLint/Jest and source-contract CI pending at author time.
+- Dependencies still OPEN: backend PR #44 verified server drafts, pricing/stock authority, trusted physical device, offline financial journal, payment and fiscal receipt. See docs/POS_MOB_013_BASKET_UNDO.md.
+
+
+## POS-MOB-011: Acknowledged vs unsaved product-draft status (2026-11-21)
+
+- A product draft is shown as saved ONLY after a server-confirmed snapshot. Any later quantity/product change switches status to explicitly unsaved.
+- Timeout/409/network failure never marks the local changes as stored, and keeps the previous confirmed version visible. Restoring a confirmed server snapshot resets the status only when the parent basket actually matches returned lines.
+- React Native Jest tests cover success, edit, rejected save, and restoring a version. This is nonmonetary; no local offline payment journal or unverified price authority.
+- Backend PR #44 (server-held identity drafts) still requires Java25/PostgreSQL16 CI and merging before real end-to-end feature is enabled.
+
+
 ## POS-MOB-012: Basket text search (2026-11-21)
 
 - Cashier can filter current 1–80 identity-only basket lines by Turkish product description, stock code or barcode without changing the underlying quantities/order or persisted nonfinancial server draft.
