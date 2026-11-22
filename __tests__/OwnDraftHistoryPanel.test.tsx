@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnDraftHistoryPanel from '../src/features/catalog/OwnDraftHistoryPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient, type IdentityDraftSnapshot} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure, type IdentityDraftSnapshot} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
@@ -31,16 +31,17 @@ const snapshot={draftId,version:3,status:'UNPRICED' as const,
 function render(
   lines:typeof line[]=[line],
   onRestore:(snapshot:IdentityDraftSnapshot)=>void=jest.fn(),
+  onDeleted:(draftId:string)=>void=jest.fn(),
 ) {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const component=(rows:typeof line[])=><OwnDraftHistoryPanel
     palette={getPosPalette('light')} baseUrl="https://pos.example.test"
     session={session} store={store} terminalId={terminalId}
-    lines={rows} onRestore={onRestore}/>;
+    lines={rows} onRestore={onRestore} onDeleted={onDeleted}/>;
   act(()=>{renderer=ReactTestRenderer.create(component(lines));});
   const button=(id:string)=>renderer.root.findAllByProps({testID:id})
     .find(node=>typeof node.props.onPress==='function')!;
-  return {renderer,button,onRestore,update:(next:typeof line[])=>{
+  return {renderer,button,onRestore,onDeleted,update:(next:typeof line[])=>{
     act(()=>renderer.update(component(next)));
   }};
 }
@@ -114,5 +115,66 @@ test('if saved draft version changed since listing, decline stale overwrite',asy
   expect(onRestore).not.toHaveBeenCalled();
   expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
     .toContain('değişti');
+  act(()=>view.renderer.unmount());
+});
+
+test('destructive discard requires separate confirmation; 204 removes history only', async () => {
+  const ownIdentityDraftHistory = jest.fn().mockResolvedValue({drafts:[summary]});
+  const deleteIdentityDraft = jest.fn().mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory,deleteIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore = jest.fn();
+  const onDeleted = jest.fn();
+  const view = render([line], onRestore, onDeleted);
+  await act(async () => {view.button('draft-history-load').props.onPress();});
+  act(() => {view.button('draft-history-delete-'+draftId).props.onPress();});
+  expect(deleteIdentityDraft).not.toHaveBeenCalled();
+  expect(view.button('draft-history-delete-confirm')).toBeDefined();
+  await act(async () => {view.button('draft-history-delete-confirm').props.onPress();});
+  expect(deleteIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(deleteIdentityDraft).toHaveBeenCalledWith({
+    accessToken:session.accessToken, merchantId,storeId,terminalId,draftId,expectedVersion:3,
+  });
+  expect(onDeleted).toHaveBeenCalledWith(draftId);
+  expect(onRestore).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-row-'+draftId})).toHaveLength(0);
+  expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
+    .toContain('Sepet korundu');
+  act(() => view.renderer.unmount());
+});
+
+test('ambiguous deletion never claims success or retries and requires history refresh', async () => {
+  const deleteIdentityDraft = jest.fn().mockRejectedValue(new PosApiFailure('TIMEOUT'));
+  const onDeleted = jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    deleteIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render([line],jest.fn(),onDeleted);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-delete-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-delete-confirm').props.onPress();});
+  expect(deleteIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(onDeleted).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-delete-confirm'})).toHaveLength(0);
+  expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
+    .toContain('belirsiz');
+  act(()=>view.renderer.unmount());
+});
+
+test('basket change cancels unconfirmed deletion and cannot call backend', async () => {
+  const deleteIdentityDraft=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    deleteIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render([line]);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-delete-'+draftId).props.onPress();});
+  expect(view.button('draft-history-delete-confirm')).toBeDefined();
+  view.update([{...line,quantity:8}]);
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-delete-confirm'})).toHaveLength(0);
+  expect(deleteIdentityDraft).not.toHaveBeenCalled();
   act(()=>view.renderer.unmount());
 });
