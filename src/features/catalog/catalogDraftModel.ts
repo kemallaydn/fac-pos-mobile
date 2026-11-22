@@ -74,3 +74,18 @@ export function changeCatalogQuantity(
 export function catalogDraftItemCount(lines: readonly CatalogDraftLine[]): number {
   return lines.reduce((total, line) => total + line.quantity, 0);
 }
+
+/** Presentation-only basket search. Never mutates item identity, order or quantity. */
+export function searchCatalogDraft(
+  lines: readonly CatalogDraftLine[],
+  search: string,
+): CatalogDraftLine[] {
+  if (typeof search !== 'string') return [];
+  const term = search.trim().slice(0, 64).toLocaleLowerCase('tr-TR');
+  if (!term) return [...lines];
+  return lines.filter(line =>
+    [line.description, line.stockCode, line.barcode].some(value =>
+      value.toLocaleLowerCase('tr-TR').includes(term),
+    ),
+  );
+}
