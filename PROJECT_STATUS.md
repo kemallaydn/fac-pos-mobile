@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-018: Safe deletion of saved UNPRICED draft (2026-11-22)
+
+- The own draft history now has a separate destructive action that requires a second explicit confirmation. It passes the selected draft ID, original history version and authorized merchant/store/terminal scope to a strict typed DELETE client; response must be exact HTTP 204. The current local basket is never cleared.
+- An ambiguous timeout, 409, revoked terminal or missing JWT never claims success or retries. History is invalidated and user must refresh. If the removed draft was active, its old server ID is invalidated to prevent a later stale PUT.
+- Node transport/schema and React Jest confirmation, stale revision, ambiguous result, basket protection and active-ID reset tests added. **Exact-head CI PENDING**. Backend dependency POS-BE-020 PR #47 must merge before release; no real SDK/PMS price/payment enabled. See `docs/POS_MOB_018_SAFE_DRAFT_DELETE.md`.
+
+
 ## POS-MOB-017: Save a separate unpriced draft (2026-11-22)
 - A cashier can save the current barcode/quantity list as an independent new server draft, without changing the ID or revision of a previously restored draft. Subsequent normal save uses the new server-issued ID and CAS version.
 - POST is not auto-retried after timeout; no financial amount, tax, stock reservation, fiscal receipt or payment is sent.
