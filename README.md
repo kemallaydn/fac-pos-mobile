@@ -69,3 +69,8 @@ The İşlemler tab now offers a barcode input (including keyboard-wedge scanner 
 ## Fast barcode entry (POS-MOB-007)
 
 Operations offers opt-in **Hızlı tarama** for keyboard-wedge scanners. Enter fetches authenticated server product identity and automatically adds a matching FOUND barcode to the temporary quantity-only list; unexpected products, unavailable providers and retries never create a sale. See [rapid scan rules](docs/POS_MOB_007_RAPID_SCAN.md).
+
+
+## POS-MOB-015 | Basket sort
+
+Cashiers can sort the identity-only basket by original insertion order, Turkish product name or quantity without changing the underlying products, amounts (still unavailable), or server draft. See [basket sort rules](docs/POS_MOB_015_BASKET_SORT.md).
