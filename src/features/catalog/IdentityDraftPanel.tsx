@@ -71,8 +71,7 @@ export default function IdentityDraftPanel({
     setSaved(adoptedDraft);
     setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
     setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
-  }, [adoptedDraft, session.accessToken, session.user.id,
-      store.merchantId, store.storeId, terminalId]);
+  }, [adoptedDraft, session, store.merchantId, store.storeId, terminalId]);
 
   const s = StyleSheet.create({
     card: {
