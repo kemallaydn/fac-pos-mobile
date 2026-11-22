@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnDraftHistoryPanel from '../src/features/catalog/OwnDraftHistoryPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, type IdentityDraftSnapshot} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
@@ -30,7 +30,7 @@ const snapshot={draftId,version:3,status:'UNPRICED' as const,
 
 function render(
   lines:typeof line[]=[line],
-  onRestore:(rows:typeof line[])=>void=jest.fn(),
+  onRestore:(snapshot:IdentityDraftSnapshot)=>void=jest.fn(),
 ) {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const component=(rows:typeof line[])=><OwnDraftHistoryPanel
