@@ -182,3 +182,41 @@ test('after restoring historical draft, next save updates that exact ID with its
     .toContain('5');
   act(() => view.renderer.unmount());
 });
+
+test('different save creates fresh independent draft and subsequent save targets new ID', async () => {
+  const oldDraft = {...snapshot, version: 4};
+  const newDraftId = '399f7bc9-3d72-4f9d-b595-47dc982fd985';
+  const separate = {...snapshot, draftId: newDraftId, version: 1};
+  const saveIdentityDraft = jest.fn()
+    .mockResolvedValueOnce(separate)
+    .mockResolvedValueOnce({...separate, version: 2, items: [{...item, quantity: 7}]});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([item], jest.fn(), oldDraft);
+  await act(async () => {view.button('identity-draft-save-as').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenNthCalledWith(1, {
+    accessToken: session.accessToken, merchantId, storeId, terminalId, lines: [item],
+  });
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-notice'}).props.children)
+    .toContain('Eski taslak korunuyor');
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
+    .toContain('1');
+  const edited = {...item, quantity: 7};
+  view.update([edited]);
+  await act(async () => {view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenNthCalledWith(2, {
+    accessToken: session.accessToken, merchantId, storeId, terminalId,
+    draftId: newDraftId, expectedVersion: 1, lines: [edited],
+  });
+  expect(saveIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(view.renderer.root.findByProps({testID: 'identity-draft-version'}).props.children)
+    .toContain('2');
+  act(() => view.renderer.unmount());
+});
+
+test('different save cannot create an empty or unauthorized draft', () => {
+  const view = render([]);
+  expect(view.button('identity-draft-save-as').props.disabled).toBe(true);
+  act(() => view.renderer.unmount());
+});
