@@ -1,0 +1,191 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure,
+  type OwnIdentityDraftSummary,
+} from '../../infrastructure/http/PosApiClient';
+import type {CatalogDraftLine} from './catalogDraftModel';
+import {
+  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
+} from '../session/posSessionModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot;
+  store: PosStoreSelection;
+  terminalId: string;
+  lines: readonly CatalogDraftLine[];
+  onReplace(lines: CatalogDraftLine[]): void;
+}>;
+
+/**
+ * Metadata-only history for a single verified actor, store and trusted terminal.
+ * A selected row must be fetched with fresh server authorization and confirmed
+ * before replacing the volatile basket. This is NOT an invoice or paid sale.
+ */
+export default function OwnDraftHistoryPanel({
+  palette, baseUrl, session, store, terminalId, lines, onReplace,
+}: Props) {
+  const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState<{
+    row: OwnIdentityDraftSummary; fingerprint: string;
+  } | null>(null);
+  const [notice, setNotice] = useState('');
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    setConfirmed(null);
+  }, [lines]);
+
+  const styles = StyleSheet.create({
+    card: {
+      borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
+      borderRadius: 16, padding: space.lg, marginTop: space.md,
+    },
+    title: {fontSize: 18, fontWeight: '800', color: palette.ink},
+    hint: {fontSize: 14, color: palette.muted, marginTop: space.sm, lineHeight: 21},
+    button: {
+      minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
+      borderWidth: 1, borderColor: palette.border, borderRadius: 10,
+      backgroundColor: palette.surfaceAlt, marginTop: space.sm, padding: space.md,
+    },
+    buttonText: {fontSize: 15, fontWeight: '700', color: palette.ink},
+    disabled: {opacity: 0.45},
+    warning: {color: palette.caution, marginTop: space.sm, lineHeight: 21},
+  });
+
+  const current = () => sessionHasValidScope(session) &&
+    session.context.merchants.some(merchant =>
+      merchant.id === store.merchantId &&
+      merchant.stores.some(selected => selected.id === store.storeId));
+  const scope = () => ({
+    accessToken: session.accessToken, merchantId: store.merchantId,
+    storeId: store.storeId, terminalId,
+  });
+  const message = (error: unknown) => {
+    if (error instanceof PosApiFailure) {
+      if (error.kind === 'UNAUTHORIZED') return 'Oturum bitti. Tekrar giriş yap.';
+      if (error.kind === 'FORBIDDEN') return 'Mağaza veya terminal yetkisi kaldırıldı.';
+      if (error.status === 404) return 'Taslak artık bulunamadı. Listeyi yenile.';
+      if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
+        return 'Sunucuya ulaşılamadı; mevcut ürün listesi korunuyor.';
+      }
+    }
+    return 'Taslak doğrulanamadı. Mevcut ürün listesi değişmedi.';
+  };
+
+  async function loadHistory() {
+    if (pending.current || !current()) return;
+    const token = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setHistory(null);
+    setConfirmed(null);
+    setNotice('');
+    try {
+      const result = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).ownIdentityDraftHistory({...scope(), limit: 10});
+      if (token !== generation.current || !current()) return;
+      setHistory(result.drafts);
+      if (!result.drafts.length) setNotice('Bu terminalde kayıtlı taslak bulunamadı.');
+    } catch (error) {
+      if (token === generation.current) setNotice(message(error));
+    } finally {
+      pending.current = false;
+      if (token === generation.current) setBusy(false);
+    }
+  }
+
+  function choose(row: OwnIdentityDraftSummary) {
+    if (!current() || pending.current || !history?.some(h =>
+      h.draftId === row.draftId && h.version === row.version)) return;
+    setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
+    setNotice('Bu taslak mevcut listeyi değiştirecek. Onaylamak için tekrar bas.');
+  }
+
+  async function restoreSelected() {
+    if (pending.current || !current() || !confirmed) return;
+    const {row, fingerprint} = confirmed;
+    if (fingerprint !== JSON.stringify(linesRef.current)) {
+      setConfirmed(null);
+      setNotice('Ürün listesi değişti. Taslağı tekrar seç.');
+      return;
+    }
+    const token = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setConfirmed(null);
+    setNotice('');
+    try {
+      const restored = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).getIdentityDraft({...scope(), draftId: row.draftId});
+      if (token !== generation.current || !current()) return;
+      if (fingerprint !== JSON.stringify(linesRef.current) ||
+          restored.version !== row.version || restored.items.length !== row.itemCount) {
+        setNotice('Taslak veya yerel ürünler değişti. Listeyi yenile ve tekrar seç.');
+        return;
+      }
+      onReplace(restored.items.map(item => ({
+        barcode: item.barcode, stockCode: item.stockCode,
+        description: item.description, quantity: item.quantity,
+      })));
+      setNotice('Seçilen fiyatsız ürün taslağı yüklendi. Fiyat ve stok doğrulanmadı.');
+    } catch (error) {
+      if (token === generation.current) setNotice(message(error));
+    } finally {
+      pending.current = false;
+      if (token === generation.current) setBusy(false);
+    }
+  }
+
+  return (
+    <View style={styles.card} testID="draft-history-panel">
+      <Text style={styles.title}>Kayıtlı taslaklar</Text>
+      <Text style={styles.hint}>
+        Bu kullanıcı, mağaza ve terminal için son 10 fiyatsız ürün taslağı.
+        Satış, stok ve ödeme kaydı değildir.
+      </Text>
+      <Pressable
+        testID="draft-history-load" accessibilityRole="button"
+        disabled={!current() || busy}
+        accessibilityState={{disabled: !current() || busy}}
+        onPress={() => {void loadHistory();}}
+        style={[styles.button, busy && styles.disabled]}>
+        <Text style={styles.buttonText}>
+          {busy ? 'Yükleniyor…' : 'Kayıtlı taslakları listele'}
+        </Text>
+      </Pressable>
+      {history?.map(row => (
+        <Pressable
+          key={row.draftId} testID={'draft-history-row-' + row.draftId}
+          accessibilityRole="button" disabled={busy}
+          onPress={() => choose(row)} style={styles.button}>
+          <Text style={styles.buttonText}>
+            {row.itemCount + ' ürün · Sürüm ' + row.version}
+          </Text>
+          <Text style={styles.hint}>
+            {new Date(row.updatedAt).toLocaleString('tr-TR')}
+          </Text>
+        </Pressable>
+      ))}
+      {confirmed ? (
+        <Pressable
+          testID="draft-history-confirm" accessibilityRole="button"
+          disabled={busy} onPress={() => {void restoreSelected();}}
+          style={styles.button}>
+          <Text style={styles.buttonText}>Seçili taslağı yüklemeyi onayla</Text>
+        </Pressable>
+      ) : null}
+      {notice ? <Text testID="draft-history-notice"
+        accessibilityLiveRegion="polite" style={styles.warning}>{notice}</Text> : null}
+    </View>
+  );
+}
