@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import IdentityDraftPanel from '../src/features/catalog/IdentityDraftPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, type IdentityDraftSnapshot} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
@@ -34,7 +34,7 @@ const snapshot = {
 function render(
   lines: typeof item[] = [item],
   onReplace: (rows: typeof item[]) => void = jest.fn(),
-  adoptedDraft: typeof snapshot | null = null,
+  adoptedDraft: IdentityDraftSnapshot | null = null,
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function component(rows: typeof lines) {
