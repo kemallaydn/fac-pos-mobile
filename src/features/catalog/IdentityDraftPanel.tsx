@@ -105,7 +105,7 @@ export default function IdentityDraftPanel({
   const matchesSaved = saved && saved.merchantId === store.merchantId &&
     saved.storeId === store.storeId && saved.terminalId === terminalId;
 
-  async function save() {
+  async function save(createSeparate = false) {
     if (pending.current || !current() || linesRef.current.length === 0) return;
     const id = ++generation.current;
     pending.current = true;
@@ -117,7 +117,7 @@ export default function IdentityDraftPanel({
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .saveIdentityDraft({
           ...scope(), lines: captured,
-          ...(matchesSaved ? {
+          ...(matchesSaved && !createSeparate ? {
             draftId: saved!.draftId, expectedVersion: saved!.version,
           } : {}),
         });
@@ -127,7 +127,9 @@ export default function IdentityDraftPanel({
       const changedDuringSave = JSON.stringify(linesRef.current) !== JSON.stringify(captured);
       setNotice(changedDuringSave
         ? 'Önceki liste sürümü kaydedildi; yerel liste değişti. Yeniden kaydet.'
-        : 'Ürün taslağı sunucuya kaydedildi. Bu işlem satış veya ödeme değildir.');
+        : createSeparate
+          ? 'Yeni fiyatsız taslak oluşturuldu. Eski taslak korunuyor.'
+          : 'Ürün taslağı sunucuya kaydedildi. Bu işlem satış veya ödeme değildir.');
     } catch (error) {
       if (id === generation.current) setNotice(explain(error));
     } finally {
@@ -212,6 +214,15 @@ export default function IdentityDraftPanel({
         onPress={() => {void save();}}
         style={[s.button, !canSave && s.disabled]}>
         <Text style={s.buttonText}>{busy ? 'İşleniyor…' : 'Taslağı kaydet'}</Text>
+      </Pressable>
+      <Pressable
+        testID="identity-draft-save-as" accessibilityRole="button"
+        accessibilityLabel="Yeni taslak olarak farklı kaydet"
+        accessibilityHint="Önceki kayıtlı taslağı değiştirmeden yeni bir taslak oluşturur"
+        accessibilityState={{disabled: !canSave}} disabled={!canSave}
+        onPress={() => {void save(true);}}
+        style={[s.button, !canSave && s.disabled]}>
+        <Text style={s.buttonText}>Farklı kaydet: yeni taslak oluştur</Text>
       </Pressable>
       <Pressable
         testID="identity-draft-restore" accessibilityRole="button"
