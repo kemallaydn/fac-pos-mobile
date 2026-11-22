@@ -183,3 +183,10 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - `scripts/bootstrap-react-native.sh` pins official community CLI v20.2.0 and React Native 0.88.1 but was NOT executed because this isolated shell lacks npm registry access and Node 24. Native Android/iOS files, package lock, APK, device and integration tests are NOT present.
 - Payment/provider operations remain unopened; auth/me is not live-verified with any bearer token. No vendor or legacy secrets copied.
 - NEXT: POS-MOB-001 generate genuine CLI project and lockfile on connected Mac/runner; Android debug smoke; POS-MOB-002 runner; POS-MOB-004 backend auth integration.
+
+
+## POS-MOB-014: Keep rapid barcode scanner focus (2026-11-22)
+
+- With verified session/store and selected trusted terminal, opting into rapid mode focuses the keyboard-wedge barcode input. RN TextInput submitBehavior=submit keeps focus after scanner Enter, so successful identity-only add clears input and allows consecutive scans without a manual tap.
+- No native scanner bridge, vendor device certification, priced quote or payment. Empty/unverified/mismatched results still fail closed. UI Jest asserts the submit/return-key behavior; exact HEAD full CI and device tests remain OPEN.
+- See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.

@@ -28,4 +28,5 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 
 - [ ] POS-INT-004 Typed read-only GET /api/v1/auth/context client and fail-closed schema tests implemented in branch; exact-head Mac CI, backend-main CI and integration session tests pending. No payment eligibility inferred.
 
+- [ ] POS-MOB-014: Keyboard-wedge scanner input retained across Enter with store/terminal authorization gating; source and React Jest tests staged, Android hardware verification open.
 - [ ] POS-MOB-015: View-only basket sorting by insertion, Turkish name or quantity; regression tests staged, exact-head CI and device review pending.
