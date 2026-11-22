@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useReducer, useRef, useState} from 'react';
 import {
   Pressable,
   ScrollView,
@@ -14,8 +14,8 @@ import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-sys
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import {
-  addCatalogItem, changeCatalogQuantity, type CatalogDraftLine,
-} from '../features/catalog/catalogDraftModel';
+  basketHistoryReducer, initialBasketHistory,
+} from '../features/catalog/basketHistoryModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
@@ -141,6 +141,20 @@ function stylesFor(p: PosPalette, tablet: boolean) {
       fontSize: 12,
       marginTop: space.xs,
     },
+    basketUndo: {
+      minHeight: layoutTokens.minTouchTarget,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: p.surfaceAlt,
+      borderColor: p.border,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: space.lg,
+      marginTop: space.lg,
+      marginBottom: space.sm,
+    },
+    basketUndoText: {color: p.ink, fontWeight: '800', fontSize: 15},
+    basketUndoDisabled: {opacity: 0.45},
     footer: {
       marginTop: space.xxl,
       paddingTop: space.lg,
@@ -163,7 +177,7 @@ export default function PosAppShell() {
   const [baseUrl, setBaseUrl] = useState('');
   const [session, setSession] = useState<PosSessionSnapshot | null>(null);
   const [selectedStore, setSelectedStore] = useState<PosStoreSelection | null>(null);
-  const [catalogDraft, setCatalogDraft] = useState<CatalogDraftLine[]>([]);
+  const [basket, dispatchBasket] = useReducer(basketHistoryReducer, initialBasketHistory);
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionRef = useRef<PosSessionSnapshot | null>(null);
 
@@ -173,7 +187,7 @@ export default function PosAppShell() {
     sessionRef.current = null;
     setSession(null);
     setSelectedStore(null);
-    setCatalogDraft([]);
+    dispatchBasket({type: 'reset'});
     setSessionNotice('Oturum süresi doldu. Tekrar giriş yap.');
   });
 
@@ -182,7 +196,7 @@ export default function PosAppShell() {
     if (sessionRef.current) return;
     setBaseUrl(value);
     setSelectedStore(null);
-    setCatalogDraft([]);
+    dispatchBasket({type: 'reset'});
   }
 
   function menu() {
@@ -262,19 +276,19 @@ export default function PosAppShell() {
                         sessionRef.current = result;
                         setSession(result);
                         setSelectedStore(null);
-                        setCatalogDraft([]);
+                        dispatchBasket({type: 'reset'});
                         setSessionNotice('');
                       }}
                       onLocalLogout={() => {
                         sessionRef.current = null;
                         setSession(null);
                         setSelectedStore(null);
-                        setCatalogDraft([]);
+                        dispatchBasket({type: 'reset'});
                         setSessionNotice('');
                       }}
                       onSelect={store => {
                         setSelectedStore(store);
-                        setCatalogDraft([]);
+                        dispatchBasket({type: 'reset'});
                       }}
                     />
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
@@ -305,18 +319,31 @@ export default function PosAppShell() {
                       Barkod sorgulama ve yerel ürün listesi hazır. Satış için
                       doğrulanmış fiyat, stok ve terminal sözleşmeleri bekleniyor.
                     </Text>
+                    {session && selectedStore ? (
+                      <Pressable
+                        testID="basket-undo-last"
+                        accessibilityRole="button"
+                        accessibilityLabel="Son ürün veya adet değişikliğini geri al"
+                        accessibilityHint="Liste temizleme, terminal değişikliği ve sunucudan geri yükleme geri alınamaz"
+                        accessibilityState={{disabled: basket.previous === null}}
+                        disabled={basket.previous === null}
+                        onPress={() => dispatchBasket({type: 'undo'})}
+                        style={[s.basketUndo, basket.previous === null && s.basketUndoDisabled]}>
+                        <Text style={s.basketUndoText}>Son ürün değişikliğini geri al</Text>
+                      </Pressable>
+                    ) : null}
                     <CatalogPanel
                       key={(session?.user.id ?? 'signed-out') + ':' + (selectedStore?.storeId ?? 'no-store')}
                       palette={palette}
                       baseUrl={baseUrl}
                       session={session}
                       selectedStore={selectedStore}
-                      lines={catalogDraft}
-                      onAdd={item => setCatalogDraft(current => addCatalogItem(current, item))}
+                      lines={basket.lines}
+                      onAdd={item => dispatchBasket({type: 'add', item})}
                       onQuantity={(barcode, quantity) =>
-                        setCatalogDraft(current => changeCatalogQuantity(current, barcode, quantity))}
-                      onClear={() => setCatalogDraft([])}
-                      onReplace={items => setCatalogDraft(items)}
+                        dispatchBasket({type: 'quantity', barcode, quantity})}
+                      onClear={() => dispatchBasket({type: 'clear'})}
+                      onReplace={items => dispatchBasket({type: 'restore', lines: items})}
                     />
                     <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
