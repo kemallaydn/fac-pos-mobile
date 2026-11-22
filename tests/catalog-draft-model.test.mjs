@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addCatalogItem, canAddCatalogItem, changeCatalogQuantity, catalogDraftItemCount,
-  searchCatalogDraft,
+  searchCatalogDraft, sortCatalogDraft,
 } from '../src/features/catalog/catalogDraftModel.ts';
 
 const item = {barcode: '8690000000001', stockCode: 'SKU-1', description: 'Örnek ürün'};
@@ -89,4 +89,24 @@ test('basket search matches Turkish description, stock code and exact barcode te
   assert.notStrictEqual(searchCatalogDraft(rows, ''), rows);
   assert.equal(catalogDraftItemCount(rows), 6);
   assert.equal(rows.length, 3);
+});
+
+test('basket sorting is deterministic, locale-aware and never mutates saved draft order', () => {
+  const rows = [
+    {...item, barcode: '0869000000002', description: 'İçecek', quantity: 2},
+    {...item, barcode: '0869000000001', description: 'Çikolata', quantity: 8},
+    {...item, barcode: '0869000000003', description: 'Işık', quantity: 8},
+  ];
+  const snapshot = JSON.stringify(rows);
+  assert.deepEqual(sortCatalogDraft(rows, 'entered').map(x => x.barcode),
+    ['0869000000002', '0869000000001', '0869000000003']);
+  assert.deepEqual(sortCatalogDraft(rows, 'name').map(x => x.description),
+    ['Çikolata', 'Işık', 'İçecek']);
+  assert.deepEqual(sortCatalogDraft(rows, 'quantity').map(x => x.barcode),
+    ['0869000000001', '0869000000003', '0869000000002']);
+  assert.deepEqual(sortCatalogDraft(searchCatalogDraft(rows, '086900000000'), 'name')
+    .map(x => x.description), ['Çikolata', 'Işık', 'İçecek']);
+  assert.equal(JSON.stringify(rows), snapshot);
+  assert.notStrictEqual(sortCatalogDraft(rows, 'entered'), rows);
+  assert.equal(catalogDraftItemCount(rows), 18);
 });

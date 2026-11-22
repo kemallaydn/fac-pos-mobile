@@ -8,7 +8,10 @@ import {
   type CatalogIdentityItem, type EligiblePosTerminal,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
-import {canAddCatalogItem, catalogDraftItemCount, searchCatalogDraft} from './catalogDraftModel';
+import {
+  canAddCatalogItem, catalogDraftItemCount, searchCatalogDraft, sortCatalogDraft,
+  type CatalogDraftSort,
+} from './catalogDraftModel';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
@@ -94,6 +97,7 @@ export default function CatalogPanel({
   const [terminalsLoaded, setTerminalsLoaded] = useState(false);
   const [barcode, setBarcode] = useState('');
   const [basketSearch, setBasketSearch] = useState('');
+  const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
   const [found, setFound] = useState<CatalogIdentityItem | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -263,7 +267,7 @@ export default function CatalogPanel({
     }
   }
 
-  const visibleLines = searchCatalogDraft(lines, basketSearch);
+  const visibleLines = sortCatalogDraft(searchCatalogDraft(lines, basketSearch), basketSort);
   const canLookup = sessionHasValidScope(session) && !!selectedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
@@ -403,6 +407,25 @@ export default function CatalogPanel({
           autoCorrect={false}
           maxLength={64}
         />
+        <View style={[s.row, {marginTop: space.sm}]} testID="basket-sort-choices">
+          {([
+            ['entered', 'Eklenme sırası'],
+            ['name', 'Ürün adı A-Z'],
+            ['quantity', 'Adet: çoktan aza'],
+          ] as const).map(([mode, label]) => (
+            <Pressable
+              key={mode}
+              testID={'basket-sort-' + mode}
+              accessibilityRole="radio"
+              accessibilityLabel={'Ürünleri sırala: ' + label}
+              accessibilityState={{selected: basketSort === mode}}
+              onPress={() => setBasketSort(mode)}
+              style={[s.qtyButton, {paddingHorizontal: space.md, marginTop: space.sm},
+                basketSort === mode && {borderColor: palette.accent, borderWidth: 2}]}>
+              <Text style={s.secondaryText}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         {basketSearch.trim() ? (
           <Text style={s.hint} testID="basket-search-count">
             {visibleLines.length + ' / ' + lines.length + ' ürün gösteriliyor'}

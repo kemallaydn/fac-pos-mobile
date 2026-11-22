@@ -89,3 +89,24 @@ export function searchCatalogDraft(
     ),
   );
 }
+
+export type CatalogDraftSort = 'entered' | 'name' | 'quantity';
+
+/** Stable, presentation-only ordering; never changes server draft order or quantities. */
+export function sortCatalogDraft(
+  lines: readonly CatalogDraftLine[],
+  sort: CatalogDraftSort,
+): CatalogDraftLine[] {
+  const view = [...lines];
+  if (sort === 'entered') return view;
+  if (sort === 'name') {
+    return view.sort((left, right) =>
+      left.description.localeCompare(right.description, 'tr-TR', {sensitivity: 'base'}) ||
+      left.barcode.localeCompare(right.barcode));
+  }
+  if (sort === 'quantity') {
+    return view.sort((left, right) =>
+      right.quantity - left.quantity || left.barcode.localeCompare(right.barcode));
+  }
+  return view; // Unknown sort modes fail to changing the original presentation.
+}
