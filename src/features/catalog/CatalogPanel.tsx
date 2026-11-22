@@ -101,7 +101,7 @@ export default function CatalogPanel({
   const clearFingerprint = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
-  const barcodeInputRef = useRef<TextInput>(null);
+  const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const s = stylesFor(palette);
