@@ -79,6 +79,17 @@ export type IdentityDraftSaveRequest = IdentityDraftScope & Readonly<{
   draftId?: string;
   expectedVersion?: number;
 }>;
+/** Summary metadata only, never verified sale identity or price. */
+export type OwnIdentityDraftSummary = Readonly<{
+  draftId: string;
+  version: number;
+  itemCount: number;
+  status: 'UNPRICED';
+  updatedAt: string;
+}>;
+export type OwnIdentityDraftHistory = Readonly<{
+  drafts: readonly OwnIdentityDraftSummary[];
+}>;
 
 
 export type PosApiFailureKind =
@@ -267,6 +278,32 @@ function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
   };
 }
 
+/** Unknown fields, duplicate IDs, claims of money or malformed dates fail closed. */
+function decodeOwnIdentityDraftHistory(value: unknown, limit: number): OwnIdentityDraftHistory {
+  if (!strictObject(value, ['drafts']) ||
+      !Array.isArray(value.drafts) || value.drafts.length > limit) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const ids = new Set<string>();
+  return {drafts: value.drafts.map((row: unknown) => {
+    if (!strictObject(row, ['draftId', 'version', 'itemCount', 'status', 'updatedAt']) ||
+        typeof row.draftId !== 'string' || !UUID.test(row.draftId) ||
+        !Number.isSafeInteger(row.version) || (row.version as number) < 1 ||
+        !Number.isSafeInteger(row.itemCount) || (row.itemCount as number) < 1 ||
+        (row.itemCount as number) > 80 || row.status !== 'UNPRICED' ||
+        typeof row.updatedAt !== 'string' || !Number.isFinite(Date.parse(row.updatedAt)) ||
+        ids.has(row.draftId.toLowerCase())) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    ids.add(row.draftId.toLowerCase());
+    return {
+      draftId: row.draftId, version: row.version as number,
+      itemCount: row.itemCount as number, status: 'UNPRICED' as const,
+      updatedAt: row.updatedAt,
+    };
+  })};
+}
+
 function checkedDraftScope(input: IdentityDraftScope): string {
   if (!input || !UUID.test(input.merchantId) ||
       !UUID.test(input.storeId) || !UUID.test(input.terminalId)) {
@@ -338,7 +375,8 @@ export function createPosApiClient(options: PosApiOptions) {
 
   type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
-    '/api/v1/identity-drafts/recent' | `/api/v1/identity-drafts/${string}`;
+    '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
+    `/api/v1/identity-drafts/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -495,6 +533,23 @@ export function createPosApiClient(options: PosApiOptions) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return draft;
+    },
+    /** Server already scopes by JWT author + trusted current terminal; only metadata returned. */
+    async ownIdentityDraftHistory(
+      input: IdentityDraftScope & {limit?: number},
+    ): Promise<OwnIdentityDraftHistory> {
+      const token = checkedDraftScope(input);
+      const limit = input.limit === undefined ? 10 : input.limit;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const result = await request('/api/v1/identity-drafts',
+        'GET', token, undefined, 200, query);
+      return decodeOwnIdentityDraftHistory(result, limit);
     },
     /** Resume the most recent same-operator, same-terminal UNPRICED draft. */
     async recentIdentityDraft(input: IdentityDraftScope): Promise<IdentityDraftSnapshot> {
