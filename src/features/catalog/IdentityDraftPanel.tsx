@@ -17,6 +17,8 @@ type Props = Readonly<{
   terminalId: string;
   lines: readonly CatalogDraftLine[];
   onReplace(lines: CatalogDraftLine[]): void;
+  /** Selected, independently fetched historical draft. Keeps next save on its actual ID/version. */
+  adoptedDraft?: IdentityDraftSnapshot | null;
 }>;
 
 function explain(error: unknown): string {
@@ -34,9 +36,12 @@ function explain(error: unknown): string {
 
 /** Remote identity metadata, NEVER financial checkout or offline journal. */
 export default function IdentityDraftPanel({
-  palette, baseUrl, session, store, terminalId, lines, onReplace,
+  palette, baseUrl, session, store, terminalId, lines, onReplace, adoptedDraft,
 }: Props) {
   const [saved, setSaved] = useState<IdentityDraftSnapshot | null>(null);
+  // Compare against the exact last server-acknowledged product list, not
+  // a local optimistic change. NEVER show "saved" on timeout or conflict.
+  const [acknowledgedLines, setAcknowledgedLines] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [notice, setNotice] = useState('');
@@ -51,6 +56,23 @@ export default function IdentityDraftPanel({
     restoreFingerprint.current = null;
     setConfirmOverwrite(false);
   }, [lines]);
+  useEffect(() => {
+    if (!adoptedDraft || !sessionHasValidScope(session) ||
+        adoptedDraft.merchantId !== store.merchantId ||
+        adoptedDraft.storeId !== store.storeId ||
+        adoptedDraft.terminalId !== terminalId) return;
+    // Cancel old save/recent-restore callbacks; acknowledge exactly what the
+    // separately verified by-id historical restore returned.
+    generation.current++;
+    pending.current = false;
+    restoreFingerprint.current = null;
+    setBusy(false);
+    setConfirmOverwrite(false);
+    setSaved(adoptedDraft);
+    setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
+    setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
+  }, [adoptedDraft, session.accessToken, session.user.id,
+      store.merchantId, store.storeId, terminalId]);
 
   const s = StyleSheet.create({
     card: {
@@ -101,6 +123,7 @@ export default function IdentityDraftPanel({
         });
       if (id !== generation.current || !current()) return;
       setSaved(result);
+      setAcknowledgedLines(JSON.stringify(result.items));
       const changedDuringSave = JSON.stringify(linesRef.current) !== JSON.stringify(captured);
       setNotice(changedDuringSave
         ? 'Önceki liste sürümü kaydedildi; yerel liste değişti. Yeniden kaydet.'
@@ -108,8 +131,10 @@ export default function IdentityDraftPanel({
     } catch (error) {
       if (id === generation.current) setNotice(explain(error));
     } finally {
-      pending.current = false;
-      if (id === generation.current) setBusy(false);
+      if (id === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -138,6 +163,7 @@ export default function IdentityDraftPanel({
         return;
       }
       setSaved(result);
+      setAcknowledgedLines(JSON.stringify(result.items));
       onReplace(result.items.map(item => ({
         barcode: item.barcode, stockCode: item.stockCode,
         description: item.description, quantity: item.quantity,
@@ -146,11 +172,15 @@ export default function IdentityDraftPanel({
     } catch (error) {
       if (id === generation.current) setNotice(explain(error));
     } finally {
-      pending.current = false;
-      if (id === generation.current) setBusy(false);
+      if (id === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
+  const dirty = matchesSaved && acknowledgedLines !== null &&
+    JSON.stringify(lines) !== acknowledgedLines;
   const canSave = current() && !busy && lines.length > 0;
   const canRestore = current() && !busy;
 
@@ -162,9 +192,19 @@ export default function IdentityDraftPanel({
         Oturum, fiyat, stok veya tahsilat yetkisi saklanmaz.
       </Text>
       {saved && matchesSaved && (
-        <Text testID="identity-draft-version" style={s.caption}>
-          {'Taslak sürümü: ' + saved.version + ' · UNPRICED'}
-        </Text>
+        <>
+          <Text testID="identity-draft-version" style={s.caption}>
+            {'Taslak sürümü: ' + saved.version + ' · UNPRICED'}
+          </Text>
+          <Text
+            testID="identity-draft-save-status"
+            accessibilityLiveRegion="polite"
+            style={dirty ? s.warning : s.caption}>
+            {dirty
+              ? 'Kaydedilmemiş ürün değişiklikleri var. Son sunucu sürümü ayrı saklanıyor.'
+              : 'Ürün listesi son kaydedilen sunucu sürümüyle aynı.'}
+          </Text>
+        </>
       )}
       <Pressable
         testID="identity-draft-save" accessibilityRole="button"
