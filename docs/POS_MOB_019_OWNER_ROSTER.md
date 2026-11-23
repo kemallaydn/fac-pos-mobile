@@ -27,3 +27,5 @@ A verified active merchant OWNER who selected a store can see the current roster
 - A malformed or untrusted later page (`INVALID_RESPONSE`) invalidates the entire volatile roster/cursor, just like 401/403. Ordinary network loss can preserve already validated rows for explicit retry; no malformed data is appended.
 
 - When Android changes AppState to `background` or `inactive`, the panel immediately invalidates outstanding requests and clears staff names, loaded pages, filters and cursors. Returning to foreground never auto-restores prior staff data; the OWNER must explicitly reload. This is in-memory privacy minimization, not a replacement for OS-native task-switcher screenshot protection or device lock testing.
+
+- The authenticated OWNER roster GET now explicitly sends `Cache-Control: no-store`. The backend also returns `no-store`; this is defense-in-depth against accidental HTTP caching, not a guarantee against native screenshots.
