@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type OperatorRosterEntry,
@@ -26,6 +26,8 @@ export default function OwnerRosterPanel({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'OWNER' | 'MANAGER' | 'CASHIER' | 'AUDITOR'>('ALL');
   const generation = useRef(0);
   const pending = useRef(false);
   const s = StyleSheet.create({
@@ -42,6 +44,14 @@ export default function OwnerRosterPanel({
     buttonText: {color: palette.ink, fontWeight: '700', fontSize: 15},
     disabled: {opacity: 0.45},
     warning: {color: palette.caution, marginTop: space.sm, lineHeight: 20},
+    input: {minHeight: layoutTokens.minTouchTarget, borderRadius: 10,
+      borderWidth: 1, borderColor: palette.border, color: palette.ink,
+      backgroundColor: palette.canvas, paddingHorizontal: space.md, marginTop: space.md},
+    filterRow: {flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md},
+    filter: {minHeight: layoutTokens.minTouchTarget, borderRadius: 10,
+      borderWidth: 1, borderColor: palette.border, paddingHorizontal: space.md,
+      justifyContent: 'center', backgroundColor: palette.surfaceAlt},
+    activeFilter: {borderColor: palette.accent, backgroundColor: palette.accentSoft},
   });
 
   const authorized = () => sessionHasValidScope(session) &&
@@ -59,6 +69,8 @@ export default function OwnerRosterPanel({
     setLoaded(false);
     setBusy(false);
     setNotice('');
+    setSearch('');
+    setRoleFilter('ALL');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
       baseUrl, merchantId, storeId]);
 
@@ -121,6 +133,16 @@ export default function OwnerRosterPanel({
 
   if (!authorized()) return null;
 
+  // Presentation only; server authorization and cursor pagination are unchanged.
+  // This filters only pages already fetched, never the entire merchant roster.
+  const normalized = search.trim().slice(0, 80).toLocaleLowerCase('tr-TR');
+  const visible = operators.filter(operator =>
+    (roleFilter === 'ALL' || operator.role === roleFilter) &&
+    (!normalized || operator.displayName.toLocaleLowerCase('tr-TR').includes(normalized)),
+  );
+  const permittedStores = session.context.merchants.find(m =>
+    m.id === merchantId && m.role === 'OWNER')?.stores ?? [];
+
   return (
     <View testID="owner-roster-panel" style={s.card}>
       <Text style={s.title}>İşletme personeli</Text>
@@ -134,7 +156,31 @@ export default function OwnerRosterPanel({
         style={[s.button, busy && s.disabled]}>
         <Text style={s.buttonText}>{busy ? 'Yükleniyor…' : 'Personeli görüntüle'}</Text>
       </Pressable>
-      {loaded ? operators.map(operator => (
+      {loaded ? (
+        <>
+          <TextInput testID="owner-roster-search" accessibilityLabel="Yüklenen personelde isim ara"
+            placeholder="Yüklenen personelde isim ara"
+            placeholderTextColor={palette.muted}
+            style={s.input} value={search} onChangeText={setSearch}
+            maxLength={80} autoCorrect={false}/>
+          <View style={s.filterRow} testID="owner-roster-role-filters">
+            {(['ALL', 'OWNER', 'MANAGER', 'CASHIER', 'AUDITOR'] as const).map(role => (
+              <Pressable key={role} testID={'owner-roster-filter-' + role}
+                accessibilityRole="button"
+                accessibilityState={{selected: role === roleFilter}}
+                onPress={() => setRoleFilter(role)}
+                style={[s.filter, role === roleFilter && s.activeFilter]}>
+                <Text style={s.buttonText}>{role === 'ALL' ? 'Tümü' : role}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={s.hint} testID="owner-roster-filter-summary">
+            {'Yüklenen: ' + operators.length + ' · Gösterilen: ' + visible.length}
+            {'\n'}Filtre yalnızca yüklenen kayıtları kapsar.
+          </Text>
+        </>
+      ) : null}
+      {loaded ? visible.map(operator => (
         <View key={operator.userId} testID={'owner-roster-row-'+operator.userId} style={s.row}>
           <Text style={s.name}>{operator.displayName + ' · ' + operator.role}</Text>
           <Text style={s.hint}>
@@ -144,6 +190,9 @@ export default function OwnerRosterPanel({
             {operator.allActiveStores
               ? 'Rol kapsamındaki tüm aktif mağazalar'
               : operator.assignedStoreIds.length + ' aktif mağazaya atanmış'}
+            {!operator.allActiveStores ? ('\n' + operator.assignedStoreIds.map(id =>
+              permittedStores.find(store => store.id.toLowerCase() === id.toLowerCase())?.name ??
+              'Bilinmeyen mağaza').join(', ')) : ''}
           </Text>
         </View>
       )) : null}
