@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-021: Confirmed UNPRICED draft restore preview (2026-11-23)
+
+- A selected saved draft is now GET-verified **before** showing an identity/quantity delta; the first fetch never overwrites the current basket.
+- Added a distinct preview/apply confirmation. Applying re-fetches the exact scoped draft and rejects changed version, ID, item count or line identity/quantities; basket edits and auth/scope changes invalidate previews. Background switch clears the volatile preview.
+- Pure bounded preview, Node tests and Jest cancellation/concurrency/scope checks added. **Exact-head TS/Jest/Node CI PENDING**. No verified native POS, money/payment/price/fiscal features. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`.
+
+
 ## POS-MOB-018: Safe deletion of saved UNPRICED draft (2026-11-22)
 
 - The own draft history now has a separate destructive action that requires a second explicit confirmation. It passes the selected draft ID, original history version and authorized merchant/store/terminal scope to a strict typed DELETE client; response must be exact HTTP 204. The current local basket is never cleared.
