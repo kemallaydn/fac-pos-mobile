@@ -88,3 +88,21 @@ test('401, 403 and network loss never manufacture a roster or retry',async()=>{
     .ownerOperatorRoster(scope),invalid('NETWORK_UNAVAILABLE'));
   assert.equal(attempts,1);
 });
+
+test('strict server order and exclusive UUID cursor prevent duplicate or reversed staff pages',async()=>{
+  const second={...entry,userId:storeId,displayName:'Kasiyer',role:'CASHIER',
+    allActiveStores:false,assignedStoreIds:[]};
+  const valid={merchantId,operators:[entry,second],nextAfterUserId:storeId};
+  const first=await api(async()=>json(valid)).ownerOperatorRoster({...scope,limit:2});
+  assert.deepEqual(first.operators.map(x=>x.userId),[ownerId,storeId]);
+  assert.equal(first.nextAfterUserId,storeId);
+
+  await assert.rejects(api(async()=>json({...valid,operators:[second,entry]}))
+    .ownerOperatorRoster({...scope,limit:2}),invalid('INVALID_RESPONSE'));
+  await assert.rejects(api(async()=>json({...roster,operators:[entry]}))
+    .ownerOperatorRoster({...scope,afterUserId:storeId}),invalid('INVALID_RESPONSE'));
+
+  const next=await api(async()=>json({...roster,operators:[second]}))
+    .ownerOperatorRoster({...scope,afterUserId:ownerId});
+  assert.equal(next.operators[0].userId,storeId);
+});
