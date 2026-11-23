@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-019: Read-only owner operator directory, typed cursor API and scoped loading UI in branch. Needs backend POS-BE-021 PR #48, exact-head Node/TS/Jest/ESLint CI, merge and real Android accessibility review. No mutating administration endpoints.
+
+
 - [ ] POS-MOB-018: Two-confirmation caller-owned UNPRICED draft delete; typed HTTP DELETE + strict version CAS + on-success active-ID invalidation implemented. Needs exact-head TS/Jest/Node CI and POS-BE-020 backend merge; physical device validation remains OPEN.
 
 

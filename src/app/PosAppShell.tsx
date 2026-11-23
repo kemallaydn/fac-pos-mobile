@@ -17,6 +17,7 @@ import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
+import OwnerRosterPanel from '../features/session/OwnerRosterPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
   PosSessionSnapshot,
@@ -291,6 +292,16 @@ export default function PosAppShell() {
                         dispatchBasket({type: 'reset'});
                       }}
                     />
+                    {session && selectedStore &&
+                      session.context.merchants.some(m =>
+                        m.id === selectedStore.merchantId && m.role === 'OWNER') ? (
+                        <OwnerRosterPanel
+                          key={session.user.id + ':' + selectedStore.merchantId + ':' + selectedStore.storeId}
+                          palette={palette} baseUrl={baseUrl} session={session}
+                          merchantId={selectedStore.merchantId}
+                          storeId={selectedStore.storeId}
+                        />
+                      ) : null}
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama kabuğu</Text>
