@@ -318,3 +318,46 @@ test('ambiguous revalidation after preview never applies or automatically retrie
     .toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
+
+test('even a same-version server identity change invalidates the approved preview',async()=>{
+  const changed={...snapshot,items:[{...line,stockCode:'SILENT-REPLACEMENT'}]};
+  const getIdentityDraft=jest.fn()
+    .mockResolvedValueOnce(snapshot)
+    .mockResolvedValueOnce(changed);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(onRestore).not.toHaveBeenCalled();
+  expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
+    .toContain('değişti');
+  act(()=>view.renderer.unmount());
+});
+
+test('two immediate final-confirmation taps cannot fetch or restore twice',async()=>{
+  const getIdentityDraft=jest.fn().mockResolvedValue(snapshot);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  await act(async()=>{
+    const confirmation=view.button('draft-history-preview-apply');
+    confirmation.props.onPress();
+    confirmation.props.onPress();
+  });
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(onRestore).toHaveBeenCalledTimes(1);
+  act(()=>view.renderer.unmount());
+});
