@@ -19,6 +19,7 @@ type Props = Readonly<{
   onReplace(lines: CatalogDraftLine[]): void;
   /** Selected, independently fetched historical draft. Keeps next save on its actual ID/version. */
   adoptedDraft?: IdentityDraftSnapshot | null;
+  deletedDraftId?: string | null;
 }>;
 
 function explain(error: unknown): string {
@@ -37,6 +38,7 @@ function explain(error: unknown): string {
 /** Remote identity metadata, NEVER financial checkout or offline journal. */
 export default function IdentityDraftPanel({
   palette, baseUrl, session, store, terminalId, lines, onReplace, adoptedDraft,
+  deletedDraftId,
 }: Props) {
   const [saved, setSaved] = useState<IdentityDraftSnapshot | null>(null);
   // Compare against the exact last server-acknowledged product list, not
@@ -72,6 +74,18 @@ export default function IdentityDraftPanel({
     setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
     setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
   }, [adoptedDraft, session, store.merchantId, store.storeId, terminalId]);
+
+  useEffect(() => {
+    if (deletedDraftId && saved?.draftId === deletedDraftId) {
+      generation.current++;
+      pending.current = false;
+      setBusy(false);
+      setSaved(null);
+      setAcknowledgedLines(null);
+      setConfirmOverwrite(false);
+      setNotice('Kayıtlı taslak silindi. Sepet korundu; yeni kaydet yeni kayıt oluşturur.');
+    }
+  }, [deletedDraftId, saved?.draftId]);
 
   const s = StyleSheet.create({
     card: {

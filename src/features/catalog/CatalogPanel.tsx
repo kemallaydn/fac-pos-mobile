@@ -94,6 +94,7 @@ export default function CatalogPanel({
 }: Props) {
   const [terminalId, setTerminalId] = useState('');
   const [loadedHistoryDraft, setLoadedHistoryDraft] = useState<IdentityDraftSnapshot | null>(null);
+  const [deletedSavedDraftId, setDeletedSavedDraftId] = useState<string | null>(null);
   const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const [terminalsLoaded, setTerminalsLoaded] = useState(false);
@@ -537,6 +538,7 @@ export default function CatalogPanel({
           lines={lines}
           onReplace={onReplace}
           adoptedDraft={loadedHistoryDraft}
+          deletedDraftId={deletedSavedDraftId}
         />
         <OwnDraftHistoryPanel
           key={'history:' + session.user.id + ':' + selectedStore.merchantId + ':' +
@@ -547,6 +549,11 @@ export default function CatalogPanel({
           store={selectedStore}
           terminalId={terminalId}
           lines={lines}
+          onDeleted={draftId => {
+            setDeletedSavedDraftId(draftId);
+            setLoadedHistoryDraft(previous =>
+              previous?.draftId === draftId ? null : previous);
+          }}
           onRestore={snapshot => {
             onReplace(snapshot.items.map(item => ({
               barcode: item.barcode, stockCode: item.stockCode,

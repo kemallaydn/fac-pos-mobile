@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-018: Two-confirmation caller-owned UNPRICED draft delete; typed HTTP DELETE + strict version CAS + on-success active-ID invalidation implemented. Needs exact-head TS/Jest/Node CI and POS-BE-020 backend merge; physical device validation remains OPEN.
+
+
 - [x] POS-MOB-000 Bootstrap project governance, UI/SDK migration docs.
 - [ ] POS-MOB-001 Official RN CLI 0.88.1 native skeleton + lockfile generated in PR #5; portable lockfile and source contract tests staged. **Still requires npm ci, TS/Jest and Android smoke build before marking complete.**
 - [ ] POS-MOB-002 Real npm/TypeScript/ESLint/Jest CI staged on existing Mac runner; Android emulator/debug baseline and physical device smoke still OPEN.

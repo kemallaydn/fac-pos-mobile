@@ -35,6 +35,7 @@ function render(
   lines: typeof item[] = [item],
   onReplace: (rows: typeof item[]) => void = jest.fn(),
   adoptedDraft: IdentityDraftSnapshot | null = null,
+  deletedDraftId: string | null = null,
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function component(rows: typeof lines) {
@@ -43,6 +44,7 @@ function render(
       baseUrl="https://pos.example.test"
       session={session} store={store} terminalId={terminalId}
       lines={rows} onReplace={onReplace} adoptedDraft={adoptedDraft}
+      deletedDraftId={deletedDraftId}
     />;
   }
   act(() => {renderer = ReactTestRenderer.create(component(lines));});
@@ -219,4 +221,22 @@ test('different save cannot create an empty or unauthorized draft', () => {
   const view = render([]);
   expect(view.button('identity-draft-save-as').props.disabled).toBe(true);
   act(() => view.renderer.unmount());
+});
+
+test('deleted active server draft clears its ID, leaving local products for a new POST', async () => {
+  const oldDraft = {...snapshot, version: 4};
+  const newId = '399f7bc9-3d72-4f9d-b595-47dc982fd985';
+  const saveIdentityDraft = jest.fn().mockResolvedValue({...snapshot,draftId:newId,version:1});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([item],jest.fn(),oldDraft,draftId);
+  expect(view.renderer.root.findAllByProps({testID:'identity-draft-version'})).toHaveLength(0);
+  await act(async()=>{view.button('identity-draft-save').props.onPress();});
+  expect(saveIdentityDraft).toHaveBeenCalledWith({
+    accessToken:session.accessToken,merchantId,storeId,terminalId,lines:[item],
+  });
+  expect(view.renderer.root.findByProps({testID:'identity-draft-version'}).props.children)
+    .toContain('1');
+  act(()=>view.renderer.unmount());
 });

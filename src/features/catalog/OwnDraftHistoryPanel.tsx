@@ -18,6 +18,7 @@ type Props = Readonly<{
   terminalId: string;
   lines: readonly CatalogDraftLine[];
   onRestore(snapshot: IdentityDraftSnapshot): void;
+  onDeleted?(draftId: string): void;
 }>;
 
 /**
@@ -26,7 +27,7 @@ type Props = Readonly<{
  * before replacing the volatile basket. This is NOT an invoice or paid sale.
  */
 export default function OwnDraftHistoryPanel({
-  palette, baseUrl, session, store, terminalId, lines, onRestore,
+  palette, baseUrl, session, store, terminalId, lines, onRestore, onDeleted,
 }: Props) {
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +35,7 @@ export default function OwnDraftHistoryPanel({
     row: OwnIdentityDraftSummary; fingerprint: string;
   } | null>(null);
   const [notice, setNotice] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState<OwnIdentityDraftSummary | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const linesRef = useRef(lines);
@@ -47,11 +49,13 @@ export default function OwnDraftHistoryPanel({
     setBusy(false);
     setHistory(null);
     setConfirmed(null);
+    setDeleteConfirm(null);
     setNotice('');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
       store.merchantId, store.storeId, terminalId, baseUrl]);
   useEffect(() => {
     setConfirmed(null);
+    setDeleteConfirm(null);
   }, [lines]);
 
   const styles = StyleSheet.create({
@@ -84,6 +88,7 @@ export default function OwnDraftHistoryPanel({
       if (error.kind === 'UNAUTHORIZED') return 'Oturum bitti. Tekrar giriş yap.';
       if (error.kind === 'FORBIDDEN') return 'Mağaza veya terminal yetkisi kaldırıldı.';
       if (error.status === 404) return 'Taslak artık bulunamadı. Listeyi yenile.';
+      if (error.status === 409) return 'Taslak sürümü değişti veya silindi. Listeyi yenile.';
       if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
         return 'Sunucuya ulaşılamadı; mevcut ürün listesi korunuyor.';
       }
@@ -98,6 +103,7 @@ export default function OwnDraftHistoryPanel({
     setBusy(true);
     setHistory(null);
     setConfirmed(null);
+    setDeleteConfirm(null);
     setNotice('');
     try {
       const result = await createPosApiClient({
@@ -119,8 +125,52 @@ export default function OwnDraftHistoryPanel({
   function choose(row: OwnIdentityDraftSummary) {
     if (!current() || pending.current || !history?.some(h =>
       h.draftId === row.draftId && h.version === row.version)) return;
+    setDeleteConfirm(null);
     setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
     setNotice('Bu taslak mevcut listeyi değiştirecek. Onaylamak için tekrar bas.');
+  }
+
+  /** Two separate taps bind deletion to the selected server ID and version. */
+  function askDelete(row: OwnIdentityDraftSummary) {
+    if (!current() || pending.current || !history?.some(h =>
+      h.draftId === row.draftId && h.version === row.version)) return;
+    setConfirmed(null);
+    setDeleteConfirm(row);
+    setNotice('Bu kayıtlı taslak kalıcı olarak silinecek. Sepet korunacak. Onayla.');
+  }
+
+  async function deleteSelected() {
+    if (pending.current || !current() || !deleteConfirm || !history?.some(h =>
+      h.draftId === deleteConfirm.draftId && h.version === deleteConfirm.version)) return;
+    const row = deleteConfirm;
+    const token = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setDeleteConfirm(null);
+    setNotice('');
+    try {
+      await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
+        .deleteIdentityDraft({...scope(), draftId: row.draftId, expectedVersion: row.version});
+      if (token !== generation.current || !current()) return;
+      setHistory(null);
+      setNotice('Taslak silindi. Güncel liste için yeniden listele. Sepet korundu.');
+      onDeleted?.(row.draftId);
+    } catch (error) {
+      if (token === generation.current) {
+        // Lost DELETE response is ambiguous. Never automatically retry or
+        // claim the server deleted anything; force a new history read.
+        setHistory(null);
+        setNotice(error instanceof PosApiFailure &&
+          (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE')
+          ? 'Silme sonucu belirsiz. Tekrar silme; önce kayıtları yeniden listele.'
+          : message(error));
+      }
+    } finally {
+      if (token === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
   }
 
   async function restoreSelected() {
@@ -135,6 +185,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = true;
     setBusy(true);
     setConfirmed(null);
+    setDeleteConfirm(null);
     setNotice('');
     try {
       const restored = await createPosApiClient({
@@ -178,8 +229,8 @@ export default function OwnDraftHistoryPanel({
         </Text>
       </Pressable>
       {history?.map(row => (
-        <Pressable
-          key={row.draftId} testID={'draft-history-row-' + row.draftId}
+        <View key={row.draftId}>
+        <Pressable testID={'draft-history-row-' + row.draftId}
           accessibilityRole="button" disabled={busy}
           onPress={() => choose(row)} style={styles.button}>
           <Text style={styles.buttonText}>
@@ -189,7 +240,23 @@ export default function OwnDraftHistoryPanel({
             {new Date(row.updatedAt).toLocaleString('tr-TR')}
           </Text>
         </Pressable>
+        <Pressable
+          testID={'draft-history-delete-' + row.draftId}
+          accessibilityRole="button" disabled={busy}
+          accessibilityLabel="Bu kayıtlı taslağı sil"
+          onPress={() => askDelete(row)} style={styles.button}>
+          <Text style={styles.warning}>Bu taslağı sil</Text>
+        </Pressable>
+        </View>
       ))}
+      {deleteConfirm ? (
+        <Pressable
+          testID="draft-history-delete-confirm" accessibilityRole="button"
+          accessibilityLabel="Taslağı kalıcı silmeyi onayla" disabled={busy}
+          onPress={() => {void deleteSelected();}} style={styles.button}>
+          <Text style={styles.warning}>Kalıcı silmeyi onayla</Text>
+        </Pressable>
+      ) : null}
       {confirmed ? (
         <Pressable
           testID="draft-history-confirm" accessibilityRole="button"
