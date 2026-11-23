@@ -91,3 +91,32 @@ test('401, 403, 500 and timeouts cannot fake audit history or retry',async()=>{
     .ownerAuditHistory(scope),invalid('NETWORK_UNAVAILABLE'));
   assert.equal(count,1);
 });
+
+test('composite audit keyset rejects reversals and cursor replay, preserving microseconds',async()=>{
+  const older={...event,eventId:'00000000-aaaa-4bbb-8ccc-000000000001',
+    occurredAt:'2026-11-22T09:59:59Z'};
+  const ordered={...body,events:[event,older]};
+  const normal=await client(transport(ordered)).ownerAuditHistory({...scope,limit:2});
+  assert.deepEqual(normal.events.map(e=>e.eventId),[eventId,older.eventId]);
+  await assert.rejects(client(transport({...ordered,events:[older,event]}))
+    .ownerAuditHistory({...scope,limit:2}),invalid('INVALID_RESPONSE'));
+  await assert.rejects(client(transport(body))
+    .ownerAuditHistory({...scope,beforeAt:at,beforeId:eventId}),invalid('INVALID_RESPONSE'));
+
+  // Two events within the very same millisecond: the fractional digit must
+  // sort before UUID, not disappear into Date.parse's millisecond precision.
+  const newer={...event,eventId:'00000000-aaaa-4bbb-8ccc-000000000002',
+    occurredAt:'2026-11-22T10:00:00.123456Z'};
+  const olderMicro={...event,eventId:'ffffffff-aaaa-4bbb-8ccc-000000000003',
+    occurredAt:'2026-11-22T10:00:00.123455Z'};
+  const microResponse={...body,events:[newer,olderMicro]};
+  assert.equal((await client(transport(microResponse))
+    .ownerAuditHistory({...scope,limit:2})).events.length,2);
+  await assert.rejects(client(transport({...microResponse,events:[olderMicro,newer]}))
+    .ownerAuditHistory({...scope,limit:2}),invalid('INVALID_RESPONSE'));
+
+  const timezoneCursor={...scope,beforeAt:'2026-11-22T13:00:00+03:00',
+    beforeId:eventId};
+  assert.equal((await client(transport({...body,events:[older]}))
+    .ownerAuditHistory(timezoneCursor)).events[0].eventId,older.eventId);
+});

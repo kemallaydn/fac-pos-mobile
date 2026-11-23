@@ -27,3 +27,5 @@ Allow an active merchant OWNER to review already-recorded staffing, store assign
 - Real Android tests and independent production security review remain OPEN. Do not modify `kemallaydn/mobile-sales-new`.
 
 - Refreshed server authorization context also wipes volatile pages and cursors when the **same bearer** changes OWNER role or store grants, then restores them. Previous data must not resurface after a role downgrade.
+
+- Composite audit keys must be **strictly descending**, and each event must be strictly older than the optional `beforeAt/beforeId` pair. The client compares timezone-normalized whole seconds and **nanosecond fractions** rather than rounding to JS milliseconds. It rejects reversed, repeating, and regressing pages before they reach React state.

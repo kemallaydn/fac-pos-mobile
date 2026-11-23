@@ -195,9 +195,26 @@ const AUDIT_ACTIONS = new Set<OwnerAuditAction>([
   'TERMINAL_REGISTERED', 'TERMINAL_SUSPENDED', 'TERMINAL_REVOKED',
   'TERMINAL_ACTIVATED', 'DEVICE_KEY_ADMITTED', 'DEVICE_KEY_REVOKED',
 ]);
+const AUDIT_INSTANT_PATTERN =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 function validIsoDate(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 20 && value.length <= 40 &&
-    Number.isFinite(Date.parse(value)) && /[Zz]$|[+-]\d{2}:\d{2}$/.test(value);
+    AUDIT_INSTANT_PATTERN.test(value) && Number.isFinite(Date.parse(value));
+}
+/** Compare UTC seconds and fractional nanoseconds without Date.parse's ms truncation. */
+function auditInstantParts(value: string): readonly [number, number] {
+  const parts = AUDIT_INSTANT_PATTERN.exec(value);
+  if (!parts) throw new PosApiFailure('INVALID_RESPONSE');
+  return [Date.parse(parts[1] + parts[3]) / 1000,
+    Number((parts[2] ?? '').padEnd(9, '0'))];
+}
+function auditKeyOlder(nextAt: string, nextId: string,
+    previousAt: string, previousId: string): boolean {
+  const [nextSecond, nextNanos] = auditInstantParts(nextAt);
+  const [oldSecond, oldNanos] = auditInstantParts(previousAt);
+  return nextSecond < oldSecond || (nextSecond === oldSecond &&
+    (nextNanos < oldNanos || (nextNanos === oldNanos &&
+      nextId.toLowerCase() < previousId.toLowerCase())));
 }
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -306,7 +323,7 @@ function decodeOperatorRoster(value: unknown, expectedMerchant: string,
 
 /** Exact-key auditing: unknown provider, money and approval data cannot enter the UI. */
 function decodeOwnerAuditHistory(value: unknown, merchantId: string,
-    limit: number): OwnerAuditHistoryResponse {
+    limit: number, beforeAt?: string, beforeId?: string): OwnerAuditHistoryResponse {
   if (!strictObject(value, ['merchantId', 'events', 'nextBeforeAt', 'nextBeforeId']) ||
       typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
       value.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
@@ -318,6 +335,8 @@ function decodeOwnerAuditHistory(value: unknown, merchantId: string,
     throw new PosApiFailure('INVALID_RESPONSE');
   }
   const seen = new Set<string>();
+  let previousAt = beforeAt;
+  let previousId = beforeId;
   const events: OwnerAuditEntry[] = value.events.map((event: unknown) => {
     if (!strictObject(event, ['eventId', 'action', 'occurredAt',
         'actorUserId', 'subjectId', 'storeId', 'terminalId']) ||
@@ -335,6 +354,15 @@ function decodeOwnerAuditHistory(value: unknown, merchantId: string,
           (typeof event.terminalId !== 'string' || !UUID.test(event.terminalId)))) {
       throw new PosApiFailure('INVALID_RESPONSE');
     }
+    // The cursor is strictly exclusive on (occurredAt DESC, eventId DESC).
+    // Reject out-of-order server rows, including sub-millisecond timestamps
+    // that Date.parse alone would incorrectly treat as equal.
+    if (previousAt !== undefined && previousId !== undefined &&
+        !auditKeyOlder(event.occurredAt, event.eventId, previousAt, previousId)) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    previousAt = event.occurredAt;
+    previousId = event.eventId;
     seen.add(event.eventId.toLowerCase());
     return {
       eventId: event.eventId,
@@ -687,7 +715,8 @@ export function createPosApiClient(options: PosApiOptions) {
       const value = await request(
         `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/audit-events`,
         'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
-      return decodeOwnerAuditHistory(value, input.merchantId, limit);
+      return decodeOwnerAuditHistory(
+        value, input.merchantId, limit, input.beforeAt, input.beforeId);
     },
     /** Only currently scoped and trusted terminal IDs. Fresh lookup still rechecks trust. */
     async eligibleTerminals(input: EligiblePosTerminalQuery): Promise<EligiblePosTerminalsResponse> {
