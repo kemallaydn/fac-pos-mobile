@@ -121,3 +121,26 @@ test('composite audit keyset rejects reversals and cursor replay, preserving mic
   assert.equal((await client(transport({...body,events:[older]}))
     .ownerAuditHistory(timezoneCursor)).events[0].eventId,older.eventId);
 });
+
+test('audit timestamps must be real calendar instants, not JS Date.parse normalizations',async()=>{
+  const invalidDates=[
+    '2026-02-30T10:00:00Z',
+    '2026-04-31T10:00:00Z',
+    '2026-11-22T24:00:00Z',
+  ];
+  for(const occurredAt of invalidDates){
+    // Native Date.parse accepts these and normalizes them to other instants.
+    assert.equal(Number.isFinite(Date.parse(occurredAt)),true);
+    await assert.rejects(
+      client(transport({...body,events:[{...event,occurredAt}]}))
+        .ownerAuditHistory(scope),invalid('INVALID_RESPONSE'));
+    await assert.rejects(
+      client(transport(body)).ownerAuditHistory({
+        ...scope,beforeAt:occurredAt,beforeId:eventId,
+      }),invalid('CONFIGURATION'));
+  }
+  const leap='2028-02-29T10:00:00.123456+03:00';
+  const valid=await client(transport({...body,events:[{...event,occurredAt:leap}]}))
+    .ownerAuditHistory(scope);
+  assert.equal(valid.events[0].occurredAt,leap);
+});

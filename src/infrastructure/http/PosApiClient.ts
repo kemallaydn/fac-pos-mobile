@@ -198,8 +198,16 @@ const AUDIT_ACTIONS = new Set<OwnerAuditAction>([
 const AUDIT_INSTANT_PATTERN =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 function validIsoDate(value: unknown): value is string {
-  return typeof value === 'string' && value.length >= 20 && value.length <= 40 &&
-    AUDIT_INSTANT_PATTERN.test(value) && Number.isFinite(Date.parse(value));
+  if (typeof value !== 'string' || value.length < 20 || value.length > 40) return false;
+  const match = AUDIT_INSTANT_PATTERN.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  // Date.parse silently normalizes dates such as Feb 30 and midnight 24:00.
+  // Those cannot be sent as an exact audit cursor or accepted as evidence.
+  const yearMonthDay = value.slice(0, 10);
+  const date = Date.parse(yearMonthDay + 'T00:00:00Z');
+  return Number.isFinite(date) &&
+    new Date(date).toISOString().slice(0, 10) === yearMonthDay &&
+    Number(match[1].slice(11, 13)) < 24;
 }
 /** Compare UTC seconds and fractional nanoseconds without Date.parse's ms truncation. */
 function auditInstantParts(value: string): readonly [number, number] {

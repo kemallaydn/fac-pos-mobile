@@ -35,3 +35,5 @@ Allow an active merchant OWNER to review already-recorded staffing, store assign
 - On `AppState` background/inactive, volatile audit history, paging cursor and pending request generation are discarded. Resuming does not automatically retrieve them. This prevents stale in-app history resurfacing, but physical task-switcher screenshots / native secure-window behavior require separate device validation.
 
 - OWNER audit GET explicitly sends `Cache-Control: no-store` and backend replies `no-store`; sensitive history must not enter an HTTP cache.
+
+- Date validation rejects calendar overflow (`Feb 30`, `Apr 31`) and `24:00:00`, even where JavaScript `Date.parse` silently normalizes them. Valid leap-day dates and microsecond offsets remain accepted.
