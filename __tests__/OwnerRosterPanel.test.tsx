@@ -121,3 +121,35 @@ test('paging appends only the next server page; duplicate responses do not add e
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
+
+test('name and role filters search only loaded staff, with Turkish casing and scoped store label',async()=>{
+  const cashier:OperatorRosterEntry={...owner,
+    userId:'bc0a2793-b7a3-4325-9866-36b5657a514b',displayName:'İpek Kasiyer',
+    role:'CASHIER',allActiveStores:false,assignedStoreIds:[storeId]};
+  const other:OperatorRosterEntry={...owner,
+    userId:'79564dae-e4e9-40c3-970c-338d22f42d48',displayName:'Işıl Denetçi',
+    role:'AUDITOR',allActiveStores:false,assignedStoreIds:[]};
+  const ownerOperatorRoster=jest.fn().mockResolvedValue({
+    merchantId,operators:[owner,cashier,other],nextAfterUserId:null,
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerOperatorRoster,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  await act(async()=>{view.button('owner-roster-load').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(1);
+  act(()=>view.renderer.root.findByProps({testID:'owner-roster-search'})
+    .props.onChangeText('İPEK'));
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+other.userId})).toHaveLength(0);
+  act(()=>view.button('owner-roster-filter-AUDITOR').props.onPress());
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(0);
+  act(()=>view.button('owner-roster-filter-CASHIER').props.onPress());
+  const row=view.renderer.root.findByProps({testID:'owner-roster-row-'+cashier.userId});
+  expect(JSON.stringify(row.props.children)).toContain('Merkez');
+  expect(view.renderer.root.findByProps({testID:'owner-roster-filter-summary'}))
+    .toBeDefined();
+  expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
+  act(()=>view.renderer.unmount());
+});
