@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-022: Verified multi-barcode basket import (2026-11-23)
+
+- Cashier can paste up to 12 barcodes (one per line, repeated barcodes add units) under a verified merchant/store/eligible-terminal session.
+- All unique barcode identities are read-only checked with the existing scoped backend lookup; failures, changed scope or identity mismatch reject the **whole** proposal. A separate explicit apply re-verifies all identities against the unchanged basket and commits exactly one atomic local `batch-add` action with one-step undo.
+- TypeScript component and pure model, Node/Jest tests and rules document implemented. **Exact-head Mac CI PENDING**; backend/catalog remains read-only, pricing, stock, payment, receipt and fiscal controls OFF. See `docs/POS_MOB_022_VERIFIED_BARCODE_BATCH.md`.
+
+
 ## POS-MOB-020: OWNER operational audit history screen (2026-11-23)
 
 - Added read-only `ownerAuditHistory()` typed client for `GET /api/v1/merchants/{merchantId}/audit-events` with strict merchant UUID, 1–50 pages, paired timestamp+UUID cursor, no body or retries. Parser admits only known nonfinancial action types and exact nonsecret response keys; rejects raw approval, payment, provider and identity metadata.
