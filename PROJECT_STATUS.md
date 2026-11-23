@@ -1,5 +1,12 @@
 # Project status
 
+## POS-MOB-020: OWNER operational audit history screen (2026-11-23)
+
+- Added read-only `ownerAuditHistory()` typed client for `GET /api/v1/merchants/{merchantId}/audit-events` with strict merchant UUID, 1–50 pages, paired timestamp+UUID cursor, no body or retries. Parser admits only known nonfinancial action types and exact nonsecret response keys; rejects raw approval, payment, provider and identity metadata.
+- The authenticated OWNER home screen explicitly loads same-merchant audit entries, paginates older records and filters already loaded rows by staff/terminal type. It displays Turkish action labels, local date/time and only a server-authorized store name. 401/403, expired JWT, changed store/host/session and malformed responses fail closed.
+- Node transport/strict-schema tests and React Jest UI authorization/filter/paging tests written. **Exact-head Node/TS/Jest/ESLint CI PENDING** due offline runner. Dependent backend [PR #49](https://github.com/kemallaydn/fac-pos-backend/pull/49) is stacked on backend #48. Mobile branch is stacked on [PR #29](https://github.com/kemallaydn/fac-pos-mobile/pull/29). See `docs/POS_MOB_020_OWNER_AUDIT_HISTORY.md`.
+
+
 ## POS-MOB-019: OWNER read-only operator roster (2026-11-23)
 
 - Added strict typed backend GET roster client with exact merchant UUID, 1–50 bounded cursor pages, server-bearer auth, rejection of extra PII/payment/identity fields, foreign tenant responses, malformed cursor/role, and invalid scope. Never retries a lost HTTP request.

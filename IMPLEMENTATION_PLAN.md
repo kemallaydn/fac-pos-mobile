@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-020: OWNER-only nonfinancial operational audit panel + strict type-safe cursor transport, Turkish display, tests and docs staged in stacked branch. Needs backend #48/#49, mobile #29, exact-head Mac CI + Android a11y and staging JWT E2E. No money SDK or fiscal route enabled.
+
+
 - [ ] POS-MOB-019: Read-only owner operator directory, typed cursor API and scoped loading UI in branch. Needs backend POS-BE-021 PR #48, exact-head Node/TS/Jest/ESLint CI, merge and real Android accessibility review. No mutating administration endpoints.
 
 
