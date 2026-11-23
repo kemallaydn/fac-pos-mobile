@@ -1,0 +1,200 @@
+import React from 'react';
+import {AppState} from 'react-native';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import BulkBarcodePanel from '../src/features/catalog/BulkBarcodePanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient, type CatalogIdentityItem} from '../src/infrastructure/http/PosApiClient';
+import type {CatalogDraftLine} from '../src/features/catalog/catalogDraftModel';
+import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
+const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
+const terminalId='3f3a7267-eb6d-47e1-a29b-a90c73c2c98a';
+const userId='d05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
+const apple:CatalogIdentityItem={
+  barcode:'8690000000012',stockCode:'SKU-12',description:'Elma',
+};
+const milk:CatalogIdentityItem={
+  barcode:'8690000000013',stockCode:'SKU-13',description:'Süt',
+};
+const session:PosSessionSnapshot={
+  accessToken:'valid-cashier-jwt',accessTokenExpiresAt:'2099-01-01T00:00:00Z',
+  user:{id:userId,displayName:'Kasiyer'},
+  context:{userId,merchants:[{id:merchantId,name:'Market',role:'CASHIER',
+    stores:[{id:storeId,name:'Merkez',code:'ST1'}]}]},
+};
+const store:PosStoreSelection={
+  merchantId,storeId,merchantName:'Market',storeName:'Merkez',
+};
+const roster=[apple,milk];
+const apiSuccess=jest.fn().mockImplementation(({barcode}:{barcode:string})=>
+  Promise.resolve({status:'FOUND',item:roster.find(x=>x.barcode===barcode) ?? null}));
+
+function mount(onBatchAdd=jest.fn(),initial:readonly CatalogDraftLine[]=[]) {
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  const element=(data:PosSessionSnapshot,lines:readonly CatalogDraftLine[])=>(
+    <BulkBarcodePanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+      session={data} store={store} terminalId={terminalId} lines={lines}
+      onBatchAdd={onBatchAdd}/>
+  );
+  act(()=>{renderer=ReactTestRenderer.create(element(session,initial));});
+  const button=(id:string)=>renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!;
+  const edit=(text:string)=>act(()=>renderer.root.findByProps({
+    testID:'catalog-batch-input',
+  }).props.onChangeText(text));
+  return {renderer,button,edit,update:(data:PosSessionSnapshot,lines:readonly CatalogDraftLine[])=>
+    act(()=>renderer.update(element(data,lines)))};
+}
+
+test('verified batch requires explicit preview and second server verification',async()=>{
+  apiSuccess.mockClear();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog:apiSuccess,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit([apple.barcode,milk.barcode,apple.barcode].join('\n'));
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  expect(apiSuccess).toHaveBeenCalledTimes(2);
+  expect(onBatchAdd).not.toHaveBeenCalled();
+  const summary=view.renderer.root.findByProps({
+    testID:'catalog-batch-summary',
+  }).props.children;
+  expect(summary).toContain('Barkod: 3');
+  expect(summary).toContain('Yeni ürün: 2');
+  await act(async()=>{view.button('catalog-batch-apply').props.onPress();});
+  expect(apiSuccess).toHaveBeenCalledTimes(4);
+  expect(onBatchAdd).toHaveBeenCalledTimes(1);
+  expect(onBatchAdd).toHaveBeenCalledWith([apple,milk,apple]);
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'}))
+    .toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('invalid multiline input does not send any lookup or change basket',async()=>{
+  const lookupCatalog=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit(apple.barcode+'\n../secret');
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  expect(lookupCatalog).not.toHaveBeenCalled();
+  expect(onBatchAdd).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'}))
+    .toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('one UNKNOWN or wrong-barcode lookup prevents all additions',async()=>{
+  const lookupCatalog=jest.fn().mockImplementation(({barcode}:{barcode:string})=>
+    Promise.resolve(barcode===milk.barcode
+      ? {status:'UNKNOWN',item:null} : {status:'FOUND',item:apple}));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit(apple.barcode+'\n'+milk.barcode);
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  expect(lookupCatalog).toHaveBeenCalledTimes(2);
+  expect(onBatchAdd).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'}))
+    .toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('basket or same-token merchant-role context change invalidates preview',async()=>{
+  const lookupCatalog=jest.fn().mockResolvedValue({
+    status:'FOUND',item:apple,
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit(apple.barcode);
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-apply'}).length)
+    .toBeGreaterThan(0);
+  view.update(session,[{...apple,quantity:1}]);
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-apply'}))
+    .toHaveLength(0);
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  view.update({...session,context:{...session.context,merchants:[]}},
+    [{...apple,quantity:1}]);
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-panel'}))
+    .toHaveLength(0);
+  expect(onBatchAdd).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('final lookup conflict rejects atomic apply and never retries',async()=>{
+  const lookupCatalog=jest.fn()
+    .mockResolvedValueOnce({status:'FOUND',item:apple})
+    .mockResolvedValueOnce({status:'FOUND',item:{...apple,stockCode:'OTHER'}});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit(apple.barcode);
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  await act(async()=>{view.button('catalog-batch-apply').props.onPress();});
+  expect(lookupCatalog).toHaveBeenCalledTimes(2);
+  expect(onBatchAdd).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'}))
+    .toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('double final confirmation calls the batch reducer only once',async()=>{
+  const lookupCatalog=jest.fn().mockResolvedValue({status:'FOUND',item:apple});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();
+  const view=mount(onBatchAdd);
+  view.edit(apple.barcode);
+  await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+  await act(async()=>{
+    const apply=view.button('catalog-batch-apply');
+    apply.props.onPress();
+    apply.props.onPress();
+  });
+  expect(lookupCatalog).toHaveBeenCalledTimes(2);
+  expect(onBatchAdd).toHaveBeenCalledTimes(1);
+  act(()=>view.renderer.unmount());
+});
+
+test('background clears unconfirmed batch and does not auto-submit',async()=>{
+  let change: ((state:'active'|'background')=>void)|undefined;
+  const listen=jest.spyOn(AppState,'addEventListener').mockImplementation((_type,handler)=>{
+    change=handler as (state:'active'|'background')=>void;
+    return {remove:jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+  });
+  try {
+    const lookupCatalog=jest.fn().mockResolvedValue({status:'FOUND',item:apple});
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onBatchAdd=jest.fn();
+    const view=mount(onBatchAdd);
+    view.edit(apple.barcode);
+    await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+    act(()=>change?.('background'));
+    expect(view.renderer.root.findAllByProps({testID:'catalog-batch-apply'}))
+      .toHaveLength(0);
+    expect(view.renderer.root.findByProps({testID:'catalog-batch-input'}).props.value)
+      .toBe('');
+    act(()=>change?.('active'));
+    expect(onBatchAdd).not.toHaveBeenCalled();
+    act(()=>view.renderer.unmount());
+  } finally {listen.mockRestore();}
+});
