@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-021: Own saved UNPRICED draft restore preview, visible item/quantity/identity delta and separately reverified final apply implemented; exact-head Node/TS/ESLint/Jest CI, main merge and physical device UX remain OPEN. No payment/stock/price authority.
+
+
 - [ ] POS-MOB-018: Two-confirmation caller-owned UNPRICED draft delete; typed HTTP DELETE + strict version CAS + on-success active-ID invalidation implemented. Needs exact-head TS/Jest/Node CI and POS-BE-020 backend merge; physical device validation remains OPEN.
 
 
