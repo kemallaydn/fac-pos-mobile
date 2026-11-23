@@ -180,3 +180,32 @@ test('revoked OWNER access on a later page erases previously loaded staff and cu
     .toBeGreaterThan(0);
   act(()=>view.renderer.unmount());
 });
+
+test('same-token context role downgrade and later restore never revives stale roster',async()=>{
+  const ownerOperatorRoster=jest.fn().mockResolvedValue({
+    merchantId,operators:[owner],nextAfterUserId:null,
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerOperatorRoster,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  await act(async()=>{view.button('owner-roster-load').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId}).length)
+    .toBeGreaterThan(0);
+
+  const downgraded:PosSessionSnapshot={
+    ...session,context:{...session.context,merchants:[
+      {...session.context.merchants[0],role:'MANAGER'},
+    ]},
+  };
+  view.update(downgraded);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-panel'})).toHaveLength(0);
+
+  view.update(session);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-panel'}).length)
+    .toBeGreaterThan(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId}))
+    .toHaveLength(0);
+  expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
+  act(()=>view.renderer.unmount());
+});

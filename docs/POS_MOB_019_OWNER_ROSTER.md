@@ -21,3 +21,5 @@ A verified active merchant OWNER who selected a store can see the current roster
 - React Jest: owner-only visibility, explicit load, role rejection, store scope reset, 403 feedback, and page append.
 - Full exact-head TS/ESLint/Node/Jest CI is required before merge. Backend Java25/PostgreSQL16 CI and PR #48 merge are prerequisites for actual E2E.
 - No certified device, manufacturer attestation, provider price/stock, fiscal receipt or acquiring integration is implied. Live money routes remain CLOSED.
+
+- **Same-token identity context updates** also invalidate all loaded staff rows and cursors, even if the URL, selected store, bearer and expiry did not change. This prevents stale roster resurfacing after a role downgrade and subsequent restoration.

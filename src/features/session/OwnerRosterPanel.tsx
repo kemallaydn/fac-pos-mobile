@@ -72,7 +72,7 @@ export default function OwnerRosterPanel({
     setSearch('');
     setRoleFilter('ALL');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      baseUrl, merchantId, storeId]);
+      session.context, baseUrl, merchantId, storeId]);
 
   const describe = (error: unknown) => {
     if (error instanceof PosApiFailure) {
