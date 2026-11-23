@@ -1,6 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState} from 'react-native';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
