@@ -148,3 +148,27 @@ test('403 returns no list, and store switch removes all previous event details',
   expect(view.renderer.root.findAllByProps({testID:'owner-audit-panel'})).toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
+
+test('revoked OWNER access during later page removes old audit events and cursor',async()=>{
+  const entries=Array.from({length:20},(_,i):OwnerAuditEntry=>({
+    ...storeEvent,eventId:String(i+1).padStart(8,'0')+'-bbbb-4ccc-8ddd-000000000001',
+  }));
+  const ownerAuditHistory=jest.fn()
+    .mockResolvedValueOnce({merchantId,events:entries,nextBeforeAt:date,
+      nextBeforeId:entries[19].eventId})
+    .mockRejectedValueOnce(new PosApiFailure('UNAUTHORIZED',401));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerAuditHistory,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=mount();
+  await act(async()=>{view.click('owner-audit-load');});
+  expect(view.rows(entries[0].eventId).length).toBeGreaterThan(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-more'}).length)
+    .toBeGreaterThan(0);
+  await act(async()=>{view.click('owner-audit-more');});
+  expect(view.rows(entries[0].eventId)).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-more'})).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-notice'}).length)
+    .toBeGreaterThan(0);
+  act(()=>view.renderer.unmount());
+});

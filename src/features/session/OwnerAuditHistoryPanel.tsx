@@ -118,12 +118,17 @@ export default function OwnerAuditHistoryPanel({
       if (!updated.length) setNotice('Bu işletmede gösterilebilecek işlem geçmişi yok.');
     } catch (error) {
       if (requestId === generation.current) {
-        if (!more) {
+        // Revoked OWNER authority must purge previously loaded audit rows,
+        // not just block a new page. No stale sensitive history stays onscreen.
+        const revoked = error instanceof PosApiFailure &&
+          (error.kind === 'UNAUTHORIZED' || error.kind === 'FORBIDDEN');
+        if (!more || revoked) {
           setEvents([]);
           setBeforeAt(null);
           setBeforeId(null);
           setLoaded(false);
         }
+        if (revoked) setKind('ALL');
         const message = error instanceof PosApiFailure
           ? error.kind === 'FORBIDDEN'
             ? 'Denetim geçmişi için işletme sahibi yetkisi doğrulanamadı.'

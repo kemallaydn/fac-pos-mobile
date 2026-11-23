@@ -155,3 +155,28 @@ test('name and role filters search only loaded staff, with Turkish casing and sc
   expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
+
+test('revoked OWNER access on a later page erases previously loaded staff and cursor', async()=>{
+  const ids=Array.from({length:20},(_,i)=>({
+    ...owner,userId:String(i+1).padStart(8,'0')+'-aaaa-4bbb-8ccc-000000000001',
+  }));
+  const lastId=ids[19].userId;
+  const ownerOperatorRoster=jest.fn()
+    .mockResolvedValueOnce({merchantId,operators:ids,nextAfterUserId:lastId})
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN',403));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerOperatorRoster,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  await act(async()=>{view.button('owner-roster-load').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'}).length).toBeGreaterThan(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ids[0].userId}).length)
+    .toBeGreaterThan(0);
+  await act(async()=>{view.button('owner-roster-more').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ids[0].userId}))
+    .toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-notice'}).length)
+    .toBeGreaterThan(0);
+  act(()=>view.renderer.unmount());
+});
