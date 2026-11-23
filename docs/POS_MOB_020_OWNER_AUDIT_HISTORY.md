@@ -25,3 +25,5 @@ Allow an active merchant OWNER to review already-recorded staffing, store assign
 - React Jest: OWNER-only visibility, explicit load, local filters, correct pair-cursor pagination, 403 fail closed, store-scope state reset.
 - Exact-head TypeScript, ESLint, Jest, Node source CI mandatory; backend Java25/PostgreSQL16 CI and merges of the stacked PRs mandatory before staged E2E.
 - Real Android tests and independent production security review remain OPEN. Do not modify `kemallaydn/mobile-sales-new`.
+
+- Refreshed server authorization context also wipes volatile pages and cursors when the **same bearer** changes OWNER role or store grants, then restores them. Previous data must not resurface after a role downgrade.

@@ -82,7 +82,7 @@ export default function OwnerAuditHistoryPanel({
     setKind('ALL');
     setNotice('');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      baseUrl, merchantId, storeId]);
+      session.context, baseUrl, merchantId, storeId]);
 
   async function load(more: boolean) {
     if (!authorized() || inFlight.current ||

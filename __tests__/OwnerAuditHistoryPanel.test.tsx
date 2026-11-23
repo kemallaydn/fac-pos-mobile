@@ -172,3 +172,29 @@ test('revoked OWNER access during later page removes old audit events and cursor
     .toBeGreaterThan(0);
   act(()=>view.renderer.unmount());
 });
+
+test('same-token owner role downgrade and restoration never restores cached audit history',async()=>{
+  const ownerAuditHistory=jest.fn().mockResolvedValue({
+    merchantId,events:[storeEvent],nextBeforeAt:null,nextBeforeId:null,
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerAuditHistory,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=mount();
+  await act(async()=>{view.click('owner-audit-load');});
+  expect(view.rows(id1).length).toBeGreaterThan(0);
+  const downgraded:PosSessionSnapshot={
+    ...session,context:{...session.context,merchants:[
+      {...session.context.merchants[0],role:'MANAGER'},
+    ]},
+  };
+  view.update(downgraded);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-panel'}))
+    .toHaveLength(0);
+  view.update(session);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-panel'}).length)
+    .toBeGreaterThan(0);
+  expect(view.rows(id1)).toHaveLength(0);
+  expect(ownerAuditHistory).toHaveBeenCalledTimes(1);
+  act(()=>view.renderer.unmount());
+});
