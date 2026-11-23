@@ -7,6 +7,21 @@
 - Pure bounded preview, Node tests and Jest cancellation/concurrency/scope checks added. **Exact-head TS/Jest/Node CI PENDING**. No verified native POS, money/payment/price/fiscal features. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`.
 
 
+
+## POS-MOB-020: OWNER operational audit history screen (2026-11-23)
+
+- Added read-only `ownerAuditHistory()` typed client for `GET /api/v1/merchants/{merchantId}/audit-events` with strict merchant UUID, 1–50 pages, paired timestamp+UUID cursor, no body or retries. Parser admits only known nonfinancial action types and exact nonsecret response keys; rejects raw approval, payment, provider and identity metadata.
+- The authenticated OWNER home screen explicitly loads same-merchant audit entries, paginates older records and filters already loaded rows by staff/terminal type. It displays Turkish action labels, local date/time and only a server-authorized store name. 401/403, expired JWT, changed store/host/session and malformed responses fail closed.
+- Node transport/strict-schema tests and React Jest UI authorization/filter/paging tests written. **Exact-head Node/TS/Jest/ESLint CI PENDING** due offline runner. Dependent backend [PR #49](https://github.com/kemallaydn/fac-pos-backend/pull/49) is stacked on backend #48. Mobile branch is stacked on [PR #29](https://github.com/kemallaydn/fac-pos-mobile/pull/29). See `docs/POS_MOB_020_OWNER_AUDIT_HISTORY.md`.
+
+
+## POS-MOB-019: OWNER read-only operator roster (2026-11-23)
+
+- Added strict typed backend GET roster client with exact merchant UUID, 1–50 bounded cursor pages, server-bearer auth, rejection of extra PII/payment/identity fields, foreign tenant responses, malformed cursor/role, and invalid scope. Never retries a lost HTTP request.
+- OWNER-only home panel requires still-valid session and currently selected authorized store. Explicit load and next-page controls show only POS display name/role/account state and active assignment count, never emails/secrets. Any token/host/store change clears personnel names and invalidates in-flight results.
+- Node transport/DTO and React Jest scope/authorization/empty-page tests staged; **exact HEAD CI PENDING**, native phone tests NOT RUN. Backend dependency POS-BE-021 [PR #48](https://github.com/kemallaydn/fac-pos-backend/pull/48) pending. No provisioning, role edits, payment or terminal activation. See `docs/POS_MOB_019_OWNER_ROSTER.md`.
+
+
 ## POS-MOB-018: Safe deletion of saved UNPRICED draft (2026-11-22)
 
 - The own draft history now has a separate destructive action that requires a second explicit confirmation. It passes the selected draft ID, original history version and authorized merchant/store/terminal scope to a strict typed DELETE client; response must be exact HTTP 204. The current local basket is never cleared.

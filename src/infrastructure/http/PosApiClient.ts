@@ -92,6 +92,56 @@ export type OwnIdentityDraftHistory = Readonly<{
 }>;
 
 
+/** Only the active merchant OWNER may read these source-of-truth staff rows. */
+export type OperatorRosterEntry = Readonly<{
+  userId: string;
+  displayName: string;
+  role: PosMerchantRole;
+  posUserActive: boolean;
+  allActiveStores: boolean;
+  assignedStoreIds: readonly string[];
+}>;
+export type OperatorRosterResponse = Readonly<{
+  merchantId: string;
+  operators: readonly OperatorRosterEntry[];
+  nextAfterUserId: string | null;
+}>;
+export type OperatorRosterQuery = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  limit?: number;
+  afterUserId?: string;
+}>;
+
+/** OWNER-only nonfinancial server audit projection; all raw approval fields denied. */
+export type OwnerAuditAction =
+  | 'MEMBERSHIP_GRANTED' | 'MEMBERSHIP_ROLE_CHANGED' | 'MEMBERSHIP_DEACTIVATED'
+  | 'OPERATOR_PROVISIONED' | 'STORE_ASSIGNED'
+  | 'TERMINAL_REGISTERED' | 'TERMINAL_SUSPENDED' | 'TERMINAL_REVOKED'
+  | 'TERMINAL_ACTIVATED' | 'DEVICE_KEY_ADMITTED' | 'DEVICE_KEY_REVOKED';
+export type OwnerAuditEntry = Readonly<{
+  eventId: string;
+  action: OwnerAuditAction;
+  occurredAt: string;
+  actorUserId: string | null;
+  subjectId: string;
+  storeId: string | null;
+  terminalId: string | null;
+}>;
+export type OwnerAuditHistoryResponse = Readonly<{
+  merchantId: string;
+  events: readonly OwnerAuditEntry[];
+  nextBeforeAt: string | null;
+  nextBeforeId: string | null;
+}>;
+export type OwnerAuditHistoryQuery = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  limit?: number;
+  beforeAt?: string;
+  beforeId?: string;
+}>;
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -139,6 +189,41 @@ export type PosApiOptions = Readonly<{
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const POS_ROLES = new Set(['OWNER', 'MANAGER', 'CASHIER', 'AUDITOR']);
+const AUDIT_ACTIONS = new Set<OwnerAuditAction>([
+  'MEMBERSHIP_GRANTED', 'MEMBERSHIP_ROLE_CHANGED', 'MEMBERSHIP_DEACTIVATED',
+  'OPERATOR_PROVISIONED', 'STORE_ASSIGNED',
+  'TERMINAL_REGISTERED', 'TERMINAL_SUSPENDED', 'TERMINAL_REVOKED',
+  'TERMINAL_ACTIVATED', 'DEVICE_KEY_ADMITTED', 'DEVICE_KEY_REVOKED',
+]);
+const AUDIT_INSTANT_PATTERN =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
+function validIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length < 20 || value.length > 40) return false;
+  const match = AUDIT_INSTANT_PATTERN.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  // Date.parse silently normalizes dates such as Feb 30 and midnight 24:00.
+  // Those cannot be sent as an exact audit cursor or accepted as evidence.
+  const yearMonthDay = value.slice(0, 10);
+  const date = Date.parse(yearMonthDay + 'T00:00:00Z');
+  return Number.isFinite(date) &&
+    new Date(date).toISOString().slice(0, 10) === yearMonthDay &&
+    Number(match[1].slice(11, 13)) < 24;
+}
+/** Compare UTC seconds and fractional nanoseconds without Date.parse's ms truncation. */
+function auditInstantParts(value: string): readonly [number, number] {
+  const parts = AUDIT_INSTANT_PATTERN.exec(value);
+  if (!parts) throw new PosApiFailure('INVALID_RESPONSE');
+  return [Date.parse(parts[1] + parts[3]) / 1000,
+    Number((parts[2] ?? '').padEnd(9, '0'))];
+}
+function auditKeyOlder(nextAt: string, nextId: string,
+    previousAt: string, previousId: string): boolean {
+  const [nextSecond, nextNanos] = auditInstantParts(nextAt);
+  const [oldSecond, oldNanos] = auditInstantParts(previousAt);
+  return nextSecond < oldSecond || (nextSecond === oldSecond &&
+    (nextNanos < oldNanos || (nextNanos === oldNanos &&
+      nextId.toLowerCase() < previousId.toLowerCase())));
+}
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
 
 function verifiedAccessToken(value: string): string {
@@ -184,6 +269,129 @@ function decodePosContext(value: unknown): CurrentPosContext {
     return {id: entry.id, name: entry.name, role: entry.role as PosMerchantRole, stores};
   });
   return {userId: value.userId, merchants};
+}
+
+/** Fail closed on extra/foreign/money/PII fields in administrative roster JSON. */
+function decodeOperatorRoster(value: unknown, expectedMerchant: string,
+    limit: number, afterUserId?: string): OperatorRosterResponse {
+  if (!strictObject(value, ['merchantId', 'operators', 'nextAfterUserId']) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== expectedMerchant.toLowerCase() ||
+      !Array.isArray(value.operators) || value.operators.length > limit ||
+      (value.nextAfterUserId !== null &&
+        (typeof value.nextAfterUserId !== 'string' || !UUID.test(value.nextAfterUserId)))) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const seen = new Set<string>();
+  const operators: OperatorRosterEntry[] = value.operators.map((entry: unknown) => {
+    if (!strictObject(entry, ['userId', 'displayName', 'role',
+        'posUserActive', 'allActiveStores', 'assignedStoreIds']) ||
+        typeof entry.userId !== 'string' || !UUID.test(entry.userId) ||
+        seen.has(entry.userId.toLowerCase()) ||
+        !validText(entry.displayName, 160) ||
+        typeof entry.role !== 'string' || !POS_ROLES.has(entry.role) ||
+        typeof entry.posUserActive !== 'boolean' ||
+        typeof entry.allActiveStores !== 'boolean' ||
+        !Array.isArray(entry.assignedStoreIds) || entry.assignedStoreIds.length > 1000) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    const stores = new Set<string>();
+    const assignedStoreIds: string[] = entry.assignedStoreIds.map((id: unknown) => {
+      if (typeof id !== 'string' || !UUID.test(id) ||
+          stores.has(id.toLowerCase())) throw new PosApiFailure('INVALID_RESPONSE');
+      stores.add(id.toLowerCase());
+      return id;
+    });
+    if ((entry.allActiveStores && assignedStoreIds.length > 0) ||
+        (entry.allActiveStores !== (entry.role === 'OWNER' || entry.role === 'MANAGER'))) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    seen.add(entry.userId.toLowerCase());
+    return {userId: entry.userId, displayName: entry.displayName,
+      role: entry.role as PosMerchantRole,
+      posUserActive: entry.posUserActive, allActiveStores: entry.allActiveStores,
+      assignedStoreIds};
+  });
+  // UUID keyset is ascending/exclusive; a regressing page is invalid.
+  let previous = afterUserId?.toLowerCase();
+  for (const operator of operators) {
+    const current = operator.userId.toLowerCase();
+    if (previous !== undefined && current <= previous) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    previous = current;
+  }
+  const cursor = value.nextAfterUserId as string | null;
+  if (cursor !== null && (operators.length !== limit ||
+      operators[operators.length - 1]?.userId.toLowerCase() !== cursor.toLowerCase())) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {merchantId: value.merchantId, operators, nextAfterUserId: cursor};
+}
+
+/** Exact-key auditing: unknown provider, money and approval data cannot enter the UI. */
+function decodeOwnerAuditHistory(value: unknown, merchantId: string,
+    limit: number, beforeAt?: string, beforeId?: string): OwnerAuditHistoryResponse {
+  if (!strictObject(value, ['merchantId', 'events', 'nextBeforeAt', 'nextBeforeId']) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
+      !Array.isArray(value.events) || value.events.length > limit ||
+      (value.nextBeforeAt !== null && !validIsoDate(value.nextBeforeAt)) ||
+      (value.nextBeforeId !== null &&
+        (typeof value.nextBeforeId !== 'string' || !UUID.test(value.nextBeforeId))) ||
+      ((value.nextBeforeAt === null) !== (value.nextBeforeId === null))) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const seen = new Set<string>();
+  let previousAt = beforeAt;
+  let previousId = beforeId;
+  const events: OwnerAuditEntry[] = value.events.map((event: unknown) => {
+    if (!strictObject(event, ['eventId', 'action', 'occurredAt',
+        'actorUserId', 'subjectId', 'storeId', 'terminalId']) ||
+        typeof event.eventId !== 'string' || !UUID.test(event.eventId) ||
+        seen.has(event.eventId.toLowerCase()) ||
+        typeof event.action !== 'string' ||
+        !AUDIT_ACTIONS.has(event.action as OwnerAuditAction) ||
+        !validIsoDate(event.occurredAt) ||
+        typeof event.subjectId !== 'string' || !UUID.test(event.subjectId) ||
+        (event.actorUserId !== null &&
+          (typeof event.actorUserId !== 'string' || !UUID.test(event.actorUserId))) ||
+        (event.storeId !== null &&
+          (typeof event.storeId !== 'string' || !UUID.test(event.storeId))) ||
+        (event.terminalId !== null &&
+          (typeof event.terminalId !== 'string' || !UUID.test(event.terminalId)))) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    // The cursor is strictly exclusive on (occurredAt DESC, eventId DESC).
+    // Reject out-of-order server rows, including sub-millisecond timestamps
+    // that Date.parse alone would incorrectly treat as equal.
+    if (previousAt !== undefined && previousId !== undefined &&
+        !auditKeyOlder(event.occurredAt, event.eventId, previousAt, previousId)) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    previousAt = event.occurredAt;
+    previousId = event.eventId;
+    seen.add(event.eventId.toLowerCase());
+    return {
+      eventId: event.eventId,
+      action: event.action as OwnerAuditAction,
+      occurredAt: event.occurredAt,
+      actorUserId: event.actorUserId,
+      subjectId: event.subjectId,
+      storeId: event.storeId,
+      terminalId: event.terminalId,
+    };
+  });
+  const cursorAt = value.nextBeforeAt as string | null;
+  const cursorId = value.nextBeforeId as string | null;
+  const last = events[events.length - 1];
+  if (cursorAt !== null && (events.length !== limit || !last ||
+      last.occurredAt !== cursorAt ||
+      last.eventId.toLowerCase() !== cursorId?.toLowerCase())) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {merchantId: value.merchantId, events,
+    nextBeforeAt: cursorAt, nextBeforeId: cursorId};
 }
 
 /** Never turn UNKNOWN or NOT_FOUND into a zero-priced cart item. */
@@ -376,7 +584,8 @@ export function createPosApiClient(options: PosApiOptions) {
   type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
-    `/api/v1/identity-drafts/${string}`;
+    `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
+    `/api/v1/merchants/${string}/audit-events`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -391,6 +600,11 @@ export function createPosApiClient(options: PosApiOptions) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = {Accept: 'application/json'};
+    // OWNER roster and audit data must never be stored by HTTP intermediaries.
+    // The server independently returns Cache-Control: no-store as well.
+    if (method === 'GET' && path.startsWith('/api/v1/merchants/')) {
+      headers['Cache-Control'] = 'no-store';
+    }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     try {
@@ -476,6 +690,46 @@ export function createPosApiClient(options: PosApiOptions) {
     async context(accessToken: string): Promise<CurrentPosContext> {
       const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
       return decodePosContext(value);
+    },
+    /** OWNER-only same-merchant staff inventory; never grants staff or terminal powers. */
+    async ownerOperatorRoster(input: OperatorRosterQuery): Promise<OperatorRosterResponse> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          (input.afterUserId !== undefined && !UUID.test(input.afterUserId))) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const limit = input.limit === undefined ? 20 : input.limit;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?limit=' + encodeURIComponent(String(limit)) +
+        (input.afterUserId === undefined ? '' :
+          '&afterUserId=' + encodeURIComponent(input.afterUserId));
+      const data = await request(
+        `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/operators`,
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeOperatorRoster(data, input.merchantId, limit, input.afterUserId);
+    },
+    /** Never makes a write; current server OWNER authority is always rechecked. */
+    async ownerAuditHistory(input: OwnerAuditHistoryQuery): Promise<OwnerAuditHistoryResponse> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          ((input.beforeAt === undefined) !== (input.beforeId === undefined)) ||
+          (input.beforeAt !== undefined && !validIsoDate(input.beforeAt)) ||
+          (input.beforeId !== undefined && !UUID.test(input.beforeId))) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?limit=' + encodeURIComponent(String(limit)) +
+        (input.beforeAt === undefined ? '' :
+          '&beforeAt=' + encodeURIComponent(input.beforeAt) +
+          '&beforeId=' + encodeURIComponent(input.beforeId!));
+      const value = await request(
+        `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/audit-events`,
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeOwnerAuditHistory(
+        value, input.merchantId, limit, input.beforeAt, input.beforeId);
     },
     /** Only currently scoped and trusted terminal IDs. Fresh lookup still rechecks trust. */
     async eligibleTerminals(input: EligiblePosTerminalQuery): Promise<EligiblePosTerminalsResponse> {

@@ -3,6 +3,13 @@
 - [ ] POS-MOB-021: Own saved UNPRICED draft restore preview, visible item/quantity/identity delta and separately reverified final apply implemented; exact-head Node/TS/ESLint/Jest CI, main merge and physical device UX remain OPEN. No payment/stock/price authority.
 
 
+
+- [ ] POS-MOB-020: OWNER-only nonfinancial operational audit panel + strict type-safe cursor transport, Turkish display, tests and docs staged in stacked branch. Needs backend #48/#49, mobile #29, exact-head Mac CI + Android a11y and staging JWT E2E. No money SDK or fiscal route enabled.
+
+
+- [ ] POS-MOB-019: Read-only owner operator directory, typed cursor API and scoped loading UI in branch. Needs backend POS-BE-021 PR #48, exact-head Node/TS/Jest/ESLint CI, merge and real Android accessibility review. No mutating administration endpoints.
+
+
 - [ ] POS-MOB-018: Two-confirmation caller-owned UNPRICED draft delete; typed HTTP DELETE + strict version CAS + on-success active-ID invalidation implemented. Needs exact-head TS/Jest/Node CI and POS-BE-020 backend merge; physical device validation remains OPEN.
 
 
