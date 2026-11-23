@@ -592,6 +592,11 @@ export function createPosApiClient(options: PosApiOptions) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = {Accept: 'application/json'};
+    // OWNER roster and audit data must never be stored by HTTP intermediaries.
+    // The server independently returns Cache-Control: no-store as well.
+    if (method === 'GET' && path.startsWith('/api/v1/merchants/')) {
+      headers['Cache-Control'] = 'no-store';
+    }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     try {

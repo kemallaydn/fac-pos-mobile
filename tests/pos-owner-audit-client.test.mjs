@@ -25,6 +25,7 @@ test('strict read-only owner history uses only UUID tenant, bearer, bounded limi
     '/api/v1/merchants/'+merchantId+'/audit-events');
   assert.deepEqual(Object.fromEntries(new URL(request.url).searchParams),{limit:'20'});
   assert.equal(request.init.headers.Authorization,'Bearer verified-owner');
+  assert.equal(request.init.headers['Cache-Control'],'no-store');
   assert.equal(request.init.method,'GET');
   assert.equal(request.init.body,undefined);
   assert.equal(request.init.redirect,'error');
