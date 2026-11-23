@@ -1,0 +1,276 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, type CatalogIdentityItem,
+} from '../../infrastructure/http/PosApiClient';
+import type {CatalogDraftLine} from './catalogDraftModel';
+import {
+  MAX_BARCODE_BATCH_SCANS, parseBarcodeBatch, planVerifiedBarcodeBatch,
+  type VerifiedBarcodeBatchPlan,
+} from './barcodeBatchModel';
+import {
+  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
+} from '../session/posSessionModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot;
+  store: PosStoreSelection;
+  terminalId: string;
+  lines: readonly CatalogDraftLine[];
+  onBatchAdd(items: readonly CatalogIdentityItem[]): void;
+}>;
+
+type Preview = Readonly<{
+  scanned: readonly string[];
+  identities: readonly CatalogIdentityItem[];
+  planned: VerifiedBarcodeBatchPlan;
+  fingerprint: string;
+}>;
+
+/**
+ * Explicit two-step identity-only batch scan. Never create a sale, payment,
+ * stock reservation or backend draft automatically.
+ */
+export default function BulkBarcodePanel({
+  palette, baseUrl, session, store, terminalId, lines, onBatchAdd,
+}: Props) {
+  const [raw, setRaw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const s = StyleSheet.create({
+    card: {backgroundColor: palette.surface, borderWidth: 1,
+      borderColor: palette.border, borderRadius: 16,
+      padding: space.lg, marginTop: space.md},
+    title: {color: palette.ink, fontSize: 18, fontWeight: '800'},
+    hint: {color: palette.muted, marginTop: space.sm,
+      lineHeight: 21, fontSize: 14},
+    input: {minHeight: layoutTokens.minTouchTarget * 3,
+      color: palette.ink, backgroundColor: palette.canvas,
+      borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      padding: space.md, marginTop: space.md, fontSize: 16,
+      textAlignVertical: 'top'},
+    action: {minHeight: layoutTokens.minTouchTarget,
+      justifyContent: 'center', borderRadius: 10,
+      backgroundColor: palette.surfaceAlt, borderWidth: 1,
+      borderColor: palette.border, paddingHorizontal: space.md,
+      marginTop: space.md},
+    text: {color: palette.ink, fontSize: 15, fontWeight: '700'},
+    warning: {color: palette.caution, marginTop: space.md, lineHeight: 21},
+    disabled: {opacity: 0.45},
+  });
+
+  const authorized = () => sessionHasValidScope(session) &&
+    session.context.merchants.some(m =>
+      m.id === store.merchantId && m.stores.some(x => x.id === store.storeId));
+
+  useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    generation.current++;
+    pending.current = false;
+    setBusy(false);
+    setPreview(null);
+    setNotice('');
+  }, [baseUrl, session.accessToken, session.accessTokenExpiresAt,
+      session.context, session.user.id, store.merchantId, store.storeId, terminalId]);
+  useEffect(() => {
+    generation.current++;
+    pending.current = false;
+    setPreview(null);
+    setBusy(false);
+  }, [lines]);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      generation.current++;
+      pending.current = false;
+      setPreview(null);
+      setRaw('');
+      setBusy(false);
+      setNotice('');
+    });
+    return () => listener.remove();
+  }, []);
+
+  function edit(value: string) {
+    generation.current++;
+    pending.current = false;
+    setRaw(value);
+    setPreview(null);
+    setBusy(false);
+    setNotice('');
+  }
+
+  /**
+   * The API validates exact FOUND barcode, JWT and same-tenant terminal. A
+   * bounded group of three read-only lookups avoids unbounded request bursts.
+   */
+  async function verify(scanned: readonly string[], ticket: number) {
+    const api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
+    const unique = [...new Set(scanned)];
+    const identities = new Map<string, CatalogIdentityItem>();
+    for (let i = 0; i < unique.length; i += 3) {
+      const group = unique.slice(i, i + 3);
+      const rows = await Promise.all(group.map(barcode => api.lookupCatalog({
+        accessToken: session.accessToken,
+        merchantId: store.merchantId, storeId: store.storeId, terminalId, barcode,
+      })));
+      if (ticket !== generation.current || !authorized()) {
+        throw new Error('STALE_BARCODE_BATCH');
+      }
+      group.forEach((barcode, index) => {
+        const result = rows[index];
+        if (result.status !== 'FOUND' || !result.item ||
+            result.item.barcode !== barcode) {
+          throw new Error('UNVERIFIED_BARCODE_BATCH');
+        }
+        identities.set(barcode, result.item);
+      });
+    }
+    return scanned.map(barcode => {
+      const item = identities.get(barcode);
+      if (!item) throw new Error('UNVERIFIED_BARCODE_BATCH');
+      return item;
+    });
+  }
+
+  async function prepare() {
+    if (pending.current || !authorized()) return;
+    let scanned: string[];
+    try {
+      scanned = parseBarcodeBatch(raw);
+    } catch {
+      setPreview(null);
+      setNotice('Her satıra geçerli bir barkod yaz. En fazla 12 barkod okunabilir.');
+      return;
+    }
+    const fingerprint = JSON.stringify(linesRef.current);
+    const ticket = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setNotice('');
+    setPreview(null);
+    try {
+      const identities = await verify(scanned, ticket);
+      if (ticket !== generation.current || !authorized() ||
+          fingerprint !== JSON.stringify(linesRef.current)) return;
+      const planned = planVerifiedBarcodeBatch(linesRef.current, scanned, identities);
+      setPreview({scanned, identities, planned, fingerprint});
+      setNotice('Bütün barkodlar doğrulandı. Sepet henüz değişmedi.');
+    } catch {
+      if (ticket === generation.current) {
+        setNotice('Toplu doğrulama tamamlanamadı. Hiçbir ürün eklenmedi.');
+      }
+    } finally {
+      if (ticket === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function apply() {
+    if (pending.current || !preview || !authorized()) return;
+    const approved = preview;
+    if (approved.fingerprint !== JSON.stringify(linesRef.current)) {
+      setPreview(null);
+      setNotice('Sepet değişti. Toplu eklemeyi yeniden doğrula.');
+      return;
+    }
+    const ticket = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setPreview(null); // Double tap must never submit twice.
+    setNotice('');
+    try {
+      // Revalidate the exact identities and basket immediately before
+      // committing one atomic local reducer action.
+      const verified = await verify(approved.scanned, ticket);
+      if (ticket !== generation.current || !authorized() ||
+          approved.fingerprint !== JSON.stringify(linesRef.current) ||
+          JSON.stringify(verified) !== JSON.stringify(approved.identities)) {
+        if (ticket === generation.current) {
+          setNotice('Sepet veya ürün kimliği değişti. Hiçbir ürün eklenmedi.');
+        }
+        return;
+      }
+      const currentPlan = planVerifiedBarcodeBatch(
+        linesRef.current, approved.scanned, verified);
+      if (JSON.stringify(currentPlan.lines) !==
+          JSON.stringify(approved.planned.lines)) {
+        setNotice('Ürün taslağı değişti. Hiçbir ürün eklenmedi.');
+        return;
+      }
+      onBatchAdd(verified);
+      setRaw('');
+      setNotice('Doğrulanmış barkodlar tek adımda listeye eklendi. Ödeme yapılmadı.');
+    } catch {
+      if (ticket === generation.current) {
+        setNotice('Son doğrulama başarısız. Sepet korunuyor.');
+      }
+    } finally {
+      if (ticket === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  if (!authorized()) return null;
+  return (
+    <View testID="catalog-batch-panel" style={s.card}>
+      <Text style={s.title}>Toplu barkod ekle · UNPRICED</Text>
+      <Text style={s.hint}>
+        Her satıra bir barkod gir (en fazla {MAX_BARCODE_BATCH_SCANS}).
+        Aynı barkod tekrarlanırsa adedi artar. Tüm barkodlar sunucuda
+        doğrulanmadan ürün listesi değişmez.
+      </Text>
+      <TextInput testID="catalog-batch-input" accessibilityLabel="Toplu barkod listesi"
+        style={s.input} value={raw} onChangeText={edit} multiline
+        maxLength={820} autoCapitalize="none" autoCorrect={false}
+        placeholder="Her satıra bir barkod" placeholderTextColor={palette.muted}/>
+      <Pressable testID="catalog-batch-verify" accessibilityRole="button"
+        disabled={busy || !raw.trim()}
+        accessibilityState={{disabled: busy || !raw.trim()}}
+        onPress={() => {void prepare();}}
+        style={[s.action, (busy || !raw.trim()) && s.disabled]}>
+        <Text style={s.text}>{busy ? 'Doğrulanıyor…' : 'Tüm barkodları doğrula'}</Text>
+      </Pressable>
+      {preview ? (
+        <View testID="catalog-batch-preview">
+          <Text testID="catalog-batch-summary" style={s.hint}>
+            {'Barkod: ' + preview.planned.scans +
+             ' · Yeni ürün: ' + preview.planned.addedProducts +
+             ' · Adedi artan ürün: ' + preview.planned.changedProducts}
+          </Text>
+          <Text style={s.hint}>
+            Önizleme fiyat veya stok doğrulaması değildir. Son onaydan önce
+            sunucu ürün kimlikleri tekrar doğrulanacak.
+          </Text>
+          <Pressable testID="catalog-batch-apply" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled: busy}}
+            onPress={() => {void apply();}} style={s.action}>
+            <Text style={s.text}>Doğrula ve toplu eklemeyi onayla</Text>
+          </Pressable>
+          <Pressable testID="catalog-batch-cancel" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled: busy}}
+            onPress={() => {setPreview(null); setNotice('Toplu ekleme iptal edildi.');}}
+            style={s.action}>
+            <Text style={s.text}>Vazgeç</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {notice ? (
+        <Text testID="catalog-batch-notice" style={s.warning}
+          accessibilityLiveRegion="polite">{notice}</Text>
+      ) : null}
+    </View>
+  );
+}
