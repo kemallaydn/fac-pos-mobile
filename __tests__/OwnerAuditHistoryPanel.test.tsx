@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnerAuditHistoryPanel from '../src/features/session/OwnerAuditHistoryPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -220,4 +221,34 @@ test('malformed later audit page purges all earlier events and cursor',async()=>
   expect(view.renderer.root.findAllByProps({testID:'owner-audit-notice'}).length)
     .toBeGreaterThan(0);
   act(()=>view.renderer.unmount());
+});
+
+test('background switch removes previously loaded audit data without auto-refetch',async()=>{
+  let notify: ((state: 'background' | 'active') => void) | undefined;
+  const listener = jest.spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, callback) => {
+      notify = callback as (state: 'background' | 'active') => void;
+      return {remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+    });
+  try {
+    const ownerAuditHistory=jest.fn().mockResolvedValue({
+      merchantId,events:[storeEvent],nextBeforeAt:null,nextBeforeId:null,
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownerAuditHistory,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view=mount();
+    await act(async()=>{view.click('owner-audit-load');});
+    expect(view.rows(id1).length).toBeGreaterThan(0);
+    act(()=>notify?.('background'));
+    expect(view.rows(id1)).toHaveLength(0);
+    expect(view.renderer.root.findAllByProps({testID:'owner-audit-more'}))
+      .toHaveLength(0);
+    act(()=>notify?.('active'));
+    expect(view.rows(id1)).toHaveLength(0);
+    expect(ownerAuditHistory).toHaveBeenCalledTimes(1);
+    act(()=>view.renderer.unmount());
+  } finally {
+    listener.mockRestore();
+  }
 });

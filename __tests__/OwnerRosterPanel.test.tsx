@@ -1,5 +1,5 @@
 import React from 'react';
-import {Text} from 'react-native';
+import {AppState, Text} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnerRosterPanel from '../src/features/session/OwnerRosterPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -232,4 +232,37 @@ test('malformed next page clears previously verified staff and invalidates curso
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-notice'})[0].props.children)
     .toContain('doğrulanamadı');
   act(()=>view.renderer.unmount());
+});
+
+test('background switch clears roster and requires explicit fetch on foreground',async()=>{
+  let notify: ((state: 'background' | 'active') => void) | undefined;
+  const listener = jest.spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, callback) => {
+      notify = callback as (state: 'background' | 'active') => void;
+      return {remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+    });
+  try {
+    const ownerOperatorRoster=jest.fn().mockResolvedValue({
+      merchantId,operators:[owner],nextAfterUserId:null,
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownerOperatorRoster,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view=render();
+    await act(async()=>{view.button('owner-roster-load').props.onPress();});
+    expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId}).length)
+      .toBeGreaterThan(0);
+    act(()=>notify?.('background'));
+    expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId}))
+      .toHaveLength(0);
+    expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'}))
+      .toHaveLength(0);
+    act(()=>notify?.('active'));
+    expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId}))
+      .toHaveLength(0);
+    expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
+    act(()=>view.renderer.unmount());
+  } finally {
+    listener.mockRestore();
+  }
 });

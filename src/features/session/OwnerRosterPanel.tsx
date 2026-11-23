@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type OperatorRosterEntry,
@@ -60,6 +60,23 @@ export default function OwnerRosterPanel({
       m.stores.some(store => store.id === storeId));
 
   useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    // Owner staff identities are on-screen only: never keep them in a
+    // backgrounded app or reuse an in-flight page after an app switch.
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      generation.current++;
+      pending.current = false;
+      setOperators([]);
+      setNext(null);
+      setLoaded(false);
+      setBusy(false);
+      setNotice('');
+      setSearch('');
+      setRoleFilter('ALL');
+    });
+    return () => subscription.remove();
+  }, []);
   useEffect(() => {
     // Authentication/host/tenant change invalidates all cached staff metadata.
     generation.current++;

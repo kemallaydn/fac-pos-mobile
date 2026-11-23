@@ -25,3 +25,5 @@ A verified active merchant OWNER who selected a store can see the current roster
 - **Same-token identity context updates** also invalidate all loaded staff rows and cursors, even if the URL, selected store, bearer and expiry did not change. This prevents stale roster resurfacing after a role downgrade and subsequent restoration.
 
 - A malformed or untrusted later page (`INVALID_RESPONSE`) invalidates the entire volatile roster/cursor, just like 401/403. Ordinary network loss can preserve already validated rows for explicit retry; no malformed data is appended.
+
+- When Android changes AppState to `background` or `inactive`, the panel immediately invalidates outstanding requests and clears staff names, loaded pages, filters and cursors. Returning to foreground never auto-restores prior staff data; the OWNER must explicitly reload. This is in-memory privacy minimization, not a replacement for OS-native task-switcher screenshot protection or device lock testing.

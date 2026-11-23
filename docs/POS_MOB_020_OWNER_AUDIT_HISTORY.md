@@ -31,3 +31,5 @@ Allow an active merchant OWNER to review already-recorded staffing, store assign
 - Composite audit keys must be **strictly descending**, and each event must be strictly older than the optional `beforeAt/beforeId` pair. The client compares timezone-normalized whole seconds and **nanosecond fractions** rather than rounding to JS milliseconds. It rejects reversed, repeating, and regressing pages before they reach React state.
 
 - A malformed later page invalidates the complete volatile audit history and cursor. Revoked sessions (401/403) behave identically. Transient network loss may keep earlier verified pages without appending new ones.
+
+- On `AppState` background/inactive, volatile audit history, paging cursor and pending request generation are discarded. Resuming does not automatically retrieve them. This prevents stale in-app history resurfacing, but physical task-switcher screenshots / native secure-window behavior require separate device validation.

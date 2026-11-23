@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type OwnerAuditAction, type OwnerAuditEntry,
@@ -71,6 +71,23 @@ export default function OwnerAuditHistoryPanel({
       m.stores.some(store => store.id === storeId));
 
   useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    // Sensitive, bounded OWNER audit metadata must not survive an app switch.
+    // Invalidate pending pages before they can repopulate hidden history.
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      generation.current++;
+      inFlight.current = false;
+      setEvents([]);
+      setBeforeAt(null);
+      setBeforeId(null);
+      setBusy(false);
+      setLoaded(false);
+      setNotice('');
+      setKind('ALL');
+    });
+    return () => subscription.remove();
+  }, []);
   useEffect(() => {
     generation.current++;
     inFlight.current = false;
