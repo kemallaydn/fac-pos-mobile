@@ -91,3 +91,7 @@ The cashier can create a new, separate UNPRICED product-identity draft instead o
 ## POS-MOB-021: Draft restore preview and explicit apply
 
 The saved-draft picker now shows added, removed, quantity-changed and identity-changed barcode rows before overwriting a local basket. Only a separate final confirmation fetches the same exact server revision again and updates the local UNPRICED basket. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`. No vendor device, payment, fiscal or real price integration is implied.
+
+## POS-MOB-022: Bulk verified barcode input
+
+Paste up to 12 barcodes, one per line, and the existing catalog identity API confirms the entire list for the selected trusted terminal. Review a nonfinancial preview and confirm to add all entries in one undoable step. Unknown or changed identities reject the entire batch; no money, price or inventory mutation. See `docs/POS_MOB_022_VERIFIED_BARCODE_BATCH.md`.

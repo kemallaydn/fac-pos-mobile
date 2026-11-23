@@ -1,4 +1,5 @@
 import type {CatalogIdentityItem} from '../../infrastructure/http/PosApiClient.ts';
+import {MAX_BARCODE_BATCH_SCANS} from './barcodeBatchModel.ts';
 import {
   addCatalogItem,
   changeCatalogQuantity,
@@ -18,6 +19,7 @@ export type BasketHistoryState = Readonly<{
 
 export type BasketHistoryAction =
   | Readonly<{type: 'add'; item: CatalogIdentityItem}>
+  | Readonly<{type: 'batch-add'; items: readonly CatalogIdentityItem[]}>
   | Readonly<{type: 'quantity'; barcode: string; quantity: number}>
   | Readonly<{type: 'undo'}>
   | Readonly<{type: 'clear'}>
@@ -46,6 +48,17 @@ export function basketHistoryReducer(
         lines: addCatalogItem(state.lines, action.item),
         previous: copyIdentityLines(state.lines),
       };
+    case 'batch-add': {
+      if (!Array.isArray(action.items) || action.items.length < 1 ||
+          action.items.length > MAX_BARCODE_BATCH_SCANS) {
+        throw new Error('INVALID_BARCODE_BATCH');
+      }
+      // Validate and apply ALL verified identities before any reducer state
+      // changes. Failures cannot partially append any product.
+      let updated = copyIdentityLines(state.lines);
+      for (const item of action.items) updated = addCatalogItem(updated, item);
+      return {lines: updated, previous: copyIdentityLines(state.lines)};
+    }
     case 'quantity': {
       const line = state.lines.find(item => item.barcode === action.barcode);
       if (line && line.quantity === action.quantity) return state;

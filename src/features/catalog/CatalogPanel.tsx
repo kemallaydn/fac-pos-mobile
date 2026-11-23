@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import IdentityDraftPanel from './IdentityDraftPanel';
 import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import QuantityEditor from './QuantityEditor';
+import BulkBarcodePanel from './BulkBarcodePanel';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -27,6 +28,7 @@ type Props = Readonly<{
   selectedStore: PosStoreSelection | null;
   lines: readonly CatalogDraftLine[];
   onAdd(item: CatalogIdentityItem): void;
+  onBatchAdd(items: readonly CatalogIdentityItem[]): void;
   onQuantity(barcode: string, quantity: number): void;
   onClear(): void;
   onReplace(items: CatalogDraftLine[]): void;
@@ -89,8 +91,8 @@ function describeLookupError(error: unknown): string {
  * fiscal receipt or price quote integration is claimed by this panel.
  */
 export default function CatalogPanel({
-  palette, baseUrl, session, selectedStore, lines, onAdd, onQuantity,
-  onClear, onReplace,
+  palette, baseUrl, session, selectedStore, lines, onAdd, onBatchAdd,
+  onQuantity, onClear, onReplace,
 }: Props) {
   const [terminalId, setTerminalId] = useState('');
   const [loadedHistoryDraft, setLoadedHistoryDraft] = useState<IdentityDraftSnapshot | null>(null);
@@ -539,6 +541,13 @@ export default function CatalogPanel({
           onReplace={onReplace}
           adoptedDraft={loadedHistoryDraft}
           deletedDraftId={deletedSavedDraftId}
+        />
+        <BulkBarcodePanel
+          key={'batch:' + session.user.id + ':' + selectedStore.merchantId +
+            ':' + selectedStore.storeId + ':' + terminalId}
+          palette={palette} baseUrl={baseUrl} session={session}
+          store={selectedStore} terminalId={terminalId}
+          lines={lines} onBatchAdd={onBatchAdd}
         />
         <OwnDraftHistoryPanel
           key={'history:' + session.user.id + ':' + selectedStore.merchantId + ':' +

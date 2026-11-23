@@ -360,6 +360,7 @@ export default function PosAppShell() {
                       selectedStore={selectedStore}
                       lines={basket.lines}
                       onAdd={item => dispatchBasket({type: 'add', item})}
+                      onBatchAdd={items => dispatchBasket({type: 'batch-add', items})}
                       onQuantity={(barcode, quantity) =>
                         dispatchBasket({type: 'quantity', barcode, quantity})}
                       onClear={() => dispatchBasket({type: 'clear'})}

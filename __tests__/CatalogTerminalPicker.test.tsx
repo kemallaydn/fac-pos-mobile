@@ -44,7 +44,7 @@ test('terminal is loaded from verified backend and selected, never typed by UUID
         session={session}
         selectedStore={selectedStore}
         lines={[]}
-        onAdd={jest.fn()}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
         onQuantity={jest.fn()}
         onClear={onClear}
         onReplace={jest.fn()}
@@ -84,7 +84,7 @@ test('empty eligible terminal list keeps barcode request disabled', async () => 
         session={session}
         selectedStore={selectedStore}
         lines={[]}
-        onAdd={jest.fn()}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
         onQuantity={jest.fn()}
         onClear={jest.fn()}
         onReplace={jest.fn()}
@@ -123,7 +123,7 @@ test('quick scan adds only exact matched FOUND barcode once, without payment', a
         session={session}
         selectedStore={selectedStore}
         lines={[]}
-        onAdd={onAdd}
+        onAdd={onAdd} onBatchAdd={jest.fn()}
         onQuantity={jest.fn()}
         onClear={jest.fn()}
         onReplace={jest.fn()}
@@ -179,7 +179,7 @@ test('quick scan never adds a mismatching or unverified provider product', async
         session={session}
         selectedStore={selectedStore}
         lines={[]}
-        onAdd={onAdd}
+        onAdd={onAdd} onBatchAdd={jest.fn()}
         onQuantity={jest.fn()}
         onClear={jest.fn()}
         onReplace={jest.fn()}

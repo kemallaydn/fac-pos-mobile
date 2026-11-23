@@ -1,5 +1,9 @@
 # Implementation plan
 
+- [ ] POS-MOB-022: Verified bounded (12) multiline barcode batch preflight, separate final confirmation and atomic one-step undo implemented; exact-head Node/TS/Jest/ESLint CI, main merge and physical scanner UX still OPEN. Identity-only, no financial checkout.
+
+
+
 - [ ] POS-MOB-021: Own saved UNPRICED draft restore preview, visible item/quantity/identity delta and separately reverified final apply implemented; exact-head Node/TS/ESLint/Jest CI, main merge and physical device UX remain OPEN. No payment/stock/price authority.
 
 
