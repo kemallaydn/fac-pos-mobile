@@ -23,3 +23,5 @@ A verified active merchant OWNER who selected a store can see the current roster
 - No certified device, manufacturer attestation, provider price/stock, fiscal receipt or acquiring integration is implied. Live money routes remain CLOSED.
 
 - **Same-token identity context updates** also invalidate all loaded staff rows and cursors, even if the URL, selected store, bearer and expiry did not change. This prevents stale roster resurfacing after a role downgrade and subsequent restoration.
+
+- A malformed or untrusted later page (`INVALID_RESPONSE`) invalidates the entire volatile roster/cursor, just like 401/403. Ordinary network loss can preserve already validated rows for explicit retry; no malformed data is appended.
