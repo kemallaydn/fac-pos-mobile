@@ -19,7 +19,7 @@ test('cashier sorts the visible basket without changing identity, quantities or 
       <CatalogPanel
         palette={getPosPalette('light')} baseUrl="https://pos.example.test"
         session={null} selectedStore={null} lines={rows}
-        onAdd={jest.fn()} onQuantity={onQuantity}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()} onQuantity={onQuantity}
         onClear={onClear} onReplace={onReplace}
       />,
     );
