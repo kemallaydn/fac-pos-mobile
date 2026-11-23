@@ -248,7 +248,7 @@ function decodePosContext(value: unknown): CurrentPosContext {
 
 /** Fail closed on extra/foreign/money/PII fields in administrative roster JSON. */
 function decodeOperatorRoster(value: unknown, expectedMerchant: string,
-    limit: number): OperatorRosterResponse {
+    limit: number, afterUserId?: string): OperatorRosterResponse {
   if (!strictObject(value, ['merchantId', 'operators', 'nextAfterUserId']) ||
       typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
       value.merchantId.toLowerCase() !== expectedMerchant.toLowerCase() ||
@@ -287,6 +287,15 @@ function decodeOperatorRoster(value: unknown, expectedMerchant: string,
       posUserActive: entry.posUserActive, allActiveStores: entry.allActiveStores,
       assignedStoreIds};
   });
+  // UUID keyset is ascending/exclusive; a regressing page is invalid.
+  let previous = afterUserId?.toLowerCase();
+  for (const operator of operators) {
+    const current = operator.userId.toLowerCase();
+    if (previous !== undefined && current <= previous) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    previous = current;
+  }
   const cursor = value.nextAfterUserId as string | null;
   if (cursor !== null && (operators.length !== limit ||
       operators[operators.length - 1]?.userId.toLowerCase() !== cursor.toLowerCase())) {
@@ -657,7 +666,7 @@ export function createPosApiClient(options: PosApiOptions) {
       const data = await request(
         `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/operators`,
         'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
-      return decodeOperatorRoster(data, input.merchantId, limit);
+      return decodeOperatorRoster(data, input.merchantId, limit, input.afterUserId);
     },
     /** Never makes a write; current server OWNER authority is always rechecked. */
     async ownerAuditHistory(input: OwnerAuditHistoryQuery): Promise<OwnerAuditHistoryResponse> {
