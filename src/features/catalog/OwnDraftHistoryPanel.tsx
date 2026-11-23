@@ -351,9 +351,15 @@ export default function OwnDraftHistoryPanel({
             <Text key={change.kind + ':' + change.barcode}
               testID={'draft-history-restore-change-' + change.barcode}
               style={styles.hint}>
-              {change.description + ' · ' + change.barcode +
+              {(change.kind === 'ADDED' ? 'Eklenecek: ' :
+                change.kind === 'REMOVED' ? 'Çıkarılacak: ' :
+                change.kind === 'QUANTITY_CHANGED' ? 'Miktar değişikliği: ' :
+                'Ürün kimliği değişikliği: ') +
+                change.description + ' · ' + change.barcode +
                 ' · ' + change.oldQuantity + ' → ' + change.newQuantity +
-                (change.kind === 'IDENTITY_CHANGED' ? ' · Ürün kimliği değişti!' : '')}
+                (change.kind === 'IDENTITY_CHANGED'
+                  ? ' · Stok kodu: ' + change.oldStockCode + ' → ' + change.newStockCode
+                  : '')}
             </Text>
           ))}
           <Text style={styles.hint}>
