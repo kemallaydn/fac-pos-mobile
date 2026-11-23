@@ -3,6 +3,11 @@
 - [ ] POS-MOB-022: Verified bounded (12) multiline barcode batch preflight, separate final confirmation and atomic one-step undo implemented; exact-head Node/TS/Jest/ESLint CI, main merge and physical scanner UX still OPEN. Identity-only, no financial checkout.
 
 
+
+- [ ] POS-MOB-021: Own saved UNPRICED draft restore preview, visible item/quantity/identity delta and separately reverified final apply implemented; exact-head Node/TS/ESLint/Jest CI, main merge and physical device UX remain OPEN. No payment/stock/price authority.
+
+
+
 - [ ] POS-MOB-020: OWNER-only nonfinancial operational audit panel + strict type-safe cursor transport, Turkish display, tests and docs staged in stacked branch. Needs backend #48/#49, mobile #29, exact-head Mac CI + Android a11y and staging JWT E2E. No money SDK or fiscal route enabled.
 
 
