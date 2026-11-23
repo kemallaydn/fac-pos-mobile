@@ -1,4 +1,5 @@
 import React from 'react';
+import {Text} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnerRosterPanel from '../src/features/session/OwnerRosterPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -147,7 +148,8 @@ test('name and role filters search only loaded staff, with Turkish casing and sc
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(0);
   act(()=>view.button('owner-roster-filter-CASHIER').props.onPress());
   const row=view.renderer.root.findByProps({testID:'owner-roster-row-'+cashier.userId});
-  expect(JSON.stringify(row.props.children)).toContain('Merkez');
+  expect(row.findAllByType(Text).some(node =>
+    String(node.props.children).includes('Merkez'))).toBe(true);
   expect(view.renderer.root.findByProps({testID:'owner-roster-filter-summary'}))
     .toBeDefined();
   expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
