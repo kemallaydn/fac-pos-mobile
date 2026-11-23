@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {AppState} from 'react-native';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -6,6 +7,9 @@ import {
   type OwnIdentityDraftSummary, type IdentityDraftSnapshot,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
+import {
+  buildUnpricedDraftRestorePreview, type DraftRestorePreview,
+} from './draftRestorePreview';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
@@ -36,11 +40,31 @@ export default function OwnDraftHistoryPanel({
   } | null>(null);
   const [notice, setNotice] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState<OwnIdentityDraftSummary | null>(null);
+  const [preview, setPreview] = useState<{
+    row: OwnIdentityDraftSummary;
+    snapshot: IdentityDraftSnapshot;
+    fingerprint: string;
+    comparison: DraftRestorePreview;
+  } | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => {
+    // A preview is a transient confirmation, never a persisted local draft.
+    // Invalidate in-flight restore reads when the app loses foreground.
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      generation.current++;
+      pending.current = false;
+      setBusy(false);
+      setPreview(null);
+      setConfirmed(null);
+      setDeleteConfirm(null);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     // Any bearer, user, store or terminal scope change makes previous options
     // and all in-flight replies untrusted. No cross-scope restore.
@@ -50,12 +74,14 @@ export default function OwnDraftHistoryPanel({
     setHistory(null);
     setConfirmed(null);
     setDeleteConfirm(null);
+    setPreview(null);
     setNotice('');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      store.merchantId, store.storeId, terminalId, baseUrl]);
+      session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
   useEffect(() => {
     setConfirmed(null);
     setDeleteConfirm(null);
+    setPreview(null);
   }, [lines]);
 
   const styles = StyleSheet.create({
@@ -104,6 +130,7 @@ export default function OwnDraftHistoryPanel({
     setHistory(null);
     setConfirmed(null);
     setDeleteConfirm(null);
+    setPreview(null);
     setNotice('');
     try {
       const result = await createPosApiClient({
@@ -126,6 +153,7 @@ export default function OwnDraftHistoryPanel({
     if (!current() || pending.current || !history?.some(h =>
       h.draftId === row.draftId && h.version === row.version)) return;
     setDeleteConfirm(null);
+    setPreview(null);
     setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
     setNotice('Bu taslak mevcut listeyi değiştirecek. Onaylamak için tekrar bas.');
   }
@@ -135,6 +163,7 @@ export default function OwnDraftHistoryPanel({
     if (!current() || pending.current || !history?.some(h =>
       h.draftId === row.draftId && h.version === row.version)) return;
     setConfirmed(null);
+    setPreview(null);
     setDeleteConfirm(row);
     setNotice('Bu kayıtlı taslak kalıcı olarak silinecek. Sepet korunacak. Onayla.');
   }
@@ -147,6 +176,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = true;
     setBusy(true);
     setDeleteConfirm(null);
+    setPreview(null);
     setNotice('');
     try {
       await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -186,6 +216,7 @@ export default function OwnDraftHistoryPanel({
     setBusy(true);
     setConfirmed(null);
     setDeleteConfirm(null);
+    setPreview(null);
     setNotice('');
     try {
       const restored = await createPosApiClient({
@@ -197,12 +228,55 @@ export default function OwnDraftHistoryPanel({
         setNotice('Taslak veya yerel ürünler değişti. Listeyi yenile ve tekrar seç.');
         return;
       }
-      // Inform the parent of BOTH the items and server-issued ID/version, so
-      // subsequent saves cannot silently target some other draft.
-      onRestore(restored);
-      setNotice('Seçilen fiyatsız ürün taslağı yüklendi. Fiyat ve stok doğrulanmadı.');
+      // Do NOT overwrite the basket here. Show a full product-identity and
+      // quantity diff. Applying later re-fetches the exact same revision.
+      const comparison = buildUnpricedDraftRestorePreview(linesRef.current, restored.items);
+      setPreview({row, snapshot: restored, fingerprint, comparison});
+      setNotice('Önizlemeyi kontrol et; hiçbir ürün henüz değiştirilmedi.');
     } catch (error) {
       if (token === generation.current) setNotice(message(error));
+    } finally {
+      if (token === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function applyRestorePreview() {
+    if (!preview || !current() || pending.current) return;
+    const {row, snapshot, fingerprint} = preview;
+    if (fingerprint !== JSON.stringify(linesRef.current)) {
+      setPreview(null);
+      setNotice('Ürün listesi değişti. Önizleme geçersiz; taslağı yeniden seç.');
+      return;
+    }
+    const token = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setPreview(null); // Second tap cannot apply or submit twice.
+    setNotice('');
+    try {
+      const refreshed = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).getIdentityDraft({...scope(), draftId: row.draftId});
+      if (token !== generation.current || !current()) return;
+      if (fingerprint !== JSON.stringify(linesRef.current) ||
+          refreshed.draftId !== snapshot.draftId ||
+          refreshed.version !== row.version ||
+          refreshed.items.length !== row.itemCount ||
+          JSON.stringify(refreshed.items) !== JSON.stringify(snapshot.items)) {
+        setNotice('Taslak veya sepet önizlemeden sonra değişti. Hiçbir ürün değiştirilmedi.');
+        return;
+      }
+      // Only the second, freshly authenticated read is committed. Existing
+      // basket and draft revision remain untouched on ambiguity or conflict.
+      onRestore(refreshed);
+      setNotice('Önizleme onaylandı. Fiyatsız taslak geri yüklendi; satış yapılmadı.');
+    } catch (error) {
+      if (token === generation.current) {
+        setNotice(message(error) + ' Önizleme iptal edildi, sepet korundu.');
+      }
     } finally {
       if (token === generation.current) {
         pending.current = false;
@@ -264,6 +338,42 @@ export default function OwnDraftHistoryPanel({
           style={styles.button}>
           <Text style={styles.buttonText}>Seçili taslağı yüklemeyi onayla</Text>
         </Pressable>
+      ) : null}
+      {preview ? (
+        <View testID="draft-history-restore-preview">
+          <Text style={styles.title}>Geri yükleme önizlemesi · UNPRICED</Text>
+          <Text testID="draft-history-restore-summary" style={styles.hint}>
+            {'Eklenecek: ' + preview.comparison.added +
+              ' · Çıkarılacak: ' + preview.comparison.removed +
+              ' · Miktarı değişecek: ' + preview.comparison.quantityChanged +
+              ' · Ürün kimliği farklı: ' + preview.comparison.identityChanged}
+          </Text>
+          {preview.comparison.changes.map(change => (
+            <Text key={change.kind + ':' + change.barcode}
+              testID={'draft-history-restore-change-' + change.barcode}
+              style={styles.hint}>
+              {change.description + ' · ' + change.barcode +
+                ' · ' + change.oldQuantity + ' → ' + change.newQuantity +
+                (change.kind === 'IDENTITY_CHANGED' ? ' · Ürün kimliği değişti!' : '')}
+            </Text>
+          ))}
+          <Text style={styles.hint}>
+            Önizleme fiyat, stok veya satış doğrulaması değildir. Son onayda
+            taslak yeniden doğrulanır; mevcut liste o zamana kadar korunur.
+          </Text>
+          <Pressable testID="draft-history-preview-apply"
+            accessibilityRole="button" disabled={busy}
+            accessibilityLabel="Önizlenen ürün listesini geri yüklemeyi onayla"
+            onPress={() => {void applyRestorePreview();}} style={styles.button}>
+            <Text style={styles.buttonText}>Önizlemeyi onayla ve geri yükle</Text>
+          </Pressable>
+          <Pressable testID="draft-history-preview-cancel"
+            accessibilityRole="button" disabled={busy}
+            onPress={() => {setPreview(null); setNotice('Geri yükleme iptal edildi. Sepet korundu.');}}
+            style={styles.button}>
+            <Text style={styles.buttonText}>Vazgeç, sepeti koru</Text>
+          </Pressable>
+        </View>
       ) : null}
       {notice ? <Text testID="draft-history-notice"
         accessibilityLiveRegion="polite" style={styles.warning}>{notice}</Text> : null}
