@@ -198,3 +198,26 @@ test('same-token owner role downgrade and restoration never restores cached audi
   expect(ownerAuditHistory).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
+
+test('malformed later audit page purges all earlier events and cursor',async()=>{
+  const entries=Array.from({length:20},(_,i):OwnerAuditEntry=>({
+    ...storeEvent,eventId:String(i+1).padStart(8,'0')+'-aaaa-4bbb-8ccc-000000000001',
+  }));
+  const ownerAuditHistory=jest.fn()
+    .mockResolvedValueOnce({merchantId,events:entries,nextBeforeAt:date,
+      nextBeforeId:entries[19].eventId})
+    .mockRejectedValueOnce(new PosApiFailure('INVALID_RESPONSE'));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerAuditHistory,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=mount();
+  await act(async()=>{view.click('owner-audit-load');});
+  expect(view.rows(entries[0].eventId).length).toBeGreaterThan(0);
+  await act(async()=>{view.click('owner-audit-more');});
+  expect(view.rows(entries[0].eventId)).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-more'}))
+    .toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-audit-notice'}).length)
+    .toBeGreaterThan(0);
+  act(()=>view.renderer.unmount());
+});

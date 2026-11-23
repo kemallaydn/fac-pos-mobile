@@ -209,3 +209,27 @@ test('same-token context role downgrade and later restore never revives stale ro
   expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
+
+test('malformed next page clears previously verified staff and invalidates cursor',async()=>{
+  const rows:OperatorRosterEntry[]=Array.from({length:20},(_,i)=>({
+    ...owner,userId:String(i+1).padStart(8,'0')+'-aaaa-4bbb-8ccc-000000000001',
+  }));
+  const ownerOperatorRoster=jest.fn()
+    .mockResolvedValueOnce({merchantId,operators:rows,nextAfterUserId:rows[19].userId})
+    .mockRejectedValueOnce(new PosApiFailure('INVALID_RESPONSE'));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownerOperatorRoster,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  await act(async()=>{view.button('owner-roster-load').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+rows[0].userId}).length)
+    .toBeGreaterThan(0);
+  await act(async()=>{view.button('owner-roster-more').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+rows[0].userId}))
+    .toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'}))
+    .toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-notice'})[0].props.children)
+    .toContain('doğrulanamadı');
+  act(()=>view.renderer.unmount());
+});

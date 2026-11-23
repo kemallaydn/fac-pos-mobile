@@ -115,16 +115,18 @@ export default function OwnerRosterPanel({
       if (!combined.length) setNotice('Bu işletme için aktif üyelik bulunamadı.');
     } catch (error) {
       if (token === generation.current) {
-        // Authorization can be revoked after a previously successful page.
-        // A 401/403 must drop even previously loaded names/cursors.
-        const revoked = error instanceof PosApiFailure &&
-          (error.kind === 'UNAUTHORIZED' || error.kind === 'FORBIDDEN');
-        if (!more || revoked) {
+        // Authorization revocation OR malformed server output means all
+        // cached records and the cursor are untrusted, even after page 1.
+        // Pure network loss retains already verified page data for retry.
+        const unsafe = error instanceof PosApiFailure &&
+          (error.kind === 'UNAUTHORIZED' || error.kind === 'FORBIDDEN' ||
+            error.kind === 'INVALID_RESPONSE');
+        if (!more || unsafe) {
           setOperators([]);
           setLoaded(false);
           setNext(null);
         }
-        if (revoked) {
+        if (unsafe) {
           setSearch('');
           setRoleFilter('ALL');
         }

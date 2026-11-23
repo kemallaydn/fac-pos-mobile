@@ -29,3 +29,5 @@ Allow an active merchant OWNER to review already-recorded staffing, store assign
 - Refreshed server authorization context also wipes volatile pages and cursors when the **same bearer** changes OWNER role or store grants, then restores them. Previous data must not resurface after a role downgrade.
 
 - Composite audit keys must be **strictly descending**, and each event must be strictly older than the optional `beforeAt/beforeId` pair. The client compares timezone-normalized whole seconds and **nanosecond fractions** rather than rounding to JS milliseconds. It rejects reversed, repeating, and regressing pages before they reach React state.
+
+- A malformed later page invalidates the complete volatile audit history and cursor. Revoked sessions (401/403) behave identically. Transient network loss may keep earlier verified pages without appending new ones.
