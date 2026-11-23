@@ -115,11 +115,18 @@ export default function OwnerRosterPanel({
       if (!combined.length) setNotice('Bu işletme için aktif üyelik bulunamadı.');
     } catch (error) {
       if (token === generation.current) {
-        // A failed next page must never be appended as complete.
-        if (!more) {
+        // Authorization can be revoked after a previously successful page.
+        // A 401/403 must drop even previously loaded names/cursors.
+        const revoked = error instanceof PosApiFailure &&
+          (error.kind === 'UNAUTHORIZED' || error.kind === 'FORBIDDEN');
+        if (!more || revoked) {
           setOperators([]);
           setLoaded(false);
           setNext(null);
+        }
+        if (revoked) {
+          setSearch('');
+          setRoleFilter('ALL');
         }
         setNotice(describe(error));
       }
