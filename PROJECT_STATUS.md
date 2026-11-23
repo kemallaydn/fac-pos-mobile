@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-021: Confirmed UNPRICED draft restore preview (2026-11-23)
+
+- A selected saved draft is now GET-verified **before** showing an identity/quantity delta; the first fetch never overwrites the current basket.
+- Added a distinct preview/apply confirmation. Applying re-fetches the exact scoped draft and rejects changed version, ID, item count or line identity/quantities; basket edits and auth/scope changes invalidate previews. Background switch clears the volatile preview.
+- Pure bounded preview, Node tests and Jest cancellation/concurrency/scope checks added. **Exact-head TS/Jest/Node CI PENDING**. No verified native POS, money/payment/price/fiscal features. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`.
+
+
+
 ## POS-MOB-020: OWNER operational audit history screen (2026-11-23)
 
 - Added read-only `ownerAuditHistory()` typed client for `GET /api/v1/merchants/{merchantId}/audit-events` with strict merchant UUID, 1–50 pages, paired timestamp+UUID cursor, no body or retries. Parser admits only known nonfinancial action types and exact nonsecret response keys; rejects raw approval, payment, provider and identity metadata.

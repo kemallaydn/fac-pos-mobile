@@ -87,3 +87,7 @@ Cashiers can sort the identity-only basket by original insertion order, Turkish 
 ## POS-MOB-017: Farklı Kaydet
 
 The cashier can create a new, separate UNPRICED product-identity draft instead of overwriting an existing saved version. The server issues the new draft ID; later normal saves use its optimistic version. No payment or price is stored. See [draft save-as contract](docs/POS_MOB_017_DRAFT_SAVE_AS.md).
+
+## POS-MOB-021: Draft restore preview and explicit apply
+
+The saved-draft picker now shows added, removed, quantity-changed and identity-changed barcode rows before overwriting a local basket. Only a separate final confirmation fetches the same exact server revision again and updates the local UNPRICED basket. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`. No vendor device, payment, fiscal or real price integration is implied.
