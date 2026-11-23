@@ -66,6 +66,12 @@ test('lists only server-returned owned summaries and restores selected ID after 
   expect(getIdentityDraft).toHaveBeenCalledWith({
     accessToken:'jwt-history-test',merchantId,storeId,terminalId,draftId,
   });
+  expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(onRestore).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-restore-preview'}))
+    .toHaveLength(1);
+  await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
   expect(onRestore).toHaveBeenCalledTimes(1);
   expect(onRestore).toHaveBeenCalledWith(snapshot);
   expect(view.renderer.root.findAllByProps({testID:'draft-history-confirm'})).toHaveLength(0);
@@ -181,5 +187,130 @@ test('basket change cancels unconfirmed deletion and cannot call backend', async
   view.update([{...line,quantity:8}]);
   expect(view.renderer.root.findAllByProps({testID:'draft-history-delete-confirm'})).toHaveLength(0);
   expect(deleteIdentityDraft).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('preview shows added/removed/quantity and product identity differences before overwrite',async()=>{
+  const local=[
+    {...line,quantity:2},
+    {barcode:'0869000000002',stockCode:'S-2',description:'Silinecek',quantity:4},
+    {barcode:'0869000000003',stockCode:'S-3',description:'Değişen kimlik',quantity:5},
+  ];
+  const restored={
+    ...snapshot,items:[
+      {...line,quantity:7},
+      {barcode:'0869000000003',stockCode:'S-NEW',description:'Yeni kimlik',quantity:5},
+      {barcode:'0869000000004',stockCode:'S-4',description:'Yeni ürün',quantity:1},
+    ],
+  };
+  const summary3={...summary,itemCount:3};
+  const getIdentityDraft=jest.fn().mockResolvedValue(restored);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary3]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render(local,onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  expect(onRestore).not.toHaveBeenCalled();
+  const summaryText=view.renderer.root.findByProps({
+    testID:'draft-history-restore-summary',
+  }).props.children;
+  expect(summaryText).toContain('Eklenecek: 1');
+  expect(summaryText).toContain('Çıkarılacak: 1');
+  expect(summaryText).toContain('Miktarı değişecek: 1');
+  expect(summaryText).toContain('Ürün kimliği farklı: 1');
+  expect(view.renderer.root.findAllByProps({
+    testID:'draft-history-restore-change-0869000000004',
+  }).length).toBeGreaterThan(0);
+  expect(view.renderer.root.findAllByProps({
+    testID:'draft-history-restore-change-0869000000002',
+  }).length).toBeGreaterThan(0);
+  await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(onRestore).toHaveBeenCalledWith(restored);
+  act(()=>view.renderer.unmount());
+});
+
+test('preview cancellation preserves basket and never performs second server read',async()=>{
+  const getIdentityDraft=jest.fn().mockResolvedValue(snapshot);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  act(()=>{view.button('draft-history-preview-cancel').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-preview-apply'}))
+    .toHaveLength(0);
+  expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(onRestore).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('server changed draft after preview: reject final apply without overwriting',async()=>{
+  const getIdentityDraft=jest.fn()
+    .mockResolvedValueOnce(snapshot)
+    .mockResolvedValueOnce({...snapshot,version:4});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(onRestore).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-restore-preview'}))
+    .toHaveLength(0);
+  expect(view.renderer.root.findByProps({testID:'draft-history-notice'}).props.children)
+    .toContain('değişti');
+  act(()=>view.renderer.unmount());
+});
+
+test('changing basket after preview invalidates apply and prevents remote overwrite',async()=>{
+  const getIdentityDraft=jest.fn().mockResolvedValue(snapshot);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  view.update([{...line,quantity:9}]);
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-preview-apply'}))
+    .toHaveLength(0);
+  expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+  expect(onRestore).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('ambiguous revalidation after preview never applies or automatically retries',async()=>{
+  const getIdentityDraft=jest.fn().mockResolvedValueOnce(snapshot)
+    .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onRestore=jest.fn();
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+draftId).props.onPress();});
+  await act(async()=>{view.button('draft-history-confirm').props.onPress();});
+  await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
+  expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+  expect(onRestore).not.toHaveBeenCalled();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-preview-apply'}))
+    .toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
