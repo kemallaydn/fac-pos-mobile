@@ -228,6 +228,10 @@ test('preview shows added/removed/quantity and product identity differences befo
   expect(view.renderer.root.findAllByProps({
     testID:'draft-history-restore-change-0869000000002',
   }).length).toBeGreaterThan(0);
+  const identityRow=view.renderer.root.findByProps({
+    testID:'draft-history-restore-change-0869000000003',
+  });
+  expect(identityRow.props.children).toContain('Stok kodu: S-3 → S-NEW');
   await act(async()=>{view.button('draft-history-preview-apply').props.onPress();});
   expect(getIdentityDraft).toHaveBeenCalledTimes(2);
   expect(onRestore).toHaveBeenCalledWith(restored);
