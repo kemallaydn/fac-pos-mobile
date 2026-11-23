@@ -250,7 +250,7 @@ function decodeOperatorRoster(value: unknown, expectedMerchant: string,
   });
   const cursor = value.nextAfterUserId as string | null;
   if (cursor !== null && (operators.length !== limit ||
-      operators.at(-1)?.userId.toLowerCase() !== cursor.toLowerCase())) {
+      operators[operators.length - 1]?.userId.toLowerCase() !== cursor.toLowerCase())) {
     throw new PosApiFailure('INVALID_RESPONSE');
   }
   return {merchantId: value.merchantId, operators, nextAfterUserId: cursor};
