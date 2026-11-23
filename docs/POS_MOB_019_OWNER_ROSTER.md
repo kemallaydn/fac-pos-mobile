@@ -1,0 +1,21 @@
+# POS-MOB-019 | OWNER read-only operator list
+
+## Business goal
+
+A verified active merchant OWNER who selected a store can see the current roster of the same merchant without contacting a clerk or receiving password/account identities. A MANAGER, CASHIER, AUDITOR, user with expired token, unauthenticated user or foreign merchant does not get a roster control, and the server still enforces OWNER independently of client display.
+
+## Contract
+
+- Backend dependency POS-BE-021, [PR #48](https://github.com/kemallaydn/fac-pos-backend/pull/48). `GET /api/v1/merchants/{merchantId}/operators?limit=20&afterUserId=UUID` (last parameter optional). No owner ID sent by the app; only verified session bearer.
+- Response must have exactly `merchantId`, `operators`, `nextAfterUserId`. Each entry permits only `userId`, `displayName`, `role`, `posUserActive`, `allActiveStores`, and `assignedStoreIds`. The typed decoder denies extra e-mail, password, identity, price, tax, payment or secret fields; duplicate users/store assignments and wrong merchant also fail.
+- `nextAfterUserId` must be null unless the page includes exactly requested limit and cursor equals its last user. Client never assumes that an incomplete/faulty response is the end of the roster.
+- The panel is mounted only if current session merchant role is OWNER and a permitted store is selected. The backend verifies every request again. Explicit "Personeli görüntüle" action requests the first page; "Sonraki personel kayıtları" uses the verified cursor.
+- No automatic polling, token persistence, analytics logging, auto retries, account management, role mutation or terminal activation. Names/pages stay only in React volatile memory. Logout/host/tenant/store/token change invalidates history and asynchronous callbacks.
+- On HTTP 401/403 or network loss, the app never fabricates operators. A failure to load a subsequent page does not append fake entries or claim completeness.
+
+## Checks and dependency
+
+- Node contract tests: URL/bearer/no request body, page cursor, exact DTO, malformed/foreign/PII response, wrong scope, 401/403 and single failed network attempt.
+- React Jest: owner-only visibility, explicit load, role rejection, store scope reset, 403 feedback, and page append.
+- Full exact-head TS/ESLint/Node/Jest CI is required before merge. Backend Java25/PostgreSQL16 CI and PR #48 merge are prerequisites for actual E2E.
+- No certified device, manufacturer attestation, provider price/stock, fiscal receipt or acquiring integration is implied. Live money routes remain CLOSED.
