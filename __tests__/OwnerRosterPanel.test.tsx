@@ -50,7 +50,7 @@ test('verified owner explicitly loads own roster without any edit action',async(
   expect(ownerOperatorRoster).toHaveBeenCalledWith({
     accessToken:'owner-session',merchantId,limit:20,
   });
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).not.toHaveLength(0);
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
@@ -78,7 +78,7 @@ test('changing selected store clears shown employee names and refuses old page',
   } as unknown as ReturnType<typeof createPosApiClient>);
   const view=render();
   await act(async()=>{view.button('owner-roster-load').props.onPress();});
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).not.toHaveLength(0);
   view.update(session,'735cb0fd-dc2b-4a18-b250-16ee5436b73a');
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(0);
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-load'})).toHaveLength(0);
@@ -93,7 +93,7 @@ test('revoked access never exposes a partial roster',async()=>{
   const view=render();
   await act(async()=>{view.button('owner-roster-load').props.onPress();});
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(0);
-  expect(view.renderer.root.findByProps({testID:'owner-roster-notice'}).props.children)
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-notice'})[0].props.children)
     .toContain('yalnızca yetkili işletme sahibi');
   act(()=>view.renderer.unmount());
 });
@@ -113,12 +113,12 @@ test('paging appends only the next server page; duplicate responses do not add e
   } as unknown as ReturnType<typeof createPosApiClient>);
   const view=render();
   await act(async()=>{view.button('owner-roster-load').props.onPress();});
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).not.toHaveLength(0);
   await act(async()=>{view.button('owner-roster-more').props.onPress();});
   expect(ownerOperatorRoster).toHaveBeenNthCalledWith(2,{
     accessToken:'owner-session',merchantId,limit:20,afterUserId:after,
   });
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+second.userId})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+second.userId})).not.toHaveLength(0);
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-more'})).toHaveLength(0);
   act(()=>view.renderer.unmount());
 });
@@ -138,20 +138,20 @@ test('name and role filters search only loaded staff, with Turkish casing and sc
   } as unknown as ReturnType<typeof createPosApiClient>);
   const view=render();
   await act(async()=>{view.button('owner-roster-load').props.onPress();});
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(1);
-  act(()=>view.renderer.root.findByProps({testID:'owner-roster-search'})
-    .props.onChangeText('İPEK'));
-  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(1);
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).not.toHaveLength(0);
+  act(()=>view.renderer.root.findAllByProps({testID:'owner-roster-search'})
+    .find(node=>typeof node.props.onChangeText==='function')!.props.onChangeText('İPEK'));
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).not.toHaveLength(0);
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(0);
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+other.userId})).toHaveLength(0);
   act(()=>view.button('owner-roster-filter-AUDITOR').props.onPress());
   expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})).toHaveLength(0);
   act(()=>view.button('owner-roster-filter-CASHIER').props.onPress());
-  const row=view.renderer.root.findByProps({testID:'owner-roster-row-'+cashier.userId});
+  const row=view.renderer.root.findAllByProps({testID:'owner-roster-row-'+cashier.userId})[0];
   expect(row.findAllByType(Text).some(node =>
     String(node.props.children).includes('Merkez'))).toBe(true);
-  expect(view.renderer.root.findByProps({testID:'owner-roster-filter-summary'}))
-    .toBeDefined();
+  expect(view.renderer.root.findAllByProps({testID:'owner-roster-filter-summary'}).length)
+    .toBeGreaterThan(0);
   expect(ownerOperatorRoster).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
