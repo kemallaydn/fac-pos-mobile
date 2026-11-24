@@ -99,6 +99,35 @@ class SaleJournalV2Test(unittest.TestCase):
         self.reject("DELETE FROM local_sale_recovery")
         self.assertEqual((1,*self.ids,"UNKNOWN",self.origin,self.actor),self.row())
 
+    def test_v2_duplicate_start_from_second_connection_is_blocked(self):
+        self.migrate()
+        self.insert_bound(self.origin,self.actor)
+        before = self.row()
+        other_ids = tuple(str(uuid.uuid4()) for _ in range(4))
+        other = sqlite3.connect(self.path)
+        try:
+            for verb in ("INSERT", "INSERT OR REPLACE"):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    other.execute(verb + " INTO local_sale_recovery VALUES(1,?,?,?,?,'PREPARED',?,?)",
+                                  (*other_ids,"b"*64,str(uuid.uuid4())))
+                other.rollback()
+        finally:
+            other.close()
+        self.reopen()
+        self.assertEqual(before,self.row())
+
+    def test_preparation_adapter_is_native_only_and_verifies_readback(self):
+        native_dir = Path(__file__).resolve().parents[1] / "android/app/src/main/java/com/facposmobile/recovery"
+        adapter = (native_dir / "LocalSalePreparation.kt").read_text()
+        bridge = (native_dir / "SaleRecoveryReadModule.kt").read_text()
+        self.assertIn("SaleRecoveryScopeFactory.from(",adapter)
+        self.assertIn("SaleRecoveryScopeFactory.from(",bridge)
+        self.assertIn("journal.prepare(scope)",adapter)
+        self.assertIn("journal.pendingFor(scope)",adapter)
+        self.assertNotIn("@ReactMethod",adapter)
+        self.assertNotIn("journal.prepare(",bridge)
+        self.assertNotIn("LocalSalePreparation(",bridge)
+
     def test_mutation_remains_unexposed(self):
         self.assertNotIn("@ReactMethod",SOURCE)
         self.assertNotIn("deleteDatabase(",SOURCE)
