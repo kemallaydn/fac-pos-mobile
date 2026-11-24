@@ -50,7 +50,8 @@ export default function ReconciliationReviewPanel({
       setBusy(false);
       setNotice('');
     });
-    return () => {generation.current++; sub.remove();};
+    const invalidate = () => {generation.current++;};
+    return () => {invalidate(); sub.remove();};
   }, []);
   useEffect(() => {
     generation.current++;
