@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-025: Read-only store OPEN reconciliation review panel and strict GET contract; backend #54, exact-head CI and staging JWT E2E pending. No mutation or payment.
+
+
 - [ ] POS-MOB-024: Dormant Android recovery metadata SQLite foundation, durable transition CAS, no destructive recovery; Python SQLite schema tests staged. Native compilation, process death, bridge/startup gate and approved server evidence remain OPEN.
 
 

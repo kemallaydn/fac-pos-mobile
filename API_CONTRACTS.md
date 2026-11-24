@@ -61,3 +61,6 @@ Backend POS-BE-018: POST /api/v1/identity-drafts (server generates UUID), PUT /a
 ## POS-MOB-023 / POS-BE-023 (staged)
 
 Existing own draft history GET retains its original response shape. Send optional paired `beforeUpdatedAt` and `beforeDraftId` from the last row, with the existing bearer, merchant/store/terminal and limit. Exclusive descending timestamp+UUID; empty page is valid. Reject a repeated/newer/out-of-order page; never assume an older server implements the cursor. Not a snapshot; refresh for concurrent changes. Backend PR #50 must be deployed before older-page use. No financial authority.
+
+## POS-MOB-025 / POS-BE-027 (staged)
+GET /api/v1/reconciliation/open-cases?merchantId&storeId&page&limit returns {merchantId,storeId,page,hasNext,entries:[{caseId,reason,status:OPEN,openedAt}]}. Current VIEW_REPORTS required, default-off/production-off. Strict metadata, no payment, provider ID, or resolution. Backend PR #54 must deploy first.
