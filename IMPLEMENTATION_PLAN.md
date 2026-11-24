@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-034: Read-only device-wide sale recovery indicator; JS CI, Android bridge and device validation pending.
+
 - [ ] POS-MOB-033: Android decision recovery bridge and screen wiring, pre-POST persistence and foreground restore; JS CI, Android compilation and process-kill instrumentation pending.
 
 - [ ] POS-MOB-032: Durable scoped negative-decision recovery storage; source SQL tests, native compilation and bridge/startup wiring pending.

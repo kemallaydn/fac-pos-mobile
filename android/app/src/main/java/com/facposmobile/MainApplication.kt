@@ -2,6 +2,7 @@ package com.facposmobile
 
 import android.app.Application
 import com.facposmobile.recovery.FinancialDecisionRecoveryPackage
+import com.facposmobile.recovery.SaleRecoveryReadPackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -17,6 +18,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           // Packages that cannot be autolinked yet can be added manually here, for example:
           add(FinancialDecisionRecoveryPackage())
+          add(SaleRecoveryReadPackage())
         },
     )
   }

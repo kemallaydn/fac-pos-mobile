@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-034: Device-wide sale recovery indicator (2026-11-24)
+
+- Read-only Android bridge exposes only EMPTY or BLOCKED from existing sale metadata journal, no transaction or tenant IDs. Global startup/foreground indicator with explicit reread, fail-closed unavailable state and stale-response fence. No prepare, clear, provider request, status API or payment enablement. Jest tests staged; exact-head CI NOT RUN. Native compilation and device recovery validation OPEN. POS-BE status inquiry is internal; do not invent an HTTP route.
+
 ## POS-MOB-033: Android decision recovery bridge (2026-11-24)
 
 - Registered local-only Android RN module, HTTPS canonical origin and native SHA-256, strict scoped TS adapter; restore on mount/foreground, durable preparation before negative POST, explicit exact status GET then local terminal observation. No POST retry; unreadable storage blocks ret (read-only review remains possible). Native compilation/bridge interoperability and process-kill device tests OPEN, exact-head CI NOT RUN. Backend flags remain off; no provider/money action.
