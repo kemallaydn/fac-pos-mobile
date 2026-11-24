@@ -21,6 +21,7 @@ import OwnerRosterPanel from '../features/session/OwnerRosterPanel';
 import OwnerAuditHistoryPanel from '../features/session/OwnerAuditHistoryPanel';
 import ReconciliationReviewPanel from '../features/session/ReconciliationReviewPanel';
 import DaySalesReportPanel from '../features/session/DaySalesReportPanel';
+import FinancialReviewPanel from '../features/session/FinancialReviewPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
   PosSessionSnapshot,
@@ -323,6 +324,13 @@ export default function PosAppShell() {
                     {session && selectedStore ? (
                       <DaySalesReportPanel
                         key={'day-sales:' + session.user.id + ':' + selectedStore.merchantId + ':' + selectedStore.storeId}
+                        palette={palette} baseUrl={baseUrl} session={session}
+                        merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
+                      />
+                    ) : null}
+                    {session && selectedStore ? (
+                      <FinancialReviewPanel
+                        key={'financial-review:' + session.user.id + ':' + selectedStore.merchantId + ':' + selectedStore.storeId}
                         palette={palette} baseUrl={baseUrl} session={session}
                         merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
                       />

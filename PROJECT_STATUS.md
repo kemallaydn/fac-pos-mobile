@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-028: Pending financial review (2026-11-24)
+
+- OWNER-only explicit pending GET using backend #76, exact amount/currency/quantity/expiry validation, scope and pagination checks, preview expiry clearing and no write controls. Node/Jest tests staged; exact-head CI NOT RUN. Backend default-off, staging/device and full decision flow OPEN.
+
+
 ## POS-MOB-027: Refund-aware daily report (2026-11-24)
 
 - Use separate backend #73 GET, strict same-snapshot sales/refund wrapper, exact decimal checks and Turkish confirmed/retained/unresolved/excluded rendering. No fallback to zero refunds. Existing gross-only client retained. Exact-head CI NOT RUN; backend #73 and enabled staging/device validation pending.

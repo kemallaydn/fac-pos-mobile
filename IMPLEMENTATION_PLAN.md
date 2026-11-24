@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-028: Owner read-only pending refund/cancel review, strict API and expiry display; backend #76, CI and staging pending.
+
+
 - [ ] POS-MOB-027: Refund-aware report API client and panel; backend #73, CI and staging E2E pending.
 
 

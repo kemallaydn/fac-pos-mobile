@@ -190,6 +190,19 @@ export type DaySalesReportQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; day: string;
 }>;
 
+export type FinancialReviewEntry = Readonly<{
+  requestId: string; kind: 'LOCAL_CANCEL' | 'ITEM_REFUND';
+  requestedAt: string; expiresAt: string; currency: string; minorDigits: number;
+  requestedAmountMinor: string; lineCount: number; quantity: number;
+}>;
+export type FinancialReviewPage = Readonly<{
+  merchantId: string; storeId: string; page: number; hasNext: boolean;
+  entries: readonly FinancialReviewEntry[];
+}>;
+export type FinancialReviewQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; page?: number; limit?: number;
+}>;
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -770,6 +783,38 @@ function decodeDaySalesRefundReport(value:unknown,input:DaySalesReportQuery):Day
   return {sales,refunds};
 }
 
+function decodeFinancialReview(value: unknown,input: FinancialReviewQuery,page:number,limit:number):FinancialReviewPage {
+  if(!strictObject(value,['merchantId','storeId','page','hasNext','entries']) ||
+      typeof value.merchantId!=='string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase()!==input.merchantId.toLowerCase() ||
+      typeof value.storeId!=='string' || !UUID.test(value.storeId) ||
+      value.storeId.toLowerCase()!==input.storeId.toLowerCase() ||
+      value.page!==page || typeof value.hasNext!=='boolean' || !Array.isArray(value.entries) ||
+      value.entries.length>limit || (value.hasNext && (page===1000 || value.entries.length!==limit)))
+    throw new PosApiFailure('INVALID_RESPONSE');
+  const seen=new Set<string>();
+  const entries:FinancialReviewEntry[]=value.entries.map((row:unknown)=>{
+    if(!strictObject(row,['requestId','kind','requestedAt','expiresAt','currency','minorDigits',
+        'requestedAmountMinor','lineCount','quantity']) ||
+        typeof row.requestId!=='string' || !UUID.test(row.requestId) ||
+        (row.kind!=='LOCAL_CANCEL' && row.kind!=='ITEM_REFUND') ||
+        !validIsoDate(row.requestedAt) || !validIsoDate(row.expiresAt) ||
+        Date.parse(row.expiresAt)-Date.parse(row.requestedAt)!==300000 ||
+        typeof row.currency!=='string' || !/^[A-Z]{3}$/.test(row.currency) ||
+        typeof row.minorDigits!=='number' || !Number.isInteger(row.minorDigits) || row.minorDigits<0 || row.minorDigits>3 ||
+        !nonnegativeLong(row.requestedAmountMinor) ||
+        typeof row.lineCount!=='number' || !Number.isSafeInteger(row.lineCount) || row.lineCount<0 || row.lineCount>500 ||
+        typeof row.quantity!=='number' || !Number.isSafeInteger(row.quantity) || row.quantity<0 || row.quantity>50000000 ||
+        (row.kind==='LOCAL_CANCEL' && (row.requestedAmountMinor!=='0' || row.lineCount!==0 || row.quantity!==0)) ||
+        (row.kind==='ITEM_REFUND' && (row.requestedAmountMinor==='0' || row.lineCount===0 ||
+          row.quantity<row.lineCount || row.quantity>row.lineCount*100000)) ||
+        seen.has(row.requestId.toLowerCase()))throw new PosApiFailure('INVALID_RESPONSE');
+    seen.add(row.requestId.toLowerCase());
+    return row as unknown as FinancialReviewEntry;
+  });
+  return {merchantId:value.merchantId,storeId:value.storeId,page,hasNext:value.hasNext,entries};
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -782,7 +827,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds';
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/financial-actions/pending';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -799,7 +844,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds')) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path === '/api/v1/financial-actions/pending')) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -927,6 +972,20 @@ export function createPosApiClient(options: PosApiOptions) {
       const value=await request('/api/v1/reports/day-sales','GET',
         verifiedAccessToken(input.accessToken),undefined,200,query);
       return decodeDaySalesReport(value,input);
+    },
+    /** Owner-only pending previews; no mutation or approval permission. */
+    async financialReview(input: FinancialReviewQuery): Promise<FinancialReviewPage> {
+      if (!input || typeof input.merchantId!=='string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId!=='string' || !UUID.test(input.storeId))
+        throw new PosApiFailure('CONFIGURATION');
+      const page=input.page??0,limit=input.limit??20;
+      if(!Number.isSafeInteger(page) || page<0 || page>1000 ||
+          !Number.isSafeInteger(limit) || limit<1 || limit>50)throw new PosApiFailure('CONFIGURATION');
+      const query='?merchantId='+encodeURIComponent(input.merchantId)+'&storeId='+encodeURIComponent(input.storeId)+
+        '&page='+String(page)+'&limit='+String(limit);
+      const data=await request('/api/v1/financial-actions/pending','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeFinancialReview(data,input,page,limit);
     },
     /** Read-only OPEN case metadata; no provider observation or payment permission. */
     async reconciliationReview(input: ReconciliationReviewQuery): Promise<ReconciliationReviewPage> {

@@ -1,5 +1,10 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-028 staged backend #76
+
+GET `/api/v1/financial-actions/pending?merchantId=UUID&storeId=UUID&page=0&limit=20`; OWNER + REFUND, default-off, exact decimal previews and five-minute lifetime; no decision or mutation. See `docs/POS_MOB_028_FINANCIAL_REVIEW.md`.
+
+
 ## POS-MOB-027 staged backend #73
 
 GET `/api/v1/reports/day-sales-with-refunds` with same scoped query and bearer; `{sales, refunds}` exact decimal strings, original reservation-day cohort. No fallback to gross-only response or fabricated zero refunds. See `docs/POS_MOB_027_REFUND_REPORT.md`.

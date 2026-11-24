@@ -1,0 +1,58 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import FinancialReviewPanel from '../src/features/session/FinancialReviewPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
+const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
+const userId='d05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
+const session:PosSessionSnapshot={
+  accessToken:'jwt-test',accessTokenExpiresAt:'2099-01-01T00:00:00Z',
+  user:{id:userId,displayName:'Operator'},
+  context:{userId,merchants:[{id:merchantId,name:'Merchant',role:'OWNER',
+    stores:[{id:storeId,name:'Store',code:'S'}]}]},
+};
+function component(snapshot:PosSessionSnapshot) {
+  return <FinancialReviewPanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    session={snapshot} merchantId={merchantId} storeId={storeId}/>;
+}
+
+test('owner explicitly loads and forbidden reload clears preview',async()=>{
+  const requestedAt=new Date().toISOString(),expiresAt=new Date(Date.now()+300000).toISOString();
+  const review=jest.fn().mockResolvedValueOnce({merchantId,storeId,page:0,hasNext:false,
+    entries:[{requestId:userId,kind:'ITEM_REFUND',requestedAt,expiresAt,currency:'TRY',minorDigits:2,
+      requestedAmountMinor:'9223372036854775807',lineCount:1,quantity:2}]})
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'));
+  jest.mocked(createPosApiClient).mockReturnValue({financialReview:review} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  expect(review).not.toHaveBeenCalled();
+  const load=()=>renderer.root.findAllByProps({testID:'financial-review-load'})
+    .find(node=>typeof node.props.onPress==='function')!;
+  await act(async()=>{load().props.onPress();});
+  expect(review).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,page:0,limit:20});
+  expect(renderer.root.findAllByProps({testID:'financial-review-amount'})[0].props.children)
+    .toContain('92.233.720.368.547.758,07 TRY');
+  await act(async()=>{load().props.onPress();});
+  expect(renderer.root.findAllByProps({testID:'financial-request-'+userId})).toHaveLength(0);
+  expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('kapalı');
+  act(()=>renderer.unmount());
+});
+test('manager, auditor and cashier cannot see or call review',()=>{
+  for(const role of ['MANAGER','AUDITOR','CASHIER'] as const){
+    const other:PosSessionSnapshot={...session,context:{...session.context,
+      merchants:session.context.merchants.map(m=>({...m,role}))}};
+    jest.mocked(createPosApiClient).mockClear();
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    act(()=>{renderer=ReactTestRenderer.create(component(other));});
+    expect(renderer.toJSON()).toBeNull();
+    expect(createPosApiClient).not.toHaveBeenCalled();
+    act(()=>renderer.unmount());
+  }
+});
