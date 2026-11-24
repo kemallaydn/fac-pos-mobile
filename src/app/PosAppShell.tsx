@@ -13,6 +13,7 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
+import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import {
   basketHistoryReducer, initialBasketHistory,
@@ -333,6 +334,13 @@ export default function PosAppShell() {
                     {session && selectedStore ? (
                       <FinancialReviewPanel
                         key={'financial-review:' + session.user.id + ':' + selectedStore.merchantId + ':' + selectedStore.storeId}
+                        palette={palette} baseUrl={baseUrl} session={session}
+                        merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
+                      />
+                    ) : null}
+                    {session && selectedStore ? (
+                      <SaleRecoveryQueryPanel
+                        key={'sale-recovery:'+session.user.id+':'+selectedStore.merchantId+':'+selectedStore.storeId}
                         palette={palette} baseUrl={baseUrl} session={session}
                         merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
                       />

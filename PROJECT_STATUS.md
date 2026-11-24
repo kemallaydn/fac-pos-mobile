@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-035: Explicit scoped sale recovery query (2026-11-24)
+
+- Backend #80 GET-only strict scoped UUID/boolean decoder, manual OWNER/MANAGER query with terminal and transaction UUIDs explicitly entered from verified server records; show canonical HTTPS origin, scope and journal presence only. No automatic transmission or pairing of unbound old device IDs, no clearance or provider calls. Scope/session/background invalidation. Node/Jest tests staged; exact-head CI NOT RUN. Native and staging verification pending.
+- CI #44 run 45430485657: 125 Node tests and TS passed; ESLint two cleanup errors in financial and sale recovery indicators. Fixed on #43 and #44 with explicit generation invalidation helpers, no lint suppression; repaired CI pending.
+
 ## POS-MOB-034: Device-wide sale recovery indicator (2026-11-24)
 
 - Read-only Android bridge exposes only EMPTY or BLOCKED from existing sale metadata journal, no transaction or tenant IDs. Global startup/foreground indicator with explicit reread, fail-closed unavailable state and stale-response fence. No prepare, clear, provider request, status API or payment enablement. Jest tests staged; exact-head CI NOT RUN. Native compilation and device recovery validation OPEN. POS-BE status inquiry is internal; do not invent an HTTP route.

@@ -1,0 +1,50 @@
+import React from 'react';
+import ReactTestRenderer,{act} from 'react-test-renderer';
+import SaleRecoveryQueryPanel from '../src/features/recovery/SaleRecoveryQueryPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient',()=>({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),createPosApiClient:jest.fn(),
+}));
+const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
+const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
+const terminalId='d05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
+const clientTransactionId='47b92363-b8a2-4cc3-8dc1-a27782a282c2';
+const userId=terminalId;
+const session:PosSessionSnapshot={accessToken:'jwt-test',accessTokenExpiresAt:'2099-01-01T00:00:00Z',
+  user:{id:userId,displayName:'Operator'},context:{userId,merchants:[{id:merchantId,name:'Merchant',
+    role:'OWNER',stores:[{id:storeId,name:'Store',code:'S'}]}]}};
+function panel(snapshot:PosSessionSnapshot) {
+  return <SaleRecoveryQueryPanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    session={snapshot} merchantId={merchantId} storeId={storeId}/>;
+}
+test('requires explicit verified server identifiers and confirmation before GET',async()=>{
+  const query=jest.fn().mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,quoteBound:true,
+    tenderJournalPresent:false,lifecycleJournalPresent:false,localCancellationRecorded:false,openReconciliation:true});
+  jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(session));});
+  const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+  expect(query).not.toHaveBeenCalled();
+  act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-query'})).toHaveLength(0);
+  act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+  await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+  expect(query).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,terminalId,clientTransactionId});
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-result'}).length).toBeGreaterThan(0);
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(''));
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-result'})).toHaveLength(0);
+  expect(query).toHaveBeenCalledTimes(1);
+  act(()=>renderer.unmount());
+});
+test('cashier cannot query sale recovery metadata',async()=>{
+  const cashier:PosSessionSnapshot={...session,context:{...session.context,merchants:[
+    {...session.context.merchants[0],role:'CASHIER'}]}};
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(cashier));});
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-query-panel'})).toHaveLength(0);
+  act(()=>renderer.unmount());
+});

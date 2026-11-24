@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-035: Explicit scoped sale recovery metadata query; backend #80, CI and staging pending. Trusted durable origin/actor binding of future sale journal remains OPEN.
+
 - [ ] POS-MOB-034: Read-only device-wide sale recovery indicator; JS CI, Android bridge and device validation pending.
 
 - [ ] POS-MOB-033: Android decision recovery bridge and screen wiring, pre-POST persistence and foreground restore; JS CI, Android compilation and process-kill instrumentation pending.

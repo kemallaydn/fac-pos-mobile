@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-035 staged backend #80
+
+GET `/api/v1/sale-recovery/status` merchantId/storeId/terminalId/clientTransactionId. OWNER/MANAGER + VIEW_REPORTS, default-off. Exact scope and five boolean journal-presence flags; no outcome or provider evidence. Manual verified server IDs only; old local sale journal remains unbound, never auto-transmitted.
+
 ## POS-MOB-031 staged backend #79
 
 GET `/api/v1/financial-actions/history` merchantId/storeId/page/limit returns scoped page of requestId/kind/requestedAt/state. Local metadata only, explicit status GET to verify. No payment or mutation.
