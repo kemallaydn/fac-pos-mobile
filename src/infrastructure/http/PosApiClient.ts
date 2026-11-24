@@ -487,23 +487,29 @@ function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
 }
 
 /** Unknown fields, duplicate IDs, claims of money or malformed dates fail closed. */
-function decodeOwnIdentityDraftHistory(value: unknown, limit: number): OwnIdentityDraftHistory {
+function decodeOwnIdentityDraftHistory(
+    value: unknown, limit: number, before?: {updatedAt: string; draftId: string},
+): OwnIdentityDraftHistory {
   if (!strictObject(value, ['drafts']) ||
       !Array.isArray(value.drafts) || value.drafts.length > limit) {
     throw new PosApiFailure('INVALID_RESPONSE');
   }
   const ids = new Set<string>();
+  let previous = before;
   return {drafts: value.drafts.map((row: unknown) => {
     if (!strictObject(row, ['draftId', 'version', 'itemCount', 'status', 'updatedAt']) ||
         typeof row.draftId !== 'string' || !UUID.test(row.draftId) ||
         !Number.isSafeInteger(row.version) || (row.version as number) < 1 ||
         !Number.isSafeInteger(row.itemCount) || (row.itemCount as number) < 1 ||
         (row.itemCount as number) > 80 || row.status !== 'UNPRICED' ||
-        typeof row.updatedAt !== 'string' || !Number.isFinite(Date.parse(row.updatedAt)) ||
-        ids.has(row.draftId.toLowerCase())) {
+        !validIsoDate(row.updatedAt) ||
+        ids.has(row.draftId.toLowerCase()) ||
+        (previous && !auditKeyOlder(row.updatedAt, row.draftId,
+          previous.updatedAt, previous.draftId))) {
       throw new PosApiFailure('INVALID_RESPONSE');
     }
     ids.add(row.draftId.toLowerCase());
+    previous = {updatedAt: row.updatedAt, draftId: row.draftId};
     return {
       draftId: row.draftId, version: row.version as number,
       itemCount: row.itemCount as number, status: 'UNPRICED' as const,
@@ -791,20 +797,35 @@ export function createPosApiClient(options: PosApiOptions) {
     },
     /** Server already scopes by JWT author + trusted current terminal; only metadata returned. */
     async ownIdentityDraftHistory(
-      input: IdentityDraftScope & {limit?: number},
+      input: IdentityDraftScope & {
+        limit?: number; beforeUpdatedAt?: string; beforeDraftId?: string;
+      },
     ): Promise<OwnIdentityDraftHistory> {
       const token = checkedDraftScope(input);
       const limit = input.limit === undefined ? 10 : input.limit;
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) {
         throw new PosApiFailure('CONFIGURATION');
       }
+      let before: {updatedAt: string; draftId: string} | undefined;
+      if (input.beforeUpdatedAt !== undefined || input.beforeDraftId !== undefined) {
+        if (!validIsoDate(input.beforeUpdatedAt) ||
+            !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3}|\.\d{6})?Z$/.test(input.beforeUpdatedAt) ||
+            typeof input.beforeDraftId !== 'string' || !UUID.test(input.beforeDraftId)) {
+          throw new PosApiFailure('CONFIGURATION');
+        }
+        before = {updatedAt: input.beforeUpdatedAt, draftId: input.beforeDraftId};
+      }
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
         '&storeId=' + encodeURIComponent(input.storeId) +
         '&terminalId=' + encodeURIComponent(input.terminalId) +
-        '&limit=' + encodeURIComponent(String(limit));
+        '&limit=' + encodeURIComponent(String(limit)) +
+        (before ? '&beforeUpdatedAt=' + encodeURIComponent(before.updatedAt) +
+          '&beforeDraftId=' + encodeURIComponent(before.draftId) : '');
       const result = await request('/api/v1/identity-drafts',
         'GET', token, undefined, 200, query);
-      return decodeOwnIdentityDraftHistory(result, limit);
+      // A legacy server ignoring the cursor, or an out-of-order/duplicate page,
+      // cannot silently present the same page as older data.
+      return decodeOwnIdentityDraftHistory(result, limit, before);
     },
     /** Permanently discard ONLY an exact-revision nonmonetary owned draft. No retry. */
     async deleteIdentityDraft(

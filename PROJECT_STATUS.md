@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-023: Older saved draft pages (2026-11-24)
+
+- Explicit older-page and first-page refresh controls on own UNPRICED history; pages replace metadata only, clear pending confirmations, and never edit the local basket. The client sends the exact last timestamp/UUID cursor and rejects repeated, newer or out-of-order responses, including sub-millisecond timestamp ties.
+- Backend dependency: [POS-BE-023 PR #50](https://github.com/kemallaydn/fac-pos-backend/pull/50). Exact-head Node/TS/Jest/ESLint CI NOT RUN at authoring. Backend must merge/deploy before enabling older-page usage; no native/payment/price/stock changes. See `docs/POS_MOB_023_DRAFT_HISTORY_PAGINATION.md`.
+
+
 ## POS-MOB-022: Verified multi-barcode basket import (2026-11-23)
 
 - Cashier can paste up to 12 barcodes (one per line, repeated barcodes add units) under a verified merchant/store/eligible-terminal session.

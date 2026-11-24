@@ -81,3 +81,47 @@ test('stale/unauthorized session, revoked terminal and offline never return save
   await assert.rejects(api(async()=>{throw new Error('offline')})
     .ownIdentityDraftHistory(scope), invalid('NETWORK_UNAVAILABLE'));
 });
+
+test('older draft history sends the exact paired cursor and rejects a legacy repeated page', async () => {
+  const olderId = '00000000-0000-0000-0000-000000000001';
+  const older = {...entry, draftId: olderId};
+  let call;
+  const cursor = {beforeUpdatedAt: entry.updatedAt, beforeDraftId: entry.draftId};
+  const client = api(async (url,init) => {call={url,init};return json({drafts:[older]});});
+  assert.deepEqual(await client.ownIdentityDraftHistory({...scope,...cursor}), {drafts:[older]});
+  const params = new URL(call.url).searchParams;
+  assert.equal(params.get('beforeUpdatedAt'),entry.updatedAt);
+  assert.equal(params.get('beforeDraftId'),entry.draftId);
+  assert.equal(params.size,6);
+  await assert.rejects(api(async()=>json({drafts:[entry]}))
+    .ownIdentityDraftHistory({...scope,...cursor}),invalid('INVALID_RESPONSE'));
+  await assert.rejects(api(async()=>json({drafts:[{...older,updatedAt:'2026-11-22T00:00:00Z'}]}))
+    .ownIdentityDraftHistory({...scope,...cursor}),invalid('INVALID_RESPONSE'));
+});
+
+test('cursor comparisons preserve microseconds and descending UUID ties',async()=>{
+  const after = {...entry,updatedAt:'2026-11-21T12:00:00.123456Z'};
+  const earlier = {...entry,draftId:'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    updatedAt:'2026-11-21T12:00:00.123455Z'};
+  const tied = {...entry,draftId:'00000000-0000-0000-0000-000000000001',updatedAt:earlier.updatedAt};
+  const cursor={beforeUpdatedAt:after.updatedAt,beforeDraftId:after.draftId};
+  assert.deepEqual(await api(async()=>json({drafts:[earlier,tied]}))
+    .ownIdentityDraftHistory({...scope,...cursor}),{drafts:[earlier,tied]});
+  await assert.rejects(api(async()=>json({drafts:[tied,earlier]}))
+    .ownIdentityDraftHistory({...scope,...cursor}),invalid('INVALID_RESPONSE'));
+});
+
+test('partial, malformed or overprecise cursor is denied before transport',async()=>{
+  let calls=0;
+  const client=api(async()=>{calls++;return json({drafts:[]});});
+  for(const cursor of [
+    {beforeDraftId:entry.draftId},
+    {beforeUpdatedAt:entry.updatedAt},
+    {beforeDraftId:'invalid',beforeUpdatedAt:entry.updatedAt},
+    {beforeDraftId:entry.draftId,beforeUpdatedAt:'2026-02-30T00:00:00Z'},
+    {beforeDraftId:entry.draftId,beforeUpdatedAt:'2026-11-21T12:00:00.123456789Z'},
+  ]){
+    await assert.rejects(client.ownIdentityDraftHistory({...scope,...cursor}),invalid('CONFIGURATION'));
+  }
+  assert.equal(calls,0);
+});
