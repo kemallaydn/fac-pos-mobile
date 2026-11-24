@@ -67,6 +67,18 @@ class JournalSchemaTest(unittest.TestCase):
         self.reopen()
         self.assertEqual((self.ids[0], "UNKNOWN"), self.state())
 
+    def test_initial_insert_cannot_skip_prepared_state(self):
+        for state in ("DISPATCHING", "UNKNOWN"):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(
+                    "INSERT INTO local_sale_recovery VALUES (1,?,?,?,?,?)",
+                    (*self.ids, state),
+                )
+            self.db.rollback()
+            self.assertIsNone(self.state())
+        self.prepare()
+        self.assertEqual((self.ids[0], "PREPARED"), self.state())
+
     def test_wrong_id_stale_state_and_duplicate_start_do_not_change_record(self):
         self.prepare()
         self.assertEqual(0, self.transition(str(uuid.uuid4()), "PREPARED", "DISPATCHING"))

@@ -159,9 +159,9 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         const val NO_REPLACE = """
             CREATE TRIGGER local_sale_recovery_no_replace
             BEFORE INSERT ON local_sale_recovery
-            WHEN EXISTS (SELECT 1 FROM local_sale_recovery)
+            WHEN NEW.state <> 'PREPARED' OR EXISTS (SELECT 1 FROM local_sale_recovery)
             BEGIN
-                SELECT RAISE(ABORT, 'Unresolved recovery record exists');
+                SELECT RAISE(ABORT, 'Invalid recovery preparation');
             END
         """
         const val NO_DELETE = """
