@@ -19,6 +19,7 @@ import {
 import PosSessionPanel from '../features/session/PosSessionPanel';
 import OwnerRosterPanel from '../features/session/OwnerRosterPanel';
 import OwnerAuditHistoryPanel from '../features/session/OwnerAuditHistoryPanel';
+import ReconciliationReviewPanel from '../features/session/ReconciliationReviewPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
 import type {
   PosSessionSnapshot,
@@ -311,6 +312,13 @@ export default function PosAppShell() {
                           />
                         </>
                       ) : null}
+                    {session && selectedStore ? (
+                      <ReconciliationReviewPanel
+                        key={'reconciliation:' + session.user.id + ':' + selectedStore.merchantId + ':' + selectedStore.storeId}
+                        palette={palette} baseUrl={baseUrl} session={session}
+                        merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
+                      />
+                    ) : null}
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama kabuğu</Text>
@@ -328,7 +336,7 @@ export default function PosAppShell() {
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Çevrimdışı kayıt</Text>
                       <Text style={s.cardDetail}>
-                        SQLite işlem günlüğü henüz oluşturulmadı. Yerel finansal kayıt tutulmuyor.
+                        SQLite kurtarma altyapısı hazırlandı; finansal akışa bağlı değil. Yerel finansal kayıt tutulmuyor.
                       </Text>
                     </View>
                   </View>

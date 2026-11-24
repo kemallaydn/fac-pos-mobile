@@ -142,6 +142,28 @@ export type OwnerAuditHistoryQuery = Readonly<{
   beforeId?: string;
 }>;
 
+export type ReconciliationReason =
+  | 'PAYMENT_UNCERTAIN' | 'TMS_UNCERTAIN' | 'TMS_REJECTED'
+  | 'LOCAL_ACK_LOST' | 'DEVICE_RECOVERY' | 'RECEIPT_UNCERTAIN'
+  | 'RECEIPT_REJECTED' | 'SYNC_UNCERTAIN' | 'SYNC_REJECTED';
+
+export type ReconciliationReviewEntry = Readonly<{
+  caseId: string; reason: ReconciliationReason; status: 'OPEN'; openedAt: string;
+}>;
+export type ReconciliationReviewPage = Readonly<{
+  merchantId: string; storeId: string; page: number; hasNext: boolean;
+  entries: readonly ReconciliationReviewEntry[];
+}>;
+export type ReconciliationReviewQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; page?: number; limit?: number;
+}>;
+
+const RECONCILIATION_REASONS = new Set<string>([
+  'PAYMENT_UNCERTAIN', 'TMS_UNCERTAIN', 'TMS_REJECTED', 'LOCAL_ACK_LOST',
+  'DEVICE_RECOVERY', 'RECEIPT_UNCERTAIN', 'RECEIPT_REJECTED',
+  'SYNC_UNCERTAIN', 'SYNC_REJECTED',
+]);
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -579,6 +601,40 @@ function strictObject(value: unknown, keys: readonly string[]): value is Record<
     Object.keys(value).length === keys.length && keys.every(k => Object.prototype.hasOwnProperty.call(value, k));
 }
 
+function decodeReconciliationReview(value: unknown, input: ReconciliationReviewQuery,
+    page: number, limit: number): ReconciliationReviewPage {
+  if (!strictObject(value, ['merchantId', 'storeId', 'page', 'hasNext', 'entries']) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+      typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+      value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+      value.page !== page || typeof value.hasNext !== 'boolean' ||
+      !Array.isArray(value.entries) || value.entries.length > limit ||
+      (value.hasNext && (page === 1000 || value.entries.length !== limit))) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const seen = new Set<string>();
+  let previous: ReconciliationReviewEntry | undefined;
+  const entries: ReconciliationReviewEntry[] = value.entries.map((entry: unknown) => {
+    if (!strictObject(entry, ['caseId', 'reason', 'status', 'openedAt']) ||
+        typeof entry.caseId !== 'string' || !UUID.test(entry.caseId) ||
+        seen.has(entry.caseId.toLowerCase()) || typeof entry.reason !== 'string' ||
+        !RECONCILIATION_REASONS.has(entry.reason) || entry.status !== 'OPEN' ||
+        !validIsoDate(entry.openedAt) ||
+        (previous && !auditKeyOlder(entry.openedAt, entry.caseId, previous.openedAt, previous.caseId))) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    seen.add(entry.caseId.toLowerCase());
+    const row: ReconciliationReviewEntry = {
+      caseId: entry.caseId, reason: entry.reason as ReconciliationReason,
+      status: 'OPEN', openedAt: entry.openedAt,
+    };
+    previous = row;
+    return row;
+  });
+  return {merchantId: value.merchantId, storeId: value.storeId, page, hasNext: value.hasNext, entries};
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -591,7 +647,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events`;
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -714,6 +770,25 @@ export function createPosApiClient(options: PosApiOptions) {
         `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/operators`,
         'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
       return decodeOperatorRoster(data, input.merchantId, limit, input.afterUserId);
+    },
+    /** Read-only OPEN case metadata; no provider observation or payment permission. */
+    async reconciliationReview(input: ReconciliationReviewQuery): Promise<ReconciliationReviewPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) + '&limit=' + encodeURIComponent(String(limit));
+      const data = await request('/api/v1/reconciliation/open-cases',
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeReconciliationReview(data, input, page, limit);
     },
     /** Never makes a write; current server OWNER authority is always rechecked. */
     async ownerAuditHistory(input: OwnerAuditHistoryQuery): Promise<OwnerAuditHistoryResponse> {

@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-025: Store reconciliation review panel (2026-11-24)
+
+- Explicit read-only OPEN case list for currently authorized OWNER/MANAGER/assigned AUDITOR scope; CASHIER hidden, strict typed GET verifies store/merchant and allowlisted metadata. Page controls, background/session invalidation and generic denial states. No local storage, resolution, retry or payment. Backend PR #54 required; flag default-off and production-off.
+- Node/Jest tests and docs staged; exact-head CI NOT RUN at authoring. Native/staging E2E remains OPEN. See `docs/POS_MOB_025_RECONCILIATION_REVIEW.md`.
+
+
 ## POS-MOB-024: Dormant native recovery metadata journal (2026-11-24)
 
 - Android SQLiteOpenHelper stores a single unresolved native UUID + scope, PREPARED/DISPATCHING/UNKNOWN only, with atomic CAS and database guards against replacement, deletion or reset. No provider, bridge, startup integration, payment or reconciliation release. Corrupt database access fails rather than auto-deleting records.

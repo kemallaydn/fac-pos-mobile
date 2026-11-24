@@ -1,0 +1,5 @@
+# POS-MOB-025 | Read-only store reconciliation review
+
+Home panel appears only for a currently valid local session with selected authorized store and role OWNER, MANAGER or AUDITOR. Server must independently authorize VIEW_REPORTS on every GET; cashier and foreign/unassigned stores are denied. Explicit request, up to 20 rows, page navigation replaces previous metadata; refresh begins at first page. No snapshot guarantee. No provider lookup, financial amount, receipt, actor, sale-key ID, case resolution or repeat charge. The OPEN reason is not proof of provider status.
+
+Exact schema client rejects foreign scope, invalid page, unknown fields/status/reason, duplicate IDs and out-of-order rows. Session/store/host change and backgrounding discard results and in-flight generation; denied or failed request clears current result. No local persistence or analytics. Requires backend POS-BE-027 PR #54 and staging opt-in; production remains off. Source transport and Jest authorization/failure cases added. Exact-head CI and native/staging end-to-end not verified at authoring.
