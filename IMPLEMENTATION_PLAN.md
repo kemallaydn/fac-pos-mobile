@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-032: Durable scoped negative-decision recovery storage; source SQL tests, native compilation and bridge/startup wiring pending.
+
 - [ ] POS-MOB-031: Durable server history discovery and explicit decision verification; backend #79, CI and staging pending.
 
 - [ ] POS-MOB-030: Explicit decision status recovery after uncertain rejection; backend #78, CI and enabled staging pending.

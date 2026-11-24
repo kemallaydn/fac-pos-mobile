@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-032: Durable local negative-decision recovery metadata (2026-11-24)
+
+- Separate dormant Android SQLite journal, scoped by canonical API origin fingerprint and actor/merchant/store UUIDs. Persist exact request before future POST; one unresolved per scope; no replace/delete or terminal rewrite. Terminal local observations are NOT provider/payment authority. Python SQL reopen/CAS/isolation tests staged. Native bridge, startup restoration and Android instrumentation OPEN; exact-head CI NOT RUN. Existing sale recovery journal untouched.
+
 ## POS-MOB-031: Financial decision history (2026-11-24)
 
 - Backend #79 explicit scoped history discovery after fresh mount, strict bounded metadata decoder, separate status verification, no mutation. Scope/session/background clear, no persistence or automatic fetch. Node/Jest tests staged; exact-head CI NOT RUN. History pages can shift; local unresolved request ID is not durably saved.
