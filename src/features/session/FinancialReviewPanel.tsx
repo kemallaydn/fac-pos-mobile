@@ -3,7 +3,7 @@ import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
-  type FinancialReviewPage,
+  type FinancialReviewPage, type FinancialReviewEntry, type FinancialReviewDetail,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from './posSessionModel';
 
@@ -19,13 +19,15 @@ export function canReviewFinancialActions(session:PosSessionSnapshot,merchantId:
     m.id===merchantId && m.role==='OWNER' && m.stores.some(store=>store.id===storeId));
 }
 
-/** Explicit read-only review, no case resolution, payment, retry or persistence. */
+/** Explicit archived detail and negative decision only; no approval/payment/retry. */
 export default function FinancialReviewPanel({
   palette, baseUrl, session, merchantId, storeId,
 }: Props) {
   const [result, setResult] = useState<FinancialReviewPage | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [detail,setDetail]=useState<FinancialReviewDetail|null>(null);
+  const [confirmReject,setConfirmReject]=useState(false);
   const generation = useRef(0);
   const pending = useRef(false);
   const authorized = () => canReviewFinancialActions(session, merchantId, storeId);
@@ -35,7 +37,7 @@ export default function FinancialReviewPanel({
       if (state === 'active') return;
       generation.current++;
       pending.current = false;
-      setResult(null);
+      setResult(null);setDetail(null);setConfirmReject(false);
       setBusy(false);
       setNotice('');
     });
@@ -45,7 +47,7 @@ export default function FinancialReviewPanel({
   useEffect(() => {
     generation.current++;
     pending.current = false;
-    setResult(null);
+    setResult(null);setDetail(null);setConfirmReject(false);
     setBusy(false);
     setNotice('');
   }, [session.accessToken, session.accessTokenExpiresAt, session.user.id,
@@ -58,7 +60,7 @@ export default function FinancialReviewPanel({
     const timer=setTimeout(()=>{
       generation.current++;
       pending.current=false;
-      setResult(null);setBusy(false);setNotice('Talep süresi dolmuş olabilir. Listeyi yenile.');
+      setResult(null);setDetail(null);setConfirmReject(false);setBusy(false);setNotice('Talep süresi dolmuş olabilir. Listeyi yenile.');
     },Math.max(0,Math.min(300000,earliest-Date.now())));
     return ()=>clearTimeout(timer);
   },[result]);
@@ -81,7 +83,7 @@ export default function FinancialReviewPanel({
         (page !== 0 && (!result?.hasNext || page !== result.page + 1))) return;
     const token = ++generation.current;
     pending.current = true;
-    setResult(null);
+    setResult(null);setDetail(null);setConfirmReject(false);
     setBusy(true);
     setNotice('');
     try {
@@ -108,13 +110,59 @@ export default function FinancialReviewPanel({
     }
   }
 
+  async function openDetail(entry:FinancialReviewEntry) {
+    if(pending.current || !authorized() || Date.parse(entry.expiresAt)<=Date.now() ||
+        !result?.entries.some(e=>e.requestId===entry.requestId))return;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setDetail(null);setConfirmReject(false);setNotice('');
+    try {
+      const next=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
+        .financialDetail({accessToken:session.accessToken,merchantId,storeId,requestId:entry.requestId});
+      if(token!==generation.current || !authorized())return;
+      // Every immutable preview field must match the explicitly selected row.
+      if((Object.keys(entry) as (keyof FinancialReviewEntry)[]).some(key=>entry[key]!==next.preview[key]) ||
+          Date.parse(next.preview.expiresAt)<=Date.now())throw new PosApiFailure('INVALID_RESPONSE');
+      setDetail(next);
+    } catch {
+      if(token===generation.current) {
+        setResult(null);setDetail(null);setConfirmReject(false);
+        setNotice('Talep detayı doğrulanamadı. Listeyi yeniden aç.');
+      }
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
+  async function rejectSelected() {
+    if(pending.current || !authorized() || !confirmReject || !detail ||
+        Date.parse(detail.preview.expiresAt)<=Date.now())return;
+    const requestId=detail.preview.requestId;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setNotice('');
+    // Remove actionable data before sending the decision. Never retry automatically.
+    setResult(null);setDetail(null);setConfirmReject(false);
+    try {
+      await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
+        .rejectFinancialAction({accessToken:session.accessToken,merchantId,storeId,requestId});
+      if(token===generation.current && authorized())setNotice('Talep reddedildi. Listeyi yeniden aç.');
+    } catch (error) {
+      if(token===generation.current) {
+        setNotice(error instanceof PosApiFailure && error.kind==='FORBIDDEN'
+          ? 'Ret işlemi kapalı veya yetkin yok. Listeyi yeniden aç.'
+          : 'Ret sonucu doğrulanamadı. Tekrar göndermeden listeyi yenile; kaydın görünmemesi ret kanıtı değildir.');
+      }
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
   if (!authorized()) return null;
   return (
     <View testID="financial-review-panel" style={s.card}>
       <Text style={s.title}>Bekleyen iade ve iptal talepleri</Text>
       <Text style={s.hint}>
         Seçili mağaza · Yalnızca OWNER incelemesi. Önizleme güncel işlem uygunluğunu garanti etmez.
-        Bu ekrandan onay, ret veya para hareketi yapılamaz.
+        Detayı inceleyip talebi reddedebilirsin. Onay veya para hareketi yapılamaz.
       </Text>
       <Pressable testID="financial-review-load" accessibilityRole="button"
         disabled={busy} accessibilityState={{disabled: busy}}
@@ -134,6 +182,11 @@ export default function FinancialReviewPanel({
               <Text style={s.hint}>{'Talep zamanı: '+new Date(entry.requestedAt).toLocaleString('tr-TR')}</Text>
               <Text style={s.warning}>{'Son onay zamanı: '+new Date(entry.expiresAt).toLocaleString('tr-TR')}</Text>
               <Text style={s.hint}>{'Talep: '+entry.requestId}</Text>
+              <Pressable testID={'financial-detail-'+entry.requestId} accessibilityRole="button"
+                disabled={busy} accessibilityState={{disabled:busy}}
+                onPress={()=>{void openDetail(entry);}} style={s.button}>
+                <Text style={s.buttonText}>Talep detayını incele</Text>
+              </Pressable>
             </View>
           ))}
           {result.hasNext ? (
@@ -144,6 +197,42 @@ export default function FinancialReviewPanel({
             </Pressable>
           ) : null}
         </>
+      ) : null}
+      {detail ? (
+        <View testID="financial-detail-result" style={s.row}>
+          <Text style={s.title}>Talep detayı</Text>
+          <Text style={s.hint}>{'Talep: '+detail.preview.requestId}</Text>
+          <Text style={s.buttonText}>{'Talep tutarı: '+formatReportMinor(detail.preview.requestedAmountMinor,detail.preview.minorDigits)+' '+detail.preview.currency}</Text>
+          <Text style={s.hint}>Arşivlenmiş satış bilgisi; güncel iade uygunluğu değildir.</Text>
+          {detail.lines.map(line=>(
+            <View key={line.lineIndex} style={s.row}>
+              <Text style={s.buttonText}>{line.stockCode+' · '+line.barcode}</Text>
+              <Text style={s.hint}>{'Satılan: '+line.soldQuantity+' · Talep edilen: '+line.requestedQuantity}</Text>
+            </View>
+          ))}
+          {confirmReject ? (
+            <>
+              <Text style={s.warning}>Bu talep kalıcı olarak reddedilecek. Para veya stok hareketi yapılmaz.</Text>
+              <Pressable testID="financial-reject-confirm" accessibilityRole="button"
+                disabled={busy} accessibilityState={{disabled:busy}}
+                style={s.button} onPress={()=>{void rejectSelected();}}>
+                <Text style={s.buttonText}>Ret kararını kesinleştir</Text>
+              </Pressable>
+              <Pressable testID="financial-reject-cancel" accessibilityRole="button"
+                disabled={busy} accessibilityState={{disabled:busy}}
+                style={s.button} onPress={()=>setConfirmReject(false)}>
+                <Text style={s.buttonText}>Vazgeç</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable testID="financial-reject-prepare" accessibilityRole="button"
+              disabled={busy} accessibilityState={{disabled:busy}}
+              style={s.button} onPress={()=>{if(!pending.current && authorized() &&
+                Date.parse(detail.preview.expiresAt)>Date.now())setConfirmReject(true);}}>
+              <Text style={s.buttonText}>Talebi reddet</Text>
+            </Pressable>
+          )}
+        </View>
       ) : null}
       {notice ? <Text testID="financial-review-notice" accessibilityLiveRegion="polite"
         style={s.warning}>{notice}</Text> : null}

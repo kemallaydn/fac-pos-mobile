@@ -56,3 +56,34 @@ test('manager, auditor and cashier cannot see or call review',()=>{
     act(()=>renderer.unmount());
   }
 });
+
+test('owner reviews detail and explicitly confirms rejection once',async()=>{
+  const now=Date.now();
+  const preview={requestId:userId,kind:'ITEM_REFUND',requestedAt:new Date(now).toISOString(),
+    expiresAt:new Date(now+300000).toISOString(),currency:'TRY',minorDigits:2,
+    requestedAmountMinor:'12000',lineCount:1,quantity:2};
+  const review=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[preview]});
+  const detail=jest.fn().mockResolvedValue({merchantId,storeId,preview,lines:[
+    {lineIndex:0,barcode:'001',stockCode:'STOCK-A',soldQuantity:3,requestedQuantity:2}]});
+  const reject=jest.fn().mockResolvedValue({requestId:userId,duplicate:false});
+  jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
+    rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
+  await act(async()=>{button('financial-review-load').props.onPress();});
+  await act(async()=>{button('financial-detail-'+userId).props.onPress();});
+  expect(detail).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
+  expect(reject).not.toHaveBeenCalled();
+  act(()=>{button('financial-reject-prepare').props.onPress();});
+  expect(reject).not.toHaveBeenCalled();
+  act(()=>{button('financial-reject-cancel').props.onPress();});
+  expect(reject).not.toHaveBeenCalled();
+  act(()=>{button('financial-reject-prepare').props.onPress();});
+  await act(async()=>{button('financial-reject-confirm').props.onPress();});
+  expect(reject).toHaveBeenCalledTimes(1);
+  expect(reject).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
+  expect(renderer.root.findAllByProps({testID:'financial-detail-result'})).toHaveLength(0);
+  expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('reddedildi');
+  act(()=>renderer.unmount());
+});

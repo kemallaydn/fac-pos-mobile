@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-029: Financial detail and negative decision (2026-11-24)
+
+- Backend #77 detail and reject clients, exact archived line/scope/preview checks, explicit two-step negative decision, no auto retry, clear actionable state before send. Node/Jest tests staged; exact-head CI NOT RUN. Both backend flags OFF; no approval or financial movement; staging/device validation OPEN.
+
+
 ## POS-MOB-028: Pending financial review (2026-11-24)
 
 - OWNER-only explicit pending GET using backend #76, exact amount/currency/quantity/expiry validation, scope and pagination checks, preview expiry clearing and no write controls. Node/Jest tests staged; exact-head CI NOT RUN. Backend default-off, staging/device and full decision flow OPEN.

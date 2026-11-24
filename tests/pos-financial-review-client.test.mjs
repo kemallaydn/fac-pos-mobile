@@ -41,3 +41,40 @@ test('invalid page never sends and forbidden is not an empty list',async()=>{
   assert.equal(calls,0);
   await assert.rejects(client(async()=>({ok:false,status:403,json:async()=>null})).financialReview(input),invalid('FORBIDDEN'));
 });
+
+const detailInput={...input,requestId:row.requestId};
+const detailBody={merchantId:input.merchantId,storeId:input.storeId,preview:row,
+  lines:[{lineIndex:0,barcode:'001',stockCode:'STOCK-A',soldQuantity:3,requestedQuantity:2}]};
+test('detail validates exact request, scope and line quantities',async()=>{
+  let call;
+  const result=await client(async(url,init)=>{call={url,init};return json(detailBody);}).financialDetail(detailInput);
+  assert.deepEqual(result,detailBody);
+  assert.equal(new URL(call.url).pathname,'/api/v1/financial-actions/pending/'+row.requestId);
+  assert.equal(call.init.method,'GET');
+  assert.equal(call.init.headers['Cache-Control'],'no-store');
+  for(const value of [{...detailBody,lines:[]},{...detailBody,storeId:input.merchantId},
+    {...detailBody,preview:{...row,requestId:input.merchantId}},
+    {...detailBody,lines:[{...detailBody.lines[0],requestedQuantity:4}]},
+    {...detailBody,lines:[{...detailBody.lines[0],requestedQuantity:1}]},
+    {...detailBody,lines:[{...detailBody.lines[0],barcode:'invalid barcode'}]}]){
+    await assert.rejects(client(async()=>json(value)).financialDetail(detailInput),invalid('INVALID_RESPONSE'));
+  }
+});
+test('reject uses one scoped POST without payload, validates receipt and never retries',async()=>{
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;assert.equal(new URL(url).pathname,'/api/v1/financial-actions/pending/'+row.requestId+'/reject');
+    assert.equal(init.method,'POST');assert.equal(init.body,undefined);
+    assert.equal(init.headers.Authorization,'Bearer verified-token');
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json({requestId:row.requestId,duplicate:false});
+  });
+  assert.deepEqual(await api.rejectFinancialAction(detailInput),{requestId:row.requestId,duplicate:false});
+  assert.equal(calls,1);
+  await assert.rejects(client(async()=>json({requestId:input.merchantId,duplicate:false})).rejectFinancialAction(detailInput),invalid('INVALID_RESPONSE'));
+  let failed=0;
+  await assert.rejects(client(async()=>{failed++;throw Error('lost response');}).rejectFinancialAction(detailInput),invalid('NETWORK_UNAVAILABLE'));
+  assert.equal(failed,1);
+  await assert.rejects(api.rejectFinancialAction({...detailInput,requestId:'../approve'}),invalid('CONFIGURATION'));
+  assert.equal(calls,1);
+});

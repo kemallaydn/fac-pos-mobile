@@ -203,6 +203,17 @@ export type FinancialReviewQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; page?: number; limit?: number;
 }>;
 
+export type FinancialDetailQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; requestId: string;
+}>;
+export type FinancialReviewLine = Readonly<{
+  lineIndex: number; barcode: string; stockCode: string; soldQuantity: number; requestedQuantity: number;
+}>;
+export type FinancialReviewDetail = Readonly<{
+  merchantId: string; storeId: string; preview: FinancialReviewEntry; lines: readonly FinancialReviewLine[];
+}>;
+export type FinancialRejection = Readonly<{requestId:string;duplicate:boolean}>;
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -815,6 +826,36 @@ function decodeFinancialReview(value: unknown,input: FinancialReviewQuery,page:n
   return {merchantId:value.merchantId,storeId:value.storeId,page,hasNext:value.hasNext,entries};
 }
 
+function financialDetailScope(input:FinancialDetailQuery):string {
+  if(!input || ![input.merchantId,input.storeId,input.requestId].every(v=>typeof v==='string' && UUID.test(v)))
+    throw new PosApiFailure('CONFIGURATION');
+  return '?merchantId='+encodeURIComponent(input.merchantId)+'&storeId='+encodeURIComponent(input.storeId);
+}
+function decodeFinancialDetail(value:unknown,input:FinancialDetailQuery):FinancialReviewDetail {
+  if(!strictObject(value,['merchantId','storeId','preview','lines']) || !Array.isArray(value.lines) || value.lines.length>500)
+    throw new PosApiFailure('INVALID_RESPONSE');
+  const page=decodeFinancialReview({merchantId:value.merchantId,storeId:value.storeId,page:0,hasNext:false,
+    entries:[value.preview]},input,0,1);
+  const preview=page.entries[0];
+  if(preview.requestId.toLowerCase()!==input.requestId.toLowerCase() || value.lines.length!==preview.lineCount)
+    throw new PosApiFailure('INVALID_RESPONSE');
+  let previous=-1,total=0;
+  const lines:FinancialReviewLine[]=value.lines.map((row:unknown)=>{
+    if(!strictObject(row,['lineIndex','barcode','stockCode','soldQuantity','requestedQuantity']) ||
+        typeof row.lineIndex!=='number' || !Number.isSafeInteger(row.lineIndex) || row.lineIndex<=previous || row.lineIndex>499 ||
+        typeof row.barcode!=='string' || !/^[A-Za-z0-9._-]{1,64}$/.test(row.barcode) ||
+        typeof row.stockCode!=='string' || !/^[A-Za-z0-9._-]{1,128}$/.test(row.stockCode) ||
+        typeof row.soldQuantity!=='number' || !Number.isSafeInteger(row.soldQuantity) || row.soldQuantity<1 || row.soldQuantity>100000 ||
+        typeof row.requestedQuantity!=='number' || !Number.isSafeInteger(row.requestedQuantity) ||
+        row.requestedQuantity<1 || row.requestedQuantity>row.soldQuantity)
+      throw new PosApiFailure('INVALID_RESPONSE');
+    previous=row.lineIndex;total+=row.requestedQuantity;
+    return row as unknown as FinancialReviewLine;
+  });
+  if(total!==preview.quantity)throw new PosApiFailure('INVALID_RESPONSE');
+  return {merchantId:page.merchantId,storeId:page.storeId,preview,lines};
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -827,9 +868,9 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/financial-actions/pending';
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
-    '/api/v1/identity-drafts';
+    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
@@ -844,7 +885,8 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path === '/api/v1/financial-actions/pending')) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+        (method === 'POST' && path.startsWith('/api/v1/financial-actions/pending/'))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -972,6 +1014,23 @@ export function createPosApiClient(options: PosApiOptions) {
       const value=await request('/api/v1/reports/day-sales','GET',
         verifiedAccessToken(input.accessToken),undefined,200,query);
       return decodeDaySalesReport(value,input);
+    },
+    /** Archived preview only; not proof of current financial eligibility. */
+    async financialDetail(input:FinancialDetailQuery):Promise<FinancialReviewDetail> {
+      const query=financialDetailScope(input);
+      const value=await request(`/api/v1/financial-actions/pending/${input.requestId}`,'GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeFinancialDetail(value,input);
+    },
+    /** Negative decision only; never automatically retried. */
+    async rejectFinancialAction(input:FinancialDetailQuery):Promise<FinancialRejection> {
+      const query=financialDetailScope(input);
+      const value=await request(`/api/v1/financial-actions/pending/${input.requestId}/reject`,'POST',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,['requestId','duplicate']) || typeof value.requestId!=='string' ||
+          !UUID.test(value.requestId) || value.requestId.toLowerCase()!==input.requestId.toLowerCase() ||
+          typeof value.duplicate!=='boolean')throw new PosApiFailure('INVALID_RESPONSE');
+      return {requestId:value.requestId,duplicate:value.duplicate};
     },
     /** Owner-only pending previews; no mutation or approval permission. */
     async financialReview(input: FinancialReviewQuery): Promise<FinancialReviewPage> {

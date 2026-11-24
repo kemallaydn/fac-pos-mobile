@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-029: Scoped request detail, explicit reject confirmation and uncertain-result handling; backend #77, CI and staging E2E pending.
+
+
 - [ ] POS-MOB-028: Owner read-only pending refund/cancel review, strict API and expiry display; backend #76, CI and staging pending.
 
 
