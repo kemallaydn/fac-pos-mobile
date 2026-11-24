@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-024: Dormant Android recovery metadata SQLite foundation, durable transition CAS, no destructive recovery; Python SQLite schema tests staged. Native compilation, process death, bridge/startup gate and approved server evidence remain OPEN.
+
+
 - [ ] POS-MOB-023: Own UNPRICED history older-page navigation and paired cursor contract, strict ordering, Node/Jest tests. Backend PR #50 and exact-head CI pending. No payment or price.
 
 
