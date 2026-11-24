@@ -45,3 +45,27 @@ test('invalid calendar day never sends request and forbidden remains forbidden',
   assert.equal(calls,0);
   await assert.rejects(client(async()=>({ok:false,status:403,json:async()=>null})).daySalesReport(input),invalid('FORBIDDEN'));
 });
+
+const refundRow={currency:'TRY',minorDigits:2,confirmedRefundMinor:'100',refundedCashMinor:'0',
+  refundedCardMinor:'100',retainedCompletedMinor:'9223372036854775707',unresolvedRefundRequestedMinor:'20',
+  refundReviewSaleCount:1,excludedConfirmedRefundMinor:'0',excludedUnresolvedRefundMinor:'0',excludedReviewSaleCount:0};
+const refundBody={sales:body,refunds:[refundRow]};
+test('refund GET uses same-snapshot wrapper and exact int64 arithmetic',async()=>{
+  let call;
+  const result=await client(async(url,init)=>{call={url,init};return json(refundBody);}).daySalesRefundReport(input);
+  assert.deepEqual(result,refundBody);
+  assert.equal(new URL(call.url).pathname,'/api/v1/reports/day-sales-with-refunds');
+  assert.equal(call.init.headers['Cache-Control'],'no-store');
+  assert.equal(call.init.method,'GET');
+});
+test('refund response rejects missing currency, inconsistent totals and missing projection',async()=>{
+  for(const value of [body,{...refundBody,refunds:[]},{...refundBody,refunds:[refundRow,refundRow]},
+    {...refundBody,refunds:[{...refundRow,currency:'USD'}]},
+    {...refundBody,refunds:[{...refundRow,refundedCashMinor:'1'}]},
+    {...refundBody,refunds:[{...refundRow,retainedCompletedMinor:'9223372036854775706'}]},
+    {...refundBody,refunds:[{...refundRow,refundReviewSaleCount:2}]},
+    {...refundBody,refunds:[{...refundRow,excludedConfirmedRefundMinor:'1'}]},
+    {...refundBody,refunds:[{...refundRow,unresolvedRefundRequestedMinor:'9223372036854775807'}]}]){
+    await assert.rejects(client(async()=>json(value)).daySalesRefundReport(input),invalid('INVALID_RESPONSE'));
+  }
+});

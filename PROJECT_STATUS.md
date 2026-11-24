@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-027: Refund-aware daily report (2026-11-24)
+
+- Use separate backend #73 GET, strict same-snapshot sales/refund wrapper, exact decimal checks and Turkish confirmed/retained/unresolved/excluded rendering. No fallback to zero refunds. Existing gross-only client retained. Exact-head CI NOT RUN; backend #73 and enabled staging/device validation pending.
+
+
 ## POS-MOB-026: Scoped daily sales report (2026-11-24)
 
 - Explicit date and store report GET, OWNER/MANAGER/assigned AUDITOR only, strict scope/day/currency/64-bit decimal and arithmetic validation, exact Turkish amount formatting. Pending/uncertain and excluded unbound counts separate. Clears on date/session/scope/background or denial; no persistence or financial action.

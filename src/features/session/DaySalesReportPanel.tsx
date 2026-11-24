@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
-import {createPosApiClient, PosApiFailure, type DaySalesReport} from '../../infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure, type DaySalesRefundReport} from '../../infrastructure/http/PosApiClient';
 import {canReviewStore} from './ReconciliationReviewPanel';
 import type {PosSessionSnapshot} from './posSessionModel';
 
@@ -19,7 +19,7 @@ const today=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
 
 export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,storeId}:Props) {
   const [day,setDay]=useState(today);
-  const [report,setReport]=useState<DaySalesReport|null>(null);
+  const [report,setReport]=useState<DaySalesRefundReport|null>(null);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const generation=useRef(0);
@@ -54,7 +54,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
     setReport(null);setNotice('');setBusy(true);
     try {
       const result=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:20000})
-        .daySalesReport({accessToken:session.accessToken,merchantId,storeId,day});
+        .daySalesRefundReport({accessToken:session.accessToken,merchantId,storeId,day});
       if(token!==generation.current || !authorized())return;
       setReport(result);
     } catch(error) {
@@ -87,7 +87,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
   if(!authorized())return null;
   return <View style={s.card} testID="day-sales-report-panel">
     <Text style={s.title}>Günlük satış özeti</Text>
-    <Text style={s.hint}>Rezervasyon günü · İstanbul · Son 90 gün. Mali kapanış, kasa sayımı veya banka mutabakatı değildir.</Text>
+    <Text style={s.hint}>Orijinal satışın rezervasyon günü · İstanbul · Son 90 gün. İadeler satış gününe göre gösterilir; iade günü cirosu, mali kapanış veya banka mutabakatı değildir.</Text>
     <TextInput style={[s.control,s.input]} value={day} onChangeText={changeDay}
       testID="day-sales-date" accessibilityLabel="Rapor tarihi, yıl ay gün" autoCorrect={false}
       autoCapitalize="none" maxLength={10} placeholder="YYYY-AA-GG" placeholderTextColor={palette.muted}/>
@@ -96,17 +96,27 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
       <Text style={s.buttonText}>{busy?'Yükleniyor…':'Raporu getir'}</Text>
     </Pressable>
     {report?<View testID="day-sales-result">
-      <Text style={s.hint}>{'Rapor günü: '+report.day+' · Veri zamanı: '+report.asOf}</Text>
-      <Text style={s.warning}>{'Parasal toplamlara dahil edilmeyen rezervasyon: '+report.unboundReservationCount}</Text>
-      {!report.currencies.length?<Text style={s.hint}>Teklife bağlı kayıt yok. Bu durum gerçek tahsilatın sıfır olduğunu kanıtlamaz.</Text>:null}
-      {report.currencies.map(row=>{
+      <Text style={s.hint}>{'Rapor günü: '+report.sales.day+' · Veri zamanı: '+report.sales.asOf}</Text>
+      <Text style={s.warning}>{'Parasal toplamlara dahil edilmeyen rezervasyon: '+report.sales.unboundReservationCount}</Text>
+      {!report.sales.currencies.length?<Text style={s.hint}>Teklife bağlı kayıt yok. Bu durum gerçek tahsilatın sıfır olduğunu kanıtlamaz.</Text>:null}
+      {report.sales.currencies.map(row=>{
         const money=(value:string)=>formatReportMinor(value,row.minorDigits)+' '+row.currency;
+        const refund=report.refunds.find(f=>f.currency===row.currency && f.minorDigits===row.minorDigits)!;
         return <View key={row.currency+':'+row.minorDigits} style={s.group}>
           <Text style={s.title}>{'Tamamlanan brüt: '+money(row.completedGrossMinor)}</Text>
           <Text style={s.line}>{'Net: '+money(row.completedNetMinor)}</Text>
           <Text style={s.line}>{'KDV: '+money(row.completedTaxMinor)}</Text>
           <Text style={s.line}>{'Nakit: '+money(row.completedCashMinor)}</Text>
           <Text style={s.line}>{'Kart: '+money(row.completedCardMinor)}</Text>
+          <Text style={s.line}>{'Doğrulanmış iade: '+money(refund.confirmedRefundMinor)}</Text>
+          <Text style={s.line}>{'Nakit iade: '+money(refund.refundedCashMinor)}</Text>
+          <Text style={s.line}>{'Kart iade: '+money(refund.refundedCardMinor)}</Text>
+          <Text style={s.title} testID="day-sales-retained">{'İade sonrası kalan: '+money(refund.retainedCompletedMinor)}</Text>
+          <Text style={s.warning}>{'Belirsiz/bekleyen iade (düşülmedi): '+money(refund.unresolvedRefundRequestedMinor)}</Text>
+          <Text style={s.hint}>{'İade incelemesi gereken satış: '+refund.refundReviewSaleCount}</Text>
+          <Text style={s.hint}>{'Tamamlanan toplamı dışında doğrulanmış iade: '+money(refund.excludedConfirmedRefundMinor)}</Text>
+          <Text style={s.hint}>{'Tamamlanan toplamı dışında belirsiz iade: '+money(refund.excludedUnresolvedRefundMinor)}</Text>
+          <Text style={s.hint}>{'Tamamlanan toplamı dışında inceleme: '+refund.excludedReviewSaleCount}</Text>
           <Text style={s.line}>{'Tamamlanan: '+row.completedCount+' · Bekleyen: '+row.pendingCount+' · Mutabakat: '+row.reconciliationCount}</Text>
           <Text style={s.hint}>{'Bekleyen doğrulanmış: '+money(row.pendingConfirmedMinor)}</Text>
           <Text style={s.hint}>{'Mutabakat doğrulanmış: '+money(row.reconciliationConfirmedMinor)}</Text>

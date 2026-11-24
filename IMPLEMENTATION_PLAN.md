@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-027: Refund-aware report API client and panel; backend #73, CI and staging E2E pending.
+
+
 - [ ] POS-MOB-026: Scoped daily sales report client/panel, exact decimal money rendering, date selection and invalidation. Backend #66, exact-head CI and enabled staging E2E pending.
 
 

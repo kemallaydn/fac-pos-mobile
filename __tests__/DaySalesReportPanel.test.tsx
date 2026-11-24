@@ -29,12 +29,12 @@ test('exact formatting preserves signed 64-bit maximum',()=>{
   expect(formatReportMinor('1000',0)).toBe('1.000');
 });
 test('manager manually loads a report and denied reload clears it',async()=>{
-  const report=jest.fn().mockResolvedValueOnce({merchantId,storeId,day:'2026-11-24',
+  const report=jest.fn().mockResolvedValueOnce({sales:{merchantId,storeId,day:'2026-11-24',
     zone:'Europe/Istanbul',start:'2026-11-23T21:00:00Z',endExclusive:'2026-11-24T21:00:00Z',
-    asOf:'2026-11-24T12:00:00Z',basis:'QUOTE_BOUND_RESERVATION_DAY',unboundReservationCount:'2',currencies:[]})
+    asOf:'2026-11-24T12:00:00Z',basis:'QUOTE_BOUND_RESERVATION_DAY',unboundReservationCount:'2',currencies:[{currency:'TRY',minorDigits:2,completedCount:1,pendingCount:0,reconciliationCount:0,completedNetMinor:'10000',completedTaxMinor:'2000',completedGrossMinor:'12000',completedCashMinor:'0',completedCardMinor:'12000',pendingConfirmedMinor:'0',reconciliationConfirmedMinor:'0',unresolvedRequestedMinor:'0'}]},refunds:[{currency:'TRY',minorDigits:2,confirmedRefundMinor:'2000',refundedCashMinor:'0',refundedCardMinor:'2000',retainedCompletedMinor:'10000',unresolvedRefundRequestedMinor:'0',refundReviewSaleCount:0,excludedConfirmedRefundMinor:'0',excludedUnresolvedRefundMinor:'0',excludedReviewSaleCount:0}]})
     .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'));
   jest.mocked(createPosApiClient).mockReturnValue(
-    {daySalesReport:report} as unknown as ReturnType<typeof createPosApiClient>,
+    {daySalesRefundReport:report} as unknown as ReturnType<typeof createPosApiClient>,
   );
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   act(()=>{renderer=ReactTestRenderer.create(component(session));});
@@ -47,6 +47,7 @@ test('manager manually loads a report and denied reload clears it',async()=>{
   await act(async()=>{load().props.onPress();});
   expect(report).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,day:'2026-11-24'});
   expect(renderer.root.findAllByProps({testID:'day-sales-result'}).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByProps({testID:'day-sales-retained'})[0].props.children).toContain('100,00 TRY');
   await act(async()=>{load().props.onPress();});
   expect(renderer.root.findAllByProps({testID:'day-sales-result'})).toHaveLength(0);
   expect(renderer.root.findAllByProps({testID:'day-sales-notice'})[0].props.children).toContain('kapalı');

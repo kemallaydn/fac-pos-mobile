@@ -176,6 +176,16 @@ export type DaySalesReport = Readonly<{
   start: string; endExclusive: string; asOf: string; basis: 'QUOTE_BOUND_RESERVATION_DAY';
   unboundReservationCount: string; currencies: readonly DaySalesCurrencyTotals[];
 }>;
+export type DayRefundCurrencyTotals = Readonly<{
+  currency: string; minorDigits: number;
+  confirmedRefundMinor: string; refundedCashMinor: string; refundedCardMinor: string;
+  retainedCompletedMinor: string; unresolvedRefundRequestedMinor: string;
+  refundReviewSaleCount: number; excludedConfirmedRefundMinor: string;
+  excludedUnresolvedRefundMinor: string; excludedReviewSaleCount: number;
+}>;
+export type DaySalesRefundReport = Readonly<{
+  sales: DaySalesReport; refunds: readonly DayRefundCurrencyTotals[];
+}>;
 export type DaySalesReportQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; day: string;
 }>;
@@ -721,6 +731,45 @@ function decodeDaySalesReport(value: unknown, input: DaySalesReportQuery): DaySa
     unboundReservationCount:value.unboundReservationCount,currencies};
 }
 
+const REFUND_AMOUNTS=['confirmedRefundMinor','refundedCashMinor','refundedCardMinor',
+  'retainedCompletedMinor','unresolvedRefundRequestedMinor','excludedConfirmedRefundMinor',
+  'excludedUnresolvedRefundMinor'] as const;
+function decimalAtMost(a:string,b:string):boolean {
+  return a.length<b.length || (a.length===b.length && a<=b);
+}
+function decodeDaySalesRefundReport(value:unknown,input:DaySalesReportQuery):DaySalesRefundReport {
+  if(!strictObject(value,['sales','refunds']) || !Array.isArray(value.refunds))
+    throw new PosApiFailure('INVALID_RESPONSE');
+  const sales=decodeDaySalesReport(value.sales,input);
+  if(value.refunds.length!==sales.currencies.length)throw new PosApiFailure('INVALID_RESPONSE');
+  const seen=new Set<string>();
+  const refunds:DayRefundCurrencyTotals[]=value.refunds.map((row:unknown)=>{
+    if(!strictObject(row,['currency','minorDigits','refundReviewSaleCount','excludedReviewSaleCount',...REFUND_AMOUNTS]) ||
+        typeof row.currency!=='string' || !Number.isInteger(row.minorDigits) ||
+        !REFUND_AMOUNTS.every(k=>nonnegativeLong(row[k])) ||
+        ![row.refundReviewSaleCount,row.excludedReviewSaleCount].every(n=>
+          typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=200))
+      throw new PosApiFailure('INVALID_RESPONSE');
+    const t=row as unknown as DayRefundCurrencyTotals;
+    const key=t.currency+':'+t.minorDigits;
+    const original=sales.currencies.find(s=>s.currency===t.currency && s.minorDigits===t.minorDigits);
+    if(!original || seen.has(key) ||
+        exactDecimalSum(t.refundedCashMinor,t.refundedCardMinor)!==t.confirmedRefundMinor ||
+        exactDecimalSum(t.confirmedRefundMinor,t.retainedCompletedMinor)!==original.completedGrossMinor ||
+        !decimalAtMost(exactDecimalSum(t.confirmedRefundMinor,t.unresolvedRefundRequestedMinor),original.completedGrossMinor) ||
+        !decimalAtMost(t.refundedCashMinor,original.completedCashMinor) ||
+        !decimalAtMost(t.refundedCardMinor,original.completedCardMinor) ||
+        t.refundReviewSaleCount>original.completedCount ||
+        t.excludedReviewSaleCount>original.pendingCount+original.reconciliationCount ||
+        !decimalAtMost(exactDecimalSum(t.excludedConfirmedRefundMinor,t.excludedUnresolvedRefundMinor),
+          exactDecimalSum(original.pendingConfirmedMinor,original.reconciliationConfirmedMinor)))
+      throw new PosApiFailure('INVALID_RESPONSE');
+    seen.add(key);
+    return t;
+  });
+  return {sales,refunds};
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -733,7 +782,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales';
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -750,7 +799,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales')) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds')) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -856,6 +905,17 @@ export function createPosApiClient(options: PosApiOptions) {
         `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/operators`,
         'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
       return decodeOperatorRoster(data, input.merchantId, limit, input.afterUserId);
+    },
+    /** Same-snapshot sales and refunds; no fallback to fabricated zero refunds. */
+    async daySalesRefundReport(input: DaySalesReportQuery): Promise<DaySalesRefundReport> {
+      if (!input || typeof input.merchantId!=='string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId!=='string' || !UUID.test(input.storeId) || !validReportDay(input.day))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?merchantId='+encodeURIComponent(input.merchantId)+
+        '&storeId='+encodeURIComponent(input.storeId)+'&day='+encodeURIComponent(input.day);
+      const value=await request('/api/v1/reports/day-sales-with-refunds','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeDaySalesRefundReport(value,input);
     },
     /** Bounded reservation-day report, not settlement or fiscal closing. */
     async daySalesReport(input: DaySalesReportQuery): Promise<DaySalesReport> {
