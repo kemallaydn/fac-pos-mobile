@@ -90,9 +90,9 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
             val values = ContentValues().apply {
                 put("slot", 1)
                 put("transaction_id", pending.transactionId.toString())
-                put("merchant_id", merchantId.toString())
-                put("store_id", storeId.toString())
-                put("terminal_id", terminalId.toString())
+                put("merchant_id", scope.merchantId.toString())
+                put("store_id", scope.storeId.toString())
+                put("terminal_id", scope.terminalId.toString())
                 put("state", State.PREPARED.name)
                 put("origin_hash", scope.originHash)
                 put("actor_id", scope.actorId.toString())
