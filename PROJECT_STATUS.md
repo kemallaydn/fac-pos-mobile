@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-024: Dormant native recovery metadata journal (2026-11-24)
+
+- Android SQLiteOpenHelper stores a single unresolved native UUID + scope, PREPARED/DISPATCHING/UNKNOWN only, with atomic CAS and database guards against replacement, deletion or reset. No provider, bridge, startup integration, payment or reconciliation release. Corrupt database access fails rather than auto-deleting records.
+- Python SQLite file reopen/CAS/immutability tests staged in source CI. Exact-head CI NOT RUN at authoring; Android compile/instrumentation/process-kill and server-authorized recovery contract OPEN. See `docs/POS_MOB_024_NATIVE_RECOVERY_JOURNAL.md`.
+
+
 ## POS-MOB-023: Older saved draft pages (2026-11-24)
 
 - Explicit older-page and first-page refresh controls on own UNPRICED history; pages replace metadata only, clear pending confirmations, and never edit the local basket. The client sends the exact last timestamp/UUID cursor and rejects repeated, newer or out-of-order responses, including sub-millisecond timestamp ties.

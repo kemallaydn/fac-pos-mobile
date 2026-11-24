@@ -78,3 +78,6 @@ jobs:
       - name: Verify read-only backend HTTP client contracts
         shell: bash
         run: node --experimental-strip-types --test tests/*.test.mjs
+      - name: Verify native recovery journal SQL contracts (no APK)
+        shell: bash
+        run: python3 -m unittest discover -s tests -p 'sqlite_*_test.py' -v
