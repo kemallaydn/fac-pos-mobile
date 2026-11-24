@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-037 scoped local query
+
+Reuses GET `/api/v1/auth/context`, `/api/v1/terminals/eligible`, and backend #80 `/api/v1/sale-recovery/status`. Fresh verified actor/store/role and eligible terminal precede native exact-scope match. Only matching V2 ID is transmitted; no unbound fallback or native mutation. No payment authority.
+
 ## POS-MOB-035 staged backend #80
 
 GET `/api/v1/sale-recovery/status` merchantId/storeId/terminalId/clientTransactionId. OWNER/MANAGER + VIEW_REPORTS, default-off. Exact scope and five boolean journal-presence flags; no outcome or provider evidence. Manual verified server IDs only; old local sale journal remains unbound, never auto-transmitted.
