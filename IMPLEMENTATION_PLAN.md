@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-038: Native-only durable preparation/readback, dormant application state machine and duplicate-start regression tests. CI/native validation and server-authorized resolution remain OPEN; no runtime mutation bridge or actual checkout.
+
 - [ ] POS-MOB-037: Explicit scoped native journal read and fresh authenticated context/eligible terminal check before backend #80 metadata GET. Jest staged; Android build, staging and physical-device verification open; no sale preparation or provider integration.
 
 - [ ] POS-MOB-036: Non-destructive sale journal V2 origin/actor scope binding, migration and SQL regression tests. Native compilation, scoped adapter and device verification pending.
