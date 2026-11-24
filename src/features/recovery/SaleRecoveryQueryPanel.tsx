@@ -3,6 +3,8 @@ import {AppState,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
 import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
+import {readScopedSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
+import {queryScopedSaleRecovery} from './queryScopedSaleRecovery';
 
 type Props=Readonly<{palette:PosPalette;baseUrl:string;session:PosSessionSnapshot;merchantId:string;storeId:string}>;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +42,8 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     setter(value);setConfirmed(false);setResult(null);setNotice('');setBusy(false);
   }
 
-  const valid=allowed && !!origin && UUID.test(terminal.trim()) && UUID.test(transaction.trim());
+  const scopedValid=allowed && !!origin && UUID.test(terminal.trim());
+  const valid=scopedValid && UUID.test(transaction.trim());
   async function query() {
     if(pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
@@ -52,6 +55,27 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       if(token===generation.current && canQuerySaleRecovery(session,merchantId,storeId))setResult(next);
     } catch {
       if(token===generation.current)setNotice('Sunucu kaydı doğrulanamadı. Bu durum ödeme yapılmadığı anlamına gelmez.');
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
+  async function queryLocal() {
+    if(pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setResult(null);setNotice('');setConfirmed(false);
+    try {
+      const next=await queryScopedSaleRecovery({baseUrl:origin,session,merchantId,storeId,terminalId:terminal.trim()}, {
+        client:createPosApiClient({baseUrl:origin,timeoutMs:8000}),
+        read:readScopedSaleRecovery,
+        isCurrent:()=>token===generation.current && AppState.currentState!=='background' && AppState.currentState!=='inactive',
+      });
+      if(token===generation.current && canQuerySaleRecovery(session,merchantId,storeId)){
+        setResult(next);
+        if(next===null)setNotice('Cihazda eşleşen kayıt yok. Bu durum banka sonucu değildir.');
+      }
+    } catch {
+      if(token===generation.current)setNotice('Cihaz kaydı güvenli biçimde doğrulanamadı. Yeniden ödeme veya kayıt silme yapılamaz.');
     } finally {
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
@@ -81,6 +105,11 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     <TextInput testID="sale-recovery-terminal" accessibilityLabel="Terminal UUID" style={s.input}
       autoCapitalize="none" autoCorrect={false} maxLength={36} value={terminal} editable={!busy}
       placeholder="Terminal UUID" onChangeText={value=>change(setTerminal,value)}/>
+    <Pressable testID="sale-recovery-local-query" accessibilityRole="button" disabled={!scopedValid||busy}
+      accessibilityState={{disabled:!scopedValid||busy}} style={s.button} onPress={()=>{void queryLocal();}}>
+      <Text style={s.buttonText}>Cihazdaki eşleşen kaydı sunucuda sorgula</Text>
+    </Pressable>
+    <Text style={s.hint}>Terminal güncel yetkiyle doğrulanır; yalnızca aynı kullanıcı, sunucu ve mağazaya bağlı cihaz kaydı sorgulanır. Eski veya uyuşmayan kayıtlar aktarılmaz.</Text>
     <TextInput testID="sale-recovery-transaction" accessibilityLabel="İşlem UUID" style={s.input}
       autoCapitalize="none" autoCorrect={false} maxLength={36} value={transaction} editable={!busy}
       placeholder="İşlem UUID" onChangeText={value=>change(setTransaction,value)}/>
