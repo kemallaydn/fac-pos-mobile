@@ -361,3 +361,45 @@ test('two immediate final-confirmation taps cannot fetch or restore twice',async
   expect(onRestore).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
+
+test('older page replaces metadata only, clears previous confirmation and never edits basket',async()=>{
+  const first = Array.from({length:10},(_,i)=>({
+    ...summary,
+    draftId:'7824fb0d-f924-491d-9c75-92c546fbb9'+String(99-i).padStart(2,'0'),
+  }));
+  const older={...summary,draftId:'00000000-0000-0000-0000-000000000001'};
+  const ownIdentityDraftHistory=jest.fn()
+    .mockResolvedValueOnce({drafts:first})
+    .mockResolvedValueOnce({drafts:[older]})
+    .mockResolvedValueOnce({drafts:first});
+  const onRestore=jest.fn();
+  const getIdentityDraft=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory,getIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render([line],onRestore);
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  act(()=>{view.button('draft-history-row-'+first[0].draftId).props.onPress();});
+  await act(async()=>{
+    const olderButton=view.button('draft-history-older');
+    olderButton.props.onPress();
+    olderButton.props.onPress();
+  });
+  expect(ownIdentityDraftHistory).toHaveBeenCalledTimes(2);
+  expect(ownIdentityDraftHistory).toHaveBeenLastCalledWith({
+    accessToken:session.accessToken,merchantId,storeId,terminalId,limit:10,
+    beforeUpdatedAt:first[9].updatedAt,beforeDraftId:first[9].draftId,
+  });
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-confirm'})).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-row-'+first[0].draftId})).toHaveLength(0);
+  expect(view.button('draft-history-row-'+older.draftId)).toBeDefined();
+  expect(view.renderer.root.findAllByProps({testID:'draft-history-older'})).toHaveLength(0);
+  expect(getIdentityDraft).not.toHaveBeenCalled();
+  expect(onRestore).not.toHaveBeenCalled();
+  await act(async()=>{view.button('draft-history-load').props.onPress();});
+  expect(ownIdentityDraftHistory).toHaveBeenLastCalledWith({
+    accessToken:session.accessToken,merchantId,storeId,terminalId,limit:10,
+  });
+  expect(view.button('draft-history-row-'+first[0].draftId)).toBeDefined();
+  act(()=>view.renderer.unmount());
+});

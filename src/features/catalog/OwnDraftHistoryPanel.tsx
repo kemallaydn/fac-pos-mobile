@@ -33,6 +33,7 @@ export default function OwnDraftHistoryPanel({
   palette, baseUrl, session, store, terminalId, lines, onRestore, onDeleted,
 }: Props) {
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
+  const [pageNumber, setPageNumber] = useState(1);
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState<{
     row: OwnIdentityDraftSummary; fingerprint: string;
@@ -58,6 +59,8 @@ export default function OwnDraftHistoryPanel({
       generation.current++;
       pending.current = false;
       setBusy(false);
+      setHistory(null);
+      setPageNumber(1);
       setPreview(null);
       setConfirmed(null);
       setDeleteConfirm(null);
@@ -71,6 +74,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = false;
     setBusy(false);
     setHistory(null);
+    setPageNumber(1);
     setConfirmed(null);
     setDeleteConfirm(null);
     setPreview(null);
@@ -121,8 +125,11 @@ export default function OwnDraftHistoryPanel({
     return 'Taslak doğrulanamadı. Mevcut ürün listesi değişmedi.';
   };
 
-  async function loadHistory() {
+  async function loadHistory(older = false) {
     if (pending.current || !current()) return;
+    const last = older && history?.length === 10 ? history[history.length - 1] : null;
+    if (older && !last) return;
+    const nextPage = older ? pageNumber + 1 : 1;
     const token = ++generation.current;
     pending.current = true;
     setBusy(true);
@@ -134,10 +141,16 @@ export default function OwnDraftHistoryPanel({
     try {
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
-      }).ownIdentityDraftHistory({...scope(), limit: 10});
+      }).ownIdentityDraftHistory({
+        ...scope(), limit: 10,
+        ...(last ? {beforeUpdatedAt: last.updatedAt, beforeDraftId: last.draftId} : {}),
+      });
       if (token !== generation.current || !current()) return;
       setHistory(result.drafts);
-      if (!result.drafts.length) setNotice('Bu terminalde kayıtlı taslak bulunamadı.');
+      setPageNumber(nextPage);
+      if (!result.drafts.length) setNotice(older
+        ? 'Daha eski taslak bulunamadı. İlk sayfayı yeniden açabilirsin.'
+        : 'Bu terminalde kayıtlı taslak bulunamadı.');
     } catch (error) {
       if (token === generation.current) setNotice(message(error));
     } finally {
@@ -288,7 +301,8 @@ export default function OwnDraftHistoryPanel({
     <View style={styles.card} testID="draft-history-panel">
       <Text style={styles.title}>Kayıtlı taslaklar</Text>
       <Text style={styles.hint}>
-        Bu kullanıcı, mağaza ve terminal için son 10 fiyatsız ürün taslağı.
+        Bu kullanıcı, mağaza ve terminal için sayfa başına 10 fiyatsız ürün taslağı.
+        Kayıtlar değişebilir; güncel liste için ilk sayfayı yenile.
         Satış, stok ve ödeme kaydı değildir.
       </Text>
       <Pressable
@@ -298,9 +312,14 @@ export default function OwnDraftHistoryPanel({
         onPress={() => {void loadHistory();}}
         style={[styles.button, busy && styles.disabled]}>
         <Text style={styles.buttonText}>
-          {busy ? 'Yükleniyor…' : 'Kayıtlı taslakları listele'}
+          {busy ? 'Yükleniyor…' : 'Kayıtlı taslakları listele (ilk sayfa)'}
         </Text>
       </Pressable>
+      {history !== null ? (
+        <Text testID="draft-history-page" style={styles.hint}>
+          {'Sayfa ' + pageNumber + ' · ' + history.length + ' kayıt'}
+        </Text>
+      ) : null}
       {history?.map(row => (
         <View key={row.draftId}>
         <Pressable testID={'draft-history-row-' + row.draftId}
@@ -322,6 +341,14 @@ export default function OwnDraftHistoryPanel({
         </Pressable>
         </View>
       ))}
+      {history?.length === 10 ? (
+        <Pressable testID="draft-history-older" accessibilityRole="button"
+          disabled={!current() || busy}
+          accessibilityState={{disabled: !current() || busy}}
+          onPress={() => {void loadHistory(true);}} style={styles.button}>
+          <Text style={styles.buttonText}>Daha eski taslaklar</Text>
+        </Pressable>
+      ) : null}
       {deleteConfirm ? (
         <Pressable
           testID="draft-history-delete-confirm" accessibilityRole="button"

@@ -57,3 +57,7 @@ Shipped backend fac-pos-backend PR #41: `GET /api/v1/catalog/items/lookup` with 
 ## POS-MOB-008 server identity-only drafts (2026-11-21)
 
 Backend POS-BE-018: POST /api/v1/identity-drafts (server generates UUID), PUT /api/v1/identity-drafts/{id} (expectedVersion optimistic CAS), GET /api/v1/identity-drafts/{id}, GET /api/v1/identity-drafts/recent (scoped latest saved draft). Requires verified JWT, active trusted terminal and original author. Response status is UNPRICED; item lines only barcode, stockCode, description, quantity. Money and payment data are rejected. No automatic retries after unknown network outcomes.
+
+## POS-MOB-023 / POS-BE-023 (staged)
+
+Existing own draft history GET retains its original response shape. Send optional paired `beforeUpdatedAt` and `beforeDraftId` from the last row, with the existing bearer, merchant/store/terminal and limit. Exclusive descending timestamp+UUID; empty page is valid. Reject a repeated/newer/out-of-order page; never assume an older server implements the cursor. Not a snapshot; refresh for concurrent changes. Backend PR #50 must be deployed before older-page use. No financial authority.

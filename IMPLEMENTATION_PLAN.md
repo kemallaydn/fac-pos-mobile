@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-023: Own UNPRICED history older-page navigation and paired cursor contract, strict ordering, Node/Jest tests. Backend PR #50 and exact-head CI pending. No payment or price.
+
+
 - [ ] POS-MOB-022: Verified bounded (12) multiline barcode batch preflight, separate final confirmation and atomic one-step undo implemented; exact-head Node/TS/Jest/ESLint CI, main merge and physical scanner UX still OPEN. Identity-only, no financial checkout.
 
 
