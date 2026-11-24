@@ -22,7 +22,8 @@ export default function SaleRecoveryIndicator({palette}:Readonly<{palette:PosPal
       if(next==='active'){void refresh();}
       else {generation.current++;setState('CHECKING');}
     });
-    return ()=>{generation.current++;sub.remove();};
+    const invalidateRequests=()=>{generation.current++;};
+    return ()=>{invalidateRequests();sub.remove();};
   },[refresh]);
   const s=StyleSheet.create({
     box:{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:space.md,
