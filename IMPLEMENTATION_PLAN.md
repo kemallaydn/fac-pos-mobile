@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-036: Non-destructive sale journal V2 origin/actor scope binding, migration and SQL regression tests. Native compilation, scoped adapter and device verification pending.
+
 - [ ] POS-MOB-035: Explicit scoped sale recovery metadata query; backend #80, CI and staging pending. Trusted durable origin/actor binding of future sale journal remains OPEN.
 
 - [ ] POS-MOB-034: Read-only device-wide sale recovery indicator; JS CI, Android bridge and device validation pending.

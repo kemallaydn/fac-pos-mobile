@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-036: Scoped native sale recovery journal V2 (2026-11-24)
+
+- Non-destructive V1-to-V2 SQLite migration adds immutable API origin fingerprint and actor UUID; existing rows remain unbound and globally blocking, cannot be adopted, advanced or cleared. New preparation requires full scope, scoped CAS and fail-closed lookup; no new mutation bridge or network request. Exact SQL migration tests staged; CI and Android instrumentation OPEN. Trusted canonical origin hash and session/terminal authority must be derived by a future admission adapter, not asserted by user input.
+
 ## POS-MOB-035: Explicit scoped sale recovery query (2026-11-24)
 
 - Backend #80 GET-only strict scoped UUID/boolean decoder, manual OWNER/MANAGER query with terminal and transaction UUIDs explicitly entered from verified server records; show canonical HTTPS origin, scope and journal presence only. No automatic transmission or pairing of unbound old device IDs, no clearance or provider calls. Scope/session/background invalidation. Node/Jest tests staged; exact-head CI NOT RUN. Native and staging verification pending.

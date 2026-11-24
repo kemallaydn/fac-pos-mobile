@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
 
 /**
- * Dormant, device-local metadata journal. No React bridge, bank call, sale
+ * Device-local metadata journal. Read-only bridge is separate. No bank call, sale
  * payload, amount, customer data, receipt or release/retry operation.
  * Any surviving row blocks a future acquiring integration until independently
  * authenticated reconciliation has been designed and implemented.
@@ -18,12 +18,24 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
     context.applicationContext,
     "fac_pos_sale_recovery_v1.db",
     null,
-    1,
+    2,
     // Android's default corruption handler may delete a corrupt database.
     // Losing the only recovery record must never be an automatic remedy.
     DatabaseErrorHandler { _ -> throw SQLiteException("Recovery journal unreadable") },
 ) {
     enum class State { PREPARED, DISPATCHING, UNKNOWN }
+
+    data class Scope(
+        val originHash: String,
+        val actorId: UUID,
+        val merchantId: UUID,
+        val storeId: UUID,
+        val terminalId: UUID,
+    ) {
+        init { require(originHash.matches(Regex("[0-9a-f]{64}"))) }
+        fun args(): Array<String> = arrayOf(originHash, actorId.toString(),
+            merchantId.toString(), storeId.toString(), terminalId.toString())
+    }
 
     data class Pending(
         val transactionId: UUID,
@@ -31,6 +43,7 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         val storeId: UUID,
         val terminalId: UUID,
         val state: State,
+        val scope: Scope?, // null denotes unbound V1 history, never adopt it
     )
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -43,10 +56,24 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         db.execSQL(IMMUTABLE_SCOPE_AND_STATE)
         db.execSQL(NO_DELETE)
         db.execSQL(NO_REPLACE)
+        migrateV1ToV2(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw SQLiteException("Recovery journal migration not implemented")
+        if (oldVersion != 1 || newVersion != 2) {
+            throw SQLiteException("Unsupported recovery journal migration")
+        }
+        // SQLiteOpenHelper runs schema changes in the version transaction.
+        // V1 rows retain null bindings; no actor/origin may adopt them.
+        migrateV1ToV2(db)
+    }
+
+    private fun migrateV1ToV2(db: SQLiteDatabase) {
+        db.execSQL(ADD_ORIGIN)
+        db.execSQL(ADD_ACTOR)
+        db.execSQL(REQUIRE_BINDING)
+        db.execSQL(IMMUTABLE_BINDING)
+        db.execSQL(NO_UNBOUND_TRANSITION)
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -54,8 +81,9 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
     }
 
     /** Native strong UUID; one unresolved operation for the entire device. */
-    fun prepare(merchantId: UUID, storeId: UUID, terminalId: UUID): Pending {
-        val pending = Pending(UUID.randomUUID(), merchantId, storeId, terminalId, State.PREPARED)
+    fun prepare(scope: Scope): Pending {
+        val pending = Pending(UUID.randomUUID(), scope.merchantId, scope.storeId,
+            scope.terminalId, State.PREPARED, scope)
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -66,6 +94,8 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
                 put("store_id", storeId.toString())
                 put("terminal_id", terminalId.toString())
                 put("state", State.PREPARED.name)
+                put("origin_hash", scope.originHash)
+                put("actor_id", scope.actorId.toString())
             }
             // No REPLACE / UPSERT: the surviving transaction must not be overwritten.
             db.insertOrThrow(TABLE, null, values)
@@ -77,43 +107,55 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
     }
 
     /** Future caller must persist this before any provider effect. */
-    fun markDispatching(transactionId: UUID) =
-        transition(transactionId, State.PREPARED, State.DISPATCHING)
+    fun markDispatching(scope: Scope, transactionId: UUID) =
+        transition(scope, transactionId, State.PREPARED, State.DISPATCHING)
 
     /** A lost response is unknown, not rejected. No operation clears this row. */
-    fun markUnknown(transactionId: UUID) =
-        transition(transactionId, State.DISPATCHING, State.UNKNOWN)
+    fun markUnknown(scope: Scope, transactionId: UUID) =
+        transition(scope, transactionId, State.DISPATCHING, State.UNKNOWN)
 
     /** Every returned row, including PREPARED, is a blocking recovery obligation. */
     fun pending(): Pending? {
         // Exceptions deliberately propagate; an unreadable DB is not empty.
         readableDatabase.query(
             TABLE,
-            arrayOf("transaction_id", "merchant_id", "store_id", "terminal_id", "state"),
+            arrayOf("transaction_id", "merchant_id", "store_id", "terminal_id", "state", "origin_hash", "actor_id"),
             null, null, null, null, null,
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
-            val result = Pending(
-                parseUuid(cursor.getString(0)),
-                parseUuid(cursor.getString(1)),
-                parseUuid(cursor.getString(2)),
-                parseUuid(cursor.getString(3)),
-                State.valueOf(cursor.getString(4)),
-            )
+            val merchant = parseUuid(cursor.getString(1))
+            val store = parseUuid(cursor.getString(2))
+            val terminal = parseUuid(cursor.getString(3))
+            val origin = cursor.getString(5)
+            val actor = cursor.getString(6)
+            if ((origin == null) != (actor == null)) throw SQLiteException("Incomplete recovery binding")
+            val scope = if (origin != null && actor != null) {
+                Scope(origin, parseUuid(actor), merchant, store, terminal)
+            } else null
+            val result = Pending(parseUuid(cursor.getString(0)), merchant, store, terminal,
+                State.valueOf(cursor.getString(4)), scope)
             if (cursor.moveToNext()) throw SQLiteException("Invalid recovery journal cardinality")
             return result
         }
     }
 
-    private fun transition(transactionId: UUID, expected: State, next: State) {
+    /** An unbound or mismatched row is a blocking obligation, not an empty result. */
+    fun pendingFor(scope: Scope): Pending? {
+        val row = pending() ?: return null
+        if (row.scope != scope) throw SQLiteException("Recovery scope unavailable")
+        return row
+    }
+
+    private fun transition(scope: Scope, transactionId: UUID, expected: State, next: State) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val changed = db.update(
                 TABLE,
                 ContentValues().apply { put("state", next.name) },
-                "slot = 1 AND transaction_id = ? AND state = ?",
-                arrayOf(transactionId.toString(), expected.name),
+                "slot = 1 AND transaction_id = ? AND state = ? AND origin_hash = ? AND actor_id = ?" +
+                    " AND merchant_id = ? AND store_id = ? AND terminal_id = ?",
+                arrayOf(transactionId.toString(), expected.name) + scope.args(),
             )
             if (changed != 1) throw SQLiteException("Recovery state conflict")
             db.setTransactionSuccessful()
@@ -162,6 +204,38 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
             WHEN NEW.state <> 'PREPARED' OR EXISTS (SELECT 1 FROM local_sale_recovery)
             BEGIN
                 SELECT RAISE(ABORT, 'Invalid recovery preparation');
+            END
+        """
+        const val ADD_ORIGIN = """
+            ALTER TABLE local_sale_recovery ADD COLUMN origin_hash TEXT
+            CHECK (origin_hash IS NULL OR (length(origin_hash)=64 AND origin_hash NOT GLOB '*[^0-9a-f]*'))
+        """
+        const val ADD_ACTOR = """
+            ALTER TABLE local_sale_recovery ADD COLUMN actor_id TEXT
+            CHECK (actor_id IS NULL OR length(actor_id)=36)
+        """
+        const val REQUIRE_BINDING = """
+            CREATE TRIGGER local_sale_recovery_require_binding
+            BEFORE INSERT ON local_sale_recovery
+            WHEN NEW.origin_hash IS NULL OR NEW.actor_id IS NULL
+            BEGIN
+                SELECT RAISE(ABORT, 'Recovery binding required');
+            END
+        """
+        const val IMMUTABLE_BINDING = """
+            CREATE TRIGGER local_sale_recovery_immutable_binding
+            BEFORE UPDATE ON local_sale_recovery
+            WHEN NEW.origin_hash IS NOT OLD.origin_hash OR NEW.actor_id IS NOT OLD.actor_id
+            BEGIN
+                SELECT RAISE(ABORT, 'Recovery binding immutable');
+            END
+        """
+        const val NO_UNBOUND_TRANSITION = """
+            CREATE TRIGGER local_sale_recovery_no_unbound_transition
+            BEFORE UPDATE ON local_sale_recovery
+            WHEN OLD.origin_hash IS NULL OR OLD.actor_id IS NULL
+            BEGIN
+                SELECT RAISE(ABORT, 'Unbound recovery requires manual review');
             END
         """
         const val NO_DELETE = """
