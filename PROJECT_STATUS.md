@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-037: Verified scoped sale recovery query (2026-11-24)
+
+- Explicit OWNER/MANAGER read-only device recovery query: fresh authenticated context and SELL-eligible terminal, canonical HTTPS origin SHA-256 derived natively, actor/merchant/store/terminal exact matching. V1/unbound, foreign scope, unreadable and stale results fail closed; only matching V2 transaction UUID is sent to backend #80. No preparation, release, retry, charge or activation. #46 native preparation scope references repaired in `93b2c2aa`. Jest regression tests staged; exact-head CI and Android build/device tests OPEN. Historical inactive terminal recovery remains manual verified server-ID only. See `docs/POS_MOB_037_SCOPED_SALE_RECOVERY_QUERY.md`.
+
 ## POS-MOB-036: Scoped native sale recovery journal V2 (2026-11-24)
 
 - Non-destructive V1-to-V2 SQLite migration adds immutable API origin fingerprint and actor UUID; existing rows remain unbound and globally blocking, cannot be adopted, advanced or cleared. New preparation requires full scope, scoped CAS and fail-closed lookup; no new mutation bridge or network request. Exact SQL migration tests staged; CI and Android instrumentation OPEN. Trusted canonical origin hash and session/terminal authority must be derived by a future admission adapter, not asserted by user input.
