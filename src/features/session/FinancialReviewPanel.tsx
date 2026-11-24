@@ -75,7 +75,8 @@ export default function FinancialReviewPanel({
     const sub=AppState.addEventListener('change',state=>{
       if(state==='active'){void restore();}else{invalidate();}
     });
-    return ()=>{generation.current++;pending.current=false;sub.remove();};
+    const invalidateRequests=()=>{generation.current++;pending.current=false;};
+    return ()=>{invalidateRequests();sub.remove();};
   }, [session,merchantId,storeId,baseUrl,recoveryRefresh]);
 
   // Device-clock expiry is display hygiene only. Server time/authority wins.
