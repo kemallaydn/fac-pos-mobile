@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-030 staged backend #78
+
+GET `/api/v1/financial-actions/pending/{requestId}/status` with exact scoped IDs and verified bearer; four-state local journal response. No automatic retry, write or claim of refund/payment completion.
+
 ## POS-MOB-029 staged backend #77
 
 GET `/api/v1/financial-actions/pending/{requestId}` and POST same path `/reject` with merchantId/storeId and verified bearer; exact archived line preview and negative decision receipt. No approval, money movement or automatic retries. Both backend flags default-off. See `docs/POS_MOB_029_FINANCIAL_DECISION.md`.

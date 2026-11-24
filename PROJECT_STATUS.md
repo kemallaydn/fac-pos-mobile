@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-030: Explicit local decision status recovery (2026-11-24)
+
+- Backend #78 GET after ambiguous rejection response, strict scope/ID/state decoder, explicit status check without repeating POST. Block list reload while volatile uncertain request remains; PENDING and errors keep recovery visible. Terminal states are local evidence only. Existing session/background invalidation clears volatile data; restart recovery not implemented. Node/Jest tests staged, exact-head CI NOT RUN, staging/device OPEN.
+
 ## POS-MOB-029: Financial detail and negative decision (2026-11-24)
 
 - Backend #77 detail and reject clients, exact archived line/scope/preview checks, explicit two-step negative decision, no auto retry, clear actionable state before send. Node/Jest tests staged; exact-head CI NOT RUN. Both backend flags OFF; no approval or financial movement; staging/device validation OPEN.

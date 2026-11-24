@@ -28,6 +28,7 @@ export default function FinancialReviewPanel({
   const [notice, setNotice] = useState('');
   const [detail,setDetail]=useState<FinancialReviewDetail|null>(null);
   const [confirmReject,setConfirmReject]=useState(false);
+  const [uncertainRequest,setUncertainRequest]=useState<string|null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const authorized = () => canReviewFinancialActions(session, merchantId, storeId);
@@ -40,6 +41,7 @@ export default function FinancialReviewPanel({
       setResult(null);setDetail(null);setConfirmReject(false);
       setBusy(false);
       setNotice('');
+      setUncertainRequest(null);
     });
     const invalidate = () => {generation.current++;};
     return () => {invalidate(); sub.remove();};
@@ -50,6 +52,7 @@ export default function FinancialReviewPanel({
     setResult(null);setDetail(null);setConfirmReject(false);
     setBusy(false);
     setNotice('');
+    setUncertainRequest(null);
   }, [session.accessToken, session.accessTokenExpiresAt, session.user.id,
       session.context, merchantId, storeId, baseUrl]);
 
@@ -79,7 +82,7 @@ export default function FinancialReviewPanel({
   });
 
   async function load(page: number) {
-    if (pending.current || !authorized() ||
+    if (pending.current || uncertainRequest || !authorized() ||
         (page !== 0 && (!result?.hasNext || page !== result.page + 1))) return;
     const token = ++generation.current;
     pending.current = true;
@@ -147,10 +150,44 @@ export default function FinancialReviewPanel({
       if(token===generation.current && authorized())setNotice('Talep reddedildi. Listeyi yeniden aç.');
     } catch (error) {
       if(token===generation.current) {
-        setNotice(error instanceof PosApiFailure && error.kind==='FORBIDDEN'
-          ? 'Ret işlemi kapalı veya yetkin yok. Listeyi yeniden aç.'
-          : 'Ret sonucu doğrulanamadı. Tekrar göndermeden listeyi yenile; kaydın görünmemesi ret kanıtı değildir.');
+        if(error instanceof PosApiFailure && error.kind==='FORBIDDEN') {
+          setNotice('Ret işlemi kapalı veya yetkin yok. Listeyi yeniden aç.');
+        } else {
+          setUncertainRequest(requestId);
+          setNotice('Ret sonucu doğrulanamadı. Yeniden göndermeden kayıtlı durumu sorgula.');
+        }
       }
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
+  async function checkDecision() {
+    if(pending.current || !uncertainRequest || !authorized())return;
+    const requestId=uncertainRequest;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setNotice('');
+    try {
+      const status=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
+        .financialDecisionStatus({accessToken:session.accessToken,merchantId,storeId,requestId});
+      if(token!==generation.current || !authorized())return;
+      switch(status.state) {
+        case 'PENDING':
+          setNotice('Talep hâlâ bekliyor. Ret tamamlanmış sayılmaz; tekrar gönderme.');
+          return;
+        case 'EXPIRED':
+          setNotice('Talep süresi dolmuş. Ret kararı doğrulanmadı.');
+          break;
+        case 'APPROVED':
+          setNotice('Dahili onay kaydı var. Bu, iade veya ödeme tamamlandı anlamına gelmez.');
+          break;
+        case 'REJECTED':
+          setNotice('Sunucu ret kararını doğruladı.');
+          break;
+      }
+      setUncertainRequest(null);
+    } catch {
+      if(token===generation.current)setNotice('Karar durumu doğrulanamadı. Yalnızca durum sorgusunu tekrarla.');
     } finally {
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
@@ -165,10 +202,20 @@ export default function FinancialReviewPanel({
         Detayı inceleyip talebi reddedebilirsin. Onay veya para hareketi yapılamaz.
       </Text>
       <Pressable testID="financial-review-load" accessibilityRole="button"
-        disabled={busy} accessibilityState={{disabled: busy}}
+        disabled={busy || uncertainRequest!==null} accessibilityState={{disabled: busy || uncertainRequest!==null}}
         onPress={() => {void load(0);}} style={s.button}>
         <Text style={s.buttonText}>{busy ? 'Yükleniyor…' : 'Bekleyen talepleri listele'}</Text>
       </Pressable>
+      {uncertainRequest ? (
+        <View testID="financial-status-recovery" style={s.row}>
+          <Text style={s.hint}>{'Sonucu belirsiz talep: '+uncertainRequest}</Text>
+          <Pressable testID="financial-status-check" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled:busy}}
+            onPress={()=>{void checkDecision();}} style={s.button}>
+            <Text style={s.buttonText}>Kayıtlı karar durumunu sorgula</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {result ? (
         <>
           <Text style={s.hint}>{'Sayfa ' + (result.page + 1) + ' · ' + result.entries.length + ' kayıt'}</Text>

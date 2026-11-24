@@ -87,3 +87,35 @@ test('owner reviews detail and explicitly confirms rejection once',async()=>{
   expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('reddedildi');
   act(()=>renderer.unmount());
 });
+
+test('uncertain reject uses explicit GET recovery without repeating POST',async()=>{
+  const now=Date.now();
+  const preview={requestId:userId,kind:'LOCAL_CANCEL',requestedAt:new Date(now).toISOString(),
+    expiresAt:new Date(now+300000).toISOString(),currency:'TRY',minorDigits:2,
+    requestedAmountMinor:'0',lineCount:0,quantity:0};
+  const review=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[preview]});
+  const detail=jest.fn().mockResolvedValue({merchantId,storeId,preview,lines:[]});
+  const reject=jest.fn().mockRejectedValue(new PosApiFailure('NETWORK_UNAVAILABLE'));
+  const decision=jest.fn().mockResolvedValueOnce({merchantId,storeId,requestId:userId,state:'PENDING'})
+    .mockResolvedValueOnce({merchantId,storeId,requestId:userId,state:'REJECTED'});
+  jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
+    rejectFinancialAction:reject,financialDecisionStatus:decision} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
+  await act(async()=>{button('financial-review-load').props.onPress();});
+  await act(async()=>{button('financial-detail-'+userId).props.onPress();});
+  act(()=>{button('financial-reject-prepare').props.onPress();});
+  await act(async()=>{button('financial-reject-confirm').props.onPress();});
+  expect(decision).not.toHaveBeenCalled();
+  expect(button('financial-review-load').props.disabled).toBe(true);
+  await act(async()=>{button('financial-status-check').props.onPress();});
+  expect(decision).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
+  expect(button('financial-review-load').props.disabled).toBe(true);
+  await act(async()=>{button('financial-status-check').props.onPress();});
+  expect(reject).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({testID:'financial-status-recovery'})).toHaveLength(0);
+  expect(button('financial-review-load').props.disabled).toBe(false);
+  expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('doğruladı');
+  act(()=>renderer.unmount());
+});

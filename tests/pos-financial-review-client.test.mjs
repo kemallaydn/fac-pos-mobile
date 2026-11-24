@@ -78,3 +78,22 @@ test('reject uses one scoped POST without payload, validates receipt and never r
   await assert.rejects(api.rejectFinancialAction({...detailInput,requestId:'../approve'}),invalid('CONFIGURATION'));
   assert.equal(calls,1);
 });
+
+test('decision status GET validates scope and never interprets payment fields',async()=>{
+  const expected={merchantId:input.merchantId,storeId:input.storeId,requestId:row.requestId,state:'REJECTED'};
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;assert.equal(new URL(url).pathname,'/api/v1/financial-actions/pending/'+row.requestId+'/status');
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers['Cache-Control'],'no-store');return json(expected);
+  });
+  assert.deepEqual(await api.financialDecisionStatus(detailInput),expected);
+  assert.equal(calls,1);
+  for(const state of ['PENDING','EXPIRED','APPROVED','REJECTED'])
+    assert.equal((await client(async()=>json({...expected,state})).financialDecisionStatus(detailInput)).state,state);
+  for(const value of [{...expected,state:'PAID'},{...expected,requestId:input.merchantId},
+    {...expected,merchantId:input.storeId},{...expected,storeId:input.merchantId},{...expected,paymentCompleted:true}])
+    await assert.rejects(client(async()=>json(value)).financialDecisionStatus(detailInput),invalid('INVALID_RESPONSE'));
+  await assert.rejects(api.financialDecisionStatus({...detailInput,requestId:'../approve'}),invalid('CONFIGURATION'));
+  assert.equal(calls,1);
+});

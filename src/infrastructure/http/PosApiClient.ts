@@ -212,6 +212,10 @@ export type FinancialReviewLine = Readonly<{
 export type FinancialReviewDetail = Readonly<{
   merchantId: string; storeId: string; preview: FinancialReviewEntry; lines: readonly FinancialReviewLine[];
 }>;
+export type FinancialDecisionState = 'PENDING' | 'EXPIRED' | 'APPROVED' | 'REJECTED';
+export type FinancialDecisionStatus = Readonly<{
+  merchantId: string; storeId: string; requestId: string; state: FinancialDecisionState;
+}>;
 export type FinancialRejection = Readonly<{requestId:string;duplicate:boolean}>;
 
 export type PosApiFailureKind =
@@ -1021,6 +1025,23 @@ export function createPosApiClient(options: PosApiOptions) {
       const value=await request(`/api/v1/financial-actions/pending/${input.requestId}`,'GET',
         verifiedAccessToken(input.accessToken),undefined,200,query);
       return decodeFinancialDetail(value,input);
+    },
+    /** Local journal state only; APPROVED does not establish refund completion. */
+    async financialDecisionStatus(input:FinancialDetailQuery):Promise<FinancialDecisionStatus> {
+      const query=financialDetailScope(input);
+      const value=await request(`/api/v1/financial-actions/pending/${input.requestId}/status`,'GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,['merchantId','storeId','requestId','state']) ||
+          typeof value.merchantId!=='string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase()!==input.merchantId.toLowerCase() ||
+          typeof value.storeId!=='string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase()!==input.storeId.toLowerCase() ||
+          typeof value.requestId!=='string' || !UUID.test(value.requestId) ||
+          value.requestId.toLowerCase()!==input.requestId.toLowerCase() ||
+          (value.state!=='PENDING' && value.state!=='EXPIRED' &&
+            value.state!=='APPROVED' && value.state!=='REJECTED'))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      return {merchantId:value.merchantId,storeId:value.storeId,requestId:value.requestId,state:value.state};
     },
     /** Negative decision only; never automatically retried. */
     async rejectFinancialAction(input:FinancialDetailQuery):Promise<FinancialRejection> {
