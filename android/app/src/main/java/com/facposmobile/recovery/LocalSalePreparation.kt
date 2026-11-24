@@ -20,7 +20,7 @@ internal class LocalSalePreparation(context: Context) : Closeable {
         val scope = SaleRecoveryScopeFactory.from(origin, actor, merchant, store, terminal)
         val prepared = journal.prepare(scope)
         val persisted = journal.pendingFor(scope)
-        if (persisted != prepared || persisted.state != LocalSaleRecoveryJournal.State.PREPARED) {
+        if (persisted == null || persisted != prepared || persisted.state != LocalSaleRecoveryJournal.State.PREPARED) {
             throw SQLiteException("Sale preparation not verified")
         }
         prepared.transactionId
