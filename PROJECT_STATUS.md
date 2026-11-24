@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-031: Financial decision history (2026-11-24)
+
+- Backend #79 explicit scoped history discovery after fresh mount, strict bounded metadata decoder, separate status verification, no mutation. Scope/session/background clear, no persistence or automatic fetch. Node/Jest tests staged; exact-head CI NOT RUN. History pages can shift; local unresolved request ID is not durably saved.
+
 ## POS-MOB-030: Explicit local decision status recovery (2026-11-24)
 
 - Backend #78 GET after ambiguous rejection response, strict scope/ID/state decoder, explicit status check without repeating POST. Block list reload while volatile uncertain request remains; PENDING and errors keep recovery visible. Terminal states are local evidence only. Existing session/background invalidation clears volatile data; restart recovery not implemented. Node/Jest tests staged, exact-head CI NOT RUN, staging/device OPEN.

@@ -1,0 +1,3 @@
+# POS-MOB-031 | Financial decision history
+
+Backend #79. Explicit OWNER-only history GET after fresh mount; strict scope, bounded page, metadata, unique IDs and non-increasing request times. Separate exact status GET verifies selected request; never reuses history as a rejection receipt or payment evidence. Pending rejection recovery remains exclusive. All screen data is volatile, invalidated on session/scope/background change. No local durable last-request marker, no automatic network activity, no provider call or payment. Pages may shift with new requests. Node/Jest tests staged; exact-head CI and staging pending.

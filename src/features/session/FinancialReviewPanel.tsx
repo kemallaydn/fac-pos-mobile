@@ -4,6 +4,7 @@ import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme
 import {
   createPosApiClient, PosApiFailure,
   type FinancialReviewPage, type FinancialReviewEntry, type FinancialReviewDetail,
+  type FinancialHistoryPage, type FinancialDecisionState,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from './posSessionModel';
 
@@ -29,6 +30,8 @@ export default function FinancialReviewPanel({
   const [detail,setDetail]=useState<FinancialReviewDetail|null>(null);
   const [confirmReject,setConfirmReject]=useState(false);
   const [uncertainRequest,setUncertainRequest]=useState<string|null>(null);
+  const [history,setHistory]=useState<FinancialHistoryPage|null>(null);
+  const [verifiedHistory,setVerifiedHistory]=useState<{requestId:string;state:FinancialDecisionState}|null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const authorized = () => canReviewFinancialActions(session, merchantId, storeId);
@@ -41,7 +44,7 @@ export default function FinancialReviewPanel({
       setResult(null);setDetail(null);setConfirmReject(false);
       setBusy(false);
       setNotice('');
-      setUncertainRequest(null);
+      setUncertainRequest(null);setHistory(null);setVerifiedHistory(null);
     });
     const invalidate = () => {generation.current++;};
     return () => {invalidate(); sub.remove();};
@@ -52,7 +55,7 @@ export default function FinancialReviewPanel({
     setResult(null);setDetail(null);setConfirmReject(false);
     setBusy(false);
     setNotice('');
-    setUncertainRequest(null);
+    setUncertainRequest(null);setHistory(null);setVerifiedHistory(null);
   }, [session.accessToken, session.accessTokenExpiresAt, session.user.id,
       session.context, merchantId, storeId, baseUrl]);
 
@@ -86,6 +89,7 @@ export default function FinancialReviewPanel({
         (page !== 0 && (!result?.hasNext || page !== result.page + 1))) return;
     const token = ++generation.current;
     pending.current = true;
+    setHistory(null);setVerifiedHistory(null);
     setResult(null);setDetail(null);setConfirmReject(false);
     setBusy(true);
     setNotice('');
@@ -193,6 +197,46 @@ export default function FinancialReviewPanel({
     }
   }
 
+  const stateLabel=(state:FinancialDecisionState)=>({
+    PENDING:'Karar bekliyor',EXPIRED:'Süresi doldu',APPROVED:'Dahili onay',REJECTED:'Reddedildi',
+  })[state];
+
+  async function loadHistory(page:number) {
+    if(pending.current || uncertainRequest || !authorized() ||
+        (page!==0 && (!history?.hasNext || page!==history.page+1)))return;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setNotice('');
+    setResult(null);setDetail(null);setConfirmReject(false);setHistory(null);setVerifiedHistory(null);
+    try {
+      const next=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
+        .financialHistory({accessToken:session.accessToken,merchantId,storeId,page,limit:20});
+      if(token!==generation.current || !authorized())return;
+      setHistory(next);
+      if(!next.entries.length)setNotice('Bu sayfada geçmiş talep bulunamadı.');
+    } catch {
+      if(token===generation.current)setNotice('Karar geçmişi doğrulanamadı. İlk sayfayı yeniden aç.');
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
+  async function verifyHistory(requestId:string) {
+    if(pending.current || uncertainRequest || !authorized() ||
+        !history?.entries.some(e=>e.requestId===requestId))return;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setNotice('');setVerifiedHistory(null);
+    try {
+      const status=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
+        .financialDecisionStatus({accessToken:session.accessToken,merchantId,storeId,requestId});
+      if(token!==generation.current || !authorized())return;
+      setVerifiedHistory({requestId:status.requestId,state:status.state});
+    } catch {
+      if(token===generation.current)setNotice('Seçilen talebin güncel kararı doğrulanamadı.');
+    } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
   if (!authorized()) return null;
   return (
     <View testID="financial-review-panel" style={s.card}>
@@ -206,6 +250,42 @@ export default function FinancialReviewPanel({
         onPress={() => {void load(0);}} style={s.button}>
         <Text style={s.buttonText}>{busy ? 'Yükleniyor…' : 'Bekleyen talepleri listele'}</Text>
       </Pressable>
+      <Pressable testID="financial-history-load" accessibilityRole="button"
+        disabled={busy || uncertainRequest!==null} accessibilityState={{disabled:busy || uncertainRequest!==null}}
+        onPress={()=>{void loadHistory(0);}} style={s.button}>
+        <Text style={s.buttonText}>Finansal karar geçmişini aç</Text>
+      </Pressable>
+      {history ? (
+        <View testID="financial-history-result" style={s.row}>
+          <Text style={s.title}>Karar geçmişi</Text>
+          <Text style={s.hint}>Yerel karar kayıtları. Ödeme veya iade sonucu değildir. Yeni kayıtlarla sayfalar değişebilir.</Text>
+          <Text style={s.hint}>{'Sayfa '+(history.page+1)}</Text>
+          {history.entries.map(entry=>(
+            <View key={entry.requestId} style={s.row}>
+              <Text style={s.buttonText}>{entry.kind==='ITEM_REFUND'?'Ürün iadesi':'Ödemesiz satış iptali'}</Text>
+              <Text style={s.hint}>{stateLabel(entry.state)+' · '+new Date(entry.requestedAt).toLocaleString('tr-TR')}</Text>
+              <Text style={s.hint}>{entry.requestId}</Text>
+              <Pressable testID={'financial-history-verify-'+entry.requestId} accessibilityRole="button"
+                disabled={busy} accessibilityState={{disabled:busy}}
+                onPress={()=>{void verifyHistory(entry.requestId);}} style={s.button}>
+                <Text style={s.buttonText}>Kararı doğrula</Text>
+              </Pressable>
+            </View>
+          ))}
+          {verifiedHistory ? (
+            <Text testID="financial-history-verified" style={s.warning}>
+              {'Doğrulanan talep: '+verifiedHistory.requestId+' · '+stateLabel(verifiedHistory.state)+'. Ödeme/iade kanıtı değildir.'}
+            </Text>
+          ) : null}
+          {history.hasNext ? (
+            <Pressable testID="financial-history-next" accessibilityRole="button"
+              disabled={busy} accessibilityState={{disabled:busy}}
+              onPress={()=>{void loadHistory(history.page+1);}} style={s.button}>
+              <Text style={s.buttonText}>Önceki kayıtlar</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {uncertainRequest ? (
         <View testID="financial-status-recovery" style={s.row}>
           <Text style={s.hint}>{'Sonucu belirsiz talep: '+uncertainRequest}</Text>

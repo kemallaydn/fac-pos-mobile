@@ -119,3 +119,23 @@ test('uncertain reject uses explicit GET recovery without repeating POST',async(
   expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('doğruladı');
   act(()=>renderer.unmount());
 });
+
+test('history can rediscover and verify a decision on a fresh mount without POST',async()=>{
+  const history=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[{
+    requestId:userId,kind:'LOCAL_CANCEL',requestedAt:new Date().toISOString(),state:'REJECTED'}]});
+  const decision=jest.fn().mockResolvedValue({merchantId,storeId,requestId:userId,state:'REJECTED'});
+  const reject=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({financialHistory:history,financialDecisionStatus:decision,
+    rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
+  expect(history).not.toHaveBeenCalled();
+  await act(async()=>{button('financial-history-load').props.onPress();});
+  expect(history).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,page:0,limit:20});
+  await act(async()=>{button('financial-history-verify-'+userId).props.onPress();});
+  expect(decision).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
+  expect(renderer.root.findAllByProps({testID:'financial-history-verified'})[0].props.children).toContain('Reddedildi');
+  expect(reject).not.toHaveBeenCalled();
+  act(()=>renderer.unmount());
+});

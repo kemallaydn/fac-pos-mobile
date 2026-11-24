@@ -97,3 +97,20 @@ test('decision status GET validates scope and never interprets payment fields',a
   await assert.rejects(api.financialDecisionStatus({...detailInput,requestId:'../approve'}),invalid('CONFIGURATION'));
   assert.equal(calls,1);
 });
+
+test('history is scoped GET-only, bounded and strict metadata',async()=>{
+  const entry={requestId:row.requestId,kind:row.kind,requestedAt:row.requestedAt,state:'REJECTED'};
+  const expected={merchantId:input.merchantId,storeId:input.storeId,page:0,hasNext:false,entries:[entry]};
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;const u=new URL(url);assert.equal(u.pathname,'/api/v1/financial-actions/history');
+    assert.equal(u.searchParams.get('storeId'),input.storeId);assert.equal(init.method,'GET');
+    assert.equal(init.body,undefined);assert.equal(init.headers['Cache-Control'],'no-store');return json(expected);
+  });
+  assert.deepEqual(await api.financialHistory(input),expected);
+  await assert.rejects(api.financialHistory({...input,limit:51}),invalid('CONFIGURATION'));
+  assert.equal(calls,1);
+  for(const value of [{...expected,storeId:input.merchantId},{...expected,hasNext:true},{...expected,entries:[entry,entry]},
+    {...expected,entries:[{...entry,state:'PAID'}]},{...expected,entries:[{...entry,amount:100}]}])
+    await assert.rejects(client(async()=>json(value)).financialHistory(input),invalid('INVALID_RESPONSE'));
+});
