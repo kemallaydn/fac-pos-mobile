@@ -53,7 +53,11 @@ export function createSalePreparation(deps:Dependencies){
         requireCurrent();
         if(!eligible.terminals.some(t=>t.id.toLowerCase()===terminalId.toLowerCase()))
           throw new Error('Sale terminal unavailable');
-        const device=await deps.readDevice();
+        let device:SaleRecoveryState;
+        try{device=await deps.readDevice();}catch{
+          state='BLOCKED';
+          throw new Error('Local recovery unavailable');
+        }
         requireCurrent();
         if(device!=='EMPTY'){
           state='BLOCKED';
