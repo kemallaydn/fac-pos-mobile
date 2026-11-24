@@ -28,8 +28,9 @@ test('manager explicitly loads metadata and later denied read removes records',a
   const review=jest.fn().mockResolvedValueOnce({merchantId,storeId,page:0,hasNext:false,
     entries:[{caseId,reason:'PAYMENT_UNCERTAIN',status:'OPEN',openedAt:'2026-11-24T10:00:00Z'}]})
     .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'));
-  jest.mocked(createPosApiClient).mockReturnValue({reconciliationReview:review}
-    as unknown as ReturnType<typeof createPosApiClient>);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {reconciliationReview: review} as unknown as ReturnType<typeof createPosApiClient>,
+  );
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   act(()=>{renderer=ReactTestRenderer.create(component(session));});
   const load=()=>renderer.root.findAllByProps({testID:'reconciliation-review-load'})
@@ -40,7 +41,7 @@ test('manager explicitly loads metadata and later denied read removes records',a
   expect(renderer.root.findAllByProps({testID:'reconciliation-case-'+caseId}).length).toBeGreaterThan(0);
   await act(async()=>{load().props.onPress();});
   expect(renderer.root.findAllByProps({testID:'reconciliation-case-'+caseId})).toHaveLength(0);
-  expect(renderer.root.findByProps({testID:'reconciliation-review-notice'}).props.children)
+  expect(renderer.root.findAllByProps({testID:'reconciliation-review-notice'})[0].props.children)
     .toContain('kapalı');
   act(()=>renderer.unmount());
 });
