@@ -1,0 +1,3 @@
+# POS-MOB-030 | Local financial decision recovery
+
+Backend #78. After an ambiguous reject response, keep only the scoped request ID in volatile screen state. User explicitly sends read-only status GET. Validate scope, UUID, exact response keys and four allowed states. PENDING or failed read is unresolved; list reload remains blocked on this screen. EXPIRED/APPROVED/REJECTED render distinct local journal wording and release screen recovery. APPROVED does not mean payment/refund completion. Never auto-retry POST. Scope/session/background invalidation clears volatile recovery; durable recovery across process death remains OPEN. No provider action or production activation. Node/Jest tests staged; CI and staging/device validation pending.

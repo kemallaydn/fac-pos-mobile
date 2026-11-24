@@ -1,5 +1,19 @@
 # Implementation plan
 
+- [ ] POS-MOB-030: Explicit decision status recovery after uncertain rejection; backend #78, CI and enabled staging pending.
+
+- [ ] POS-MOB-029: Scoped request detail, explicit reject confirmation and uncertain-result handling; backend #77, CI and staging E2E pending.
+
+
+- [ ] POS-MOB-028: Owner read-only pending refund/cancel review, strict API and expiry display; backend #76, CI and staging pending.
+
+
+- [ ] POS-MOB-027: Refund-aware report API client and panel; backend #73, CI and staging E2E pending.
+
+
+- [ ] POS-MOB-026: Scoped daily sales report client/panel, exact decimal money rendering, date selection and invalidation. Backend #66, exact-head CI and enabled staging E2E pending.
+
+
 - [ ] POS-MOB-025: Read-only store OPEN reconciliation review panel and strict GET contract; backend #54, exact-head CI and staging JWT E2E pending. No mutation or payment.
 
 

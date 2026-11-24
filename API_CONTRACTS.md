@@ -1,5 +1,29 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-030 staged backend #78
+
+GET `/api/v1/financial-actions/pending/{requestId}/status` with exact scoped IDs and verified bearer; four-state local journal response. No automatic retry, write or claim of refund/payment completion.
+
+## POS-MOB-029 staged backend #77
+
+GET `/api/v1/financial-actions/pending/{requestId}` and POST same path `/reject` with merchantId/storeId and verified bearer; exact archived line preview and negative decision receipt. No approval, money movement or automatic retries. Both backend flags default-off. See `docs/POS_MOB_029_FINANCIAL_DECISION.md`.
+
+
+## POS-MOB-028 staged backend #76
+
+GET `/api/v1/financial-actions/pending?merchantId=UUID&storeId=UUID&page=0&limit=20`; OWNER + REFUND, default-off, exact decimal previews and five-minute lifetime; no decision or mutation. See `docs/POS_MOB_028_FINANCIAL_REVIEW.md`.
+
+
+## POS-MOB-027 staged backend #73
+
+GET `/api/v1/reports/day-sales-with-refunds` with same scoped query and bearer; `{sales, refunds}` exact decimal strings, original reservation-day cohort. No fallback to gross-only response or fabricated zero refunds. See `docs/POS_MOB_027_REFUND_REPORT.md`.
+
+
+## POS-MOB-026 staged backend #66
+
+GET `/api/v1/reports/day-sales?merchantId=UUID&storeId=UUID&day=YYYY-MM-DD`, verified bearer, VIEW_REPORTS, default/production OFF. Explicit Istanbul reservation-day basis, canonical nonnegative 64-bit decimal strings for amounts/unbound count. No fiscal close or bank settlement. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
+
+
 The legacy app calls services under src/network. Endpoints below are observed; any new /api/v1 mapping must be approved with fac-pos-backend.
 
 | Feature | Source | Request | Status check |

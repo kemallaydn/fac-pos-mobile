@@ -1,5 +1,30 @@
 # Project status
 
+## POS-MOB-030: Explicit local decision status recovery (2026-11-24)
+
+- Backend #78 GET after ambiguous rejection response, strict scope/ID/state decoder, explicit status check without repeating POST. Block list reload while volatile uncertain request remains; PENDING and errors keep recovery visible. Terminal states are local evidence only. Existing session/background invalidation clears volatile data; restart recovery not implemented. Node/Jest tests staged, exact-head CI NOT RUN, staging/device OPEN.
+
+## POS-MOB-029: Financial detail and negative decision (2026-11-24)
+
+- Backend #77 detail and reject clients, exact archived line/scope/preview checks, explicit two-step negative decision, no auto retry, clear actionable state before send. Node/Jest tests staged; exact-head CI NOT RUN. Both backend flags OFF; no approval or financial movement; staging/device validation OPEN.
+
+
+## POS-MOB-028: Pending financial review (2026-11-24)
+
+- OWNER-only explicit pending GET using backend #76, exact amount/currency/quantity/expiry validation, scope and pagination checks, preview expiry clearing and no write controls. Node/Jest tests staged; exact-head CI NOT RUN. Backend default-off, staging/device and full decision flow OPEN.
+
+
+## POS-MOB-027: Refund-aware daily report (2026-11-24)
+
+- Use separate backend #73 GET, strict same-snapshot sales/refund wrapper, exact decimal checks and Turkish confirmed/retained/unresolved/excluded rendering. No fallback to zero refunds. Existing gross-only client retained. Exact-head CI NOT RUN; backend #73 and enabled staging/device validation pending.
+
+
+## POS-MOB-026: Scoped daily sales report (2026-11-24)
+
+- Explicit date and store report GET, OWNER/MANAGER/assigned AUDITOR only, strict scope/day/currency/64-bit decimal and arithmetic validation, exact Turkish amount formatting. Pending/uncertain and excluded unbound counts separate. Clears on date/session/scope/background or denial; no persistence or financial action.
+- Backend #66 is pending/default-off. Node/Jest tests staged, exact-head CI NOT RUN. Physical device and authenticated enabled staging E2E OPEN. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
+
+
 ## POS-MOB-025: Store reconciliation review panel (2026-11-24)
 
 - Explicit read-only OPEN case list for currently authorized OWNER/MANAGER/assigned AUDITOR scope; CASHIER hidden, strict typed GET verifies store/merchant and allowlisted metadata. Page controls, background/session invalidation and generic denial states. No local storage, resolution, retry or payment. Backend PR #54 required; flag default-off and production-off.
