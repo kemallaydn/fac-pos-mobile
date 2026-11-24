@@ -7,6 +7,7 @@ import {
   type FinancialHistoryPage, type FinancialDecisionState,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from './posSessionModel';
+import {decisionRecovery} from '../../infrastructure/sqlite/FinancialDecisionRecovery';
 
 type Props = Readonly<{
   palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
@@ -32,32 +33,50 @@ export default function FinancialReviewPanel({
   const [uncertainRequest,setUncertainRequest]=useState<string|null>(null);
   const [history,setHistory]=useState<FinancialHistoryPage|null>(null);
   const [verifiedHistory,setVerifiedHistory]=useState<{requestId:string;state:FinancialDecisionState}|null>(null);
+  const [readyScope,setReadyScope]=useState<string|null>(null);
+  const [recoveryRefresh,setRecoveryRefresh]=useState(0);
+  const recoveryScope={baseUrl:baseUrl.trim(),actorId:session.user.id,merchantId,storeId};
+  const scopeKey=JSON.stringify([recoveryScope.baseUrl,session.user.id,merchantId,storeId]);
+  const recoveryReady=readyScope===scopeKey;
   const generation = useRef(0);
   const pending = useRef(false);
   const authorized = () => canReviewFinancialActions(session, merchantId, storeId);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
+    const scope={baseUrl:baseUrl.trim(),actorId:session.user.id,merchantId,storeId};
+    const key=JSON.stringify([scope.baseUrl,scope.actorId,merchantId,storeId]);
+    function invalidate() {
       generation.current++;
-      pending.current = false;
-      setResult(null);setDetail(null);setConfirmReject(false);
-      setBusy(false);
-      setNotice('');
-      setUncertainRequest(null);setHistory(null);setVerifiedHistory(null);
+      pending.current=false;
+      setReadyScope(null);setResult(null);setDetail(null);setConfirmReject(false);
+      setBusy(false);setNotice('');setUncertainRequest(null);setHistory(null);setVerifiedHistory(null);
+    }
+    async function restore() {
+      invalidate();
+      if(!canReviewFinancialActions(session,merchantId,storeId))return;
+      const token=++generation.current;
+      pending.current=true;setBusy(true);
+      try {
+        const requestId=await decisionRecovery.pending(scope);
+        if(token!==generation.current)return;
+        setUncertainRequest(requestId);setReadyScope(key);
+        if(requestId)setNotice('Cihazda bekleyen karar kaydı var. Yalnızca sunucu durumunu sorgula.');
+      } catch {
+        if(token===generation.current)setNotice('Yerel kurtarma kaydı okunamadı. Ret işlemi kapalı.');
+      } finally {
+        if(token===generation.current){pending.current=false;setBusy(false);}
+      }
+    }
+    if(AppState.currentState===null || AppState.currentState==='active' || AppState.currentState==='unknown') {
+      void restore();
+    } else {
+      invalidate();
+    }
+    const sub=AppState.addEventListener('change',state=>{
+      if(state==='active'){void restore();}else{invalidate();}
     });
-    const invalidate = () => {generation.current++;};
-    return () => {invalidate(); sub.remove();};
-  }, []);
-  useEffect(() => {
-    generation.current++;
-    pending.current = false;
-    setResult(null);setDetail(null);setConfirmReject(false);
-    setBusy(false);
-    setNotice('');
-    setUncertainRequest(null);setHistory(null);setVerifiedHistory(null);
-  }, [session.accessToken, session.accessTokenExpiresAt, session.user.id,
-      session.context, merchantId, storeId, baseUrl]);
+    return ()=>{generation.current++;pending.current=false;sub.remove();};
+  }, [session,merchantId,storeId,baseUrl,recoveryRefresh]);
 
   // Device-clock expiry is display hygiene only. Server time/authority wins.
   useEffect(()=>{
@@ -141,23 +160,32 @@ export default function FinancialReviewPanel({
   }
 
   async function rejectSelected() {
-    if(pending.current || !authorized() || !confirmReject || !detail ||
+    if(pending.current || !recoveryReady || uncertainRequest || !authorized() || !confirmReject || !detail ||
         Date.parse(detail.preview.expiresAt)<=Date.now())return;
     const requestId=detail.preview.requestId;
     const token=++generation.current;
     pending.current=true;setBusy(true);setNotice('');
     // Remove actionable data before sending the decision. Never retry automatically.
     setResult(null);setDetail(null);setConfirmReject(false);
+    let prepared=false;
     try {
+      await decisionRecovery.prepare(recoveryScope,requestId);
+      prepared=true;
+      if(token!==generation.current || !authorized())return;
+      setUncertainRequest(requestId);
+      if(Date.parse(detail.preview.expiresAt)<=Date.now()) {
+        setNotice('Talebin süresi dolmuş olabilir. Ret gönderilmedi; kayıtlı durumu sorgula.');
+        return;
+      }
       await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:8000})
         .rejectFinancialAction({accessToken:session.accessToken,merchantId,storeId,requestId});
-      if(token===generation.current && authorized())setNotice('Talep reddedildi. Listeyi yeniden aç.');
-    } catch (error) {
+      if(token===generation.current && authorized())setNotice('Talep reddedildi. Yerel kaydı tamamlamak için sunucu kararını doğrula.');
+    } catch {
       if(token===generation.current) {
-        if(error instanceof PosApiFailure && error.kind==='FORBIDDEN') {
-          setNotice('Ret işlemi kapalı veya yetkin yok. Listeyi yeniden aç.');
+        if(!prepared) {
+          setReadyScope(null);
+          setNotice('Yerel kayıt doğrulanamadı. Ret gönderilmedi; kurtarma kaydını yeniden oku.');
         } else {
-          setUncertainRequest(requestId);
           setNotice('Ret sonucu doğrulanamadı. Yeniden göndermeden kayıtlı durumu sorgula.');
         }
       }
@@ -167,7 +195,7 @@ export default function FinancialReviewPanel({
   }
 
   async function checkDecision() {
-    if(pending.current || !uncertainRequest || !authorized())return;
+    if(pending.current || !recoveryReady || !uncertainRequest || !authorized())return;
     const requestId=uncertainRequest;
     const token=++generation.current;
     pending.current=true;setBusy(true);setNotice('');
@@ -189,6 +217,8 @@ export default function FinancialReviewPanel({
           setNotice('Sunucu ret kararını doğruladı.');
           break;
       }
+      await decisionRecovery.observe(recoveryScope,requestId,status.state);
+      if(token!==generation.current || !authorized())return;
       setUncertainRequest(null);
     } catch {
       if(token===generation.current)setNotice('Karar durumu doğrulanamadı. Yalnızca durum sorgusunu tekrarla.');
@@ -286,11 +316,18 @@ export default function FinancialReviewPanel({
           ) : null}
         </View>
       ) : null}
+      {!recoveryReady ? (
+        <Pressable testID="financial-recovery-reload" accessibilityRole="button"
+          disabled={busy} accessibilityState={{disabled:busy}}
+          onPress={()=>setRecoveryRefresh(value=>value+1)} style={s.button}>
+          <Text style={s.buttonText}>Yerel kurtarma kaydını yeniden oku (ret kapalı)</Text>
+        </Pressable>
+      ) : null}
       {uncertainRequest ? (
         <View testID="financial-status-recovery" style={s.row}>
           <Text style={s.hint}>{'Sonucu belirsiz talep: '+uncertainRequest}</Text>
           <Pressable testID="financial-status-check" accessibilityRole="button"
-            disabled={busy} accessibilityState={{disabled:busy}}
+            disabled={busy || !recoveryReady} accessibilityState={{disabled:busy || !recoveryReady}}
             onPress={()=>{void checkDecision();}} style={s.button}>
             <Text style={s.buttonText}>Kayıtlı karar durumunu sorgula</Text>
           </Pressable>
@@ -341,7 +378,7 @@ export default function FinancialReviewPanel({
             <>
               <Text style={s.warning}>Bu talep kalıcı olarak reddedilecek. Para veya stok hareketi yapılmaz.</Text>
               <Pressable testID="financial-reject-confirm" accessibilityRole="button"
-                disabled={busy} accessibilityState={{disabled:busy}}
+                disabled={busy || !recoveryReady} accessibilityState={{disabled:busy || !recoveryReady}}
                 style={s.button} onPress={()=>{void rejectSelected();}}>
                 <Text style={s.buttonText}>Ret kararını kesinleştir</Text>
               </Pressable>
@@ -353,8 +390,8 @@ export default function FinancialReviewPanel({
             </>
           ) : (
             <Pressable testID="financial-reject-prepare" accessibilityRole="button"
-              disabled={busy} accessibilityState={{disabled:busy}}
-              style={s.button} onPress={()=>{if(!pending.current && authorized() &&
+              disabled={busy || !recoveryReady} accessibilityState={{disabled:busy || !recoveryReady}}
+              style={s.button} onPress={()=>{if(!pending.current && recoveryReady && authorized() &&
                 Date.parse(detail.preview.expiresAt)>Date.now())setConfirmReject(true);}}>
               <Text style={s.buttonText}>Talebi reddet</Text>
             </Pressable>

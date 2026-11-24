@@ -640,6 +640,10 @@ function checkedDraftLines(lines: readonly IdentityDraftLine[]): IdentityDraftLi
   });
 }
 
+export function canonicalPosApiOrigin(input:string):string {
+  return validatedBaseUrl(input,false);
+}
+
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
   try {

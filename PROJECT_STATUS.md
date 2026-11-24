@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-033: Android decision recovery bridge (2026-11-24)
+
+- Registered local-only Android RN module, HTTPS canonical origin and native SHA-256, strict scoped TS adapter; restore on mount/foreground, durable preparation before negative POST, explicit exact status GET then local terminal observation. No POST retry; unreadable storage blocks ret (read-only review remains possible). Native compilation/bridge interoperability and process-kill device tests OPEN, exact-head CI NOT RUN. Backend flags remain off; no provider/money action.
+
 ## POS-MOB-032: Durable local negative-decision recovery metadata (2026-11-24)
 
 - Separate dormant Android SQLite journal, scoped by canonical API origin fingerprint and actor/merchant/store UUIDs. Persist exact request before future POST; one unresolved per scope; no replace/delete or terminal rewrite. Terminal local observations are NOT provider/payment authority. Python SQL reopen/CAS/isolation tests staged. Native bridge, startup restoration and Android instrumentation OPEN; exact-head CI NOT RUN. Existing sale recovery journal untouched.
