@@ -1,4 +1,5 @@
 import {NativeModules, Platform} from 'react-native';
+import {canonicalPosApiOrigin} from '../http/PosApiClient';
 
 export type SaleRecoveryState = 'EMPTY' | 'BLOCKED' | 'UNAVAILABLE';
 type NativeRead = {read(): Promise<unknown>};
@@ -18,3 +19,32 @@ export function createSaleRecoveryRead(getNative: () => NativeRead | undefined) 
 
 export const readSaleRecovery = createSaleRecoveryRead(() =>
   Platform.OS === 'android' ? NativeModules.FacSaleRecoveryRead as NativeRead | undefined : undefined);
+
+export type ScopedSaleRecoveryRead = Readonly<{
+  origin: string; actorId: string; merchantId: string; storeId: string; terminalId: string;
+}>;
+type NativeScopedRead = {
+  pendingFor(origin: string, actor: string, merchant: string, store: string, terminal: string): Promise<unknown>;
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function createScopedSaleRecoveryRead(getNative: () => NativeScopedRead | undefined) {
+  return async (scope: ScopedSaleRecoveryRead): Promise<string | null> => {
+    const native = getNative();
+    if (!native || typeof native.pendingFor !== 'function')
+      throw new Error('Local recovery unavailable');
+    const origin = canonicalPosApiOrigin(scope.origin);
+    const ids = [scope.actorId, scope.merchantId, scope.storeId, scope.terminalId];
+    if (origin !== scope.origin || ids.some(id => typeof id !== 'string' || !UUID.test(id)))
+      throw new Error('Invalid recovery scope');
+    const [actor, merchant, store, terminal] = ids.map(id => id.toLowerCase());
+    const result = await native.pendingFor(origin, actor, merchant, store, terminal);
+    if (result === null) return null;
+    if (typeof result !== 'string' || !UUID.test(result) || result !== result.toLowerCase())
+      throw new Error('Invalid recovery response');
+    return result;
+  };
+}
+
+export const readScopedSaleRecovery = createScopedSaleRecoveryRead(() =>
+  Platform.OS === 'android' ? NativeModules.FacSaleRecoveryRead as NativeScopedRead | undefined : undefined);
