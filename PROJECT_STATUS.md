@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-038: Dormant durable sale preparation coordinator (2026-11-24)
+
+- Shared canonical native scope factory for read and preparation; native-only `LocalSalePreparation` commits a device-generated UUID and verifies exact PREPARED readback. A separate unregistered application coordinator requires fresh context, SELL-eligible terminal, current session and EMPTY device journal, fences concurrent calls, and blocks retries after any attempted write or unreadable journal. V2 duplicate-start and adapter-boundary Python tests plus 10 Jest cases staged. No runtime mutation bridge, UI action, provider or clearance; release/reconciliation authority must exist before activation to avoid permanently blocking a real register. Exact-head CI, Android build, process-kill and staging verification OPEN. See `docs/POS_MOB_038_SALE_PREPARATION.md`.
+
 ## POS-MOB-037: Verified scoped sale recovery query (2026-11-24)
 
 - Explicit OWNER/MANAGER read-only device recovery query: fresh authenticated context and SELL-eligible terminal, canonical HTTPS origin SHA-256 derived natively, actor/merchant/store/terminal exact matching. V1/unbound, foreign scope, unreadable and stale results fail closed; only matching V2 transaction UUID is sent to backend #80. No preparation, release, retry, charge or activation. #46 native preparation scope references repaired in `93b2c2aa`. Jest regression tests staged; exact-head CI and Android build/device tests OPEN. Historical inactive terminal recovery remains manual verified server-ID only. See `docs/POS_MOB_037_SCOPED_SALE_RECOVERY_QUERY.md`.
