@@ -1,5 +1,8 @@
 # Implementation plan
 
+- [ ] POS-MOB-026: Scoped daily sales report client/panel, exact decimal money rendering, date selection and invalidation. Backend #66, exact-head CI and enabled staging E2E pending.
+
+
 - [ ] POS-MOB-025: Read-only store OPEN reconciliation review panel and strict GET contract; backend #54, exact-head CI and staging JWT E2E pending. No mutation or payment.
 
 

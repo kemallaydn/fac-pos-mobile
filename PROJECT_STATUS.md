@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-026: Scoped daily sales report (2026-11-24)
+
+- Explicit date and store report GET, OWNER/MANAGER/assigned AUDITOR only, strict scope/day/currency/64-bit decimal and arithmetic validation, exact Turkish amount formatting. Pending/uncertain and excluded unbound counts separate. Clears on date/session/scope/background or denial; no persistence or financial action.
+- Backend #66 is pending/default-off. Node/Jest tests staged, exact-head CI NOT RUN. Physical device and authenticated enabled staging E2E OPEN. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
+
+
 ## POS-MOB-025: Store reconciliation review panel (2026-11-24)
 
 - Explicit read-only OPEN case list for currently authorized OWNER/MANAGER/assigned AUDITOR scope; CASHIER hidden, strict typed GET verifies store/merchant and allowlisted metadata. Page controls, background/session invalidation and generic denial states. No local storage, resolution, retry or payment. Backend PR #54 required; flag default-off and production-off.

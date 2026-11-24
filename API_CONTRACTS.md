@@ -1,5 +1,10 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-026 staged backend #66
+
+GET `/api/v1/reports/day-sales?merchantId=UUID&storeId=UUID&day=YYYY-MM-DD`, verified bearer, VIEW_REPORTS, default/production OFF. Explicit Istanbul reservation-day basis, canonical nonnegative 64-bit decimal strings for amounts/unbound count. No fiscal close or bank settlement. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
+
+
 The legacy app calls services under src/network. Endpoints below are observed; any new /api/v1 mapping must be approved with fac-pos-backend.
 
 | Feature | Source | Request | Status check |

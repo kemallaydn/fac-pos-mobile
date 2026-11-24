@@ -164,6 +164,22 @@ const RECONCILIATION_REASONS = new Set<string>([
   'SYNC_UNCERTAIN', 'SYNC_REJECTED',
 ]);
 
+export type DaySalesCurrencyTotals = Readonly<{
+  currency: string; minorDigits: number;
+  completedCount: number; pendingCount: number; reconciliationCount: number;
+  completedNetMinor: string; completedTaxMinor: string; completedGrossMinor: string;
+  completedCashMinor: string; completedCardMinor: string; pendingConfirmedMinor: string;
+  reconciliationConfirmedMinor: string; unresolvedRequestedMinor: string;
+}>;
+export type DaySalesReport = Readonly<{
+  merchantId: string; storeId: string; day: string; zone: 'Europe/Istanbul';
+  start: string; endExclusive: string; asOf: string; basis: 'QUOTE_BOUND_RESERVATION_DAY';
+  unboundReservationCount: string; currencies: readonly DaySalesCurrencyTotals[];
+}>;
+export type DaySalesReportQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; day: string;
+}>;
+
 export type PosApiFailureKind =
   | 'CONFIGURATION'
   | 'UNAUTHORIZED'
@@ -635,6 +651,76 @@ function decodeReconciliationReview(value: unknown, input: ReconciliationReviewQ
   return {merchantId: value.merchantId, storeId: value.storeId, page, hasNext: value.hasNext, entries};
 }
 
+const DAY_AMOUNT_KEYS = ['completedNetMinor', 'completedTaxMinor', 'completedGrossMinor',
+  'completedCashMinor', 'completedCardMinor', 'pendingConfirmedMinor',
+  'reconciliationConfirmedMinor', 'unresolvedRequestedMinor'] as const;
+function nonnegativeLong(value: unknown): value is string {
+  return typeof value === 'string' && /^(0|[1-9][0-9]{0,18})$/.test(value) &&
+    (value.length < 19 || value <= '9223372036854775807');
+}
+function exactDecimalSum(left: string, right: string): string {
+  let i=left.length-1, j=right.length-1, carry=0, result='';
+  while (i>=0 || j>=0 || carry) {
+    const n=(i>=0?Number(left[i--]):0)+(j>=0?Number(right[j--]):0)+carry;
+    result=String(n%10)+result;
+    carry=Math.floor(n/10);
+  }
+  return result;
+}
+function validReportDay(day: unknown): day is string {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const ms=Date.parse(day+'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===day;
+}
+function decodeDaySalesReport(value: unknown, input: DaySalesReportQuery): DaySalesReport {
+  if (!strictObject(value,['merchantId','storeId','day','zone','start','endExclusive','asOf',
+      'basis','unboundReservationCount','currencies']) ||
+      typeof value.merchantId!=='string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase()!==input.merchantId.toLowerCase() ||
+      typeof value.storeId!=='string' || !UUID.test(value.storeId) ||
+      value.storeId.toLowerCase()!==input.storeId.toLowerCase() ||
+      value.day!==input.day || value.zone!=='Europe/Istanbul' ||
+      value.basis!=='QUOTE_BOUND_RESERVATION_DAY' || !validIsoDate(value.start) ||
+      !validIsoDate(value.endExclusive) || !validIsoDate(value.asOf) ||
+      !nonnegativeLong(value.unboundReservationCount) ||
+      !Array.isArray(value.currencies) || value.currencies.length>200) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  // This provisional endpoint supports only recent Istanbul dates (UTC+03).
+  const expectedStart=Date.parse(input.day+'T00:00:00+03:00');
+  if (Date.parse(value.start)!==expectedStart || Date.parse(value.endExclusive)!==expectedStart+86400000 ||
+      Date.parse(value.asOf)<expectedStart) throw new PosApiFailure('INVALID_RESPONSE');
+  const seen=new Set<string>();
+  let totalCount=0;
+  const currencies: DaySalesCurrencyTotals[]=value.currencies.map((row: unknown)=>{
+    if (!strictObject(row,['currency','minorDigits','completedCount','pendingCount',
+        'reconciliationCount',...DAY_AMOUNT_KEYS]) ||
+        typeof row.currency!=='string' || !/^[A-Z]{3}$/.test(row.currency) ||
+        !Number.isInteger(row.minorDigits) || (row.minorDigits as number)<0 || (row.minorDigits as number)>3 ||
+        ![row.completedCount,row.pendingCount,row.reconciliationCount].every(n=>
+          typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=200) ||
+        !DAY_AMOUNT_KEYS.every(key=>nonnegativeLong(row[key]))) throw new PosApiFailure('INVALID_RESPONSE');
+    const entry=row as unknown as DaySalesCurrencyTotals;
+    const key=entry.currency+':'+entry.minorDigits;
+    const count=entry.completedCount+entry.pendingCount+entry.reconciliationCount;
+    totalCount+=count;
+    if (seen.has(key) || count===0 || totalCount>200 ||
+        exactDecimalSum(entry.completedNetMinor,entry.completedTaxMinor)!==entry.completedGrossMinor ||
+        exactDecimalSum(entry.completedCashMinor,entry.completedCardMinor)!==entry.completedGrossMinor ||
+        (entry.completedCount===0 && entry.completedGrossMinor!=='0') ||
+        (entry.completedCount>0 && entry.completedGrossMinor==='0') ||
+        (entry.pendingCount===0 && entry.pendingConfirmedMinor!=='0') ||
+        (entry.reconciliationCount===0 && entry.reconciliationConfirmedMinor!=='0') ||
+        (entry.pendingCount+entry.reconciliationCount===0 && entry.unresolvedRequestedMinor!=='0'))
+      throw new PosApiFailure('INVALID_RESPONSE');
+    seen.add(key);
+    return entry;
+  });
+  return {merchantId:value.merchantId,storeId:value.storeId,day:input.day,zone:'Europe/Istanbul',
+    start:value.start,endExclusive:value.endExclusive,asOf:value.asOf,basis:'QUOTE_BOUND_RESERVATION_DAY',
+    unboundReservationCount:value.unboundReservationCount,currencies};
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -647,7 +733,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases';
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales';
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts';
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -664,7 +750,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && path.startsWith('/api/v1/merchants/')) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales')) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -770,6 +856,17 @@ export function createPosApiClient(options: PosApiOptions) {
         `/api/v1/merchants/${encodeURIComponent(input.merchantId)}/operators`,
         'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
       return decodeOperatorRoster(data, input.merchantId, limit, input.afterUserId);
+    },
+    /** Bounded reservation-day report, not settlement or fiscal closing. */
+    async daySalesReport(input: DaySalesReportQuery): Promise<DaySalesReport> {
+      if (!input || typeof input.merchantId!=='string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId!=='string' || !UUID.test(input.storeId) || !validReportDay(input.day))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?merchantId='+encodeURIComponent(input.merchantId)+
+        '&storeId='+encodeURIComponent(input.storeId)+'&day='+encodeURIComponent(input.day);
+      const value=await request('/api/v1/reports/day-sales','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeDaySalesReport(value,input);
     },
     /** Read-only OPEN case metadata; no provider observation or payment permission. */
     async reconciliationReview(input: ReconciliationReviewQuery): Promise<ReconciliationReviewPage> {
