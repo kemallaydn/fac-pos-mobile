@@ -1,10 +1,16 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import FinancialReviewPanel from '../src/features/session/FinancialReviewPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
 import {decisionRecovery} from '../src/infrastructure/sqlite/FinancialDecisionRecovery';
+
+// RN Jest does not guarantee a foreground app at mount. Model it explicitly.
+const originalAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=originalAppState;});
 
 jest.mock('../src/infrastructure/sqlite/FinancialDecisionRecovery',()=>({
   decisionRecovery:{pending:jest.fn(),prepare:jest.fn(),observe:jest.fn()},
