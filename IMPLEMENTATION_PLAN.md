@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-042: V3 immutable local UNKNOWN HOLD snapshot, preserve singleton and migration history. Source SQL tests staged; Android/CI pending. Actual authorized retention/release remains blocked by provider/terminal proof.
+
 - [ ] POS-MOB-041: OWNER read-only review request history, exact per-row refresh and strict decoder, prepared branch; backend POS-BE-060 dependency and CI pending. No new PR until backlog clears.
 
 - [ ] POS-MOB-040: OWNER read-only reconciliation evidence history and pagination (includes planned evidence-history UI). CI/native/staging pending. Actual decision/approval workflow remains OPEN.
