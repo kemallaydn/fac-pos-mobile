@@ -18,7 +18,7 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
     context.applicationContext,
     "fac_pos_sale_recovery_v1.db",
     null,
-    2,
+    3,
     // Android's default corruption handler may delete a corrupt database.
     // Losing the only recovery record must never be an automatic remedy.
     DatabaseErrorHandler { _ -> throw SQLiteException("Recovery journal unreadable") },
@@ -57,15 +57,17 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         db.execSQL(NO_DELETE)
         db.execSQL(NO_REPLACE)
         migrateV1ToV2(db)
+        migrateV2ToV3(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion != 1 || newVersion != 2) {
+        if (oldVersion !in 1..2 || newVersion != 3) {
             throw SQLiteException("Unsupported recovery journal migration")
         }
-        // SQLiteOpenHelper runs schema changes in the version transaction.
+        // SQLiteOpenHelper runs all schema changes in the version transaction.
         // V1 rows retain null bindings; no actor/origin may adopt them.
-        migrateV1ToV2(db)
+        if (oldVersion == 1) migrateV1ToV2(db)
+        migrateV2ToV3(db)
     }
 
     private fun migrateV1ToV2(db: SQLiteDatabase) {
@@ -74,6 +76,13 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         db.execSQL(REQUIRE_BINDING)
         db.execSQL(IMMUTABLE_BINDING)
         db.execSQL(NO_UNBOUND_TRANSITION)
+    }
+
+    private fun migrateV2ToV3(db: SQLiteDatabase) {
+        db.execSQL(CREATE_HOLD_ARCHIVE)
+        db.execSQL(HOLD_ARCHIVE_EXACT_SOURCE)
+        db.execSQL(HOLD_ARCHIVE_NO_UPDATE)
+        db.execSQL(HOLD_ARCHIVE_NO_DELETE)
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -146,6 +155,47 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
         return row
     }
 
+    /**
+     * Copies one exact UNKNOWN obligation for local retention, never clears the
+     * device-wide slot. Native-only, dormant; scope alone is not authorization.
+     * No server decision, timestamp, payload or payment result is inferred.
+     * Returns false only for an exact already archived snapshot.
+     */
+    fun archiveUnknown(scope: Scope, transactionId: UUID): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val pending = pendingFor(scope)
+            if (pending == null || pending.transactionId != transactionId || pending.state != State.UNKNOWN) {
+                throw SQLiteException("Recovery archive source unavailable")
+            }
+            val args = arrayOf(transactionId.toString()) + scope.args()
+            val predicate = "transaction_id=? AND origin_hash=? AND actor_id=? AND merchant_id=? AND store_id=? AND terminal_id=? AND state='UNKNOWN'"
+            val exists = db.query(ARCHIVE, arrayOf("transaction_id"), predicate, args, null, null, null)
+                .use { cursor -> cursor.moveToFirst() }
+            if (!exists) {
+                val values = ContentValues().apply {
+                    put("transaction_id", transactionId.toString())
+                    put("origin_hash", scope.originHash)
+                    put("actor_id", scope.actorId.toString())
+                    put("merchant_id", scope.merchantId.toString())
+                    put("store_id", scope.storeId.toString())
+                    put("terminal_id", scope.terminalId.toString())
+                    put("state", State.UNKNOWN.name)
+                }
+                db.insertOrThrow(ARCHIVE, null, values)
+            }
+            // Verify both the copied record and original blocking obligation.
+            val verified = db.query(ARCHIVE, arrayOf("transaction_id"), predicate, args, null, null, null)
+                .use { cursor -> cursor.moveToFirst() && !cursor.moveToNext() }
+            if (!verified || pendingFor(scope) != pending) throw SQLiteException("Recovery archive not verified")
+            db.setTransactionSuccessful()
+            return !exists
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private fun transition(scope: Scope, transactionId: UUID, expected: State, next: State) {
         val db = writableDatabase
         db.beginTransaction()
@@ -172,6 +222,47 @@ internal class LocalSaleRecoveryJournal(context: Context) : SQLiteOpenHelper(
 
     private companion object {
         const val TABLE = "local_sale_recovery"
+        const val ARCHIVE = "local_sale_hold_archive"
+        const val CREATE_HOLD_ARCHIVE = """
+            CREATE TABLE local_sale_hold_archive (
+                transaction_id TEXT NOT NULL PRIMARY KEY CHECK (length(transaction_id)=36),
+                origin_hash TEXT NOT NULL CHECK (length(origin_hash)=64 AND origin_hash NOT GLOB '*[^0-9a-f]*'),
+                actor_id TEXT NOT NULL CHECK (length(actor_id)=36),
+                merchant_id TEXT NOT NULL CHECK (length(merchant_id)=36),
+                store_id TEXT NOT NULL CHECK (length(store_id)=36),
+                terminal_id TEXT NOT NULL CHECK (length(terminal_id)=36),
+                state TEXT NOT NULL CHECK (state='UNKNOWN')
+            )
+        """
+        const val HOLD_ARCHIVE_EXACT_SOURCE = """
+            CREATE TRIGGER local_sale_hold_archive_exact_source
+            BEFORE INSERT ON local_sale_hold_archive
+            WHEN EXISTS (SELECT 1 FROM local_sale_hold_archive WHERE transaction_id=NEW.transaction_id)
+              OR NOT EXISTS (
+                SELECT 1 FROM local_sale_recovery p
+                WHERE p.slot=1 AND p.transaction_id=NEW.transaction_id
+                  AND p.origin_hash=NEW.origin_hash AND p.actor_id=NEW.actor_id
+                  AND p.merchant_id=NEW.merchant_id AND p.store_id=NEW.store_id
+                  AND p.terminal_id=NEW.terminal_id AND p.state='UNKNOWN'
+              )
+            BEGIN
+                SELECT RAISE(ABORT, 'Invalid hold archive source');
+            END
+        """
+        const val HOLD_ARCHIVE_NO_UPDATE = """
+            CREATE TRIGGER local_sale_hold_archive_no_update
+            BEFORE UPDATE ON local_sale_hold_archive
+            BEGIN
+                SELECT RAISE(ABORT, 'Hold archive immutable');
+            END
+        """
+        const val HOLD_ARCHIVE_NO_DELETE = """
+            CREATE TRIGGER local_sale_hold_archive_no_delete
+            BEFORE DELETE ON local_sale_hold_archive
+            BEGIN
+                SELECT RAISE(ABORT, 'Hold archive cannot be deleted');
+            END
+        """
         const val CREATE_TABLE = """
             CREATE TABLE local_sale_recovery (
                 slot INTEGER NOT NULL PRIMARY KEY CHECK (slot = 1),
