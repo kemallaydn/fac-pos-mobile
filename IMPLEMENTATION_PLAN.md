@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-041: OWNER read-only review request history and strict decoder, prepared branch; backend POS-BE-060 dependency and CI pending. No new PR until backlog clears.
+
 - [ ] POS-MOB-040: OWNER read-only reconciliation evidence history and pagination (includes planned evidence-history UI). CI/native/staging pending. Actual decision/approval workflow remains OPEN.
 
 - [ ] POS-MOB-039: Explicit exact sale-to-case handoff using backend #81, strict metadata and scope invalidation, tests staged. Server-authorized case resolution and independent evidence remain open; no release.
