@@ -18,7 +18,7 @@ function args(scope:RequestScope):[string,string,string,string,string,string,str
 }
 function decode(scope:RequestScope,result:unknown):PreparedReviewRequest {
   if(!result||typeof result!=='object'||Array.isArray(result)||
-      Object.keys(result).length!==2||!Object.hasOwn(result,'evidenceId')||!Object.hasOwn(result,'requestId'))
+      Object.keys(result).length!==2||!Object.prototype.hasOwnProperty.call(result,'evidenceId')||!Object.prototype.hasOwnProperty.call(result,'requestId'))
     throw new Error('Invalid native review request response');
   const value=result as Record<string,unknown>;
   return {origin:scope.origin,actorId:scope.actorId,merchantId:scope.merchantId,storeId:scope.storeId,
