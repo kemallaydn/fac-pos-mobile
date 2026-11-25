@@ -33,3 +33,30 @@ test('foreign or ambiguous metadata rejected, missing row never fabricates flags
   await assert.rejects(client(async()=>({ok:false,status:404,json:async()=>({})})).saleRecoveryStatus(input),
     e=>e instanceof PosApiFailure);
 });
+
+const handoff={...scope,caseId:'47b92363-b8a2-4cc3-8dc1-a27782a282c3',
+  reason:'PAYMENT_UNCERTAIN',status:'OPEN',openedAt:'2026-11-24T12:00:00Z'};
+test('exact open case handoff uses a separate GET and no body',async()=>{
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/reconciliation');
+    assert.deepEqual(Object.fromEntries(u.searchParams),scope);
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers.Authorization,'Bearer '+accessToken);
+    return json(handoff);
+  });
+  assert.deepEqual(await api.saleRecoveryReconciliation(input),handoff);
+  await assert.rejects(api.saleRecoveryReconciliation({...input,terminalId:'invalid'}));
+  assert.equal(calls,1);
+});
+test('handoff rejects foreign sale, unknown reason, closed state and extra release authority',async()=>{
+  for(const value of [{...handoff,clientTransactionId:input.terminalId},
+    {...handoff,reason:'UNKNOWN'},{...handoff,status:'RESOLVED'},
+    {...handoff,openedAt:'invalid'},{...handoff,caseId:'invalid'},{...handoff,releaseAllowed:true}]) {
+    await assert.rejects(client(async()=>json(value)).saleRecoveryReconciliation(input),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  await assert.rejects(client(async()=>({ok:false,status:404,json:async()=>({})})).saleRecoveryReconciliation(input));
+});
