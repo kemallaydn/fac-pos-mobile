@@ -131,3 +131,40 @@ test('exact review request status GET cannot substitute a different request or a
     .saleRecoveryReviewStatus(request),e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
   await assert.rejects(client(async()=>({ok:false,status:404,json:async()=>({})})).saleRecoveryReviewStatus(request));
 });
+
+const submitInput={...input,caseId:handoff.caseId,requestId:reviewEntry.requestId,evidenceId:reviewEntry.evidenceId};
+const submitReceipt={...scope,caseId:handoff.caseId,requestId:reviewEntry.requestId,evidenceId:reviewEntry.evidenceId,
+  expiresAt:reviewEntry.expiresAt,duplicate:false};
+test('dormant HOLD submission sends exact persisted identifiers once with no body or cache',async()=>{
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests/'+reviewEntry.requestId+'/submit');
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId,evidenceId:reviewEntry.evidenceId});
+    assert.equal(init.method,'POST');assert.equal(init.body,undefined);
+    assert.equal(init.headers.Authorization,'Bearer '+accessToken);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json(submitReceipt);
+  });
+  assert.deepEqual(await api.submitSaleRecoveryReview(submitInput),submitReceipt);
+  await assert.rejects(api.submitSaleRecoveryReview({...submitInput,requestId:'../approve'}));
+  assert.equal(calls,1);
+});
+test('HOLD submission rejects scope or evidence substitution; replay receipt may be expired',async()=>{
+  for(const value of [{...submitReceipt,requestId:handoff.caseId},{...submitReceipt,evidenceId:handoff.caseId},
+    {...submitReceipt,merchantId:input.storeId},{...submitReceipt,expiresAt:'bad'},
+    {...submitReceipt,duplicate:'true'},{...submitReceipt,releaseAllowed:true}]){
+    await assert.rejects(client(async()=>json(value)).submitSaleRecoveryReview(submitInput),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  assert.deepEqual(await client(async()=>json({...submitReceipt,duplicate:true}))
+    .submitSaleRecoveryReview(submitInput),{...submitReceipt,duplicate:true});
+});
+test('ambiguous submission and conflict are never automatically retried',async()=>{
+  for(const transport of [async()=>{throw new Error('lost');},async()=>({ok:false,status:409,json:async()=>({})})]){
+    let calls=0;
+    await assert.rejects(client(async()=>{calls++;return transport();}).submitSaleRecoveryReview(submitInput));
+    assert.equal(calls,1);
+  }
+});
