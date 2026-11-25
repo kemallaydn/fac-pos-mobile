@@ -87,3 +87,31 @@ test('evidence fails closed on mismatched scope, wrong provider, time, release a
   }
   assert.deepEqual((await client(async()=>json({...evidencePage,entries:[]})).saleRecoveryEvidence(evidenceInput)).entries,[]);
 });
+
+const reviewEntry={requestId:'47b92363-b8a2-4cc3-8dc1-a27782a282c5',
+  evidenceId:evidenceEntry.evidenceId,ownRequest:false,requestedAt:'2026-11-24T12:00:00Z',
+  expiresAt:'2026-11-24T12:05:00Z',state:'HOLD_APPROVED',decidedAt:'2026-11-24T12:00:01Z'};
+const reviewPage={...scope,caseId:handoff.caseId,page:0,hasNext:false,entries:[reviewEntry]};
+test('historical review requests are exact scoped GET without cache or body',async()=>{
+  const api=client(async(url,init)=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests');
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId,page:'0',limit:'20'});
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json(reviewPage);
+  });
+  assert.deepEqual(await api.saleRecoveryReviewRequests(evidenceInput),reviewPage);
+});
+test('review request decoder rejects scope, incompatible decision times and extra release authority',async()=>{
+  for(const value of [{...reviewPage,caseId:input.terminalId},
+    {...reviewPage,entries:[reviewEntry,reviewEntry]},
+    ...[{state:'APPROVED'},{ownRequest:'false'},{decidedAt:null},{state:'PENDING'},
+      {decidedAt:reviewEntry.expiresAt},{expiresAt:'2026-11-24T12:06:00Z'},
+      {releaseAllowed:true}].map(patch=>({...reviewPage,entries:[{...reviewEntry,...patch}]}))]){
+    await assert.rejects(client(async()=>json(value)).saleRecoveryReviewRequests(evidenceInput),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  const pending={...reviewEntry,state:'PENDING',decidedAt:null};
+  assert.deepEqual((await client(async()=>json({...reviewPage,entries:[pending]})).saleRecoveryReviewRequests(evidenceInput)).entries,[pending]);
+});
