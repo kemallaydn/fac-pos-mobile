@@ -149,3 +149,34 @@ test('review history requires owner and explicit open case; stale response canno
     act(()=>renderer.unmount());
   }
 });
+
+test('exact review refresh hides failed status and restores only verified matching request',async()=>{
+  const scope={merchantId,storeId,terminalId,clientTransactionId,caseId:userId};
+  const entry={requestId:'47b92363-b8a2-4cc3-8dc1-a27782a282c5',evidenceId:userId,ownRequest:false,
+    requestedAt:'2026-11-24T12:00:00Z',expiresAt:'2026-11-24T12:05:00Z',state:'PENDING',decidedAt:null};
+  const query=jest.fn().mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,quoteBound:true,
+    tenderJournalPresent:false,lifecycleJournalPresent:false,localCancellationRecorded:false,openReconciliation:true});
+  const handoff=jest.fn().mockResolvedValue({...scope,reason:'PAYMENT_UNCERTAIN',status:'OPEN',openedAt:'2026-11-24T12:00:00Z'});
+  const history=jest.fn().mockResolvedValue({...scope,page:0,hasNext:false,entries:[entry]});
+  const refresh=jest.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({...scope,
+    entry:{...entry,state:'HOLD_APPROVED',decidedAt:'2026-11-24T12:01:00Z'}});
+  jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query,saleRecoveryReconciliation:handoff,
+    saleRecoveryReviewRequests:history,saleRecoveryReviewRequestStatus:refresh} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(session));});
+  const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+  act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+  act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+  await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+  await act(async()=>{node('sale-recovery-case-query','onPress').props.onPress();});
+  await act(async()=>{node('sale-recovery-reviews-query','onPress').props.onPress();});
+  const refreshId='sale-recovery-review-refresh-'+entry.requestId;
+  await act(async()=>{node(refreshId,'onPress').props.onPress();});
+  expect(refresh).toHaveBeenCalledWith({accessToken:'jwt-test',...scope,requestId:entry.requestId});
+  expect(JSON.stringify(renderer.toJSON())).toContain('Güncel durum doğrulanmadı');
+  await act(async()=>{node(refreshId,'onPress').props.onPress();});
+  expect(JSON.stringify(renderer.toJSON())).toContain('Blokajın sürmesi onaylandı');
+  expect(JSON.stringify(renderer.toJSON())).not.toContain('Güncel durum doğrulanmadı');
+  act(()=>renderer.unmount());
+});
