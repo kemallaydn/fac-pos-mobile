@@ -2,7 +2,7 @@
 
 ## POS-MOB-043 / 044: HOLD review request client and durable submission coordinator (2026-11-25)
 
-- Strict POST contract for exact scope, evidence and request UUIDs, no body, no-store and no automatic retry. Dormant coordinator requires a durable native request port with exact readback before POST; any ambiguity blocks another submission and permits only exact own-request status inquiry. Two Node and five Jest regression cases staged. No UI write action or native request journal implementation yet; no production activation. CI NOT RUN. Prepared on existing POS-MOB-041 branch.
+- Strict POST contract for exact scope, evidence and request UUIDs, no body, no-store and no automatic retry. Dormant coordinator requires a durable native request port with exact readback before POST; any ambiguity blocks another submission and permits only exact own-request status inquiry. Two Node and five Jest regression cases staged. Native LocalReviewRequestJournal now creates a device-wide immutable request identity, checks exact scope, and verifies readback inside and after commit. Four SQLite regression cases staged. No registered bridge, UI write action or production activation. CI NOT RUN. Prepared on existing POS-MOB-041 branch.
 
 ## POS-MOB-042: Local immutable HOLD archive (2026-11-25)
 
