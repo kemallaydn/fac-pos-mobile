@@ -75,5 +75,16 @@ class ReviewRequestJournalTest(unittest.TestCase):
         self.assertNotIn("deleteDatabase(",SOURCE)
         self.assertNotIn("INSERT OR REPLACE",SOURCE)
 
+    def test_native_adapter_preserves_canonical_scope_and_has_no_bridge(self):
+        native_dir = Path(__file__).resolve().parents[1] / "android/app/src/main/java/com/facposmobile/recovery"
+        adapter = (native_dir / "LocalReviewRequestPreparation.kt").read_text()
+        self.assertIn("SaleRecoveryScopeFactory.from(origin, actor, merchant, store, terminal)",adapter)
+        self.assertIn("uuid(transaction), uuid(caseId)",adapter)
+        self.assertIn("journal.prepare(exact, uuid(evidenceId))",adapter)
+        self.assertIn("journal.pending(scope(",adapter)
+        self.assertNotIn("@ReactMethod",adapter)
+        self.assertNotIn("ReactPackage",adapter)
+        self.assertNotIn("clear(",adapter)
+
 if __name__ == "__main__":
     unittest.main()
