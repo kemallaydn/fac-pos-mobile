@@ -1,6 +1,6 @@
 # Implementation plan
 
-- [ ] POS-MOB-043/044: HOLD submission HTTP client and durable preparation/readback coordinator staged. Implement native immutable request journal, wire authorized explicit UI, and verify on-device persistence before activating. CI pending.
+- [ ] POS-MOB-043/044: HOLD submission HTTP client and durable preparation/readback coordinator staged. Native immutable request journal implemented. Still requires a lifecycle/retention policy, registered bridge, authorized explicit UI and on-device persistence verification before activating. CI pending.
 
 - [ ] POS-MOB-042: V3 immutable local UNKNOWN HOLD snapshot, preserve singleton and migration history. Source SQL tests staged; Android/CI pending. Actual authorized retention/release remains blocked by provider/terminal proof.
 
