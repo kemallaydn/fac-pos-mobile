@@ -85,6 +85,11 @@ class ReviewRequestJournalTest(unittest.TestCase):
         self.assertNotIn("@ReactMethod",adapter)
         self.assertNotIn("ReactPackage",adapter)
         self.assertNotIn("clear(",adapter)
+        module = (native_dir / "ReviewRequestRecoveryModule.kt").read_text()
+        application = (native_dir.parent / "MainApplication.kt").read_text()
+        self.assertEqual(2,module.count("@ReactMethod"))
+        self.assertNotIn("ReviewRequestRecovery",application)
+        self.assertNotIn("class ReviewRequestRecoveryPackage",module)
 
 if __name__ == "__main__":
     unittest.main()
