@@ -2,7 +2,7 @@
 
 ## POS-MOB-041 (proposed backend POS-BE-060)
 
-GET `/api/v1/sale-recovery/review-requests` with five exact scope IDs and page/limit. Strict PENDING/EXPIRED/HOLD_APPROVED/REJECTED, request and expiry timestamps exactly five minutes apart, nullable decidedAt consistent with decision and window, ownRequest flag. No financial approval, release or mutation.
+GET `/api/v1/sale-recovery/review-requests` with five exact scope IDs and page/limit. Strict PENDING/EXPIRED/HOLD_APPROVED/REJECTED, request and expiry timestamps exactly five minutes apart, nullable decidedAt consistent with decision and window, ownRequest flag. GET `/api/v1/sale-recovery/review-requests/{requestId}` uses the same five scope UUIDs without pagination; response echoes scope and one strict entry matching the selected request. Failed refresh masks previous status. No financial approval, release or mutation.
 
 ## POS-MOB-040 (backend #84 dependency)
 
