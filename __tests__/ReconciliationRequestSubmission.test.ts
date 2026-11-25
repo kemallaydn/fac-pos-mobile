@@ -125,3 +125,30 @@ test('inspection rechecks current owner and open case before reading persisted i
   await expect(coordinator.inspect()).rejects.toThrow();
   expect(ports.status).not.toHaveBeenCalled();
 });
+
+test('missing record after ambiguous native write never means no review request',async()=>{
+  const {ports,coordinator}=setup();
+  ports.journal.prepare.mockRejectedValueOnce(new Error('uncertain write'));
+  await expect(coordinator.submit(evidenceId)).rejects.toThrow();
+  await expect(coordinator.inspect()).rejects.toThrow('Previously uncertain');
+  await expect(coordinator.submit(evidenceId)).rejects.toThrow();
+  expect(ports.journal.prepare).toHaveBeenCalledTimes(1);
+  expect(ports.submit).not.toHaveBeenCalled();
+  expect(ports.status).not.toHaveBeenCalled();
+});
+
+test('missing record after lost POST response cannot clear the blocked state',async()=>{
+  const {ports,coordinator}=setup();
+  ports.submit.mockRejectedValueOnce(new Error('lost POST response'));
+  await expect(coordinator.submit(evidenceId)).rejects.toThrow();
+  ports.journal.pending.mockResolvedValueOnce(null);
+  await expect(coordinator.inspect()).rejects.toThrow('Previously uncertain');
+  await expect(coordinator.inspect()).resolves.toEqual(status);
+  expect(ports.submit).toHaveBeenCalledTimes(1);
+});
+
+test('fresh inspection may return null only before uncertainty',async()=>{
+  const {ports,coordinator}=setup();
+  await expect(coordinator.inspect()).resolves.toBeNull();
+  expect(ports.status).not.toHaveBeenCalled();
+});
