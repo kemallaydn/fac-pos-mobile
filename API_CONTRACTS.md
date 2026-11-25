@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-045
+Read-only HOLD request preview reuses authenticated context, exact case and evidence GETs and local pending-only native bridge. Checks immutable evidence and local recovery before/after network reads. Preview verification is not submission, approval or payment authority.
+
 ## POS-MOB-044
 Explicit read-only restart inspection via GET /api/v1/auth/context and exact GET /api/v1/sale-recovery/review-requests/{requestId}. All scope/ownRequest/evidence verified. No local observation or submission; native bridge exposes pending only.
 

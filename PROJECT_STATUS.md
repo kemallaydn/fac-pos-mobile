@@ -1,5 +1,8 @@
 # Project status
 
+## POS-MOB-045: Read-only HOLD request preview and verification (2026-11-25)
+- OWNER selects an existing HOLD evidence entry and explicitly re-verifies the preview with fresh owner context, exact immutable case/evidence metadata and an empty scoped local recovery journal. No POST, no local preparation/observation bridge, no approval or release. Input, scope, background and history changes invalidate selection. Six Jest cases staged; CI/native/staging NOT RUN. See docs/POS_MOB_045_HOLD_REQUEST_PREVIEW.md.
+
 ## POS-MOB-044: Read-only native HOLD recovery inspection (2026-11-25)
 - Registered Android pending-only bridge and OWNER explicit restart inspection UI. Fresh context, exact scope and own request/evidence matching before display; no local mutation or POST. Five Jest cases and one Python boundary test staged. CI/native/staging NOT RUN; creation/observation bridge and submission UI remain dormant until verified. See docs/POS_MOB_044_HOLD_RECOVERY_READ.md.
 

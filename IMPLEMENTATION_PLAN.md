@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-045: OWNER HOLD evidence selection and read-only verified request preview; six Jest regressions staged. CI/native/staging pending; submission remains disabled.
+
 - [ ] POS-MOB-044: Explicit OWNER read-only native HOLD restart inspection; Jest/Python tests staged. CI/native/staging pending; no submission or observation bridge.
 
 - [ ] POS-MOB-043: Dormant single-attempt submission and GET-only recovery coordinator, canonical native scope adapter, Jest regressions; CI, registered bridge, UI and staging/device verification pending.
