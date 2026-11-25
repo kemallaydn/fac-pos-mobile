@@ -1,5 +1,5 @@
 import {canonicalPosApiOrigin,type ReconciliationReviewReceipt,type ReconciliationReviewStatus,
-  type ReconciliationReviewStatusQuery,type ReconciliationReviewSubmit} from '../../infrastructure/http/PosApiClient';
+  type ReconciliationReviewStatusQuery,type ReconciliationReviewSubmit,type CurrentPosContext,type SaleRecoveryReconciliation} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
 
 export type RequestScope=Readonly<{
@@ -14,6 +14,8 @@ export type ReviewRequestJournalPort=Readonly<{
 }>;
 type Ports=Readonly<{
   journal:ReviewRequestJournalPort;
+  context(accessToken:string):Promise<CurrentPosContext>;
+  reconciliation(input:Omit<ReconciliationReviewStatusQuery,'caseId'|'requestId'>):Promise<SaleRecoveryReconciliation>;
   submit(input:ReconciliationReviewSubmit):Promise<ReconciliationReviewReceipt>;
   status(input:ReconciliationReviewStatusQuery):Promise<ReconciliationReviewStatus>;
   isCurrent():boolean;
@@ -36,7 +38,7 @@ function scopeFor(input:Input):RequestScope {
 
 function exact(record:PreparedReviewRequest,scope:RequestScope,evidenceId?:string):boolean {
   return !!record&&Object.keys(scope).every(key=>record[key as keyof RequestScope]===scope[key as keyof RequestScope])&&
-    UUID.test(record.requestId)&&UUID.test(record.evidenceId)&&(evidenceId===undefined||record.evidenceId===evidenceId);
+    typeof record.requestId==='string'&&typeof record.evidenceId==='string'&&UUID.test(record.requestId)&&UUID.test(record.evidenceId)&&(evidenceId===undefined||record.evidenceId===evidenceId);
 }
 
 /** Dormant coordinator. Do not wire to UI until the durable native port is implemented.
@@ -46,6 +48,21 @@ export function createReconciliationRequestSubmission(input:Input,ports:Ports) {
   let blocked=false;
   function current(){return ports.isCurrent()&&sessionHasValidScope(input.session);}
   function assertCurrent(){if(!current())throw new Error('Review session changed');}
+  async function verifyScope(scope:RequestScope) {
+    assertCurrent();
+    const context=await ports.context(input.session.accessToken);
+    assertCurrent();
+    if(!context||context.userId!==scope.actorId||!context.merchants.some(m=>
+        m.id===scope.merchantId&&m.role==='OWNER'&&m.stores.some(s=>s.id===scope.storeId)))
+      throw new Error('Current owner scope unavailable');
+    const open=await ports.reconciliation({accessToken:input.session.accessToken,
+      merchantId:scope.merchantId,storeId:scope.storeId,terminalId:scope.terminalId,
+      clientTransactionId:scope.clientTransactionId});
+    assertCurrent();
+    if(!open||open.status!=='OPEN'||open.merchantId!==scope.merchantId||open.storeId!==scope.storeId||
+        open.terminalId!==scope.terminalId||open.clientTransactionId!==scope.clientTransactionId||
+        open.caseId!==scope.caseId)throw new Error('Current open case unavailable');
+  }
   function params(record:PreparedReviewRequest){
     return {accessToken:input.session.accessToken,merchantId:record.merchantId,storeId:record.storeId,
       terminalId:record.terminalId,clientTransactionId:record.clientTransactionId,
@@ -53,11 +70,12 @@ export function createReconciliationRequestSubmission(input:Input,ports:Ports) {
   }
   return {
     async submit(evidenceId:string):Promise<ReconciliationReviewReceipt> {
-      if(inFlight||blocked||!UUID.test(evidenceId))throw new Error('Review submission blocked');
+      if(inFlight||blocked||typeof evidenceId!=='string'||!UUID.test(evidenceId))throw new Error('Review submission blocked');
       const scope=scopeFor(input);
       inFlight=true;
       try {
         assertCurrent();
+        await verifyScope(scope);
         const pending=await ports.journal.pending(scope);
         if(pending!==null){blocked=true;throw new Error('Existing review request requires status inquiry');}
         assertCurrent();
@@ -69,6 +87,7 @@ export function createReconciliationRequestSubmission(input:Input,ports:Ports) {
         if(!persisted||!exact(persisted,scope,evidenceId)||persisted.requestId!==prepared.requestId)
           throw new Error('Review preparation not durable');
         assertCurrent();
+        await verifyScope(scope);
         const receipt=await ports.submit({...params(prepared),evidenceId});
         assertCurrent();
         if(receipt.requestId!==prepared.requestId||receipt.evidenceId!==prepared.evidenceId||
@@ -87,6 +106,7 @@ export function createReconciliationRequestSubmission(input:Input,ports:Ports) {
       inFlight=true;
       try{
         assertCurrent();
+        await verifyScope(scope);
         const record=await ports.journal.pending(scope);
         assertCurrent();
         if(record===null)return null;
