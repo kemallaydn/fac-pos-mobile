@@ -1,6 +1,6 @@
 # Implementation plan
 
-- [ ] POS-MOB-041: Read-only HOLD review history and exact request status client; Node regressions staged; UI, CI and staging pending. Backend #87 merged.
+- [ ] POS-MOB-041: Read-only HOLD review history and exact request status client + OWNER panel; Node/Jest regressions staged; CI and staging pending. Backend #87 merged.
 
 - [ ] POS-MOB-040: OWNER read-only reconciliation evidence history and pagination (includes planned evidence-history UI). CI/native/staging pending. Actual decision/approval workflow remains OPEN.
 

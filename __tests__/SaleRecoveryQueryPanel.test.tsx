@@ -106,3 +106,43 @@ test('only owner can explicitly inspect evidence and input changes clear it',asy
     act(()=>renderer.unmount());
   }
 });
+
+test('owner explicitly loads scoped review history and exact status; manager cannot; edits clear results',async()=>{
+  for(const role of ['OWNER','MANAGER'] as const){
+    const snapshot:PosSessionSnapshot={...session,context:{...session.context,
+      merchants:[{...session.context.merchants[0],role}]}};
+    const scope={merchantId,storeId,terminalId,clientTransactionId,caseId:userId};
+    const entry={requestId:merchantId,evidenceId:storeId,ownRequest:true,
+      requestedAt:'2026-11-24T12:00:00Z',expiresAt:'2026-11-24T12:05:00Z',state:'PENDING',decidedAt:null};
+    const query=jest.fn().mockResolvedValue({...scope,openReconciliation:true});
+    const handoff=jest.fn().mockResolvedValue({...scope,reason:'PAYMENT_UNCERTAIN',status:'OPEN',
+      openedAt:'2026-11-24T12:00:00Z'});
+    const history=jest.fn().mockResolvedValue({...scope,page:0,hasNext:false,entries:[entry]});
+    const status=jest.fn().mockResolvedValue({...scope,entry:{...entry,state:'HOLD_APPROVED',decidedAt:'2026-11-24T12:01:00Z'}});
+    jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query,saleRecoveryReconciliation:handoff,
+      saleRecoveryReviewRequests:history,saleRecoveryReviewStatus:status} as unknown as ReturnType<typeof createPosApiClient>);
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    await act(async()=>{renderer=ReactTestRenderer.create(panel(snapshot));});
+    const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+    act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+    act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+    await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+    await act(async()=>{node('sale-recovery-case-query','onPress').props.onPress();});
+    expect(history).not.toHaveBeenCalled();
+    expect(status).not.toHaveBeenCalled();
+    if(role==='OWNER'){
+      await act(async()=>{node('sale-recovery-review-query','onPress').props.onPress();});
+      expect(history).toHaveBeenCalledWith({...scope,accessToken:'jwt-test',page:0,limit:20});
+      expect(status).not.toHaveBeenCalled();
+      await act(async()=>{node('sale-recovery-review-status-'+entry.requestId,'onPress').props.onPress();});
+      expect(status).toHaveBeenCalledWith({...scope,accessToken:'jwt-test',requestId:entry.requestId});
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-review-status-result'}).length).toBeGreaterThan(0);
+      act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(''));
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-review-result'})).toHaveLength(0);
+    }else{
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-review-query'})).toHaveLength(0);
+    }
+    act(()=>renderer.unmount());
+  }
+});
