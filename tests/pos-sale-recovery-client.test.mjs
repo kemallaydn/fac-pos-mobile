@@ -60,3 +60,30 @@ test('handoff rejects foreign sale, unknown reason, closed state and extra relea
   }
   await assert.rejects(client(async()=>({ok:false,status:404,json:async()=>({})})).saleRecoveryReconciliation(input));
 });
+
+const evidenceInput={...input,caseId:handoff.caseId,page:0,limit:20};
+const evidenceEntry={evidenceId:'47b92363-b8a2-4cc3-8dc1-a27782a282c4',
+  providerKind:'TMS',observation:'RECORDED',observedAt:'2026-11-24T12:00:00Z',
+  recordedAt:'2026-11-24T12:00:01Z',disposition:'HOLD'};
+const evidencePage={...scope,caseId:handoff.caseId,page:0,hasNext:false,entries:[evidenceEntry]};
+test('historical evidence uses exact scoped GET without cache or body',async()=>{
+  const api=client(async(url,init)=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/evidence');
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId,page:'0',limit:'20'});
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json(evidencePage);
+  });
+  assert.deepEqual(await api.saleRecoveryEvidence(evidenceInput),evidencePage);
+});
+test('evidence fails closed on mismatched scope, wrong provider, time, release and duplicates',async()=>{
+  for(const value of [{...evidencePage,caseId:input.terminalId},
+    {...evidencePage,hasNext:true},{...evidencePage,entries:[evidenceEntry,evidenceEntry]},
+    ...[{providerKind:'ACQUIRER'},{disposition:'RELEASE'},{observedAt:'2026-11-24T12:00:02Z'},
+      {observedAt:'2026-11-24T11:54:00Z'},{releaseAllowed:true}].map(patch=>({...evidencePage,entries:[{...evidenceEntry,...patch}]}))]){
+    await assert.rejects(client(async()=>json(value)).saleRecoveryEvidence(evidenceInput),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  assert.deepEqual((await client(async()=>json({...evidencePage,entries:[]})).saleRecoveryEvidence(evidenceInput)).entries,[]);
+});
