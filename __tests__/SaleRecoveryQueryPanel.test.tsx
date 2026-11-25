@@ -48,3 +48,26 @@ test('cashier cannot query sale recovery metadata',async()=>{
   expect(renderer.root.findAllByProps({testID:'sale-recovery-query-panel'})).toHaveLength(0);
   act(()=>renderer.unmount());
 });
+
+test('explicit handoff uses verified result IDs, then clears on input edit',async()=>{
+  const query=jest.fn().mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,quoteBound:true,
+    tenderJournalPresent:false,lifecycleJournalPresent:false,localCancellationRecorded:false,openReconciliation:true});
+  const handoff=jest.fn().mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,
+    caseId:userId,reason:'PAYMENT_UNCERTAIN',status:'OPEN',openedAt:'2026-11-24T12:00:00Z'});
+  jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query,saleRecoveryReconciliation:handoff} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(session));});
+  const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+  act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+  act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+  await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+  expect(handoff).not.toHaveBeenCalled();
+  await act(async()=>{node('sale-recovery-case-query','onPress').props.onPress();});
+  expect(handoff).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,terminalId,clientTransactionId});
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-case-result'}).length).toBeGreaterThan(0);
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(''));
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-case-result'})).toHaveLength(0);
+  expect(handoff).toHaveBeenCalledTimes(1);
+  act(()=>renderer.unmount());
+});
