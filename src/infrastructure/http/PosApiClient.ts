@@ -229,6 +229,14 @@ export type SaleRecoveryEvidenceQuery=SaleRecoveryQuery & Readonly<{caseId:strin
 export type SaleRecoveryEvidencePage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
   hasNext:boolean;entries:readonly SaleRecoveryEvidenceEntry[];
 }>;
+export type ReconciliationReviewState='PENDING'|'EXPIRED'|'HOLD_APPROVED'|'REJECTED';
+export type ReconciliationReviewEntryV1=Readonly<{
+  requestId:string;evidenceId:string;ownRequest:boolean;requestedAt:string;expiresAt:string;
+  state:ReconciliationReviewState;decidedAt:string|null;
+}>;
+export type ReconciliationReviewPage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
+  hasNext:boolean;entries:readonly ReconciliationReviewEntryV1[];
+}>;
 export type FinancialDecisionState = 'PENDING' | 'EXPIRED' | 'APPROVED' | 'REJECTED';
 export type FinancialHistoryEntry = Readonly<{
   requestId:string; kind:FinancialReviewEntry['kind']; requestedAt:string; state:FinancialDecisionState;
@@ -899,7 +907,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -1079,6 +1087,54 @@ export function createPosApiClient(options: PosApiOptions) {
           !UUID.test(value.requestId) || value.requestId.toLowerCase()!==input.requestId.toLowerCase() ||
           typeof value.duplicate!=='boolean')throw new PosApiFailure('INVALID_RESPONSE');
       return {requestId:value.requestId,duplicate:value.duplicate};
+    },
+    /** Historical review decisions only; HOLD_APPROVED never authorizes release. */
+    async saleRecoveryReviewRequests(input:SaleRecoveryEvidenceQuery):Promise<ReconciliationReviewPage> {
+      const ids=['merchantId','storeId','terminalId','clientTransactionId','caseId'] as const;
+      if(!input||ids.some(k=>typeof input[k]!=='string'||!UUID.test(input[k]))||
+          !Number.isInteger(input.page)||input.page<0||input.page>1000||
+          !Number.isInteger(input.limit)||input.limit<1||input.limit>50)
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?'+ids.map(k=>k+'='+encodeURIComponent(input[k])).join('&')+
+        '&page='+input.page+'&limit='+input.limit;
+      const value=await request('/api/v1/sale-recovery/review-requests','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...ids,'page','hasNext','entries'])||value.page!==input.page||
+          typeof value.hasNext!=='boolean'||!Array.isArray(value.entries)||value.entries.length>input.limit||
+          (value.hasNext&&(input.page===1000||value.entries.length!==input.limit)))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      for(const k of ids){
+        const id=value[k];
+        if(typeof id!=='string'||!UUID.test(id)||id.toLowerCase()!==input[k].toLowerCase())
+          throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const seen=new Set<string>();
+      let previous:ReconciliationReviewEntryV1|undefined;
+      const entries=value.entries.map((entry):ReconciliationReviewEntryV1=>{
+        if(!strictObject(entry,['requestId','evidenceId','ownRequest','requestedAt','expiresAt','state','decidedAt'])||
+            typeof entry.requestId!=='string'||!UUID.test(entry.requestId)||seen.has(entry.requestId.toLowerCase())||
+            typeof entry.evidenceId!=='string'||!UUID.test(entry.evidenceId)||typeof entry.ownRequest!=='boolean'||
+            !validIsoDate(entry.requestedAt)||!validIsoDate(entry.expiresAt)||
+            (entry.state!=='PENDING'&&entry.state!=='EXPIRED'&&entry.state!=='HOLD_APPROVED'&&entry.state!=='REJECTED'))
+          throw new PosApiFailure('INVALID_RESPONSE');
+        const [start,sn]=auditInstantParts(entry.requestedAt),[end,en]=auditInstantParts(entry.expiresAt);
+        if(end-start!==300||en!==sn||(previous&&!auditKeyOlder(entry.requestedAt,entry.requestId,
+            previous.requestedAt,previous.requestId)))throw new PosApiFailure('INVALID_RESPONSE');
+        const decided=entry.state==='HOLD_APPROVED'||entry.state==='REJECTED';
+        let decidedAt:string|null=null;
+        if(decided){
+          if(!validIsoDate(entry.decidedAt))throw new PosApiFailure('INVALID_RESPONSE');
+          const [at,an]=auditInstantParts(entry.decidedAt);
+          if(at<start||(at===start&&an<sn)||at>end||(at===end&&an>=en))
+            throw new PosApiFailure('INVALID_RESPONSE');
+          decidedAt=entry.decidedAt;
+        }else if(entry.decidedAt!==null)throw new PosApiFailure('INVALID_RESPONSE');
+        const row:ReconciliationReviewEntryV1={requestId:entry.requestId,evidenceId:entry.evidenceId,
+          ownRequest:entry.ownRequest,requestedAt:entry.requestedAt,expiresAt:entry.expiresAt,state:entry.state,decidedAt};
+        seen.add(row.requestId.toLowerCase());previous=row;return row;
+      });
+      return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+        clientTransactionId:input.clientTransactionId,caseId:input.caseId,page:input.page,hasNext:value.hasNext,entries};
     },
     /** Archived HOLD metadata, never a current provider result or release permit. */
     async saleRecoveryEvidence(input:SaleRecoveryEvidenceQuery):Promise<SaleRecoveryEvidencePage> {
