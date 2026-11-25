@@ -241,6 +241,10 @@ export type ReconciliationReviewStatusQuery=Omit<SaleRecoveryEvidenceQuery,'page
 export type ReconciliationReviewStatus=Readonly<Omit<ReconciliationReviewStatusQuery,'accessToken'|'requestId'> & {
   entry:ReconciliationReviewEntryV1;
 }>;
+export type ReconciliationReviewSubmit=ReconciliationReviewStatusQuery & Readonly<{evidenceId:string}>;
+export type ReconciliationReviewReceipt=Readonly<Omit<ReconciliationReviewSubmit,'accessToken'> & {
+  expiresAt:string;duplicate:boolean;
+}>;
 export type FinancialDecisionState = 'PENDING' | 'EXPIRED' | 'APPROVED' | 'REJECTED';
 export type FinancialHistoryEntry = Readonly<{
   requestId:string; kind:FinancialReviewEntry['kind']; requestedAt:string; state:FinancialDecisionState;
@@ -934,7 +938,7 @@ export function createPosApiClient(options: PosApiOptions) {
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
-    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
+    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
@@ -950,7 +954,7 @@ export function createPosApiClient(options: PosApiOptions) {
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
     if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
-        (method === 'POST' && path.startsWith('/api/v1/financial-actions/pending/'))) {
+        (method === 'POST' && (path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -1112,6 +1116,26 @@ export function createPosApiClient(options: PosApiOptions) {
           !UUID.test(value.requestId) || value.requestId.toLowerCase()!==input.requestId.toLowerCase() ||
           typeof value.duplicate!=='boolean')throw new PosApiFailure('INVALID_RESPONSE');
       return {requestId:value.requestId,duplicate:value.duplicate};
+    },
+    /** Only a HOLD review request. Caller must durably prepare the request ID before dispatch. */
+    async submitSaleRecoveryReviewRequest(input:ReconciliationReviewSubmit):Promise<ReconciliationReviewReceipt> {
+      const ids=['merchantId','storeId','terminalId','clientTransactionId','caseId','evidenceId','requestId'] as const;
+      if(!input||ids.some(k=>typeof input[k]!=='string'||!UUID.test(input[k])))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?'+ids.filter(k=>k!=='requestId').map(k=>k+'='+encodeURIComponent(input[k])).join('&');
+      const value=await request(`/api/v1/sale-recovery/review-requests/${encodeURIComponent(input.requestId)}/submit`,'POST',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...ids,'expiresAt','duplicate'])||
+          !validIsoDate(value.expiresAt)||typeof value.duplicate!=='boolean')
+        throw new PosApiFailure('INVALID_RESPONSE');
+      for(const k of ids){
+        const id=value[k];
+        if(typeof id!=='string'||!UUID.test(id)||id.toLowerCase()!==input[k].toLowerCase())
+          throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+        clientTransactionId:input.clientTransactionId,caseId:input.caseId,evidenceId:input.evidenceId,
+        requestId:input.requestId,expiresAt:value.expiresAt,duplicate:value.duplicate};
     },
     /** Exact request refresh, independent of mutable page position. */
     async saleRecoveryReviewRequestStatus(input:ReconciliationReviewStatusQuery):Promise<ReconciliationReviewStatus> {
