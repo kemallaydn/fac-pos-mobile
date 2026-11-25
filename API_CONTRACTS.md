@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-043 (PROPOSED)
+
+POST `/api/v1/sale-recovery/review-requests/{requestId}/submit` with exact merchantId/storeId/terminalId/clientTransactionId/caseId/evidenceId query UUIDs; bearer only, no body, no-store. Strict receipt echoes all identifiers, expiresAt and duplicate; no retry on transport or validation failure. Native durable identity required before dispatch; exact own-request GET only after uncertainty. No financial effect or release.
+
 ## POS-MOB-041 (proposed backend POS-BE-060)
 
 GET `/api/v1/sale-recovery/review-requests` with five exact scope IDs and page/limit. Strict PENDING/EXPIRED/HOLD_APPROVED/REJECTED, request and expiry timestamps exactly five minutes apart, nullable decidedAt consistent with decision and window, ownRequest flag. GET `/api/v1/sale-recovery/review-requests/{requestId}` uses the same five scope UUIDs without pagination; response echoes scope and one strict entry matching the selected request. Failed refresh masks previous status. No financial approval, release or mutation.
