@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-040: OWNER read-only reconciliation evidence history and pagination (includes planned evidence-history UI). CI/native/staging pending. Actual decision/approval workflow remains OPEN.
+
 - [ ] POS-MOB-039: Explicit exact sale-to-case handoff using backend #81, strict metadata and scope invalidation, tests staged. Server-authorized case resolution and independent evidence remain open; no release.
 
 - [ ] POS-MOB-038: Native-only durable preparation/readback, dormant application state machine and duplicate-start regression tests. CI/native validation and server-authorized resolution remain OPEN; no runtime mutation bridge or actual checkout.
