@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-044
+Explicit read-only restart inspection via GET /api/v1/auth/context and exact GET /api/v1/sale-recovery/review-requests/{requestId}. All scope/ownRequest/evidence verified. No local observation or submission; native bridge exposes pending only.
+
 ## POS-MOB-043
 Coordinates existing POS-BE-060–061 routes only: fresh context, exact OPEN case and evidence page, persisted request UUID before one POST; explicit exact GET with ownRequest=true and matching evidence before local observation. No new endpoint, financial authority or automatic retry.
 

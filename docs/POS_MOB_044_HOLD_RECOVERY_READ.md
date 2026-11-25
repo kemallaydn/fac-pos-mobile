@@ -1,0 +1,5 @@
+# POS-MOB-044 — explicit local HOLD recovery inspection
+
+Registers a read-only Android React Native package and strict TS adapter for the exact scoped pending UUID record. OWNER explicitly invokes recovery from the sale recovery panel, without entering terminal/transaction identifiers again. Fresh verified actor/store context precedes the native read, then the exact scoped request GET verifies ownRequest, evidence, and every echoed UUID; authorization is rechecked before presenting a result. Empty storage is not proof of no payment; 404, malformed or stale result remains unavailable. Session/store/origin/background changes invalidate pending screen results.
+
+No POST caller, native prepare/observe bridge, local clearance, approval or payment. Even verified PENDING/HOLD_APPROVED leaves the local obligation and sale HOLD intact. No production flag change. The submission UI is intentionally deferred until the existing CI backlog, native compilation/process-kill and enabled staging checks pass; the native-only adapter/coordinator from #53 remains dormant. Five Jest cases and one Python source boundary test staged; exact-head CI NOT RUN.
