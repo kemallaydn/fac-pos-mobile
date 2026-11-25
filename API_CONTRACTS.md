@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-031 staged backend #79
+
+GET `/api/v1/financial-actions/history` merchantId/storeId/page/limit returns scoped page of requestId/kind/requestedAt/state. Local metadata only, explicit status GET to verify. No payment or mutation.
+
 ## POS-MOB-030 staged backend #78
 
 GET `/api/v1/financial-actions/pending/{requestId}/status` with exact scoped IDs and verified bearer; four-state local journal response. No automatic retry, write or claim of refund/payment completion.

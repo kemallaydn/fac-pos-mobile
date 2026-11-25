@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-031: Durable server history discovery and explicit decision verification; backend #79, CI and staging pending.
+
 - [ ] POS-MOB-030: Explicit decision status recovery after uncertain rejection; backend #78, CI and enabled staging pending.
 
 - [ ] POS-MOB-029: Scoped request detail, explicit reject confirmation and uncertain-result handling; backend #77, CI and staging E2E pending.
