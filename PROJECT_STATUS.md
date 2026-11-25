@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
+
+- Backend #84 integration: OWNER-only explicit evidence history after scoped OPEN case verification, strict five-ID and provider/status/time/order decoder, bounded page navigation, no-store, and scope/background invalidation. Empty or unavailable history never proves no payment; HOLD remains visible. Two Node tests and an OWNER/MANAGER Jest regression staged. No approval action or device release. Exact-head CI and native/staging checks pending.
+
 ## POS-MOB-039: Exact sale reconciliation handoff (2026-11-25)
 
 - Backend #81 separate GET for exact scoped OPEN case. Strict client checks four echoed UUIDs, case UUID, allowlisted reason, OPEN status and timestamp. Explicit action after verified sale result only; case metadata cleared with input/session/scope/background changes. No release, mutation or payment evidence. Two Node and one Jest tests staged. CI #48 previously passed SalePreparation and ScopedSaleRecovery but failed five inherited FinancialReviewPanel/SaleRecoveryIndicator tests; explicit foreground AppState fixtures repaired in #43–48. New exact-head CI and Android/staging E2E pending.
