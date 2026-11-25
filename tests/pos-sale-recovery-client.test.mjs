@@ -136,3 +136,41 @@ test('exact request refresh uses six identifiers, not a stale page',async()=>{
       e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
   }
 });
+
+const submitInput={...input,caseId:handoff.caseId,evidenceId:evidenceEntry.evidenceId,requestId:reviewEntry.requestId};
+const submitReceipt={...scope,caseId:handoff.caseId,evidenceId:evidenceEntry.evidenceId,requestId:reviewEntry.requestId,
+  expiresAt:reviewEntry.expiresAt,duplicate:false};
+test('HOLD request submits exact durable identity without actor, decision, body or cache',async()=>{
+  let calls=0;
+  const api=client(async(url,init)=>{
+    calls++;
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests/'+submitInput.requestId+'/submit');
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId,evidenceId:evidenceEntry.evidenceId});
+    assert.equal(init.method,'POST');assert.equal(init.body,undefined);
+    assert.equal(init.headers.Authorization,'Bearer '+accessToken);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json(submitReceipt);
+  });
+  assert.deepEqual(await api.submitSaleRecoveryReviewRequest(submitInput),submitReceipt);
+  await assert.rejects(api.submitSaleRecoveryReviewRequest({...submitInput,requestId:'../release'}),
+    e=>e instanceof PosApiFailure&&e.kind==='CONFIGURATION');
+  assert.equal(calls,1);
+});
+test('HOLD submission never retries a lost response or fabricates a receipt',async()=>{
+  let calls=0;
+  await assert.rejects(client(async()=>{calls++;throw new Error('lost response');})
+    .submitSaleRecoveryReviewRequest(submitInput),e=>e instanceof PosApiFailure&&e.kind==='NETWORK_UNAVAILABLE');
+  assert.equal(calls,1);
+  for(const value of [{...submitReceipt,caseId:input.terminalId},
+      {...submitReceipt,evidenceId:input.terminalId},{...submitReceipt,requestId:input.terminalId},
+      {...submitReceipt,duplicate:'false'},{...submitReceipt,expiresAt:'invalid'},
+      {...submitReceipt,releaseAllowed:true}]){
+    await assert.rejects(client(async()=>json(value)).submitSaleRecoveryReviewRequest(submitInput),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  assert.deepEqual(await client(async()=>json({...submitReceipt,duplicate:true}))
+    .submitSaleRecoveryReviewRequest(submitInput),{...submitReceipt,duplicate:true});
+  await assert.rejects(client(async()=>({ok:false,status:409,json:async()=>({})}))
+    .submitSaleRecoveryReviewRequest(submitInput),e=>e instanceof PosApiFailure&&e.kind==='HTTP_ERROR');
+});
