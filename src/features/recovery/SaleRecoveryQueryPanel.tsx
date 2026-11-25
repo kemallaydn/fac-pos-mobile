@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
-import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type SaleRecoveryReconciliation,type ReconciliationReason} from '../../infrastructure/http/PosApiClient';
+import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type SaleRecoveryReconciliation,type ReconciliationReason,type SaleRecoveryEvidencePage} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
 import {readScopedSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
 import {queryScopedSaleRecovery} from './queryScopedSaleRecovery';
@@ -26,6 +26,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const [confirmed,setConfirmed]=useState(false);
   const [result,setResult]=useState<SaleRecoveryStatus|null>(null);
   const [handoff,setHandoff]=useState<SaleRecoveryReconciliation|null>(null);
+  const [evidence,setEvidence]=useState<SaleRecoveryEvidencePage|null>(null);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
   const generation=useRef(0);
@@ -38,7 +39,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     const invalidate=()=>{generation.current++;pending.current=false;};
     const reset=()=>{
       invalidate();setTerminal('');setTransaction('');setConfirmed(false);
-      setResult(null);setHandoff(null);setNotice('');setBusy(false);
+      setResult(null);setHandoff(null);setEvidence(null);setNotice('');setBusy(false);
     };
     reset();
     const sub=AppState.addEventListener('change',state=>{if(state!=='active')reset();});
@@ -47,7 +48,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
 
   function change(setter:(value:string)=>void,value:string) {
     generation.current++;pending.current=false;
-    setter(value);setConfirmed(false);setResult(null);setHandoff(null);setNotice('');setBusy(false);
+    setter(value);setConfirmed(false);setResult(null);setHandoff(null);setEvidence(null);setNotice('');setBusy(false);
   }
 
   const scopedValid=allowed && !!origin && UUID.test(terminal.trim());
@@ -55,7 +56,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   async function query() {
     if(pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
-    pending.current=true;setBusy(true);setResult(null);setHandoff(null);setNotice('');setConfirmed(false);
+    pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setNotice('');setConfirmed(false);
     try {
       const next=await createPosApiClient({baseUrl:origin,timeoutMs:8000}).saleRecoveryStatus({
         accessToken:session.accessToken,merchantId,storeId,terminalId:terminal.trim(),clientTransactionId:transaction.trim(),
@@ -71,7 +72,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   async function queryLocal() {
     if(pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
-    pending.current=true;setBusy(true);setResult(null);setHandoff(null);setNotice('');setConfirmed(false);
+    pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setNotice('');setConfirmed(false);
     try {
       const next=await queryScopedSaleRecovery({baseUrl:origin,session,merchantId,storeId,terminalId:terminal.trim()}, {
         client:createPosApiClient({baseUrl:origin,timeoutMs:8000}),
@@ -93,7 +94,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     if(pending.current || !result?.openReconciliation || !origin ||
         !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
-    pending.current=true;setBusy(true);setHandoff(null);setNotice('');
+    pending.current=true;setBusy(true);setHandoff(null);setEvidence(null);setNotice('');
     try {
       const next=await createPosApiClient({baseUrl:origin,timeoutMs:8000}).saleRecoveryReconciliation({
         accessToken:session.accessToken,merchantId,storeId,
@@ -103,6 +104,27 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     } catch {
       if(token===generation.current)setNotice('Mutabakat kaydı doğrulanamadı. Bu durum satışın çözümlendiği anlamına gelmez.');
     } finally {
+      if(token===generation.current){pending.current=false;setBusy(false);}
+    }
+  }
+
+  const canReviewEvidence=()=>canQuerySaleRecovery(session,merchantId,storeId) &&
+    session.context.merchants.some(m=>m.id===merchantId&&m.role==='OWNER'&&m.stores.some(st=>st.id===storeId));
+
+  async function queryEvidence(page:number) {
+    if(pending.current||!handoff||!origin||!canReviewEvidence()||
+        (page!==0&&(!evidence?.hasNext||page!==evidence.page+1)))return;
+    const token=++generation.current;
+    pending.current=true;setBusy(true);setEvidence(null);setNotice('');
+    try{
+      const next=await createPosApiClient({baseUrl:origin,timeoutMs:8000}).saleRecoveryEvidence({
+        accessToken:session.accessToken,merchantId,storeId,terminalId:handoff.terminalId,
+        clientTransactionId:handoff.clientTransactionId,caseId:handoff.caseId,page,limit:20,
+      });
+      if(token===generation.current&&canReviewEvidence())setEvidence(next);
+    }catch{
+      if(token===generation.current)setNotice('Kanıt geçmişi doğrulanamadı. Bu durum ödeme veya mutabakat sonucu değildir.');
+    }finally{
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
@@ -141,7 +163,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       placeholder="İşlem UUID" onChangeText={value=>change(setTransaction,value)}/>
     <Pressable testID="sale-recovery-confirm" accessibilityRole="button" disabled={!valid||busy}
       accessibilityState={{disabled:!valid||busy}} style={s.button}
-      onPress={()=>{if(valid&&!pending.current){setConfirmed(true);setResult(null);setHandoff(null);setNotice('');}}}>
+      onPress={()=>{if(valid&&!pending.current){setConfirmed(true);setResult(null);setHandoff(null);setEvidence(null);setNotice('');}}}>
       <Text style={s.buttonText}>Kimlikler bu sunucuya ait, doğruladım</Text>
     </Pressable>
     {confirmed ? <Pressable testID="sale-recovery-query" accessibilityRole="button" disabled={!valid||busy}
@@ -160,6 +182,30 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
         <Text style={s.hint}>{'Neden: '+CASE_REASONS[handoff.reason]}</Text>
         <Text style={s.hint}>{'Açılış: '+new Date(handoff.openedAt).toLocaleString('tr-TR')}</Text>
         <Text style={s.warning}>Durum: Açık. Yetkili inceleme gerekli; yeniden ödeme başlatma.</Text>
+        {canReviewEvidence()? <Pressable testID="sale-recovery-evidence-query" accessibilityRole="button"
+          disabled={busy} accessibilityState={{disabled:busy}} style={s.button}
+          onPress={()=>{void queryEvidence(0);}}>
+          <Text style={s.buttonText}>Kanıt geçmişini incele</Text>
+        </Pressable>:null}
+        {canReviewEvidence()&&evidence?<View testID="sale-recovery-evidence-result">
+          <Text style={s.warning}>Geçmiş gözlemler. Canlı sağlayıcı sonucu değildir; işlem blokajı sürer (HOLD).</Text>
+          <Text style={s.hint}>{'Sayfa '+(evidence.page+1)+' · '+evidence.entries.length+' kayıt'}</Text>
+          {evidence.entries.length===0?<Text style={s.hint}>Bu sayfada kanıt kaydı yok. Ödeme yapılmadığını göstermez.</Text>:null}
+          {evidence.entries.map(entry=><View key={entry.evidenceId}>
+            <Text style={s.hint}>{(entry.providerKind==='ACQUIRER'?'Banka':'TMS')+' · '+({
+              CAPTURED:'Tahsilat gözlemi',DECLINED:'Ret gözlemi',RECORDED:'Kayıt gözlemi',
+              REJECTED:'Kayıt ret gözlemi',PENDING:'Bekleyen gözlem',
+            })[entry.observation]}</Text>
+            <Text style={s.hint}>{'Gözlem: '+new Date(entry.observedAt).toLocaleString('tr-TR')}</Text>
+            <Text style={s.hint}>{'Kayıt: '+new Date(entry.recordedAt).toLocaleString('tr-TR')}</Text>
+            <Text style={s.hint}>{'Kanıt: '+entry.evidenceId}</Text>
+          </View>)}
+          {evidence.hasNext?<Pressable testID="sale-recovery-evidence-next" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled:busy}} style={s.button}
+            onPress={()=>{void queryEvidence(evidence.page+1);}}>
+            <Text style={s.buttonText}>Sonraki kayıtlar</Text>
+          </Pressable>:null}
+        </View>:null}
       </View>:null}
       <Text style={s.warning}>Kayıt varlığı veya yokluğu banka sonucu değildir. Tekrar ödeme, iade veya yerel kayıt silme yetkisi vermez.</Text>
     </View>:null}
