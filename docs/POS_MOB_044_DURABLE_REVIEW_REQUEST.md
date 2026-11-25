@@ -1,0 +1,5 @@
+# POS-MOB-044 | Durable review request identity (dormant)
+
+The separate SQLite journal stores one device-wide request, bound to canonical origin hash, actor, merchant, store, terminal, sale transaction, case and evidence. Native UUID generation, full synchronous durability, transactional readback and post-commit verification precede transport. Wrong scope or unreadable DB throws; an existing record never returns empty or allows a new identity. SQL rejects replacement, update and deletion. No financial data or credentials are stored.
+
+The coordinator can inspect only the exact original own request after an ambiguous POST. No automatic POST retry, and a missing server row is not proof that the original request was never accepted. The journal is intentionally not registered with React Native or wired to the UI. The single slot never clears; a safe retention and terminal-state reconciliation policy is required before real activation. No provider operation, sale release or financial effect. Four source-SQL tests staged. CI and Android/device persistence not yet verified.
