@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-039: Exact sale reconciliation handoff (2026-11-25)
+
+- Backend #81 separate GET for exact scoped OPEN case. Strict client checks four echoed UUIDs, case UUID, allowlisted reason, OPEN status and timestamp. Explicit action after verified sale result only; case metadata cleared with input/session/scope/background changes. No release, mutation or payment evidence. Two Node and one Jest tests staged. CI #48 previously passed SalePreparation and ScopedSaleRecovery but failed five inherited FinancialReviewPanel/SaleRecoveryIndicator tests; explicit foreground AppState fixtures repaired in #43–48. New exact-head CI and Android/staging E2E pending.
+
 ## POS-MOB-038: Dormant durable sale preparation coordinator (2026-11-24)
 
 - Shared canonical native scope factory for read and preparation; native-only `LocalSalePreparation` commits a device-generated UUID and verifies exact PREPARED readback. A separate unregistered application coordinator requires fresh context, SELL-eligible terminal, current session and EMPTY device journal, fences concurrent calls, and blocks retries after any attempted write or unreadable journal. V2 duplicate-start and adapter-boundary Python tests plus 10 Jest cases staged. No runtime mutation bridge, UI action, provider or clearance; release/reconciliation authority must exist before activation to avoid permanently blocking a real register. Exact-head CI, Android build, process-kill and staging verification OPEN. See `docs/POS_MOB_038_SALE_PREPARATION.md`.
