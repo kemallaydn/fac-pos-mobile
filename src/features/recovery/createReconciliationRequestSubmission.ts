@@ -31,7 +31,7 @@ function scopeFor(input:Input):RequestScope {
   const scope={origin:canonicalPosApiOrigin(input.baseUrl),actorId:input.session.user.id,
     merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
     clientTransactionId:input.clientTransactionId,caseId:input.caseId};
-  if(Object.entries(scope).some(([key,value])=>key!=='origin'&&!UUID.test(value)))
+  if(Object.entries(scope).some(([key,value])=>key!=='origin'&&(typeof value!=='string'||!UUID.test(value))))
     throw new Error('Invalid review request scope');
   return scope;
 }
@@ -109,7 +109,10 @@ export function createReconciliationRequestSubmission(input:Input,ports:Ports) {
         await verifyScope(scope);
         const record=await ports.journal.pending(scope);
         assertCurrent();
-        if(record===null)return null;
+        if(record===null){
+          if(blocked)throw new Error('Previously uncertain review request cannot be verified');
+          return null;
+        }
         blocked=true;
         if(!exact(record,scope))throw new Error('Review scope unavailable');
         const result=await ports.status(params(record));
