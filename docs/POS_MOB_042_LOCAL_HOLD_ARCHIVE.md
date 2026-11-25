@@ -1,0 +1,5 @@
+# POS-MOB-042 | Local HOLD archive (dormant)
+
+V3 creates an immutable metadata snapshot of an existing, exactly bound UNKNOWN local sale obligation. Both direct V1→V3 and V2→V3 upgrades preserve the original singleton; fresh databases install all triggers. Unbound legacy rows cannot be adopted or copied. SQL rejects foreign scope, non-UNKNOWN state, replacement, update and delete. Native archiveUnknown copies and verifies both rows under a transaction; exact repeat returns false. No credentials, payment payload, amount, provider reference, or device clock claim is stored.
+
+This is an additional copy, not a backup outside the device and not case resolution. The original row remains globally blocking and cannot be deleted or replaced. No new React Native mutation bridge, no registered caller, no provider operation, no release or retry authority. Actual archive-and-release workflow requires an independently authenticated authoritative provider/device contract, explicit retention rules and staging/on-device verification. Three V3 SQL tests cover scope, legacy migration, rollback, immutable copy and retained block. Exact-head CI and Android compilation pending.
