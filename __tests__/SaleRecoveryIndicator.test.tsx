@@ -1,8 +1,14 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer,{act} from 'react-test-renderer';
 import SaleRecoveryIndicator from '../src/features/recovery/SaleRecoveryIndicator';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createSaleRecoveryRead,readSaleRecovery} from '../src/infrastructure/sqlite/SaleRecoveryRead';
+
+// RN Jest does not guarantee a foreground app at mount. Model it explicitly.
+const originalAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=originalAppState;});
 
 jest.mock('../src/infrastructure/sqlite/SaleRecoveryRead',()=>({
   ...jest.requireActual('../src/infrastructure/sqlite/SaleRecoveryRead'),
