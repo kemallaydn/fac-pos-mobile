@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-039 staged backend #81
+
+GET `/api/v1/sale-recovery/reconciliation` exact merchant/store/terminal/client transaction UUIDs from verified sale result; separate explicit read of OPEN case UUID, reason and time. No release or provider authority. 404 does not prove resolved. Strict decoder rejects foreign scope and unexpected fields.
+
 ## POS-MOB-037 scoped local query
 
 Reuses GET `/api/v1/auth/context`, `/api/v1/terminals/eligible`, and backend #80 `/api/v1/sale-recovery/status`. Fresh verified actor/store/role and eligible terminal precede native exact-scope match. Only matching V2 ID is transmitted; no unbound fallback or native mutation. No payment authority.
