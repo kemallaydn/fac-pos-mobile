@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
-import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type SaleRecoveryReconciliation,type ReconciliationReason,type SaleRecoveryEvidencePage,type ReconciliationReviewPage,type ReconciliationReviewEntryV1} from '../../infrastructure/http/PosApiClient';
+import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type SaleRecoveryReconciliation,type ReconciliationReason,type SaleRecoveryEvidencePage,type SaleRecoveryReviewRequestPage,type ReconciliationReviewEntryV1} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
 import {readScopedSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
 import {queryScopedSaleRecovery} from './queryScopedSaleRecovery';
@@ -27,7 +27,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const [result,setResult]=useState<SaleRecoveryStatus|null>(null);
   const [handoff,setHandoff]=useState<SaleRecoveryReconciliation|null>(null);
   const [evidence,setEvidence]=useState<SaleRecoveryEvidencePage|null>(null);
-  const [reviews,setReviews]=useState<ReconciliationReviewPage|null>(null);
+  const [reviews,setReviews]=useState<SaleRecoveryReviewRequestPage|null>(null);
   const [refreshUnavailable,setRefreshUnavailable]=useState<ReadonlySet<string>>(()=>new Set());
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
