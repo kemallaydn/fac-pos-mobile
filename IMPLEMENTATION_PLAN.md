@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-043: Dormant single-attempt submission and GET-only recovery coordinator, canonical native scope adapter, Jest regressions; CI, registered bridge, UI and staging/device verification pending.
+
 - [ ] POS-MOB-042: Dormant typed HOLD submission and native-only persistent request identity journal; CI, authenticated coordinator, bridge, process-kill and staging pending. No UI mutation.
 
 - [ ] POS-MOB-041: Read-only HOLD review history and exact request status client + OWNER panel; Node/Jest regressions staged; CI and staging pending. Backend #87 merged.

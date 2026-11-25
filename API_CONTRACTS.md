@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-043
+Coordinates existing POS-BE-060–061 routes only: fresh context, exact OPEN case and evidence page, persisted request UUID before one POST; explicit exact GET with ownRequest=true and matching evidence before local observation. No new endpoint, financial authority or automatic retry.
+
 ## POS-MOB-042 (backend #87)
 POST /api/v1/sale-recovery/review-requests/{requestId}/submit: exact five scope UUIDs plus evidenceId query, no body, no-store. Strict echoed request/evidence/scope, expiresAt and duplicate. Transport only, no caller, no retry. Native identity journal is not financial authority.
 

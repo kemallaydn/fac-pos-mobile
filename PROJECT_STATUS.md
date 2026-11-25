@@ -1,5 +1,8 @@
 # Project status
 
+## POS-MOB-043: Dormant HOLD submission coordinator (2026-11-25)
+- Fresh OWNER context, OPEN case/evidence recheck, explicit confirmation, durable write/readback, single POST and GET-only exact recovery; no receipt-based clearance, stale result or retry. Native-only scope adapter reuses canonical HTTPS validation. Eight Jest cases staged; exact-head CI and native/staging NOT RUN. No registered bridge or UI, financial dispatch or release. See docs/POS_MOB_043_HOLD_COORDINATOR.md. Next: bridge and explicit recovery UI after verification.
+
 ## POS-MOB-042: Dormant durable HOLD submission foundation (2026-11-25)
 - Backend #87 contract: typed single-attempt POST client, exact UUID/receipt validation, no-store; no runtime caller. Separate native-only SQLite identity journal generates UUID, persists complete target and origin/actor scope, enforces one unresolved per actor/store, rejects duplicate evidence and replacement, supports scoped readback and future exact-observation CAS. No UI or bridge; no financial authority. Node/Python regressions staged, exact-head CI and native build NOT RUN. See docs/POS_MOB_042_HOLD_SUBMISSION_JOURNAL.md. Next: verified scope factory and no-retry application coordinator.
 
