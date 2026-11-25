@@ -111,3 +111,12 @@ test('empty journal on restart is read-only and expired session cannot access it
   expect(client.saleRecoveryReviewStatus).not.toHaveBeenCalled();
   expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
 });
+
+test('blocked coordinator cannot switch origins and clear the original obligation',async()=>{
+  const {client,journal,coordinator}=setup();
+  await coordinator.submit(submit);
+  await expect(coordinator.recover({...input,baseUrl:'https://other.example.test'})).rejects.toThrow();
+  expect(client.saleRecoveryReviewStatus).not.toHaveBeenCalled();
+  expect(journal.observe).not.toHaveBeenCalled();
+  expect(coordinator.isBlocked()).toBe(true);
+});

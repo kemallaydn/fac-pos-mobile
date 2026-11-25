@@ -8,16 +8,14 @@ internal class HoldReviewSubmissionAdapter(context: Context) {
     private val journal = HoldReviewSubmissionJournal(context)
 
     private fun uuid(raw: String): UUID {
-        val parsed = UUID.fromString(raw)
-        require(parsed.toString() == raw)
-        return parsed
+        return SaleRecoveryScopeFactory.uuid(raw)
     }
 
     private fun scope(origin: String, actor: String, merchant: String, store: String):
         HoldReviewSubmissionJournal.Scope {
         // Reuse the canonical HTTPS and UUID policy rather than introducing a second parser.
-        val base = SaleRecoveryScopeFactory.from(origin, actor, merchant, store, store)
-        return HoldReviewSubmissionJournal.Scope(base.originHash, base.actorId, base.merchantId, base.storeId)
+        return HoldReviewSubmissionJournal.Scope(SaleRecoveryScopeFactory.originHash(origin),
+            uuid(actor), uuid(merchant), uuid(store))
     }
 
     fun pending(origin: String, actor: String, merchant: String, store: String):

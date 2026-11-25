@@ -46,6 +46,7 @@ function owner(session:PosSessionSnapshot,merchantId:string,storeId:string):bool
 export function createHoldReviewSubmission(deps:Dependencies){
   let busy=false;
   let blocked=false;
+  let boundScope:string|undefined;
   function begin(){
     if(busy)throw new Error('HOLD operation in progress');
     busy=true;
@@ -59,6 +60,9 @@ export function createHoldReviewSubmission(deps:Dependencies){
         throw new Error('HOLD scope unavailable');
     };
     requireCurrent();
+    const scopeKey=JSON.stringify(scope);
+    if(boundScope!==undefined&&boundScope!==scopeKey)throw new Error('HOLD coordinator scope changed');
+    boundScope=scopeKey;
     const client=deps.clientForOrigin(scope.origin);
     const verifyOwner=async()=>{
       requireCurrent();
