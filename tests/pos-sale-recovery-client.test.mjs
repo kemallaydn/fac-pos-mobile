@@ -115,3 +115,24 @@ test('review request decoder rejects scope, incompatible decision times and extr
   const pending={...reviewEntry,state:'PENDING',decidedAt:null};
   assert.deepEqual((await client(async()=>json({...reviewPage,entries:[pending]})).saleRecoveryReviewRequests(evidenceInput)).entries,[pending]);
 });
+
+test('exact request refresh uses six identifiers, not a stale page',async()=>{
+  const inputStatus={...input,caseId:handoff.caseId,requestId:reviewEntry.requestId};
+  const exact={...scope,caseId:handoff.caseId,entry:reviewEntry};
+  const api=client(async(url,init)=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests/'+reviewEntry.requestId);
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId});
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    return json(exact);
+  });
+  assert.deepEqual(await api.saleRecoveryReviewRequestStatus(inputStatus),exact);
+  for(const value of [{...exact,caseId:input.terminalId},
+      {...exact,entry:{...reviewEntry,requestId:input.terminalId}},
+      {...exact,entry:{...reviewEntry,releaseAllowed:true}},
+      {...exact,entry:{...reviewEntry,decidedAt:reviewEntry.expiresAt}}]){
+    await assert.rejects(client(async()=>json(value)).saleRecoveryReviewRequestStatus(inputStatus),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+});
