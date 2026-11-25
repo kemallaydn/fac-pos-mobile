@@ -106,3 +106,46 @@ test('only owner can explicitly inspect evidence and input changes clear it',asy
     act(()=>renderer.unmount());
   }
 });
+
+test('review history requires owner and explicit open case; stale response cannot restore cleared scope',async()=>{
+  for(const role of ['OWNER','MANAGER'] as const){
+    const snapshot:PosSessionSnapshot={...session,context:{...session.context,
+      merchants:[{...session.context.merchants[0],role}]}};
+    const scope={merchantId,storeId,terminalId,clientTransactionId,caseId:userId};
+    const query=jest.fn().mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,quoteBound:true,
+      tenderJournalPresent:false,lifecycleJournalPresent:false,localCancellationRecorded:false,openReconciliation:true});
+    const handoff=jest.fn().mockResolvedValue({...scope,reason:'PAYMENT_UNCERTAIN',status:'OPEN',openedAt:'2026-11-24T12:00:00Z'});
+    const firstPage={...scope,page:0,hasNext:true,entries:[{
+      requestId:'47b92363-b8a2-4cc3-8dc1-a27782a282c5',evidenceId:userId,ownRequest:false,
+      requestedAt:'2026-11-24T12:00:00Z',expiresAt:'2026-11-24T12:05:00Z',
+      state:'HOLD_APPROVED',decidedAt:'2026-11-24T12:00:01Z'}]};
+    let finish!: (value:unknown)=>void;
+    const nextPage=new Promise(resolve=>{finish=resolve;});
+    const history=jest.fn().mockResolvedValueOnce(firstPage).mockReturnValueOnce(nextPage);
+    jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query,saleRecoveryReconciliation:handoff,
+      saleRecoveryReviewRequests:history} as unknown as ReturnType<typeof createPosApiClient>);
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    await act(async()=>{renderer=ReactTestRenderer.create(panel(snapshot));});
+    const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+    expect(renderer.root.findAllByProps({testID:'sale-recovery-reviews-query'})).toHaveLength(0);
+    act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+    act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+    await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+    await act(async()=>{node('sale-recovery-case-query','onPress').props.onPress();});
+    expect(history).not.toHaveBeenCalled();
+    if(role==='OWNER'){
+      await act(async()=>{node('sale-recovery-reviews-query','onPress').props.onPress();});
+      expect(history).toHaveBeenCalledWith({accessToken:'jwt-test',...scope,page:0,limit:20});
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-reviews-result'}).length).toBeGreaterThan(0);
+      act(()=>node('sale-recovery-reviews-next','onPress').props.onPress());
+      expect(history).toHaveBeenLastCalledWith({accessToken:'jwt-test',...scope,page:1,limit:20});
+      act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(''));
+      await act(async()=>{finish({...firstPage,page:1,hasNext:false});});
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-reviews-result'})).toHaveLength(0);
+    }else{
+      expect(renderer.root.findAllByProps({testID:'sale-recovery-reviews-query'})).toHaveLength(0);
+    }
+    act(()=>renderer.unmount());
+  }
+});
