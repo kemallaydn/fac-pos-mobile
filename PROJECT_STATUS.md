@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-041: Historical reconciliation review requests (2026-11-25)
+
+- Prepared branch only while CI backlog drains. OWNER-only explicit scoped review request history, exact five IDs, strict state/decision-time validation, own-request indication, bounded pagination and reset on scope/background changes. Two Node regression tests staged; CI NOT RUN. No approval, payment or release action. Backend POS-BE-060 dependency. Mobile #50 retargeted to main as cumulative #43–50 integration; prior PRs retained until verified merge.
+
 ## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
 
 - Backend #84 integration: OWNER-only explicit evidence history after scoped OPEN case verification, strict five-ID and provider/status/time/order decoder, bounded page navigation, no-store, and scope/background invalidation. Empty or unavailable history never proves no payment; HOLD remains visible. Two Node tests and an OWNER/MANAGER Jest regression staged. No approval action or device release. Exact-head CI and native/staging checks pending.
