@@ -353,3 +353,5 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - With verified session/store and selected trusted terminal, opting into rapid mode focuses the keyboard-wedge barcode input. RN TextInput submitBehavior=submit keeps focus after scanner Enter, so successful identity-only add clears input and allows consecutive scans without a manual tap.
 - No native scanner bridge, vendor device certification, priced quote or payment. Empty/unverified/mismatched results still fail closed. UI Jest asserts the submit/return-key behavior; exact HEAD full CI and device tests remain OPEN.
 - See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.
+
+- POS-MOB-044 follow-up: fresh server OWNER context and exact OPEN case rechecked before native preparation and POST, including inspection. Three additional Jest regressions for revoked role, foreign case and retained durable identity. CI pending; UI and bridge activation remain closed.
