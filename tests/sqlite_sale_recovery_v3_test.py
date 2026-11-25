@@ -1,14 +1,23 @@
 """V3 SQL extracted directly from the native journal. Not Android instrumentation."""
-import sqlite3
 import unittest
 import uuid
-from sqlite_sale_recovery_v2_test import SaleJournalV2Test, sql
+import sqlite_sale_recovery_v2_test as v2
+from sqlite_sale_recovery_v2_test import sql
 
 V3 = ("CREATE_HOLD_ARCHIVE", "HOLD_ARCHIVE_EXACT_SOURCE",
       "HOLD_ARCHIVE_NO_UPDATE", "HOLD_ARCHIVE_NO_DELETE")
 
 
-class SaleJournalV3Test(SaleJournalV2Test):
+class SaleJournalV3Test(unittest.TestCase):
+    setUp = v2.SaleJournalV2Test.setUp
+    tearDown = v2.SaleJournalV2Test.tearDown
+    migrate = v2.SaleJournalV2Test.migrate
+    insert_bound = v2.SaleJournalV2Test.insert_bound
+    reopen = v2.SaleJournalV2Test.reopen
+    row = v2.SaleJournalV2Test.row
+    reject = v2.SaleJournalV2Test.reject
+    transition = v2.SaleJournalV2Test.transition
+
     def migrate_archive(self):
         with self.db:
             for name in V3:
