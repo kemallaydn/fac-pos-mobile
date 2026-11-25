@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-041: HOLD review request history client (2026-11-25)
+- Backend #87 merged as f8b7175b; exact-head backend CI 45607132764 passed. Typed GET-only history and exact request status client validates all five IDs, pagination, order, unique request IDs, 300-second expiry and local decision timestamps. Node regression tests staged.
+- Stacked on mobile #50 to preserve its exact-head CI. New CI NOT RUN at authoring; no UI, submission, approval, financial dispatch, native or staging certification. Next: explicit OWNER history/status panel and durable submission design.
+
 ## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
 
 - Backend #84 integration: OWNER-only explicit evidence history after scoped OPEN case verification, strict five-ID and provider/status/time/order decoder, bounded page navigation, no-store, and scope/background invalidation. Empty or unavailable history never proves no payment; HOLD remains visible. Two Node tests and an OWNER/MANAGER Jest regression staged. No approval action or device release. Exact-head CI and native/staging checks pending.
