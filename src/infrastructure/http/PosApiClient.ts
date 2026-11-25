@@ -234,7 +234,7 @@ export type ReconciliationReviewEntryV1=Readonly<{
   requestId:string;evidenceId:string;ownRequest:boolean;requestedAt:string;expiresAt:string;
   state:ReconciliationReviewState;decidedAt:string|null;
 }>;
-export type ReconciliationReviewPage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
+export type SaleRecoveryReviewRequestPage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
   hasNext:boolean;entries:readonly ReconciliationReviewEntryV1[];
 }>;
 export type ReconciliationReviewStatusQuery=Omit<SaleRecoveryEvidenceQuery,'page'|'limit'> & Readonly<{requestId:string}>;
@@ -1159,7 +1159,7 @@ export function createPosApiClient(options: PosApiOptions) {
         clientTransactionId:input.clientTransactionId,caseId:input.caseId,entry};
     },
     /** Historical review decisions only; HOLD_APPROVED never authorizes release. */
-    async saleRecoveryReviewRequests(input:SaleRecoveryEvidenceQuery):Promise<ReconciliationReviewPage> {
+    async saleRecoveryReviewRequests(input:SaleRecoveryEvidenceQuery):Promise<SaleRecoveryReviewRequestPage> {
       const ids=['merchantId','storeId','terminalId','clientTransactionId','caseId'] as const;
       if(!input||ids.some(k=>typeof input[k]!=='string'||!UUID.test(input[k]))||
           !Number.isInteger(input.page)||input.page<0||input.page>1000||
