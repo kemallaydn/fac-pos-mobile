@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-041 (proposed backend POS-BE-060)
+
+GET `/api/v1/sale-recovery/review-requests` with five exact scope IDs and page/limit. Strict PENDING/EXPIRED/HOLD_APPROVED/REJECTED, request and expiry timestamps exactly five minutes apart, nullable decidedAt consistent with decision and window, ownRequest flag. No financial approval, release or mutation.
+
 ## POS-MOB-040 (backend #84 dependency)
 
 GET `/api/v1/sale-recovery/evidence` with merchantId/storeId/terminalId/clientTransactionId/caseId/page/limit; OWNER, exact previously queried OPEN case, strict response including HOLD-only entries and archived timestamps. No raw proof, mutation, release or provider inquiry. Pagination is live; no snapshot guarantee.
