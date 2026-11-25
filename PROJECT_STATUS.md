@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-042: Local immutable HOLD archive (2026-11-25)
+
+- V3 SQLite migration (V1→V3, V2→V3, fresh DB) adds exact-bound UNKNOWN snapshot table. Original singleton remains immutable and blocking. Native-only archiveUnknown is idempotent, verifies original and copy inside a transaction, refuses PREPARED/DISPATCHING, foreign or legacy unbound records; no release, deletion, payment or JS mutation bridge. Three SQL regression cases staged; Android and CI not verified. Prepared on POS-MOB-041 branch to avoid new PR backlog.
+
 ## POS-MOB-041: Historical reconciliation review requests (2026-11-25)
 
 - Prepared branch only while CI backlog drains. OWNER-only explicit scoped review request history, exact five IDs, strict state/decision-time validation, own-request indication, bounded pagination and reset on scope/background changes. Exact per-request refresh uses the selected verified row; failures hide the old state per row until successful refresh, with immutable metadata and decision checks. Node and Jest regression tests staged; CI NOT RUN. No approval, payment or release action. Backend POS-BE-060 dependency. Mobile #50 retargeted to main as cumulative #43–50 integration; prior PRs retained until verified merge.
