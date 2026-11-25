@@ -2,7 +2,7 @@
 
 ## POS-MOB-041: Historical reconciliation review requests (2026-11-25)
 
-- Prepared branch only while CI backlog drains. OWNER-only explicit scoped review request history, exact five IDs, strict state/decision-time validation, own-request indication, bounded pagination and reset on scope/background changes. Two Node regression tests staged; CI NOT RUN. No approval, payment or release action. Backend POS-BE-060 dependency. Mobile #50 retargeted to main as cumulative #43–50 integration; prior PRs retained until verified merge.
+- Prepared branch only while CI backlog drains. OWNER-only explicit scoped review request history, exact five IDs, strict state/decision-time validation, own-request indication, bounded pagination and reset on scope/background changes. Exact per-request refresh uses the selected verified row; failures hide the old state per row until successful refresh, with immutable metadata and decision checks. Node and Jest regression tests staged; CI NOT RUN. No approval, payment or release action. Backend POS-BE-060 dependency. Mobile #50 retargeted to main as cumulative #43–50 integration; prior PRs retained until verified merge.
 
 ## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
 
