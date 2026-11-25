@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-043 / 044: HOLD review request client and durable submission coordinator (2026-11-25)
+
+- Strict POST contract for exact scope, evidence and request UUIDs, no body, no-store and no automatic retry. Dormant coordinator requires a durable native request port with exact readback before POST; any ambiguity blocks another submission and permits only exact own-request status inquiry. Two Node and five Jest regression cases staged. No UI write action or native request journal implementation yet; no production activation. CI NOT RUN. Prepared on existing POS-MOB-041 branch.
+
 ## POS-MOB-042: Local immutable HOLD archive (2026-11-25)
 
 - V3 SQLite migration (V1→V3, V2→V3, fresh DB) adds exact-bound UNKNOWN snapshot table. Original singleton remains immutable and blocking. Native-only archiveUnknown is idempotent, verifies original and copy inside a transaction, refuses PREPARED/DISPATCHING, foreign or legacy unbound records; no release, deletion, payment or JS mutation bridge. Three SQL regression cases staged; Android and CI not verified. Prepared on POS-MOB-041 branch to avoid new PR backlog.
