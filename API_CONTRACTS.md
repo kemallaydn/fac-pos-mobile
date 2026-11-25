@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-046
+No new route. Staged native journal pending/prepare/observe port composes POS-MOB-043; exact UUID target and literal observation acknowledgement required. Package not registered; existing runtime remains read-only.
+
 ## POS-MOB-045
 Read-only HOLD request preview reuses authenticated context, exact case and evidence GETs and local pending-only native bridge. Checks immutable evidence and local recovery before/after network reads. Preview verification is not submission, approval or payment authority.
 

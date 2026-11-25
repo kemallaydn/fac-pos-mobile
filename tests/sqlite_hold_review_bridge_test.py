@@ -13,5 +13,13 @@ class HoldReviewBridgeTest(unittest.TestCase):
             self.assertNotIn(prohibited, code)
         self.assertIn("add(HoldReviewReadPackage())", (ROOT / "MainApplication.kt").read_text())
 
+    def test_staged_mutation_bridge_is_not_registered(self):
+        code = (ROOT / "recovery/HoldReviewJournalModule.kt").read_text()
+        self.assertEqual(code.count("@ReactMethod"), 3)
+        self.assertIn("adapter.prepare(", code)
+        self.assertIn("adapter.observe(", code)
+        self.assertNotIn("deleteDatabase(", code)
+        self.assertNotIn("HoldReviewJournalPackage", (ROOT / "MainApplication.kt").read_text())
+
 if __name__ == "__main__":
     unittest.main()

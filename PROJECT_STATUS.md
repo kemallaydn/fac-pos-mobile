@@ -1,5 +1,8 @@
 # Project status
 
+## POS-MOB-046: Staged native HOLD journal composition (2026-11-25)
+- Unregistered native pending/prepare/observe module; strict canonical JS journal port and dependency-injected submission coordinator composition, shared read decoder, no memory fallback or local delete. Seven Jest cases and one Python registration-boundary test staged. No runtime caller or package registration, CI/native/staging NOT RUN. #50–55 remain queued/pending; no production activation. See docs/POS_MOB_046_HOLD_JOURNAL_PORT.md.
+
 ## POS-MOB-045: Read-only HOLD request preview and verification (2026-11-25)
 - OWNER selects an existing HOLD evidence entry and explicitly re-verifies the preview with fresh owner context, exact immutable case/evidence metadata and an empty scoped local recovery journal. No POST, no local preparation/observation bridge, no approval or release. Input, scope, background and history changes invalidate selection. Six Jest cases staged; CI/native/staging NOT RUN. See docs/POS_MOB_045_HOLD_REQUEST_PREVIEW.md.
 
