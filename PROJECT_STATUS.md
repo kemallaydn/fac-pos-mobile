@@ -355,3 +355,5 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.
 
 - POS-MOB-044 follow-up: fresh server OWNER context and exact OPEN case rechecked before native preparation and POST, including inspection. Three additional Jest regressions for revoked role, foreign case and retained durable identity. CI pending; UI and bridge activation remain closed.
+
+- POS-MOB-041/044 corrective review: separated `SaleRecoveryReviewRequestPage` from existing `ReconciliationReviewPage` to remove duplicate TypeScript alias. Missing local request after prior uncertainty now fails closed instead of returning null; three additional Jest cases staged. CI and Android not yet run for this branch.
