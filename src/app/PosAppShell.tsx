@@ -12,6 +12,8 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
+import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
+import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import {
   basketHistoryReducer, initialBasketHistory,
@@ -253,6 +255,7 @@ export default function PosAppShell() {
             </View>
             <ScrollView contentContainerStyle={s.scroll}>
               <View style={s.content}>
+                <SaleRecoveryIndicator palette={palette}/>
                 {route === 'home' ? (
                   <View testID="screen-home">
                     <Text style={s.title}>Başlangıç</Text>
@@ -335,6 +338,13 @@ export default function PosAppShell() {
                         merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
                       />
                     ) : null}
+                    {session && selectedStore ? (
+                      <SaleRecoveryQueryPanel
+                        key={'sale-recovery:'+session.user.id+':'+selectedStore.merchantId+':'+selectedStore.storeId}
+                        palette={palette} baseUrl={baseUrl} session={session}
+                        merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
+                      />
+                    ) : null}
                     <Text style={s.sectionTitle}>Kurulum durumu</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama kabuğu</Text>
@@ -352,7 +362,7 @@ export default function PosAppShell() {
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Çevrimdışı kayıt</Text>
                       <Text style={s.cardDetail}>
-                        SQLite kurtarma altyapısı hazırlandı; finansal akışa bağlı değil. Yerel finansal kayıt tutulmuyor.
+                        SQLite satış kurtarma kontrolü salt okunur. Ödeme ve yeniden gönderim kapalıdır.
                       </Text>
                     </View>
                   </View>

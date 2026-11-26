@@ -212,6 +212,23 @@ export type FinancialReviewLine = Readonly<{
 export type FinancialReviewDetail = Readonly<{
   merchantId: string; storeId: string; preview: FinancialReviewEntry; lines: readonly FinancialReviewLine[];
 }>;
+export type SaleRecoveryQuery=Readonly<{
+  accessToken:string;merchantId:string;storeId:string;terminalId:string;clientTransactionId:string;
+}>;
+export type SaleRecoveryStatus=Readonly<Omit<SaleRecoveryQuery,'accessToken'> & {
+  quoteBound:boolean;tenderJournalPresent:boolean;lifecycleJournalPresent:boolean;
+  localCancellationRecorded:boolean;openReconciliation:boolean;
+}>;
+export type SaleRecoveryReconciliation=Readonly<Omit<SaleRecoveryQuery,'accessToken'> & ReconciliationReviewEntry>;
+export type SaleRecoveryEvidenceEntry=Readonly<{
+  evidenceId:string;providerKind:'ACQUIRER'|'TMS';
+  observation:'CAPTURED'|'DECLINED'|'RECORDED'|'REJECTED'|'PENDING';
+  observedAt:string;recordedAt:string;disposition:'HOLD';
+}>;
+export type SaleRecoveryEvidenceQuery=SaleRecoveryQuery & Readonly<{caseId:string;page:number;limit:number}>;
+export type SaleRecoveryEvidencePage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
+  hasNext:boolean;entries:readonly SaleRecoveryEvidenceEntry[];
+}>;
 export type FinancialDecisionState = 'PENDING' | 'EXPIRED' | 'APPROVED' | 'REJECTED';
 export type FinancialHistoryEntry = Readonly<{
   requestId:string; kind:FinancialReviewEntry['kind']; requestedAt:string; state:FinancialDecisionState;
@@ -640,6 +657,10 @@ function checkedDraftLines(lines: readonly IdentityDraftLine[]): IdentityDraftLi
   });
 }
 
+export function canonicalPosApiOrigin(input:string):string {
+  return validatedBaseUrl(input,false);
+}
+
 function validatedBaseUrl(input: string, allowHttpLoopback: boolean): string {
   let url: URL;
   try {
@@ -878,7 +899,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -895,7 +916,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'POST' && path.startsWith('/api/v1/financial-actions/pending/'))) {
       headers['Cache-Control'] = 'no-store';
     }
@@ -1058,6 +1079,92 @@ export function createPosApiClient(options: PosApiOptions) {
           !UUID.test(value.requestId) || value.requestId.toLowerCase()!==input.requestId.toLowerCase() ||
           typeof value.duplicate!=='boolean')throw new PosApiFailure('INVALID_RESPONSE');
       return {requestId:value.requestId,duplicate:value.duplicate};
+    },
+    /** Archived HOLD metadata, never a current provider result or release permit. */
+    async saleRecoveryEvidence(input:SaleRecoveryEvidenceQuery):Promise<SaleRecoveryEvidencePage> {
+      const ids=['merchantId','storeId','terminalId','clientTransactionId','caseId'] as const;
+      if(!input || ids.some(k=>typeof input[k]!=='string'||!UUID.test(input[k])) ||
+          !Number.isInteger(input.page)||input.page<0||input.page>1000||
+          !Number.isInteger(input.limit)||input.limit<1||input.limit>50)
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?'+ids.map(k=>k+'='+encodeURIComponent(input[k])).join('&')+
+        '&page='+input.page+'&limit='+input.limit;
+      const value=await request('/api/v1/sale-recovery/evidence','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...ids,'page','hasNext','entries'])||value.page!==input.page||
+          typeof value.hasNext!=='boolean'||!Array.isArray(value.entries)||value.entries.length>input.limit||
+          (value.hasNext && (input.page===1000||value.entries.length!==input.limit)))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      for(const k of ids){
+        const id=value[k];
+        if(typeof id!=='string'||!UUID.test(id)||id.toLowerCase()!==input[k].toLowerCase())
+          throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const seen=new Set<string>();
+      let previous:SaleRecoveryEvidenceEntry|undefined;
+      const entries=value.entries.map((entry):SaleRecoveryEvidenceEntry=>{
+        if(!strictObject(entry,['evidenceId','providerKind','observation','observedAt','recordedAt','disposition'])||
+            typeof entry.evidenceId!=='string'||!UUID.test(entry.evidenceId)||seen.has(entry.evidenceId.toLowerCase())||
+            (entry.providerKind!=='ACQUIRER'&&entry.providerKind!=='TMS')||
+            !(entry.observation==='PENDING'||(entry.providerKind==='ACQUIRER'&&
+                (entry.observation==='CAPTURED'||entry.observation==='DECLINED'))||
+                (entry.providerKind==='TMS'&&(entry.observation==='RECORDED'||entry.observation==='REJECTED')))||
+            entry.disposition!=='HOLD'||!validIsoDate(entry.observedAt)||!validIsoDate(entry.recordedAt))
+          throw new PosApiFailure('INVALID_RESPONSE');
+        const [os,on]=auditInstantParts(entry.observedAt),[rs,rn]=auditInstantParts(entry.recordedAt);
+        const age=(rs-os)*1e9+rn-on;
+        if(age<0||age>300e9||(previous&&!auditKeyOlder(entry.recordedAt,entry.evidenceId,
+            previous.recordedAt,previous.evidenceId)))throw new PosApiFailure('INVALID_RESPONSE');
+        const row:SaleRecoveryEvidenceEntry={evidenceId:entry.evidenceId,providerKind:entry.providerKind,
+          observation:entry.observation,observedAt:entry.observedAt,recordedAt:entry.recordedAt,disposition:'HOLD'};
+        seen.add(row.evidenceId.toLowerCase());previous=row;return row;
+      });
+      return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+        clientTransactionId:input.clientTransactionId,caseId:input.caseId,page:input.page,hasNext:value.hasNext,entries};
+    },
+    /** Existing exact OPEN case only. No case resolution, payment or journal release. */
+    async saleRecoveryReconciliation(input:SaleRecoveryQuery):Promise<SaleRecoveryReconciliation> {
+      const ids=['merchantId','storeId','terminalId','clientTransactionId'] as const;
+      if(!input || ids.some(k=>typeof input[k]!=='string'||!UUID.test(input[k])))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?'+ids.map(k=>k+'='+encodeURIComponent(input[k])).join('&');
+      const value=await request('/api/v1/sale-recovery/reconciliation','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...ids,'caseId','reason','status','openedAt']))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      for(const k of ids){
+        const id=value[k];
+        if(typeof id!=='string'||!UUID.test(id)||id.toLowerCase()!==input[k].toLowerCase())
+          throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      if(typeof value.caseId!=='string'||!UUID.test(value.caseId)||
+          typeof value.reason!=='string'||!RECONCILIATION_REASONS.has(value.reason)||
+          value.status!=='OPEN'||!validIsoDate(value.openedAt))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+        clientTransactionId:input.clientTransactionId,caseId:value.caseId,
+        reason:value.reason as ReconciliationReason,status:'OPEN',openedAt:value.openedAt};
+    },
+    /** Exact scoped local metadata only. No outcome, provider or retry authority. */
+    async saleRecoveryStatus(input:SaleRecoveryQuery):Promise<SaleRecoveryStatus> {
+      const ids=['merchantId','storeId','terminalId','clientTransactionId'] as const;
+      const flags=['quoteBound','tenderJournalPresent','lifecycleJournalPresent','localCancellationRecorded','openReconciliation'] as const;
+      if(!input || ids.some(k=>typeof input[k]!=='string' || !UUID.test(input[k])))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?'+ids.map(k=>k+'='+encodeURIComponent(input[k])).join('&');
+      const value=await request('/api/v1/sale-recovery/status','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...ids,...flags]))throw new PosApiFailure('INVALID_RESPONSE');
+      for(const k of ids) {
+        const id=value[k];
+        if(typeof id!=='string' || !UUID.test(id) || id.toLowerCase()!==input[k].toLowerCase())
+          throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      if(flags.some(k=>typeof value[k]!=='boolean'))throw new PosApiFailure('INVALID_RESPONSE');
+      return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+        clientTransactionId:input.clientTransactionId,quoteBound:value.quoteBound===true,
+        tenderJournalPresent:value.tenderJournalPresent===true,lifecycleJournalPresent:value.lifecycleJournalPresent===true,
+        localCancellationRecorded:value.localCancellationRecorded===true,openReconciliation:value.openReconciliation===true};
     },
     /** Durable local history metadata; not a snapshot or payment evidence. */
     async financialHistory(input:FinancialReviewQuery):Promise<FinancialHistoryPage> {

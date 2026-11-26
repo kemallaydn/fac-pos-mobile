@@ -1,0 +1,3 @@
+# POS-MOB-034 | Device-wide sale recovery indicator
+
+Read existing native LocalSaleRecoveryJournal via separate ReactPackage exposing read() only. Any PREPARED/DISPATCHING/UNKNOWN row is BLOCKED; errors/missing module/malformed response are UNAVAILABLE, not EMPTY. No IDs cross the bridge; global banner stays outside tenant/navigation screens, refreshes on foreground and explicit user request, ignores stale responses. EMPTY never grants financial authority. No preparation, clear, retry, provider I/O or public backend status endpoint: existing SaleStatusInquiryService is internal-only. Native compilation, React Native interop, Android process death and storage-loss tests remain open. No changes to payment feature flags. Jest source tests staged.

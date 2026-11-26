@@ -1,5 +1,21 @@
 # Implementation plan
 
+- [ ] POS-MOB-040: OWNER read-only reconciliation evidence history and pagination (includes planned evidence-history UI). CI/native/staging pending. Actual decision/approval workflow remains OPEN.
+
+- [ ] POS-MOB-039: Explicit exact sale-to-case handoff using backend #81, strict metadata and scope invalidation, tests staged. Server-authorized case resolution and independent evidence remain open; no release.
+
+- [ ] POS-MOB-038: Native-only durable preparation/readback, dormant application state machine and duplicate-start regression tests. CI/native validation and server-authorized resolution remain OPEN; no runtime mutation bridge or actual checkout.
+
+- [ ] POS-MOB-037: Explicit scoped native journal read and fresh authenticated context/eligible terminal check before backend #80 metadata GET. Jest staged; Android build, staging and physical-device verification open; no sale preparation or provider integration.
+
+- [ ] POS-MOB-036: Non-destructive sale journal V2 origin/actor scope binding, migration and SQL regression tests. Native compilation, scoped adapter and device verification pending.
+
+- [ ] POS-MOB-035: Explicit scoped sale recovery metadata query; backend #80, CI and staging pending. Trusted durable origin/actor binding of future sale journal remains OPEN.
+
+- [ ] POS-MOB-034: Read-only device-wide sale recovery indicator; JS CI, Android bridge and device validation pending.
+
+- [ ] POS-MOB-033: Android decision recovery bridge and screen wiring, pre-POST persistence and foreground restore; JS CI, Android compilation and process-kill instrumentation pending.
+
 - [ ] POS-MOB-032: Durable scoped negative-decision recovery storage; source SQL tests, native compilation and bridge/startup wiring pending.
 
 - [ ] POS-MOB-031: Durable server history discovery and explicit decision verification; backend #79, CI and staging pending.

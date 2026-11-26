@@ -1,9 +1,25 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import FinancialReviewPanel from '../src/features/session/FinancialReviewPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+import {decisionRecovery} from '../src/infrastructure/sqlite/FinancialDecisionRecovery';
+
+// RN Jest does not guarantee a foreground app at mount. Model it explicitly.
+const originalAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=originalAppState;});
+
+jest.mock('../src/infrastructure/sqlite/FinancialDecisionRecovery',()=>({
+  decisionRecovery:{pending:jest.fn(),prepare:jest.fn(),observe:jest.fn()},
+}));
+beforeEach(()=>{
+  jest.mocked(decisionRecovery.pending).mockReset().mockResolvedValue(null);
+  jest.mocked(decisionRecovery.prepare).mockReset().mockResolvedValue(undefined);
+  jest.mocked(decisionRecovery.observe).mockReset().mockResolvedValue(undefined);
+});
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
@@ -31,7 +47,7 @@ test('owner explicitly loads and forbidden reload clears preview',async()=>{
     .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'));
   jest.mocked(createPosApiClient).mockReturnValue({financialReview:review} as unknown as ReturnType<typeof createPosApiClient>);
   let renderer!:ReactTestRenderer.ReactTestRenderer;
-  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
   expect(review).not.toHaveBeenCalled();
   const load=()=>renderer.root.findAllByProps({testID:'financial-review-load'})
     .find(node=>typeof node.props.onPress==='function')!;
@@ -44,13 +60,13 @@ test('owner explicitly loads and forbidden reload clears preview',async()=>{
   expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('kapalı');
   act(()=>renderer.unmount());
 });
-test('manager, auditor and cashier cannot see or call review',()=>{
+test('manager, auditor and cashier cannot see or call review',async()=>{
   for(const role of ['MANAGER','AUDITOR','CASHIER'] as const){
     const other:PosSessionSnapshot={...session,context:{...session.context,
       merchants:session.context.merchants.map(m=>({...m,role}))}};
     jest.mocked(createPosApiClient).mockClear();
     let renderer!:ReactTestRenderer.ReactTestRenderer;
-    act(()=>{renderer=ReactTestRenderer.create(component(other));});
+    await act(async()=>{renderer=ReactTestRenderer.create(component(other));});
     expect(renderer.toJSON()).toBeNull();
     expect(createPosApiClient).not.toHaveBeenCalled();
     act(()=>renderer.unmount());
@@ -69,7 +85,7 @@ test('owner reviews detail and explicitly confirms rejection once',async()=>{
   jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
     rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
   let renderer!:ReactTestRenderer.ReactTestRenderer;
-  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
   const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
   await act(async()=>{button('financial-review-load').props.onPress();});
   await act(async()=>{button('financial-detail-'+userId).props.onPress();});
@@ -82,6 +98,8 @@ test('owner reviews detail and explicitly confirms rejection once',async()=>{
   act(()=>{button('financial-reject-prepare').props.onPress();});
   await act(async()=>{button('financial-reject-confirm').props.onPress();});
   expect(reject).toHaveBeenCalledTimes(1);
+  expect(decisionRecovery.prepare).toHaveBeenCalledWith({baseUrl:'https://pos.example.test',actorId:userId,merchantId,storeId},userId);
+  expect(jest.mocked(decisionRecovery.prepare).mock.invocationCallOrder[0]).toBeLessThan(reject.mock.invocationCallOrder[0]);
   expect(reject).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
   expect(renderer.root.findAllByProps({testID:'financial-detail-result'})).toHaveLength(0);
   expect(renderer.root.findAllByProps({testID:'financial-review-notice'})[0].props.children).toContain('reddedildi');
@@ -101,7 +119,7 @@ test('uncertain reject uses explicit GET recovery without repeating POST',async(
   jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
     rejectFinancialAction:reject,financialDecisionStatus:decision} as unknown as ReturnType<typeof createPosApiClient>);
   let renderer!:ReactTestRenderer.ReactTestRenderer;
-  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
   const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
   await act(async()=>{button('financial-review-load').props.onPress();});
   await act(async()=>{button('financial-detail-'+userId).props.onPress();});
@@ -128,7 +146,7 @@ test('history can rediscover and verify a decision on a fresh mount without POST
   jest.mocked(createPosApiClient).mockReturnValue({financialHistory:history,financialDecisionStatus:decision,
     rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
   let renderer!:ReactTestRenderer.ReactTestRenderer;
-  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
   const button=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
   expect(history).not.toHaveBeenCalled();
   await act(async()=>{button('financial-history-load').props.onPress();});
@@ -137,5 +155,46 @@ test('history can rediscover and verify a decision on a fresh mount without POST
   expect(decision).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,requestId:userId});
   expect(renderer.root.findAllByProps({testID:'financial-history-verified'})[0].props.children).toContain('Reddedildi');
   expect(reject).not.toHaveBeenCalled();
+  act(()=>renderer.unmount());
+});
+
+test('fresh mount restores unresolved request and only verifies by GET',async()=>{
+  jest.mocked(decisionRecovery.pending).mockResolvedValue(userId);
+  const decision=jest.fn().mockResolvedValue({merchantId,storeId,requestId:userId,state:'REJECTED'});
+  const reject=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({financialDecisionStatus:decision,
+    rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  const button=(name:string)=>renderer.root.findAllByProps({testID:name}).find(n=>typeof n.props.onPress==='function')!;
+  expect(button('financial-review-load').props.disabled).toBe(true);
+  expect(decision).not.toHaveBeenCalled();
+  await act(async()=>{button('financial-status-check').props.onPress();});
+  expect(decisionRecovery.observe).toHaveBeenCalledWith({baseUrl:'https://pos.example.test',actorId:userId,merchantId,storeId},userId,'REJECTED');
+  expect(reject).not.toHaveBeenCalled();
+  expect(button('financial-review-load').props.disabled).toBe(false);
+  act(()=>renderer.unmount());
+});
+
+test('storage preparation failure sends no rejection',async()=>{
+  jest.mocked(decisionRecovery.prepare).mockRejectedValue(new Error('storage unavailable'));
+  const now=Date.now();
+  const preview={requestId:userId,kind:'LOCAL_CANCEL',requestedAt:new Date(now).toISOString(),
+    expiresAt:new Date(now+300000).toISOString(),currency:'TRY',minorDigits:2,
+    requestedAmountMinor:'0',lineCount:0,quantity:0};
+  const review=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[preview]});
+  const detail=jest.fn().mockResolvedValue({merchantId,storeId,preview,lines:[]});
+  const reject=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
+    rejectFinancialAction:reject} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  const button=(name:string)=>renderer.root.findAllByProps({testID:name}).find(n=>typeof n.props.onPress==='function')!;
+  await act(async()=>{button('financial-review-load').props.onPress();});
+  await act(async()=>{button('financial-detail-'+userId).props.onPress();});
+  act(()=>{button('financial-reject-prepare').props.onPress();});
+  await act(async()=>{button('financial-reject-confirm').props.onPress();});
+  expect(reject).not.toHaveBeenCalled();
+  expect(button('financial-recovery-reload')).toBeDefined();
   act(()=>renderer.unmount());
 });

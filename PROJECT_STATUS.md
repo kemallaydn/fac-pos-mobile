@@ -1,5 +1,38 @@
 # Project status
 
+## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
+
+- Backend #84 integration: OWNER-only explicit evidence history after scoped OPEN case verification, strict five-ID and provider/status/time/order decoder, bounded page navigation, no-store, and scope/background invalidation. Empty or unavailable history never proves no payment; HOLD remains visible. Two Node tests and an OWNER/MANAGER Jest regression staged. No approval action or device release. Exact-head CI and native/staging checks pending.
+
+## POS-MOB-039: Exact sale reconciliation handoff (2026-11-25)
+
+- Backend #81 separate GET for exact scoped OPEN case. Strict client checks four echoed UUIDs, case UUID, allowlisted reason, OPEN status and timestamp. Explicit action after verified sale result only; case metadata cleared with input/session/scope/background changes. No release, mutation or payment evidence. Two Node and one Jest tests staged. CI #48 previously passed SalePreparation and ScopedSaleRecovery but failed five inherited FinancialReviewPanel/SaleRecoveryIndicator tests; explicit foreground AppState fixtures repaired in #43–48. New exact-head CI and Android/staging E2E pending.
+
+## POS-MOB-038: Dormant durable sale preparation coordinator (2026-11-24)
+
+- Shared canonical native scope factory for read and preparation; native-only `LocalSalePreparation` commits a device-generated UUID and verifies exact PREPARED readback. A separate unregistered application coordinator requires fresh context, SELL-eligible terminal, current session and EMPTY device journal, fences concurrent calls, and blocks retries after any attempted write or unreadable journal. V2 duplicate-start and adapter-boundary Python tests plus 10 Jest cases staged. No runtime mutation bridge, UI action, provider or clearance; release/reconciliation authority must exist before activation to avoid permanently blocking a real register. Exact-head CI, Android build, process-kill and staging verification OPEN. See `docs/POS_MOB_038_SALE_PREPARATION.md`.
+
+## POS-MOB-037: Verified scoped sale recovery query (2026-11-24)
+
+- Explicit OWNER/MANAGER read-only device recovery query: fresh authenticated context and SELL-eligible terminal, canonical HTTPS origin SHA-256 derived natively, actor/merchant/store/terminal exact matching. V1/unbound, foreign scope, unreadable and stale results fail closed; only matching V2 transaction UUID is sent to backend #80. No preparation, release, retry, charge or activation. #46 native preparation scope references repaired in `93b2c2aa`. Jest regression tests staged; exact-head CI and Android build/device tests OPEN. Historical inactive terminal recovery remains manual verified server-ID only. See `docs/POS_MOB_037_SCOPED_SALE_RECOVERY_QUERY.md`.
+
+## POS-MOB-036: Scoped native sale recovery journal V2 (2026-11-24)
+
+- Non-destructive V1-to-V2 SQLite migration adds immutable API origin fingerprint and actor UUID; existing rows remain unbound and globally blocking, cannot be adopted, advanced or cleared. New preparation requires full scope, scoped CAS and fail-closed lookup; no new mutation bridge or network request. Exact SQL migration tests staged; CI and Android instrumentation OPEN. Trusted canonical origin hash and session/terminal authority must be derived by a future admission adapter, not asserted by user input.
+
+## POS-MOB-035: Explicit scoped sale recovery query (2026-11-24)
+
+- Backend #80 GET-only strict scoped UUID/boolean decoder, manual OWNER/MANAGER query with terminal and transaction UUIDs explicitly entered from verified server records; show canonical HTTPS origin, scope and journal presence only. No automatic transmission or pairing of unbound old device IDs, no clearance or provider calls. Scope/session/background invalidation. Node/Jest tests staged; exact-head CI NOT RUN. Native and staging verification pending.
+- CI #44 run 45430485657: 125 Node tests and TS passed; ESLint two cleanup errors in financial and sale recovery indicators. Fixed on #43 and #44 with explicit generation invalidation helpers, no lint suppression; repaired CI pending.
+
+## POS-MOB-034: Device-wide sale recovery indicator (2026-11-24)
+
+- Read-only Android bridge exposes only EMPTY or BLOCKED from existing sale metadata journal, no transaction or tenant IDs. Global startup/foreground indicator with explicit reread, fail-closed unavailable state and stale-response fence. No prepare, clear, provider request, status API or payment enablement. Jest tests staged; exact-head CI NOT RUN. Native compilation and device recovery validation OPEN. POS-BE status inquiry is internal; do not invent an HTTP route.
+
+## POS-MOB-033: Android decision recovery bridge (2026-11-24)
+
+- Registered local-only Android RN module, HTTPS canonical origin and native SHA-256, strict scoped TS adapter; restore on mount/foreground, durable preparation before negative POST, explicit exact status GET then local terminal observation. No POST retry; unreadable storage blocks ret (read-only review remains possible). Native compilation/bridge interoperability and process-kill device tests OPEN, exact-head CI NOT RUN. Backend flags remain off; no provider/money action.
+
 ## POS-MOB-032: Durable local negative-decision recovery metadata (2026-11-24)
 
 - Separate dormant Android SQLite journal, scoped by canonical API origin fingerprint and actor/merchant/store UUIDs. Persist exact request before future POST; one unresolved per scope; no replace/delete or terminal rewrite. Terminal local observations are NOT provider/payment authority. Python SQL reopen/CAS/isolation tests staged. Native bridge, startup restoration and Android instrumentation OPEN; exact-head CI NOT RUN. Existing sale recovery journal untouched.
