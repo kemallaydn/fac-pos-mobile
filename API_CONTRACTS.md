@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-050
+No new route. Unregistered durable recovery outbox admits only existing `GET /api/v1/sale-recovery/status` and exact `GET /api/v1/sale-recovery/review-requests/{requestId}`, after fresh context/role checks. Stable original operation identity, scoped native lease CAS and bounded GET-only retries; unknown/foreign/404 status never establishes no-payment or releases a recovery journal. Actual recording/sync mutation receiver remains unpublished and is not dispatched.
+
 ## POS-MOB-047
 No new backend route. The opted-in Android debug UI composes existing context, reconciliation/evidence GETs, single HOLD request POST and exact request status GET. Final submit requires an unchanged full evidence preview, durable native request identity and fresh OWNER context. A POST receipt never observes the journal; exact own-request GET does. Default/release builds keep the read-only recovery flow. No payment, case-resolution or provider capability is added.
 
