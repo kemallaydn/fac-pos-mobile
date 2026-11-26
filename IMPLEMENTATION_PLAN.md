@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-049: Sale lifecycle and exact split-tender domain implemented; independent compiled-backend oracle covers all 272 transitions. Local Node/TypeScript/ESLint PASS, exact-head CI pending. Actual financial API/evidence/activation remains a separate prerequisite.
+
 - [ ] POS-MOB-047: Complete persistent HOLD submission UI, full immutable preview recheck, two explicit confirmations, native-before-POST ordering, GET-only restart observation and lifecycle tests. Default-off debug build gate; exact-head CI/native compilation and user device/staging acceptance tracked separately. No financial hold release.
 
 - [ ] POS-MOB-048: Android debug APK/lint gate on the existing Mac runner, pinned Node/JDK/actions, generated toolchain extraction, disposable signing, verified ABI/package/signature and downloadable artifact. Hosted run failed before allocation; actual native build pending. Device/process-kill, vendor and release acceptance remain separate.

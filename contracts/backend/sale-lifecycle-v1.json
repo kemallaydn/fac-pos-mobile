@@ -1,0 +1,486 @@
+{
+  "states": [
+    {
+      "key": "NOT_STARTED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "NOT_STARTED",
+        "recording": "NOT_STARTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "AWAITING_PAYMENT",
+      "transitions": {
+        "START_PAYMENT": "IN_FLIGHT/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "IN_FLIGHT/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "IN_FLIGHT",
+        "recording": "NOT_STARTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "PAYMENT_IN_PROGRESS",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": "UNKNOWN/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_FULL_PAYMENT": "CONFIRMED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_PAYMENT_DECLINED": "REJECTED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "UNKNOWN/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "UNKNOWN",
+        "recording": "NOT_STARTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": "CONFIRMED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_PAYMENT_DECLINED": "REJECTED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "NOT_STARTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "AWAITING_RECORDING",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": "CONFIRMED/IN_FLIGHT/NOT_STARTED/NOT_STARTED",
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "REJECTED/NOT_STARTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "REJECTED",
+        "recording": "NOT_STARTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "PAYMENT_DECLINED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/IN_FLIGHT/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "IN_FLIGHT",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECORDING_IN_PROGRESS",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": "CONFIRMED/UNKNOWN/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_RECORDED": "CONFIRMED/CONFIRMED/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_RECORDING_REJECTED": "CONFIRMED/REJECTED/NOT_STARTED/NOT_STARTED",
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/UNKNOWN/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "UNKNOWN",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": "CONFIRMED/CONFIRMED/NOT_STARTED/NOT_STARTED",
+        "VERIFIED_RECORDING_REJECTED": "CONFIRMED/REJECTED/NOT_STARTED/NOT_STARTED",
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "AWAITING_RECEIPT",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": "CONFIRMED/CONFIRMED/IN_FLIGHT/NOT_STARTED",
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/REJECTED/NOT_STARTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "REJECTED",
+        "receipt": "NOT_STARTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/IN_FLIGHT/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "IN_FLIGHT",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECEIPT_IN_PROGRESS",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": "CONFIRMED/CONFIRMED/UNKNOWN/NOT_STARTED",
+        "VERIFIED_RECEIPT_ISSUED": "CONFIRMED/CONFIRMED/CONFIRMED/NOT_STARTED",
+        "VERIFIED_RECEIPT_REJECTED": "CONFIRMED/CONFIRMED/REJECTED/NOT_STARTED",
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/UNKNOWN/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "UNKNOWN",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": "CONFIRMED/CONFIRMED/CONFIRMED/NOT_STARTED",
+        "VERIFIED_RECEIPT_REJECTED": "CONFIRMED/CONFIRMED/REJECTED/NOT_STARTED",
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/CONFIRMED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "CONFIRMED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "AWAITING_SYNC",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": "CONFIRMED/CONFIRMED/CONFIRMED/IN_FLIGHT",
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/REJECTED/NOT_STARTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "REJECTED",
+        "sync": "NOT_STARTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/CONFIRMED/IN_FLIGHT",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "CONFIRMED",
+        "sync": "IN_FLIGHT"
+      },
+      "phase": "SYNC_IN_PROGRESS",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": "CONFIRMED/CONFIRMED/CONFIRMED/UNKNOWN",
+        "VERIFIED_SYNCED": "CONFIRMED/CONFIRMED/CONFIRMED/CONFIRMED",
+        "VERIFIED_SYNC_REJECTED": "CONFIRMED/CONFIRMED/CONFIRMED/REJECTED"
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/CONFIRMED/UNKNOWN",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "CONFIRMED",
+        "sync": "UNKNOWN"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": "CONFIRMED/CONFIRMED/CONFIRMED/CONFIRMED",
+        "VERIFIED_SYNC_REJECTED": "CONFIRMED/CONFIRMED/CONFIRMED/REJECTED"
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/CONFIRMED/CONFIRMED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "CONFIRMED",
+        "sync": "CONFIRMED"
+      },
+      "phase": "COMPLETE",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    },
+    {
+      "key": "CONFIRMED/CONFIRMED/CONFIRMED/REJECTED",
+      "state": {
+        "payment": "CONFIRMED",
+        "recording": "CONFIRMED",
+        "receipt": "CONFIRMED",
+        "sync": "REJECTED"
+      },
+      "phase": "RECONCILIATION_REQUIRED",
+      "transitions": {
+        "START_PAYMENT": null,
+        "PAYMENT_UNKNOWN": null,
+        "VERIFIED_FULL_PAYMENT": null,
+        "VERIFIED_PAYMENT_DECLINED": null,
+        "START_RECORDING": null,
+        "RECORDING_UNKNOWN": null,
+        "VERIFIED_RECORDED": null,
+        "VERIFIED_RECORDING_REJECTED": null,
+        "START_RECEIPT": null,
+        "RECEIPT_UNKNOWN": null,
+        "VERIFIED_RECEIPT_ISSUED": null,
+        "VERIFIED_RECEIPT_REJECTED": null,
+        "START_SYNC": null,
+        "SYNC_UNKNOWN": null,
+        "VERIFIED_SYNCED": null,
+        "VERIFIED_SYNC_REJECTED": null
+      }
+    }
+  ],
+  "backend": {
+    "repository": "kemallaydn/fac-pos-backend",
+    "commit": "f8b7175b9b76a3beba8c38b870289180890c71c6",
+    "path": "src/main/java/com/fac/pos/sales/model/SaleLifecycle.java",
+    "sourceSha256": "fc14704c31d4e2e3d91f7161edf36410e844511cb236b7b2b8e017df34551b19"
+  }
+}
