@@ -6,6 +6,8 @@ import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessio
 import {readScopedSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
 import {queryScopedSaleRecovery} from './queryScopedSaleRecovery';
 import HoldReviewRecoveryPanel from './HoldReviewRecoveryPanel';
+import HoldReviewSubmissionPanel from './HoldReviewSubmissionPanel';
+import {getRuntimeHoldReviewJournal} from '../../infrastructure/sqlite/RuntimeHoldReviewJournal';
 import {verifyHoldReviewPreview,type HoldReviewPreview} from './verifyHoldReviewPreview';
 import {readPendingHoldReview} from '../../infrastructure/sqlite/HoldReviewRead';
 
@@ -39,6 +41,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const generation=useRef(0);
   const pending=useRef(false);
   const allowed=canQuerySaleRecovery(session,merchantId,storeId);
+  const holdSubmissionAvailable=!!getRuntimeHoldReviewJournal();
   let origin='';
   try {origin=canonicalPosApiOrigin(baseUrl.trim());} catch { /* invalid origin blocks query */ }
 
@@ -219,8 +222,12 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   ] as const:[];
   return <View testID="sale-recovery-query-panel" style={s.card}>
     <Text style={s.title}>Sunucudaki satış kaydını sorgula</Text>
-    {canReviewEvidence()?<HoldReviewRecoveryPanel palette={palette} baseUrl={baseUrl} session={session}
-      merchantId={merchantId} storeId={storeId}/>:null}
+    {canReviewEvidence()?(holdSubmissionAvailable?
+      <HoldReviewSubmissionPanel palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId} preview={previewVerified?preview:null}
+        onPreviewConsumed={selected=>{if(preview===selected){setPreview(null);setPreviewVerified(false);}}}/>
+      :<HoldReviewRecoveryPanel palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId}/>):null}
     <Text style={s.hint}>{'Sunucu: '+(origin||'Geçersiz adres')+' · Mağaza: '+storeId}</Text>
     <Text style={s.warning}>Yalnızca bu sunucu ve mağazadan doğrulanmış kayıt kimliklerini gir. Cihazdaki eski kayıtlar otomatik aktarılmaz.</Text>
     <TextInput testID="sale-recovery-terminal" accessibilityLabel="Terminal UUID" style={s.input}
@@ -324,7 +331,8 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
               <Text style={s.buttonText}>Vazgeç</Text>
             </Pressable>
             {previewVerified?<Text testID="hold-preview-verified" accessibilityLiveRegion="polite" style={s.warning}>
-              Önizleme doğrulandı. Gönderim kapalı; bu doğrulama talep veya ödeme onayı değildir.
+              {holdSubmissionAvailable?'Önizleme doğrulandı. Üstteki inceleme talebi bölümünde ayrıca onay ver.':
+                'Önizleme doğrulandı. Gönderim kapalı; bu doğrulama talep veya ödeme onayı değildir.'}
             </Text>:null}
           </View>:null}
           {evidence.hasNext?<Pressable testID="sale-recovery-evidence-next" accessibilityRole="button"
@@ -339,3 +347,4 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     {notice ? <Text testID="sale-recovery-notice" accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>:null}
   </View>;
 }
+

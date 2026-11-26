@@ -77,6 +77,10 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
+    buildFeatures {
+        buildConfig true
+    }
+
     namespace "com.facposmobile"
     defaultConfig {
         applicationId "com.facposmobile"
@@ -84,6 +88,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Release and ordinary debug builds retain the read-only HOLD flow.
+        buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED", "false"
     }
     signingConfigs {
         debug {
@@ -95,6 +101,8 @@ android {
     }
     buildTypes {
         debug {
+            buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED",
+                (project.findProperty("facPosHoldReviewSubmission") == "true").toString()
             signingConfig signingConfigs.debug
         }
         release {
@@ -117,3 +125,4 @@ dependencies {
         implementation jscFlavor
     }
 }
+

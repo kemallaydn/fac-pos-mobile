@@ -12,15 +12,20 @@ const session:PosSessionSnapshot={accessToken:'test-token',accessTokenExpiresAt:
   user:{id:actorId,displayName:'Owner'},context:{userId:actorId,merchants:[
     {id:merchantId,name:'Merchant',role:'OWNER',stores:[{id:storeId,name:'Store',code:'S'}]}]}};
 const input={baseUrl:origin,session,merchantId,storeId};
-const submit={...input,target,page:0,limit:20,confirmed:true};
 const query={accessToken:session.accessToken,merchantId,storeId,terminalId,clientTransactionId,caseId};
+const handoff={merchantId,storeId,terminalId,clientTransactionId,caseId,status:'OPEN' as const,
+  reason:'PAYMENT_UNCERTAIN' as const,openedAt:'2026-11-25T11:00:00Z'};
+const evidenceEntry={evidenceId,disposition:'HOLD' as const,providerKind:'TMS' as const,
+  observation:'RECORDED' as const,observedAt:'2026-11-25T11:01:00Z',recordedAt:'2026-11-25T11:01:00Z'};
+const preview={handoff,entry:evidenceEntry,page:0,limit:20};
+const submit={...input,preview,confirmed:true};
 const entry={requestId,evidenceId,ownRequest:true,state:'PENDING' as const,
   requestedAt:'2026-11-25T12:00:00Z',expiresAt:'2026-11-25T12:05:00Z',decidedAt:null};
 function setup(){
   let stored:typeof pending|null=null;
   const client={context:jest.fn().mockResolvedValue(session.context),
-    saleRecoveryReconciliation:jest.fn().mockResolvedValue({...query,status:'OPEN'}),
-    saleRecoveryEvidence:jest.fn().mockResolvedValue({...query,entries:[{evidenceId,disposition:'HOLD'}]}),
+    saleRecoveryReconciliation:jest.fn().mockResolvedValue(handoff),
+    saleRecoveryEvidence:jest.fn().mockResolvedValue({...query,page:0,hasNext:false,entries:[evidenceEntry]}),
     submitSaleRecoveryReview:jest.fn().mockResolvedValue({...query,evidenceId,requestId,
       expiresAt:entry.expiresAt,duplicate:false}),
     saleRecoveryReviewStatus:jest.fn().mockResolvedValue({...query,entry})};
@@ -35,8 +40,8 @@ test('fresh owner, open case, evidence and durable readback precede single POST;
   await coordinator.submit(submit);
   expect(journal.prepare).toHaveBeenCalledWith(scope,target);
   expect(client.submitSaleRecoveryReview).toHaveBeenCalledWith({...query,evidenceId,requestId});
-  expect(journal.prepare.mock.invocationCallOrder[0]).toBeLessThan(journal.pending.mock.invocationCallOrder[1]);
-  expect(journal.pending.mock.invocationCallOrder[1]).toBeLessThan(client.submitSaleRecoveryReview.mock.invocationCallOrder[0]);
+  expect(journal.prepare.mock.invocationCallOrder[0]).toBeLessThan(journal.pending.mock.invocationCallOrder[2]);
+  expect(journal.pending.mock.invocationCallOrder[2]).toBeLessThan(client.submitSaleRecoveryReview.mock.invocationCallOrder[0]);
   expect(journal.observe).not.toHaveBeenCalled();
   expect(coordinator.isBlocked()).toBe(true);
   await expect(coordinator.submit(submit)).rejects.toThrow();
@@ -86,7 +91,7 @@ test('stale session after durable preparation never dispatches',async()=>{
 });
 test('readback mismatch never sends the wrong request',async()=>{
   const {client,journal,coordinator}=setup();
-  journal.pending.mockResolvedValueOnce(null).mockResolvedValueOnce({...pending,requestId:uid(9)});
+  journal.pending.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({...pending,requestId:uid(9)});
   await expect(coordinator.submit(submit)).rejects.toThrow();
   expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
 });
@@ -120,3 +125,31 @@ test('blocked coordinator cannot switch origins and clear the original obligatio
   expect(journal.observe).not.toHaveBeenCalled();
   expect(coordinator.isBlocked()).toBe(true);
 });
+
+test('final submission rechecks the immutable evidence and case selected by the owner',async()=>{
+  const {client,journal,coordinator}=setup();
+  for(const change of [{observation:'REJECTED'},{providerKind:'ACQUIRER'},
+    {observedAt:'2026-11-25T11:02:00Z'},{recordedAt:'2026-11-25T11:02:00Z'}]){
+    client.saleRecoveryEvidence.mockResolvedValueOnce({...query,page:0,hasNext:false,
+      entries:[{...evidenceEntry,...change}]});
+    await expect(coordinator.submit(submit)).rejects.toThrow();
+  }
+  client.saleRecoveryReconciliation.mockResolvedValueOnce({...handoff,openedAt:'2026-11-25T11:01:00Z'});
+  await expect(coordinator.submit(submit)).rejects.toThrow();
+  expect(journal.prepare).not.toHaveBeenCalled();
+  expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
+});
+
+test('mutating a caller preview during an await cannot change the confirmed metadata',async()=>{
+  const {client,journal,coordinator}=setup();
+  const selected={...preview,entry:{...evidenceEntry}};
+  client.context.mockImplementationOnce(async()=>{
+    selected.entry.recordedAt='2026-11-25T11:03:00Z';
+    return session.context;
+  });
+  client.saleRecoveryEvidence.mockResolvedValue({...query,page:0,hasNext:false,
+    entries:[{...evidenceEntry,recordedAt:'2026-11-25T11:03:00Z'}]});
+  await expect(coordinator.submit({...submit,preview:selected})).rejects.toThrow();
+  expect(journal.prepare).not.toHaveBeenCalled();
+});
+

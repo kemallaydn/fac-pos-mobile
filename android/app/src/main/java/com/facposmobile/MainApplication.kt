@@ -4,6 +4,7 @@ import android.app.Application
 import com.facposmobile.recovery.FinancialDecisionRecoveryPackage
 import com.facposmobile.recovery.SaleRecoveryReadPackage
 import com.facposmobile.recovery.HoldReviewReadPackage
+import com.facposmobile.recovery.HoldReviewJournalPackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -21,6 +22,9 @@ class MainApplication : Application(), ReactApplication {
           add(FinancialDecisionRecoveryPackage())
           add(SaleRecoveryReadPackage())
           add(HoldReviewReadPackage())
+          if (BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED) {
+            add(HoldReviewJournalPackage())
+          }
         },
     )
   }
@@ -30,3 +34,4 @@ class MainApplication : Application(), ReactApplication {
     loadReactNative(this)
   }
 }
+

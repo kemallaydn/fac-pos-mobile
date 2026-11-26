@@ -8,11 +8,11 @@ type Dependencies=Readonly<{getNative:()=>NativeHoldJournal|undefined;
   clientForOrigin:(origin:string)=>Client;isCurrent:()=>boolean}>;
 
 /**
- * Staged composition root, no runtime caller. A trusted future UI must supply
- * the current scope/foreground guard and register the native package only after
- * verification. No fallback to volatile memory or another journal.
+ * The gated Android UI supplies the current scope, selection and foreground guard.
+ * No fallback to volatile memory or another journal; native availability is explicit.
  */
 export function createNativeHoldReviewSubmission(deps:Dependencies){
   return createHoldReviewSubmission({clientForOrigin:deps.clientForOrigin,
     journal:createHoldReviewJournal(deps.getNative),isCurrent:deps.isCurrent});
 }
+

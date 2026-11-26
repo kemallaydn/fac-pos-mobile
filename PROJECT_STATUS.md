@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-047: Gated durable HOLD request submission (2026-11-26)
+- Complete OWNER two-step submission and explicit GET-only recovery panel; final send snapshots and rechecks all immutable case/evidence metadata before durable UUID preparation/readback and one POST. Scope/session/selection/foreground fences prevent stale dispatch; no retry, delete, payment or case release.
+- Native registration is opt-in Android debug only (`-PfacPosHoldReviewSubmission=true`); default debug, release and iOS retain read-only recovery. Native methods and JS runtime accessor both check the gate. Local full Jest 140/140 PASS (25 suites), TypeScript PASS, changed-code ESLint PASS and HOLD Python schema/bridge 7/7 PASS; exact-head CI/native compilation pending at authoring. User performs physical-device acceptance; live staging is not claimed. See docs/POS_MOB_047_HOLD_SUBMISSION_UI.md.
+
 ## Verified inherited baseline (2026-11-26)
 
 - Mobile PRs #50–56 are merged. Exact mobile main `0f0a20b527865e51395278ce22fab839bb30fc10`: [JavaScript/TypeScript/ESLint/Jest #45784287941](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287941) and [source/SQLite contracts #45784287959](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287959) both SUCCESS.
