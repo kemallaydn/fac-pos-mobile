@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-054: Read-only day-close checklist and device recovery review (2026-11-26)
+
+- Existing manual daily sales/refund report now shows unbound reservations and pending/reconciliation/unresolved/excluded/refund-review exceptions per currency and scale. Immutable exact-money projection; no cross-currency totals, fiscal policy or close/settlement authority, including all-zero results.
+- One device-wide read-only recovery summary follows a verified current report. Separate five-second native timeout becomes UNAVAILABLE without blocking the report; date/session/scope/origin/background/unmount fences discard late results, and null/unknown foreground cannot dispatch. No auto HTTP/read on mount or foreground return, no CASHIER access.
+- Focused Jest 26/26, full local Jest 163/163 (26 suites), source 153/153, TypeScript and changed-code ESLint PASS locally. Exact-head Actions and user device/staging acceptance pending at authoring. Actual day-close HTTP/provider/fiscal contracts remain absent. See docs/POS_MOB_054_DAY_CLOSE_REVIEW.md.
+
 ## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
 
 - Actual production client and hardened HOLD coordinator run against an explicitly SAMPLE TLS server using a runtime-only CA with certificate verification enabled. Pinned backend OpenAPI shapes/parameters, exact UUID/body/no-store/bearer, lost-response GET-only recovery, denied scope, malformed replies, timeout and refused redirect are checked; no invented checkout routes or provider implementation.

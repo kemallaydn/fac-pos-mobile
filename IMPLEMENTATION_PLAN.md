@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-054: Read-only day-close checklist implemented on the existing sales/refund report, with exact per-currency exceptions and bounded device-wide recovery summary. Lifecycle/permission regression tests pass locally; exact-head CI and physical UI/staging acceptance remain separate. Actual fiscal close/settlement endpoint and policy are not supplied.
+
 - [ ] POS-INT-005: Pinned backend recovery contract snapshot, actual production client/coordinator over verified HTTPS, ephemeral trusted/untrusted CA checks and GET-only lost-response recovery implemented. Eleven TLS scenarios and existing source gate pass locally; exact-head CI pending. Opt-in staging read-only harness is ready; live staging/backend/device acceptance remains open.
 
 - [ ] POS-MOB-052: Pure backend-parity cancellation/refund-capacity and receipt/fiscal-item follow-up projections with golden source tests implemented. No live mutation authority, dispatch, VAT allocator, reprint or stock movement. Exact-head CI, authenticated durable admission and real provider/fiscal/device acceptance remain separate.

@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-054
+No new HTTP route or mutation. The manual existing `GET /api/v1/reports/day-sales-with-refunds` result feeds a frozen review checklist, followed by one read-only device-wide `readSaleRecovery()` summary. Report currency/scale groups remain separate; unknown native results and a five-second timeout become UNAVAILABLE. Snapshot/report/local EMPTY observations never authorize fiscal close, settlement, retry, payment or refund. No automatic reload on mount/foreground.
+
 ## POS-INT-005
 
 Eight existing ping/identity/recovery/HOLD operations are pinned from backend `f8b7175b9b76a3beba8c38b870289180890c71c6` OpenAPI, including exact parameters, bearer requirements, response schemas and no-body contract. Actual client/coordinator HTTPS tests use authored SAMPLE responses validated against that snapshot; no backend execution or production activation is implied. Lost HOLD response recovers the original persisted request with GET only. A read-only staging smoke is supplied but real staging is unexecuted. See docs/POS_INT_005_HTTPS_CONTRACT.md.
