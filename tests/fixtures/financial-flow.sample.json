@@ -1,0 +1,31 @@
+{
+  "classification": "SAMPLE",
+  "backendCommit": "f8b7175b9b76a3beba8c38b870289180890c71c6",
+  "sources": {
+    "cancellation": "src/test/java/com/fac/pos/sales/model/SaleCancellationPolicyTest.java",
+    "refund": "src/test/java/com/fac/pos/refund/model/RefundLedgerTest.java",
+    "fiscal": "src/test/java/com/fac/pos/sales/service/SplitTenderJournalIntegrationTest.java"
+  },
+  "cancellation": [
+    {"name":"empty initial sale","funding":"EMPTY","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"LOCAL_CANCEL"},
+    {"name":"pending card","funding":"IN_FLIGHT","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"unknown card","funding":"UNKNOWN","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"verified zero decline","funding":"DECLINED","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"LOCAL_CANCEL"},
+    {"name":"empty with open case","funding":"EMPTY","phase":"INITIAL","sealed":false,"openCase":true,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"empty with refund history","funding":"EMPTY","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":true,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"full single card before seal","funding":"CARD_FULL","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"VOID_REVIEW_REQUIRED"},
+    {"name":"partial card before seal","funding":"CARD_PARTIAL","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"cash before seal","funding":"CASH_FULL","phase":"INITIAL","sealed":false,"openCase":false,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"sealed awaiting recording","funding":"CARD_FULL","phase":"FUNDED","sealed":true,"openCase":false,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"},
+    {"name":"sealed complete sale","funding":"CARD_FULL","phase":"COMPLETE","sealed":true,"openCase":false,"refundHistory":false,"decision":"REFUND_REVIEW_REQUIRED"},
+    {"name":"complete with open case","funding":"CARD_FULL","phase":"COMPLETE","sealed":true,"openCase":true,"refundHistory":false,"decision":"RECONCILIATION_REQUIRED"}
+  ],
+  "refund": [
+    {"name":"original cash3000 card7000","steps":[],"confirmed":"0","reserved":"0","remaining":"10000","cashRemaining":"3000","cardRemaining":"7000","outstanding":false,"reconciliation":false},
+    {"name":"confirmed partial card2000","steps":[{"id":10,"target":"CARD","amount":"2000","outcome":"CONFIRMED"}],"confirmed":"2000","reserved":"2000","remaining":"8000","cashRemaining":"3000","cardRemaining":"5000","outstanding":false,"reconciliation":false},
+    {"name":"unknown card4000 reserves capacity","steps":[{"id":10,"target":"CARD","amount":"4000","outcome":"UNKNOWN"}],"confirmed":"0","reserved":"4000","remaining":"6000","cashRemaining":"3000","cardRemaining":"3000","outstanding":true,"reconciliation":true},
+    {"name":"verified zero decline releases capacity","steps":[{"id":10,"target":"CARD","amount":"4000","outcome":"DECLINED"}],"confirmed":"0","reserved":"0","remaining":"10000","cashRemaining":"3000","cardRemaining":"7000","outstanding":false,"reconciliation":false},
+    {"name":"full return across original tenders","steps":[{"id":10,"target":"CARD","amount":"2000","outcome":"CONFIRMED"},{"id":11,"target":"CARD","amount":"5000","outcome":"CONFIRMED"},{"id":12,"target":"CASH","amount":"3000","outcome":"CONFIRMED"}],"confirmed":"10000","reserved":"10000","remaining":"0","cashRemaining":"0","cardRemaining":"0","outstanding":false,"reconciliation":false}
+  ],
+  "followup": {"monetaryMinor":"12000","correction":{"netMinor":"10000","taxMinor":"2000","grossMinor":"12000"},"inspections":[{"lineIndex":0,"quantity":1,"amounts":{"netMinor":"10000","taxMinor":"2000","grossMinor":"12000"}}],"startVersion":1,"confirmedVersion":2}
+}
