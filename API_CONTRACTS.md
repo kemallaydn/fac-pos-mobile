@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-052
+No new HTTP route. Pure financial projections mirror backend SaleCancellationPolicy, RefundLedger, FiscalReceiptIntent and RefundFollowupIntent at f8b7175b. Quote/scope/UUID/digest/evidence fields are structural associations, not independent payment proof. Archived ITEM allocation is preserved without recomputing tax; uncertain/duplicate receipt state never grants another issue or print. Runtime provider/fiscal actions remain unavailable.
+
 ## POS-MOB-051
 No new backend/provider endpoint. Isolated device ports are UNAVAILABLE; legacy response projections only characterize read-only patterns and always carry financialAuthority NONE, HOLD, retryAllowed false. Backend LegacyStatusInterpreter and ProviderStatusAttestation remain the semantic and trust references. Mobile patterns cannot become CAPTURED/DECLINED/RECORDED evidence without the independently verified provider binding.
 

@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-052: Refund, cancellation and fiscal obligation projections (2026-11-26)
+- Pure backend-parity cancellation classification and immutable monetary refund capacity reuse POS-MOB-049 exact money/lifecycle/tender types. Original quote scope/id/digest association, per-tender confirmed+unresolved reservations, all-tender outstanding lock, exact verified amount/zero decline, distinct evidence and 100-attempt cap; every preview denies financial mutation/retry authority.
+- Receipt intent duplicate/unknown handling never permits dispatch/reprint; confirmed ITEM follow-up preserves archived net/tax/gross and stock-inspection rows without client tax allocation or inventory change. 25 focused source tests, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. No HTTP/provider/UI activation or fiscal certification. See docs/POS_MOB_052_FINANCIAL_FLOW_PROJECTIONS.md.
+
 ## POS-MOB-051: Device adapter boundaries and legacy status characterization (2026-11-26)
 - TechPos/Profilo/SoftPos isolated payment-status, receipt-status and print ports remain explicitly UNAVAILABLE; immutable capability descriptors, no activation flags, NativeModules/network calls or charge/refund/reprint dispatcher. Pure sanitized status projections characterize source-backed legacy patterns with financialAuthority NONE, HOLD and retryAllowed false.
 - Exact expected/observed amount checks prevent legacy amount overwrite; malformed/partial/conflicting/timeout input stays UNKNOWN. 33 SAMPLE fixtures plus five boundary groups (38 focused Node tests), full source-contract suite 175/175, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. SDK/license/ABI, authenticated provider binding, complete status/receipt contracts and physical acceptance remain external requirements. See docs/POS_MOB_051_DEVICE_ADAPTER_BOUNDARIES.md.
