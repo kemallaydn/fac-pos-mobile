@@ -209,6 +209,8 @@ jobs:
           POS_ANDROID_ARTIFACT_DIR: ${{ runner.temp }}/fac-pos-mobile-android
         run: bash scripts/ci-android-debug.sh
       - name: Upload debug APK and its build identity
+        id: upload-apk
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: fac-pos-mobile-debug-${{ github.sha }}
@@ -217,6 +219,8 @@ jobs:
           retention-days: 7
           compression-level: 0
       - name: Upload Android lint reports
+        id: upload-reports
+        continue-on-error: true
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -224,6 +228,18 @@ jobs:
           path: android/app/build/reports/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Report artifact publication availability
+        if: ${{ !cancelled() && (steps.upload-apk.outcome == 'failure' || steps.upload-reports.outcome == 'failure') }}
+        shell: bash
+        run: |
+          echo '::warning::Artifact publication failed. Check upload logs for the storage or transport error; this run may have no downloadable APK/reports. Native compile, lint and package verification remain mandatory.'
+          cat >> "$GITHUB_STEP_SUMMARY" <<'TEXT'
+          ### Artifact publication unavailable
+
+          One or more APK/report uploads failed. See the upload step logs for the exact reason.
+          Do not assume this run has a downloadable APK. Native compile, lint, signature and
+          ABI verification still determine the build gate; artifact distribution is separate.
+          TEXT
       - name: Clean generated build dependencies on the trusted Mac runner
         if: ${{ always() }}
         shell: bash
