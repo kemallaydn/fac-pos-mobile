@@ -10,9 +10,22 @@ prove that a signed Android package can be produced. The generated app reference
 ## Implementation
 
 `.github/workflows/pos-mobile-android-verify.yml` runs on pull requests, pushes to
-`main` and manual dispatch. It uses an isolated GitHub-hosted Ubuntu 24.04 runner
-so SDK/NDK downloads do not consume the existing Mac runner's disk or queue.
-Hosted execution uses the repository's normal GitHub Actions allowance/billing.
+`main` and manual dispatch. It uses the existing trusted Mac runner. The first
+hosted Ubuntu attempt (run 45785483642) failed before runner allocation, with no
+steps or job logs; it provides no native build result. The exact hosted admission
+reason was not available through the connected API.
+
+The native job checks for at least 10 GiB free disk before JDK/SDK/npm setup.
+It reuses installed Homebrew Node 24 and a verified JDK 17 where present. An
+existing Android SDK is reused only when the required platform, build tools,
+NDK revision and CMake are already present; otherwise missing packages are
+installed in `RUNNER_TOOL_CACHE/fac-pos-mobile/android-sdk`, owned by this CI.
+That SDK cache is retained to avoid repeating large downloads.
+
+The job uses a disposable Gradle cache under the runner temporary directory and
+cleans generated npm/build/cache outputs after artifacts are uploaded. It never
+deletes other projects or the user's global caches to create space. With one Mac
+runner, CI jobs queue normally while development continues independently.
 
 - Node 24, Temurin JDK 17 and actions fixed to reviewed commit SHAs.
 - `scripts/android-ci-pins.mjs` extracts the single compile SDK, build-tools and

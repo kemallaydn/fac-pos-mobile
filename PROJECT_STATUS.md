@@ -12,7 +12,7 @@
 
 ## POS-MOB-048: Android native compilation and debug APK gate (2026-11-26)
 
-- Added a separate Ubuntu 24.04 GitHub Actions job, allowing Android compilation to run alongside the existing Mac JavaScript/source checks. Node 24, Temurin JDK 17 and commit-pinned actions; Android platform/build-tools/NDK are read from the actual generated Gradle file.
+- Added a separate native build job on the existing trusted Mac runner. Hosted Ubuntu execution was rejected before runner allocation in run 45785483642; no native step ran. Node 24, Temurin JDK 17 and commit-pinned actions; Android platform/build-tools/NDK are read from the actual generated Gradle file. Generated dependency/build outputs are cleaned after artifact upload.
 - Installs locked npm dependencies, builds `:app:assembleDebug` for arm64-v8a and x86_64, runs `:app:lintDebug`, verifies APK signing and packaged native libraries, and uploads a seven-day debug artifact with SHA-256 and the compiled source commit.
 - The ignored template debug keystore is generated per run and removed on exit. No release keys, vendor binaries, system disk cleanup, financial routes or device activation are introduced. The debug APK requires Metro; device/process-kill and enabled staging validation remain open.
 - Local workflow YAML, shell syntax and toolchain pin extraction are verified. The first actual Android CI build is **PENDING** until the PR run completes; source validation alone is not an APK result. See `docs/POS_MOB_048_ANDROID_BUILD.md`.
