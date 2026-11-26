@@ -1,0 +1,249 @@
+name: POS Mobile Android debug build
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'app.json'
+      - '.npmrc'
+      - 'react-native.config.*'
+      - 'babel.config.*'
+      - 'metro.config.*'
+      - 'codegen.config.*'
+      - '**/specs/**'
+      - '**/Native*.js'
+      - '**/Native*.jsx'
+      - '**/Native*.ts'
+      - '**/Native*.tsx'
+      - '**/*NativeComponent.js'
+      - '**/*NativeComponent.jsx'
+      - '**/*NativeComponent.ts'
+      - '**/*NativeComponent.tsx'
+      - '.github/workflows/pos-mobile-android*.yml'
+      - 'scripts/*android*'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'app.json'
+      - '.npmrc'
+      - 'react-native.config.*'
+      - 'babel.config.*'
+      - 'metro.config.*'
+      - 'codegen.config.*'
+      - '**/specs/**'
+      - '**/Native*.js'
+      - '**/Native*.jsx'
+      - '**/Native*.ts'
+      - '**/Native*.tsx'
+      - '**/*NativeComponent.js'
+      - '**/*NativeComponent.jsx'
+      - '**/*NativeComponent.ts'
+      - '**/*NativeComponent.tsx'
+      - '.github/workflows/pos-mobile-android*.yml'
+      - 'scripts/*android*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pos-mobile-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-debug:
+    # Reuse the trusted runner: hosted execution was rejected before allocation.
+    runs-on: [self-hosted, macOS, ARM64, fac-pos-mobile]
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      npm_config_fetch_retries: '1'
+      npm_config_fetch_timeout: '30000'
+    steps:
+      - name: Repair missing Node 24 action runtime on trusted macOS runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GitHub runner 2.338.x can force JavaScript actions to use node24.
+          # Recover only the missing runner executable from the locally installed
+          # Homebrew node@24. Never install/download binaries during a PR job.
+          : "${RUNNER_WORKSPACE:?Expected self-hosted RUNNER_WORKSPACE}"
+          case "$RUNNER_WORKSPACE" in
+            */_work/*) root="${RUNNER_WORKSPACE%%/_work/*}" ;;
+            *) echo "::error::Unexpected runner workspace layout"; exit 1 ;;
+          esac
+          test -d "$root/externals" || {
+            echo "::error::Runner root has no externals directory: $root"
+            exit 1
+          }
+          target="$root/externals/node24/bin/node"
+          if [ -x "$target" ]; then
+            "$target" --version
+            exit 0
+          fi
+          source=""
+          for candidate in /opt/homebrew/opt/node@24/bin/node /usr/local/opt/node@24/bin/node; do
+            if [ -x "$candidate" ] && "$candidate" -e 'process.exit(Number(process.versions.node.split(".")[0]) === 24 ? 0 : 1)'; then
+              source="$candidate"
+              break
+            fi
+          done
+          if [ -z "$source" ]; then
+            echo "::error::Node 24 runtime missing in runner and Homebrew. Restore the official GitHub runner installation."
+            exit 1
+          fi
+          if [ -e "$target" ] && [ ! -x "$target" ]; then
+            echo "::error::Existing runner node24 is not executable. Restore the runner installation."
+            exit 1
+          fi
+          mkdir -p "$(dirname "$target")"
+          ln -sfn "$source" "$target"
+          "$target" --version
+          echo "::notice::Restored missing runner node24 executable using locally installed Node 24."
+      - name: Check runner disk before toolchain or dependency downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${RUNNER_TEMP:?}" "${RUNNER_TOOL_CACHE:?}"
+          free_kb="$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 { print $4 }')"
+          test "$free_kb" -ge 10485760 || { echo "::error::Android build needs at least 10 GiB free disk; available ${free_kb} KiB. No SDK/npm downloads started."; exit 1; }
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/fac-pos-mobile-gradle" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Reuse installed Homebrew Node 24
+        shell: bash
+        run: |
+          set -euo pipefail
+          for directory in /opt/homebrew/opt/node@24/bin /usr/local/opt/node@24/bin; do
+            if [ -x "$directory/node" ] && "$directory/node" -e 'process.exit(Number(process.versions.node.split(".")[0])===24?0:1)'; then
+              echo "$directory" >> "$GITHUB_PATH"
+              exit 0
+            fi
+          done
+          echo '::error::Installed Homebrew Node 24 is required'
+          exit 1
+      - name: Reuse an installed JDK 17 when available
+        id: installed-java
+        shell: bash
+        run: |
+          set -euo pipefail
+          for candidate in "$(/usr/libexec/java_home -v 17 2>/dev/null || true)" /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home /usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home; do
+            if [ -x "$candidate/bin/java" ] && "$candidate/bin/java" -XshowSettings:properties -version 2>&1 | grep -Eq 'java.specification.version = 17$'; then
+              echo "JAVA_HOME=$candidate" >> "$GITHUB_ENV"
+              echo "$candidate/bin" >> "$GITHUB_PATH"
+              echo 'available=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo 'available=false' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: ${{ steps.installed-java.outputs.available != 'true' }}
+        with:
+          distribution: temurin
+          java-version: '17'
+          settings-path: ${{ runner.temp }}/fac-pos-mobile-maven
+          overwrite-settings: false
+      - name: Read the generated Android toolchain pins
+        id: android-pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/android-ci-pins.mjs >> "$GITHUB_OUTPUT"
+      - name: Reuse complete SDK pins or select a runner-owned SDK cache
+        id: installed-android
+        shell: bash
+        env:
+          POS_PLATFORM_SDK: ${{ steps.android-pins.outputs.platform_sdk }}
+          POS_BUILD_TOOLS: ${{ steps.android-pins.outputs.build_tools }}
+          POS_NDK: ${{ steps.android-pins.outputs.ndk }}
+        run: |
+          set -euo pipefail
+          pos_sdk_cache="${RUNNER_TOOL_CACHE:?}/fac-pos-mobile/android-sdk"
+          selected="$pos_sdk_cache"
+          complete=false
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "$pos_sdk_cache"; do
+            if [ -f "$candidate/platforms/android-$POS_PLATFORM_SDK/android.jar" ] &&
+               [ -x "$candidate/build-tools/$POS_BUILD_TOOLS/apksigner" ] &&
+               [ -f "$candidate/ndk/$POS_NDK/source.properties" ] &&
+               [ "$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/ndk/$POS_NDK/source.properties" | tr -d '\r')" = "$POS_NDK" ] &&
+               [ -x "$candidate/cmake/3.22.1/bin/cmake" ]; then
+              selected="$candidate"
+              complete=true
+              break
+            fi
+          done
+          echo "ANDROID_HOME=$selected" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$selected" >> "$GITHUB_ENV"
+          echo "$selected/platform-tools" >> "$GITHUB_PATH"
+          echo "complete=$complete" >> "$GITHUB_OUTPUT"
+          echo "::notice::Android SDK pins already installed: $complete"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        if: ${{ steps.installed-android.outputs.complete != 'true' }}
+        with:
+          cmdline-tools-version: '15859902'
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools
+      - name: Install the pinned Android SDK and NDK
+        if: ${{ steps.installed-android.outputs.complete != 'true' }}
+        shell: bash
+        env:
+          POS_PLATFORM_SDK: ${{ steps.android-pins.outputs.platform_sdk }}
+          POS_BUILD_TOOLS: ${{ steps.android-pins.outputs.build_tools }}
+          POS_NDK: ${{ steps.android-pins.outputs.ndk }}
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-$POS_PLATFORM_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1'
+      - name: Install JavaScript dependencies from the lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile native modules, lint and package the debug APK
+        shell: bash
+        env:
+          POS_ANDROID_ARTIFACT_DIR: ${{ runner.temp }}/fac-pos-mobile-android
+        run: bash scripts/ci-android-debug.sh
+      - name: Upload debug APK and its build identity
+        id: upload-apk
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fac-pos-mobile-debug-${{ github.sha }}
+          path: ${{ runner.temp }}/fac-pos-mobile-android/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload Android lint reports
+        id: upload-reports
+        continue-on-error: true
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fac-pos-mobile-android-reports-${{ github.sha }}
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Report artifact publication availability
+        if: ${{ !cancelled() && (steps.upload-apk.outcome == 'failure' || steps.upload-reports.outcome == 'failure') }}
+        shell: bash
+        run: |
+          echo '::warning::Artifact publication failed. Check upload logs for the storage or transport error; this run may have no downloadable APK/reports. Native compile, lint and package verification remain mandatory.'
+          cat >> "$GITHUB_STEP_SUMMARY" <<'TEXT'
+          ### Artifact publication unavailable
+
+          One or more APK/report uploads failed. See the upload step logs for the exact reason.
+          Do not assume this run has a downloadable APK. Native compile, lint, signature and
+          ABI verification still determine the build gate; artifact distribution is separate.
+          TEXT
+      - name: Clean generated build dependencies on the trusted Mac runner
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          rm -rf -- node_modules android/.gradle android/build android/app/build android/app/.cxx
+          rm -rf -- "${RUNNER_TEMP:?}/fac-pos-mobile-gradle"
+          rm -rf -- "${RUNNER_TEMP:?}/fac-pos-mobile-maven"

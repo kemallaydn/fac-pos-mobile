@@ -1,5 +1,18 @@
 # Project status
 
+## Verified inherited baseline (2026-11-26)
+
+- Mobile PRs #50–56 are merged. Exact mobile main `0f0a20b527865e51395278ce22fab839bb30fc10`: [JavaScript/TypeScript/ESLint/Jest #45784287941](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287941) and [source/SQLite contracts #45784287959](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287959) both SUCCESS.
+- Backend main `f8b7175b9b76a3beba8c38b870289180890c71c6`: [Java/PostgreSQL #45611764292](https://github.com/kemallaydn/fac-pos-backend/actions/runs/45611764292) SUCCESS.
+- Earlier sections are historical authoring records. Their source-CI-pending and unmerged-PR notes are superseded by this checkpoint; native/device/staging limitations are not superseded.
+
+## POS-MOB-048: Android native compilation and debug APK gate (2026-11-26)
+
+- Added a separate native build job on the existing trusted Mac runner. Hosted Ubuntu execution was rejected before runner allocation in run 45785483642; no native step ran. Node 24, Temurin JDK 17 and commit-pinned actions; Android platform/build-tools/NDK are read from the actual generated Gradle file. Generated dependency/build outputs are cleaned after artifact upload.
+- Installs locked npm dependencies, builds `:app:assembleDebug` for arm64-v8a and x86_64, runs `:app:lintDebug`, verifies APK signing and packaged native libraries, and uploads a seven-day debug artifact with SHA-256 and the compiled source commit.
+- The ignored template debug keystore is generated per run and removed on exit. No release keys, vendor binaries, system disk cleanup, financial routes or device activation are introduced. The debug APK requires Metro; device/process-kill and enabled staging validation remain open.
+- Local workflow YAML, shell syntax and toolchain pin extraction are verified. The first actual Android CI build is **PENDING** until the PR run completes; source validation alone is not an APK result. See `docs/POS_MOB_048_ANDROID_BUILD.md`.
+
 ## POS-MOB-046: Staged native HOLD journal composition (2026-11-25)
 - Unregistered native pending/prepare/observe module; strict canonical JS journal port and dependency-injected submission coordinator composition, shared read decoder, no memory fallback or local delete. Seven Jest cases and one Python registration-boundary test staged. No runtime caller or package registration, CI/native/staging NOT RUN. #50–55 remain queued/pending; no production activation. See docs/POS_MOB_046_HOLD_JOURNAL_PORT.md.
 
@@ -360,3 +373,4 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - With verified session/store and selected trusted terminal, opting into rapid mode focuses the keyboard-wedge barcode input. RN TextInput submitBehavior=submit keeps focus after scanner Enter, so successful identity-only add clears input and allows consecutive scans without a manual tap.
 - No native scanner bridge, vendor device certification, priced quote or payment. Empty/unverified/mismatched results still fail closed. UI Jest asserts the submit/return-key behavior; exact HEAD full CI and device tests remain OPEN.
 - See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.
+
