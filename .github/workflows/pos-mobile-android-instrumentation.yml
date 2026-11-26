@@ -175,13 +175,7 @@ jobs:
                [ -x "$candidate/build-tools/$POS_BUILD_TOOLS/apksigner" ] &&
                [ -f "$candidate/ndk/$POS_NDK/source.properties" ] &&
                [ "$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/ndk/$POS_NDK/source.properties" | tr -d '\r')" = "$POS_NDK" ] &&
-               [ -x "$candidate/cmake/3.22.1/bin/cmake" ] &&
-               [ -x "$candidate/platform-tools/adb" ] &&
-               [ -x "$candidate/emulator/emulator" ] &&
-               { [ -x "$candidate/cmdline-tools/22.0/bin/avdmanager" ] || [ -x "$candidate/cmdline-tools/latest/bin/avdmanager" ]; } &&
-               [ -s "$candidate/system-images/android-35/google_apis/arm64-v8a/system.img" ] &&
-               [ -f "$candidate/system-images/android-35/google_apis/arm64-v8a/source.properties" ] &&
-               [ "$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/system-images/android-35/google_apis/arm64-v8a/source.properties" | tr -d '\r')" = '9' ]; then
+               [ -x "$candidate/cmake/3.22.1/bin/cmake" ]; then
               selected="$candidate"
               complete=true
               break
@@ -198,7 +192,7 @@ jobs:
           cmdline-tools-version: '15859902'
           log-accepted-android-sdk-licenses: false
           packages: platform-tools
-      - name: Install the pinned Android SDK, NDK and emulator image in the CI cache
+      - name: Install the pinned Android SDK and NDK in the CI cache
         if: ${{ steps.installed-android.outputs.complete != 'true' }}
         shell: bash
         env:
@@ -208,7 +202,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$ANDROID_HOME" = "${RUNNER_TOOL_CACHE:?}/fac-pos-mobile/android-sdk"
-          sdkmanager --sdk_root="$ANDROID_HOME" --install "platforms;android-$POS_PLATFORM_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1' emulator 'system-images;android-35;google_apis;arm64-v8a'
+          sdkmanager --sdk_root="$ANDROID_HOME" --install "platforms;android-$POS_PLATFORM_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1'
       - name: Install JavaScript dependencies from the lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the native app and test APKs before starting the emulator
@@ -216,6 +210,47 @@ jobs:
         env:
           POS_INSTRUMENTATION_ABI: arm64-v8a
         run: bash scripts/ci-android-instrumentation.sh --build
+      - name: Reuse an installed emulator or select its CI-owned SDK cache
+        id: installed-emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Build APKs first using the verified build SDK. A missing emulator
+          # image must not cause a second NDK/build-tools download or modify a
+          # partial personal SDK. Only emulator tools/images are needed now.
+          pos_sdk_cache="${RUNNER_TOOL_CACHE:?}/fac-pos-mobile/android-sdk"
+          selected="$pos_sdk_cache"
+          complete=false
+          for candidate in "$ANDROID_HOME" "$HOME/Library/Android/sdk" "$pos_sdk_cache"; do
+            if [ -x "$candidate/platform-tools/adb" ] &&
+               [ -x "$candidate/emulator/emulator" ] &&
+               { [ -x "$candidate/cmdline-tools/22.0/bin/avdmanager" ] || [ -x "$candidate/cmdline-tools/latest/bin/avdmanager" ]; } &&
+               [ -s "$candidate/system-images/android-35/google_apis/arm64-v8a/system.img" ] &&
+               [ -f "$candidate/system-images/android-35/google_apis/arm64-v8a/source.properties" ] &&
+               [ "$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/system-images/android-35/google_apis/arm64-v8a/source.properties" | tr -d '\r')" = '9' ]; then
+              selected="$candidate"
+              complete=true
+              break
+            fi
+          done
+          echo "ANDROID_HOME=$selected" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$selected" >> "$GITHUB_ENV"
+          echo "$selected/platform-tools" >> "$GITHUB_PATH"
+          echo "complete=$complete" >> "$GITHUB_OUTPUT"
+          echo "::notice::Emulator and pinned image already installed: $complete"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        if: ${{ steps.installed-emulator.outputs.complete != 'true' }}
+        with:
+          cmdline-tools-version: '15859902'
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools
+      - name: Install only missing emulator tools and the pinned system image
+        if: ${{ steps.installed-emulator.outputs.complete != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$ANDROID_HOME" = "${RUNNER_TOOL_CACHE:?}/fac-pos-mobile/android-sdk"
+          sdkmanager --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;arm64-v8a'
       - name: Run real Android SQLite and process-death tests
         shell: bash
         run: python3 scripts/ci-android-emulator.py

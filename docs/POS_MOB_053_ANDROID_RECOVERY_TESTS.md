@@ -15,6 +15,10 @@ JUnit extension 1.3.0 are pinned stable dependencies. The system image is
 `system-images;android-35;google_apis;arm64-v8a`, revision 9. A complete installed
 SDK/image may be reused; missing packages are installed only in the CI-owned SDK
 cache, with Android preferences in the runner temporary directory.
+Build-SDK and emulator-SDK selection are separate: APK compilation reuses the
+verified SDK/NDK before emulator setup. If that SDK lacks an emulator image, only
+the emulator tools/image are installed in the CI cache; the build toolchain is
+not downloaded again and the personal SDK remains untouched.
 
 ## Native coverage
 
@@ -71,7 +75,13 @@ overrode `ANDROID_AVD_HOME`, which would have created a persistent user AVD.
 
 ## Evidence and limits
 
-Local authoring checks cover workflow YAML, embedded Bash and the fixed V1 fixture.
+Local authoring checks cover workflow YAML, embedded Bash/Python and the fixed V1
+fixture. Host-only fault injection passed eight harness cases: success accepted;
+native failure, pre-readiness crash, normal writer exit, empty reader result,
+foreign AVD, non-qemu target and missing run identity rejected. The last three
+were rejected before installation. Additional host checks confirmed that an
+occupied emulator port is excluded and teardown leaves unrelated processes
+alive. These checks verify orchestration boundaries, not Android execution.
 Native compile/emulator execution is pending the exact PR CI run at authoring.
 Expected successful tests: eight native cases and one new-process readback, plus
 one deliberately killed writer invocation. Raw instrumentation reports are stored
