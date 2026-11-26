@@ -3,6 +3,7 @@
 
 const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
+const {connect} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
@@ -172,6 +173,26 @@ async function withSampleServer(options, run) {
   await once(server, 'listening');
   const baseUrl = `https://127.0.0.1:${server.address().port}`;
   try {
+    if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+      // Independent verified TLS handshake before calling the production client.
+      // Report only a TLS error code, not tokens, endpoints or certificate bytes.
+      await new Promise((resolveProbe, rejectProbe) => {
+        const socket = connect({host: '127.0.0.1', port: server.address().port,
+          servername: 'localhost', rejectUnauthorized: true});
+        socket.setTimeout(5000, () => socket.destroy(Object.assign(new Error('TLS probe timeout'), {code: 'TIMEOUT'})));
+        socket.once('secureConnect', () => {
+          if (!socket.authorized) {
+            rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_NOT_AUTHORIZED'));
+          } else {
+            resolveProbe();
+          }
+          socket.end();
+        });
+        socket.once('error', error => {
+          rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_' + String(error.code || 'UNKNOWN')));
+        });
+      });
+    }
     await run({baseUrl, requests, client: createPosApiClient({baseUrl, timeoutMs: 1000})});
     assert.deepEqual(errors, [], 'SAMPLE server wire assertions');
   } finally {

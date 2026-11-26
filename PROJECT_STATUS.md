@@ -2,6 +2,7 @@
 
 ## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
 
+- CI hardening: isolated SAMPLE TLS child processes explicitly clear inherited environment proxy settings only for loopback traffic, preserve strict certificate verification, and run a separate authenticated TLS preflight with error codes safe for job logs. This does not affect production or staging client proxy behavior. PR #64 observed NETWORK_UNAVAILABLE on its local HTTPS contract step; rerun exact-head HTTPS CI to establish whether the isolation resolves it.
 - Actual production client and hardened HOLD coordinator run against an explicitly SAMPLE TLS server using a runtime-only CA with certificate verification enabled. Pinned backend OpenAPI shapes/parameters, exact UUID/body/no-store/bearer, lost-response GET-only recovery, denied scope, malformed replies, timeout and refused redirect are checked; no invented checkout routes or provider implementation.
 - Local 10 trusted + 1 untrusted TLS scenarios and 145 existing source tests PASS. CI receives a separate post-install integration step. This is transport/contract integration, not a running Java backend, native or live staging result. Opt-in read-only staging harness is supplied and tested against the SAMPLE server; real staging remains NOT RUN. See docs/POS_INT_005_HTTPS_CONTRACT.md.
 
