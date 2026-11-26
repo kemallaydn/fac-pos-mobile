@@ -15,8 +15,13 @@ const session:PosSessionSnapshot={accessToken:'test-token',accessTokenExpiresAt:
   user:{id:actorId,displayName:'Owner'},context:{userId:actorId,merchants:[
     {id:merchantId,name:'M',role:'OWNER',stores:[{id:storeId,name:'S',code:'S'}]}]}};
 const input={baseUrl:origin,session,merchantId,storeId};
-const submit={...input,target,page:0,limit:20,confirmed:true};
 const q={merchantId,storeId,terminalId,clientTransactionId,caseId};
+const handoff={merchantId,storeId,terminalId,clientTransactionId,caseId,status:'OPEN' as const,
+  reason:'PAYMENT_UNCERTAIN' as const,openedAt:'2026-11-25T11:00:00Z'};
+const evidenceEntry={evidenceId,disposition:'HOLD' as const,providerKind:'TMS' as const,
+  observation:'RECORDED' as const,observedAt:'2026-11-25T11:01:00Z',recordedAt:'2026-11-25T11:01:00Z'};
+const preview={handoff,entry:evidenceEntry,page:0,limit:20};
+const submit={...input,preview,confirmed:true};
 const entry={requestId,evidenceId,ownRequest:true,state:'PENDING' as const,
   requestedAt:'2026-11-25T12:00:00Z',expiresAt:'2026-11-25T12:05:00Z',decidedAt:null};
 function setup(){
@@ -25,8 +30,8 @@ function setup(){
     prepare:jest.fn().mockImplementation(async()=>{stored=record;return record;}),
     observe:jest.fn().mockImplementation(async()=>{stored=null;return true;})};
   const client={context:jest.fn().mockResolvedValue(session.context),
-    saleRecoveryReconciliation:jest.fn().mockResolvedValue({...q,status:'OPEN'}),
-    saleRecoveryEvidence:jest.fn().mockResolvedValue({...q,page:0,hasNext:false,entries:[{evidenceId,disposition:'HOLD'}]}),
+    saleRecoveryReconciliation:jest.fn().mockResolvedValue(handoff),
+    saleRecoveryEvidence:jest.fn().mockResolvedValue({...q,page:0,hasNext:false,entries:[evidenceEntry]}),
     submitSaleRecoveryReview:jest.fn().mockResolvedValue({...q,requestId,evidenceId,expiresAt:entry.expiresAt,duplicate:false}),
     saleRecoveryReviewStatus:jest.fn().mockResolvedValue({...q,entry})};
   const deps={getNative:jest.fn().mockReturnValue(native),clientForOrigin:jest.fn().mockReturnValue(client),
@@ -100,3 +105,4 @@ test('missing native module prevents POST; failed observation cannot resolve in-
   await expect(app.submit(submit)).rejects.toThrow();
   expect(client.submitSaleRecoveryReview).toHaveBeenCalledTimes(1);
 });
+

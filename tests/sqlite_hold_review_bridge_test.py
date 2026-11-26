@@ -13,13 +13,22 @@ class HoldReviewBridgeTest(unittest.TestCase):
             self.assertNotIn(prohibited, code)
         self.assertIn("add(HoldReviewReadPackage())", (ROOT / "MainApplication.kt").read_text())
 
-    def test_staged_mutation_bridge_is_not_registered(self):
+    def test_mutation_bridge_requires_explicit_debug_build_opt_in(self):
         code = (ROOT / "recovery/HoldReviewJournalModule.kt").read_text()
         self.assertEqual(code.count("@ReactMethod"), 3)
         self.assertIn("adapter.prepare(", code)
         self.assertIn("adapter.observe(", code)
         self.assertNotIn("deleteDatabase(", code)
-        self.assertNotIn("HoldReviewJournalPackage", (ROOT / "MainApplication.kt").read_text())
+        application = (ROOT / "MainApplication.kt").read_text()
+        self.assertIn("if (BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED) {", application)
+        self.assertIn("add(HoldReviewJournalPackage())", application)
+        self.assertIn("check(BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED)", code)
+        self.assertIn('"submissionEnabled" to (BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED)', code)
+        gradle = (ROOT.parents[4] / "build.gradle").read_text()
+        self.assertIn('buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED", "false"', gradle)
+        self.assertIn('(project.findProperty("facPosHoldReviewSubmission") == "true").toString()', gradle)
+        self.assertNotIn('facPosHoldReviewSubmission', gradle.split('        release {', 1)[1])
 
 if __name__ == "__main__":
     unittest.main()
+

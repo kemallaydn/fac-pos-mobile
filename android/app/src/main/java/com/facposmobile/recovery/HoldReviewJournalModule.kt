@@ -1,5 +1,6 @@
 package com.facposmobile.recovery
 
+import com.facposmobile.BuildConfig
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -10,8 +11,8 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
 
 /**
- * Staged, UNREGISTERED journal mutation port. Must not be added to MainApplication
- * before native and staging verification. Local metadata is not financial authority.
+ * Explicit debug-build-only journal port. Release and default debug builds keep
+ * the mutation module absent. Local metadata is not financial authority.
  */
 internal class HoldReviewJournalModule(context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
@@ -19,6 +20,10 @@ internal class HoldReviewJournalModule(context: ReactApplicationContext) :
     private val lock = Any()
 
     override fun getName() = "FacHoldReviewJournal"
+
+    override fun getConstants(): Map<String, Any> = mapOf(
+        "submissionEnabled" to (BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED)
+    )
 
     private fun asMap(record: HoldReviewSubmissionJournal.Pending) =
         Arguments.createMap().apply {
@@ -31,6 +36,7 @@ internal class HoldReviewJournalModule(context: ReactApplicationContext) :
 
     private fun execute(promise: Promise, operation: () -> Any?) {
         try {
+            check(BuildConfig.DEBUG && BuildConfig.HOLD_REVIEW_SUBMISSION_ENABLED)
             promise.resolve(synchronized(lock) { operation() })
         } catch (_: Exception) {
             promise.reject("HOLD_JOURNAL_UNAVAILABLE", "Local HOLD journal operation failed")
@@ -62,10 +68,11 @@ internal class HoldReviewJournalModule(context: ReactApplicationContext) :
     }
 }
 
-// Intentionally not registered, including debug builds.
+// Registered only in the explicitly opted-in debug build.
 internal class HoldReviewJournalPackage : ReactPackage {
     override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
         listOf(HoldReviewJournalModule(context))
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
         emptyList()
 }
+

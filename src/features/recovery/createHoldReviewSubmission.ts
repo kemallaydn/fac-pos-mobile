@@ -1,12 +1,13 @@
 import {canonicalPosApiOrigin,type createPosApiClient,type SaleRecoveryReviewEntry,
   type SaleRecoveryReviewReceipt} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
+import {verifyHoldReviewPreview,type HoldReviewPreview} from './verifyHoldReviewPreview';
 
 export type HoldScope=Readonly<{origin:string;actorId:string;merchantId:string;storeId:string}>;
 export type HoldTarget=Readonly<{terminalId:string;clientTransactionId:string;caseId:string;evidenceId:string}>;
 export type HoldPending=HoldTarget & Readonly<{requestId:string}>;
 type Input=Readonly<{baseUrl:string;session:PosSessionSnapshot;merchantId:string;storeId:string}>;
-type SubmitInput=Input & Readonly<{target:HoldTarget;page:number;limit:number;confirmed:boolean}>;
+type SubmitInput=Input & Readonly<{preview:HoldReviewPreview;confirmed:boolean}>;
 type Journal=Readonly<{
   pending:(scope:HoldScope)=>Promise<HoldPending|null>;
   prepare:(scope:HoldScope,target:HoldTarget)=>Promise<HoldPending>;
@@ -40,7 +41,7 @@ function owner(session:PosSessionSnapshot,merchantId:string,storeId:string):bool
     m.id.toLowerCase()===merchantId&&m.role==='OWNER'&&m.stores.some(s=>s.id.toLowerCase()===storeId));
 }
 
-/** Dormant dependency-injected coordinator. No runtime UI or native mutation registration.
+/** Dependency-injected single-attempt coordinator for gated Android builds.
  * POST receipt is not enough to observe the journal. Recovery is GET-only, never retries.
  */
 export function createHoldReviewSubmission(deps:Dependencies){
@@ -82,29 +83,26 @@ export function createHoldReviewSubmission(deps:Dependencies){
       if(blocked)throw new Error('HOLD recovery required');
       begin();
       try{
-        if(input.confirmed!==true||!Number.isInteger(input.page)||input.page<0||input.page>1000||
-            !Number.isInteger(input.limit)||input.limit<1||input.limit>50)
-          throw new Error('Explicit HOLD confirmation required');
-        const target=targetOf(input.target);
+        if(input.confirmed!==true)throw new Error('Explicit HOLD confirmation required');
+        // Bind the final confirmation to all immutable metadata, not just the evidence ID.
+        const preview=Object.freeze({handoff:Object.freeze({...input.preview.handoff}),
+          entry:Object.freeze({...input.preview.entry}),page:input.preview.page,limit:input.preview.limit});
+        const target=targetOf({terminalId:preview.handoff.terminalId,
+          clientTransactionId:preview.handoff.clientTransactionId,caseId:preview.handoff.caseId,
+          evidenceId:preview.entry.evidenceId});
         const {scope,client,requireCurrent,verifyOwner,query}=environment(input);
-        await verifyOwner();
-        let existing:HoldPending|null;
-        try{existing=await deps.journal.pending(scope);}catch(error){blocked=true;throw error;}
-        requireCurrent();
-        if(existing!==null){blocked=true;throw new Error('HOLD recovery required');}
-        const q=query(target);
-        const handoff=await client.saleRecoveryReconciliation({
-          accessToken:q.accessToken,merchantId:q.merchantId,storeId:q.storeId,
-          terminalId:q.terminalId,clientTransactionId:q.clientTransactionId,
+        await verifyHoldReviewPreview({origin:scope.origin,session:input.session,
+          merchantId:scope.merchantId,storeId:scope.storeId,preview},{client,isCurrent:deps.isCurrent,
+          read:async verifiedScope=>{
+            try{
+              const existing=await deps.journal.pending(verifiedScope);
+              if(existing!==null)blocked=true;
+              return existing;
+            }catch(error){blocked=true;throw error;}
+          },
         });
         requireCurrent();
-        if(handoff.caseId.toLowerCase()!==target.caseId||handoff.status!=='OPEN')
-          throw new Error('HOLD case unavailable');
-        const evidence=await client.saleRecoveryEvidence({...q,page:input.page,limit:input.limit});
-        requireCurrent();
-        if(!evidence.entries.some(row=>row.evidenceId.toLowerCase()===target.evidenceId&&row.disposition==='HOLD'))
-          throw new Error('HOLD evidence unavailable');
-        await verifyOwner();
+        const q=query(target);
         // Latch before any durable write: a lost write response is an obligation.
         blocked=true;
         const prepared=pendingOf(await deps.journal.prepare(scope,target));
@@ -149,3 +147,4 @@ export function createHoldReviewSubmission(deps:Dependencies){
     },
   };
 }
+

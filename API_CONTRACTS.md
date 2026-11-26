@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-047
+No new backend route. The opted-in Android debug UI composes existing context, reconciliation/evidence GETs, single HOLD request POST and exact request status GET. Final submit requires an unchanged full evidence preview, durable native request identity and fresh OWNER context. A POST receipt never observes the journal; exact own-request GET does. Default/release builds keep the read-only recovery flow. No payment, case-resolution or provider capability is added.
+
 ## POS-MOB-046
 No new route. Staged native journal pending/prepare/observe port composes POS-MOB-043; exact UUID target and literal observation acknowledgement required. Package not registered; existing runtime remains read-only.
 
