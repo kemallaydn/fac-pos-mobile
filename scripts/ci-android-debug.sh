@@ -64,11 +64,14 @@ with apk.open('rb') as stream:
 (directory / 'fac-pos-mobile-debug.apk.sha256').write_text(f'{digest.hexdigest()}  {apk.name}\n')
 PY
 git rev-parse HEAD > "$POS_ANDROID_ARTIFACT_DIR/source-commit.txt"
+echo "Verified APK source commit: $(cat "$POS_ANDROID_ARTIFACT_DIR/source-commit.txt")"
+echo "Verified APK SHA-256: $(cat "$POS_ANDROID_ARTIFACT_DIR/fac-pos-mobile-debug.apk.sha256")"
 cat > "$POS_ANDROID_ARTIFACT_DIR/README.txt" <<'TEXT'
 FAC POS Android debug build (arm64-v8a and x86_64)
 
 This verifies native compilation, Android lint and APK packaging/signature.
 It is a developer debug APK and uses Metro (npm start) for JavaScript.
+Start Metro from the exact revision in source-commit.txt to match native bridges.
 It has a fresh temporary signing identity for this CI run, not a release key.
 Do not uninstall a device app containing unresolved recovery records just to
 replace a debug signature; use a separate emulator/test installation instead.
