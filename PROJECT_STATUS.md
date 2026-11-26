@@ -1,5 +1,13 @@
 # Project status
 
+## POS-MOB-053: Android SQLite and process-death instrumentation (2026-11-26)
+
+- Added eight native instrumentation cases covering HOLD persistence/concurrent preparation/scope/CAS, sale UNKNOWN and immutable history, actual V1→V2 migration, negative-decision isolation, corrupt-file preservation and status-read outbox exclusive leases/backoff/exhaustion.
+- Separate emulator writer commits four journal/outbox obligations and kills its process without closing helpers. A new reader process must recover their exact identities, states and lease. The harness rejects a missing readiness marker, unexpected normal exit, pre-commit crash, empty test result or test failure.
+- Strict test-only context prefixes every database name; fixtures and cleanup cannot open/delete production register journal files. APK installation requires the run-owned UUID AVD name, exact dynamically selected serial and qemu property. Direct SDK CLI bootstrap preserves HOME and cleans only owned process groups and temporary AVD files; no device wipe, provider or financial action.
+- Added AndroidX test dependencies and a Mac ARM64 API 35 emulator workflow with runner-owned temporary AVD, disk preflight, pinned actions, reports and bounded timeout. Depends on POS-MOB-048 build setup and POS-MOB-050 outbox.
+- Local YAML/Bash and historical V1 fixture checks PASS. Exact-head native compile/emulator execution **PENDING**; no physical POS acceptance claimed. See `docs/POS_MOB_053_ANDROID_RECOVERY_TESTS.md`.
+
 ## POS-MOB-054: Read-only day-close checklist and device recovery review (2026-11-26)
 
 - Existing manual daily sales/refund report now shows unbound reservations and pending/reconciliation/unresolved/excluded/refund-review exceptions per currency and scale. Immutable exact-money projection; no cross-currency totals, fiscal policy or close/settlement authority, including all-zero results.

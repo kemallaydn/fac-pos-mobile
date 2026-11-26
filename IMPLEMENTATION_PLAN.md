@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-053: Real Android SQLite instrumentation and abrupt process-death/readback for HOLD, sale, negative-decision and status-read outbox journals. Eight native cases plus fresh-process verification implemented with isolated test databases and emulator CI; exact-head compile/emulator results pending. Depends on POS-MOB-048/POS-MOB-050; physical device acceptance remains separate.
+
 - [ ] POS-MOB-054: Read-only day-close checklist implemented on the existing sales/refund report, with exact per-currency exceptions and bounded device-wide recovery summary. Lifecycle/permission regression tests pass locally; exact-head CI and physical UI/staging acceptance remain separate. Actual fiscal close/settlement endpoint and policy are not supplied.
 
 - [ ] POS-INT-005: Pinned backend recovery contract snapshot, actual production client/coordinator over verified HTTPS, ephemeral trusted/untrusted CA checks and GET-only lost-response recovery implemented. Eleven TLS scenarios and existing source gate pass locally; exact-head CI pending. Opt-in staging read-only harness is ready; live staging/backend/device acceptance remains open.
