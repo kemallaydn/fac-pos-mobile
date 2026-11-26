@@ -20,6 +20,14 @@ verified SDK/NDK before emulator setup. If that SDK lacks an emulator image, onl
 the emulator tools/image are installed in the CI cache; the build toolchain is
 not downloaded again and the personal SDK remains untouched.
 
+## When this test runs
+
+**Manual only.** The emulator/Android SQLite instrumentation workflow uses `workflow_dispatch` and does **not** run on a pull request or a push to `main`. Start it explicitly from GitHub Actions when Android process-death evidence is required and the Mac has adequate disk capacity. On-demand execution may need Android emulator/system-image downloads; never assume 12 GiB of free space is sufficient for first-time installation.
+
+Normal PR checks remain enabled independently: TypeScript, ESLint, Jest, Node/API source contracts, Python/SQLite source contracts, plus Android APK compilation, lint, signing and ABI verification when the native build inputs change. **The Android APK build uses no emulator.** GitHub Actions artifact quota can prevent publishing the APK even if compilation succeeds; check the build job result and publication notice separately.
+
+Skipping emulator instrumentation means **Android process-death durability is not verified** by the ordinary PR gates. It does not claim production readiness; physical POS device/vendor SDK, printer, staging and fiscal acceptance remain separate and are the user's responsibility.
+
 ## Native coverage
 
 | Scenario | Expected behavior |

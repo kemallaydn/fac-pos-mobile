@@ -1,60 +1,15 @@
 name: POS Mobile Android SQLite instrumentation
 
+# Emulator installation and process-death tests are opt-in and expensive.
+# Ordinary PR and main checks use the separate emulator-free APK build plus JS/source gates.
 on:
-  pull_request:
-    paths:
-      - 'android/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'npm-shrinkwrap.json'
-      - 'app.json'
-      - '.npmrc'
-      - 'react-native.config.*'
-      - 'babel.config.*'
-      - 'metro.config.*'
-      - 'codegen.config.*'
-      - '**/specs/**'
-      - '**/Native*.js'
-      - '**/Native*.jsx'
-      - '**/Native*.ts'
-      - '**/Native*.tsx'
-      - '**/*NativeComponent.js'
-      - '**/*NativeComponent.jsx'
-      - '**/*NativeComponent.ts'
-      - '**/*NativeComponent.tsx'
-      - '.github/workflows/pos-mobile-android*.yml'
-      - 'scripts/*android*'
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'npm-shrinkwrap.json'
-      - 'app.json'
-      - '.npmrc'
-      - 'react-native.config.*'
-      - 'babel.config.*'
-      - 'metro.config.*'
-      - 'codegen.config.*'
-      - '**/specs/**'
-      - '**/Native*.js'
-      - '**/Native*.jsx'
-      - '**/Native*.ts'
-      - '**/Native*.tsx'
-      - '**/*NativeComponent.js'
-      - '**/*NativeComponent.jsx'
-      - '**/*NativeComponent.ts'
-      - '**/*NativeComponent.tsx'
-      - '.github/workflows/pos-mobile-android*.yml'
-      - 'scripts/*android*'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pos-mobile-instrumentation-${{ github.event.pull_request.number || github.ref }}
+  group: pos-mobile-instrumentation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
