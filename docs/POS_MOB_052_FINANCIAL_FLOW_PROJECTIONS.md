@@ -23,6 +23,8 @@ The fixture file names the original backend test classes. Expected labels and am
 
 `openRefundCapacity` requires an exact canonical structural binding, matching original total/currency, fully funded tenders, COMPLETE lifecycle and no open case. `decodeRefundCapacity` validates chronological history and returns frozen nested records; it is a structural decoder, not a trusted data source.
 
+Financial projections share the strict data-snapshot boundary with POS-MOB-049. Decoders copy own data descriptors before validation and reject accessors without calling them, inherited record identities, extra hidden/symbol fields, sparse arrays and accessor array indices. Refund/inspection histories are dense, bounded copies; changing the caller's original objects cannot change the decoded history or its reserved capacity.
+
 Each new projection references one original **confirmed** tender. Confirmed refunds and IN_FLIGHT/UNKNOWN requests reserve that tender's capacity. Outstanding requests block new refunds across **all** tenders on the sale. Confirmed-refund amounts are tracked separately from reserved amounts. Only an independently verified zero-movement DECLINED event releases capacity; malformed amounts, partial provider outcomes, wrong currency/scale and reused evidence fail. A declined attempt's identity cannot be reused.
 
 For the backend test sale with cash 3000 and card 7000 minor units:
@@ -46,7 +48,7 @@ The server's exact archived item allocation and START/CONFIRMED event provenance
 
 ## Validation and integration
 
-The new source test file runs automatically through the existing `tests/*.test.mjs` Actions command. Local verification: 25/25 focused Node tests, TypeScript and changed-code ESLint PASS. Tests include the backend golden cancellation/capacity scenarios, partial refund limits, UNKNOWN recovery, all-tender blocking, evidence reuse, maximum history, fiscal duplicate/unknown behavior and archived item follow-up preservation.
+The new source test file runs automatically through the existing `tests/*.test.mjs` Actions command. Local verification: 28/28 focused Node tests, TypeScript and changed-code ESLint PASS. Tests include the backend golden cancellation/capacity scenarios, partial refund limits, UNKNOWN recovery, all-tender blocking, evidence reuse, maximum history, fiscal duplicate/unknown behavior, archived item follow-up preservation, zero-execution accessor rejection, dense-array checks and mutation isolation.
 
 ```sh
 node --experimental-strip-types --test tests/financial-flow-domain.test.mjs

@@ -1,5 +1,6 @@
 import {canonicalUuid,minorAmount,minorDecimal} from '../sales/exactMoney.ts';
 import {decodeSaleLifecycle,salePhase,type SaleLifecycle} from '../sales/saleLifecycle.ts';
+import {dataArray} from '../strictSnapshot.ts';
 import {decodeRefundCapacity,type RefundCapacity} from './refundCapacity.ts';
 import {decodeOriginalSaleBinding,decodeArchivedAmounts,financialConflict,projectionRecord,
   sameOriginalSaleBinding,strictBoolean,type OriginalSaleBinding,type ArchivedAmounts} from './financialProjection.ts';
@@ -51,10 +52,11 @@ export function decodeRefundFollowup(value:unknown):RefundFollowupProjection{
   if(source.allocationMode!=='ITEM')return financialConflict();
   const binding=decodeOriginalSaleBinding(source.binding),correction=decodeArchivedAmounts(source.correction);
   const startVersion=eventVersion(source.startVersion),confirmedVersion=eventVersion(source.confirmedVersion);
-  if(confirmedVersion<=startVersion||minorAmount(correction.grossMinor)===0n||!Array.isArray(source.inspections)||
-      source.inspections.length===0||source.inspections.length>500)return financialConflict();
+  const rawInspections=dataArray(source.inspections,500);
+  if(confirmedVersion<=startVersion||minorAmount(correction.grossMinor)===0n||rawInspections.length===0)
+    return financialConflict();
   let previous=-1,net=0n,tax=0n,gross=0n;
-  const inspections=source.inspections.map((raw):StockInspectionProjection=>{
+  const inspections=rawInspections.map((raw):StockInspectionProjection=>{
     const line=projectionRecord(raw,['lineIndex','quantity','amounts']);
     if(typeof line.lineIndex!=='number'||!Number.isInteger(line.lineIndex)||line.lineIndex<=previous||line.lineIndex>499||
         typeof line.quantity!=='number'||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>100_000)

@@ -83,12 +83,20 @@ observed. It does not mean paid, refunded, synchronized, approved, released or
 resolved. This outbox never observes/clears the original sale/HOLD recovery journal.
 Tokens and backend response bodies are not persisted.
 
+The TypeScript unknown-data boundary snapshots exact own data descriptors through
+the shared `dataRecord` helper before validation. Accessors are never invoked;
+symbol/hidden extra fields and custom prototypes are rejected. Target kind is
+selected from its own data descriptor and rechecked in the frozen snapshot, so a
+changing getter cannot substitute a digest, command kind or native scope after
+validation. Plain and null-prototype records with exact fields are supported.
+
 ## Verification
 
-- **22/22 Jest cases PASS locally**: strict native adapter, GET routing, exact
+- **25/25 Jest cases PASS locally**: strict native adapter, GET routing, exact
   target/scope, transient/permanent failure classification, retry exhaustion,
   current-generation loss, concurrent calls, role loss, corrupt storage and lost
-  acknowledgement/recreated worker.
+  acknowledgement/recreated worker, changing-accessor rejection without execution,
+  symbol/hidden/prototype rejection and immutable native scope snapshots.
 - **8/8 real SQLite tests PASS locally** using the exact Kotlin schema: file reopen,
   two-connection lease CAS, expired lease recovery, stale worker fencing, bounded
   retries, trigger-induced atomic rollback, immutable history/reference, scope

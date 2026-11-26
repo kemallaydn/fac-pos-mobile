@@ -1,5 +1,6 @@
 import {canonicalUuid, currencyUnit, minorAmount, minorDecimal, sameCurrency} from './exactMoney.ts';
 import type {CurrencyUnit} from './exactMoney.ts';
+import {dataArray, dataRecord} from '../strictSnapshot.ts';
 
 export type TenderOutcome = 'IN_FLIGHT' | 'UNKNOWN' | 'CONFIRMED' | 'DECLINED';
 export type TenderMethod = 'CASH' | 'CARD';
@@ -8,21 +9,16 @@ export type TenderAttempt = Readonly<{id: string; method: TenderMethod; requeste
 export type SplitTender = Readonly<{currency: CurrencyUnit; totalMinor: string; attempts: readonly TenderAttempt[]}>;
 
 function invalid(): never { throw new Error('Invalid tender transition or snapshot'); }
-function record(value: unknown, keys: readonly string[]): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length ||
-      !keys.every(key => Object.prototype.hasOwnProperty.call(value, key))) { return invalid(); }
-  return value as Record<string, unknown>;
-}
-
 /** Structural mirror of the backend only; no quote, cash or provider authority is created. */
 export function decodeSplitTender(value: unknown): SplitTender {
-  const source = record(value, ['currency', 'totalMinor', 'attempts']);
+  const source = dataRecord(value, ['currency', 'totalMinor', 'attempts']);
   const currency = currencyUnit(source.currency), total = minorAmount(source.totalMinor);
-  if (total === 0n || !Array.isArray(source.attempts) || source.attempts.length > 20) { return invalid(); }
+  if (total === 0n) { return invalid(); }
+  const rows = dataArray(source.attempts, 20);
   const ids = new Set<string>(), evidenceIds = new Set<string>();
   let confirmed = 0n;
-  const attempts = source.attempts.map((raw, index): TenderAttempt => {
-    const row = record(raw, ['id', 'method', 'requestedMinor', 'outcome', 'evidenceId']);
+  const attempts = rows.map((raw, index): TenderAttempt => {
+    const row = dataRecord(raw, ['id', 'method', 'requestedMinor', 'outcome', 'evidenceId']);
     const id = canonicalUuid(row.id), amount = minorAmount(row.requestedMinor);
     if (ids.has(id) || (row.method !== 'CASH' && row.method !== 'CARD') || amount === 0n ||
         amount > total - confirmed || !['IN_FLIGHT', 'UNKNOWN', 'CONFIRMED', 'DECLINED'].includes(row.outcome as string)) {
@@ -30,7 +26,7 @@ export function decodeSplitTender(value: unknown): SplitTender {
     }
     ids.add(id);
     const unresolved = row.outcome === 'IN_FLIGHT' || row.outcome === 'UNKNOWN';
-    if (unresolved && (index !== (source.attempts as unknown[]).length - 1 || row.evidenceId !== null)) {
+    if (unresolved && (index !== rows.length - 1 || row.evidenceId !== null)) {
       return invalid();
     }
     let evidenceId: string | null = null;

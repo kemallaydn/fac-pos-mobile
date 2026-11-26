@@ -6,6 +6,7 @@ import {assessCancellation} from '../src/domain/financial/cancellationPreview.ts
 import {decodeRefundCapacity,openRefundCapacity,refundCapacitySummary,startRefundProjection,
   uncertainRefundProjection,verifyRefundProjection,matchesRefundOriginal} from '../src/domain/financial/refundCapacity.ts';
 import {decodeRefundFollowup,fiscalReceiptPreview,refundFollowupPreview,sameRefundFollowup} from '../src/domain/financial/fiscalObligations.ts';
+import {decodeOriginalSaleBinding,decodeArchivedAmounts} from '../src/domain/financial/financialProjection.ts';
 
 const fixtures=JSON.parse(readFileSync(new URL('./fixtures/financial-flow.sample.json',import.meta.url),'utf8'));
 assert.equal(fixtures.classification,'SAMPLE');
@@ -190,4 +191,64 @@ test('monetary-only, unconfirmed, mismatched and invented fiscal projections can
     {...projection,inspections:[{...projection.inspections[0],amounts:{netMinor:'9999',taxMinor:'2000',grossMinor:'11999'}}]},
   ])assert.throws(()=>refundFollowupPreview(ledger,changed));
   assert.throws(()=>decodeRefundFollowup({...projection,approved:true}));
+});
+
+test('financial projections reject nested accessor fields without executing them',()=>{
+  let reads=0;
+  const accessor=(value,key,replacement)=>Object.defineProperty({...value},key,
+    {enumerable:true,get(){reads++;return replacement;}});
+  const {projection}=followupScenario();
+  const pending=startRefundProjection(fresh(),id(10),id(7),unit,'1');
+  const intent={binding,eventId:id(50),expectedVersion:2,duplicate:false};
+  const operations=[
+    ()=>decodeOriginalSaleBinding(accessor(binding,'quoteSha256','a'.repeat(64))),
+    ()=>decodeOriginalSaleBinding({...binding,scope:accessor(scope,'actorId',id(4))}),
+    ()=>decodeArchivedAmounts(accessor(projection.correction,'grossMinor','12000')),
+    ()=>decodeRefundCapacity(accessor(pending,'attempts',pending.attempts)),
+    ()=>decodeRefundCapacity({...pending,attempts:[accessor(pending.attempts[0],'outcome','UNKNOWN')]}),
+    ()=>fiscalReceiptPreview(binding,{...complete,receipt:'IN_FLIGHT',sync:'NOT_STARTED'},
+      accessor(intent,'duplicate',true),false),
+    ()=>decodeRefundFollowup({...projection,
+      inspections:[accessor(projection.inspections[0],'quantity',1)]}),
+  ];
+  for(const operation of operations){assert.throws(operation);assert.equal(reads,0);}
+});
+
+test('refund and inspection histories reject sparse arrays, accessor indices and attached fields',()=>{
+  const pending=startRefundProjection(fresh(),id(10),id(7),unit,'1');
+  const {projection}=followupScenario();
+  assert.throws(()=>decodeRefundCapacity({...fresh(),attempts:Array(1)}));
+  const sparseInspections=[...projection.inspections];
+  sparseInspections.length++;
+  assert.throws(()=>decodeRefundFollowup({...projection,inspections:sparseInspections}));
+  for(const [key,decode,source] of [
+    ['attempts',decodeRefundCapacity,pending],['inspections',decodeRefundFollowup,projection],
+  ]){
+    let reads=0;
+    const accessor=[...source[key]];
+    Object.defineProperty(accessor,'0',{get(){reads++;return source[key][0];}});
+    assert.throws(()=>decode({...source,[key]:accessor}));assert.equal(reads,0);
+    const attached=[...source[key]];
+    Object.defineProperty(attached,'extra',{value:'hidden'});
+    assert.throws(()=>decode({...source,[key]:attached}));
+  }
+});
+
+test('decoded financial histories own their frozen records and reject non-data record identities',()=>{
+  const pending=startRefundProjection(fresh(),id(10),id(7),unit,'1');
+  const raw=JSON.parse(JSON.stringify(pending));
+  const decoded=decodeRefundCapacity(raw);
+  raw.binding.scope.actorId=id(99);raw.original.attempts[0].requestedMinor='0';
+  raw.attempts[0].outcome='DECLINED';raw.attempts.length=0;
+  assert.equal(decoded.binding.scope.actorId,id(4));
+  assert.equal(decoded.original.attempts[0].requestedMinor,'3000');
+  assert.equal(decoded.attempts[0].outcome,'IN_FLIGHT');
+  assert.equal(refundCapacitySummary(decoded).reservedMinor,'1');
+  for(const row of [decoded.binding,decoded.binding.scope,decoded.original.attempts,
+    decoded.attempts,decoded.attempts[0]])assert.equal(Object.isFrozen(row),true);
+  const hidden={...binding};Object.defineProperty(hidden,'approved',{value:true});
+  const symbol={...binding,[Symbol('approved')]:true};
+  const inherited=Object.assign(Object.create({approved:true}),binding);
+  for(const value of [hidden,symbol,inherited])assert.throws(()=>decodeOriginalSaleBinding(value));
+  assert.deepEqual(decodeOriginalSaleBinding(Object.assign(Object.create(null),binding)),decoded.binding);
 });

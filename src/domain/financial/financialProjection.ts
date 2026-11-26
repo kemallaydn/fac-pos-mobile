@@ -1,4 +1,5 @@
 import {canonicalUuid,currencyUnit,minorAmount,minorDecimal,type CurrencyUnit} from '../sales/exactMoney.ts';
+import {dataRecord} from '../strictSnapshot.ts';
 
 export type QuoteScope=Readonly<{merchantId:string;storeId:string;terminalId:string;actorId:string}>;
 /** Structural reference only: a digest/UUID cannot prove the stored canonical document. */
@@ -7,10 +8,8 @@ export type OriginalSaleBinding=Readonly<{
 }>;
 export type ArchivedAmounts=Readonly<{netMinor:string;taxMinor:string;grossMinor:string}>;
 export function financialConflict():never{throw new Error('Invalid financial projection or transition');}
-export function projectionRecord(value:unknown,keys:readonly string[]):Record<string,unknown>{
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==keys.length||
-      !keys.every(key=>Object.prototype.hasOwnProperty.call(value,key)))return financialConflict();
-  return value as Record<string,unknown>;
+export function projectionRecord(value:unknown,keys:readonly string[]):Readonly<Record<string,unknown>>{
+  return dataRecord(value,keys);
 }
 export function strictBoolean(value:unknown):boolean{
   if(typeof value!=='boolean')return financialConflict();

@@ -1,6 +1,7 @@
 import {canonicalUuid,minorAmount,minorDecimal,sameCurrency,type CurrencyUnit} from '../sales/exactMoney.ts';
 import {decodeSaleLifecycle,salePhase,type SaleLifecycle} from '../sales/saleLifecycle.ts';
 import {decodeSplitTender,tenderSummary,type SplitTender} from '../sales/splitTender.ts';
+import {dataArray} from '../strictSnapshot.ts';
 import {decodeOriginalSaleBinding,financialConflict,projectionRecord,sameOriginalSaleBinding,strictBoolean,
   type OriginalSaleBinding} from './financialProjection.ts';
 
@@ -17,14 +18,15 @@ const outcomes:readonly string[]=['IN_FLIGHT','UNKNOWN','CONFIRMED','DECLINED'];
 export function decodeRefundCapacity(value:unknown):RefundCapacity{
   const source=projectionRecord(value,['binding','original','attempts']);
   const binding=decodeOriginalSaleBinding(source.binding),original=decodeSplitTender(source.original);
+  const rawAttempts=dataArray(source.attempts,100);
   if(!tenderSummary(original).fullyFunded||!sameCurrency(binding.currency,original.currency)||
-      binding.grossMinor!==original.totalMinor||!Array.isArray(source.attempts)||source.attempts.length>100)
+      binding.grossMinor!==original.totalMinor)
     return financialConflict();
   const ids=new Set(original.attempts.map(attempt=>attempt.id));
   const evidence=new Set(original.attempts.map(attempt=>attempt.evidenceId).filter(id=>id!==null));
   const remaining=new Map(original.attempts.filter(attempt=>attempt.outcome==='CONFIRMED')
     .map(attempt=>[attempt.id,minorAmount(attempt.requestedMinor)]));
-  const attempts=source.attempts.map((raw,index):RefundAttempt=>{
+  const attempts=rawAttempts.map((raw,index):RefundAttempt=>{
     const row=projectionRecord(raw,['id','originalTenderId','amountMinor','outcome','evidenceId']);
     const id=canonicalUuid(row.id),originalTenderId=canonicalUuid(row.originalTenderId),amount=minorAmount(row.amountMinor);
     const capacity=remaining.get(originalTenderId);
@@ -34,7 +36,7 @@ export function decodeRefundCapacity(value:unknown):RefundCapacity{
     const unresolved=row.outcome==='IN_FLIGHT'||row.outcome==='UNKNOWN';
     let evidenceId:string|null=null;
     if(unresolved){
-      if(index!==(source.attempts as unknown[]).length-1||row.evidenceId!==null)return financialConflict();
+      if(index!==rawAttempts.length-1||row.evidenceId!==null)return financialConflict();
     }else{
       evidenceId=canonicalUuid(row.evidenceId);
       if(evidence.has(evidenceId))return financialConflict();
