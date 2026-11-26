@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-055: Fail-closed Android release gate (2026-11-26)
+
+- Corrected the React Native starter's unsafe release build configuration, which used the debug signing configuration for the release variant. The AGP `androidComponents.beforeVariants` API now disables release variants; release APK/bundle tasks must not be offered before vendor/PSP/fiscal approvals, production signing and hardware/staging acceptance. Debug variants and CI debug APK/signature/ABI checks are unchanged.
+- Added a host source regression test for disabled release variants, absence of debug-key release signing and retained debug build/hold-submission gates. Native Gradle sync/assembleDebug and source CI require exact-head Actions evidence; no release build or physical-device compatibility is claimed. PR #66.
+
 ## POS-MOB-052: Refund, cancellation and fiscal obligation projections (2026-11-26)
 - Pure backend-parity cancellation classification and immutable monetary refund capacity reuse POS-MOB-049 exact money/lifecycle/tender types. Original quote scope/id/digest association, per-tender confirmed+unresolved reservations, all-tender outstanding lock, exact verified amount/zero decline, distinct evidence and 100-attempt cap; every preview denies financial mutation/retry authority.
 - Receipt intent duplicate/unknown handling never permits dispatch/reprint; confirmed ITEM follow-up preserves archived net/tax/gross and stock-inspection rows without client tax allocation or inventory change. 28 focused source tests, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. Descriptors reject accessors/sparse arrays and preserve immutable snapshots without invoking getters. No HTTP/provider/UI activation or fiscal certification. See docs/POS_MOB_052_FINANCIAL_FLOW_PROJECTIONS.md.

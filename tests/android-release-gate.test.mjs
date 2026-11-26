@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const gradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+
+test('production release variants are explicitly disabled until certified', () => {
+  assert.match(gradle, /androidComponents\s*\{[\s\S]*?beforeVariants\(selector\(\)\.withBuildType\(["']release["']\)\)\s*\{\s*variantBuilder\s*->\s*variantBuilder\.enable\s*=\s*false/);
+  const release = /\brelease\s*\{([\s\S]*?)\n\s*\}/.exec(gradle);
+  assert.ok(release, 'Release block must remain declared');
+  assert.doesNotMatch(release[1], /signingConfig\s+signingConfigs\.debug/);
+});
+
+test('automatic emulator-free debug build and debug HOLD default-off gate remain', () => {
+  assert.match(gradle, /\bdebug\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/);
+  assert.match(gradle, /buildConfigField\s+["']boolean["'],\s*["']HOLD_REVIEW_SUBMISSION_ENABLED["'],\s*["']false["']/);
+  const build = readFileSync(new URL('../.github/workflows/pos-mobile-android-verify.yml', import.meta.url), 'utf8');
+  assert.match(build, /pull_request:/);
+  assert.match(build, /push:/);
+  assert.match(build, /scripts\/ci-android-debug\.sh/);
+  assert.doesNotMatch(build, /scripts\/ci-android-emulator\.py/);
+});
