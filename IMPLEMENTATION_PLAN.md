@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-050: Native durable GET-only status outbox, immutable intent/reference, atomic lease/CAS/history, bounded retry/manual review and injected scoped worker implemented. Local Jest 22/22, SQLite 8/8, TypeScript/ESLint PASS; exact-head native/CI/staging pending. Unregistered; financial recording/sync receiver contract still OPEN.
+
 - [ ] POS-MOB-049: Sale lifecycle and exact split-tender domain implemented; independent compiled-backend oracle covers all 272 transitions. Local Node/TypeScript/ESLint PASS, exact-head CI pending. Actual financial API/evidence/activation remains a separate prerequisite.
 
 - [ ] POS-MOB-047: Complete persistent HOLD submission UI, full immutable preview recheck, two explicit confirmations, native-before-POST ordering, GET-only restart observation and lifecycle tests. Default-off debug build gate; exact-head CI/native compilation and user device/staging acceptance tracked separately. No financial hold release.

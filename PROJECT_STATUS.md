@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-050: Durable status-read recovery outbox (2026-11-26)
+
+- Added native SQLite GET-only work for existing sale status and own HOLD request status contracts: immutable origin/actor/store/target and SHA-256 reference binding, original operation UUID, atomic 30-second lease/version CAS, trigger-created append-only history and a 200-unfinished-item scope bound. Expired leases become delayed status reads; at most five claims with exponential backoff/jitter, then manual review. No charge/refund/print/close/submit/sync write command, reset, delete or financial release.
+- Strict injected TypeScript port and one-item worker recheck fresh context, exact role/target/own request and current session/generation before observing metadata. Shared data-descriptor snapshots reject accessors without invoking them, hidden/symbol extra fields and custom prototypes before native calls or decoded work is used. Native package remains unregistered, no scheduler/UI activation, credentials and response bodies are not persisted. Original recovery journals are never cleared.
+- Local verification: 25/25 Jest, 8/8 real SQLite schema/reopen/CAS/rollback tests, TypeScript and targeted ESLint PASS. Android compile/instrumentation/process-kill and enabled staging NOT RUN for this change; exact-head CI pending publication. Source base mobile `0f0a20b5`, backend `f8b7175b`. See [outbox boundaries and retry contract](docs/POS_MOB_050_STATUS_READ_OUTBOX.md). Actual sale recording/sync transport remains blocked on a published authorized receiver contract.
+
 ## POS-MOB-049: Mobile sale lifecycle and exact split tender (2026-11-26)
 
 - Added immutable domain models matching the backend's separate payment/recording/receipt/sync outcomes and exact-amount split tender. UNKNOWN blocks every new attempt; no automatic charge retry or active financial caller.
