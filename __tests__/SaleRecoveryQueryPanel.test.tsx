@@ -3,11 +3,14 @@ import ReactTestRenderer,{act} from 'react-test-renderer';
 import SaleRecoveryQueryPanel from '../src/features/recovery/SaleRecoveryQueryPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {readPendingHoldReview} from '../src/infrastructure/sqlite/HoldReviewRead';
+import {AppState} from 'react-native';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient',()=>({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),createPosApiClient:jest.fn(),
 }));
+jest.mock('../src/infrastructure/sqlite/HoldReviewRead',()=>({readPendingHoldReview:jest.fn()}));
 const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
 const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
 const terminalId='d05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
@@ -144,5 +147,43 @@ test('owner explicitly loads scoped review history and exact status; manager can
       expect(renderer.root.findAllByProps({testID:'sale-recovery-review-query'})).toHaveLength(0);
     }
     act(()=>renderer.unmount());
+  }
+});
+
+test('OWNER chooses evidence and explicitly verifies preview without submission; input edits remove it',async()=>{
+  const previous=AppState.currentState;
+  AppState.currentState='active';
+  const scope={merchantId,storeId,terminalId,clientTransactionId,caseId:userId};
+  const entry={evidenceId:storeId,providerKind:'TMS',observation:'RECORDED',disposition:'HOLD',
+    observedAt:'2026-11-24T12:01:00Z',recordedAt:'2026-11-24T12:01:00Z'};
+  const query=jest.fn().mockResolvedValue({...scope,openReconciliation:true});
+  const handoff=jest.fn().mockResolvedValue({...scope,reason:'PAYMENT_UNCERTAIN',status:'OPEN',
+    openedAt:'2026-11-24T12:00:00Z'});
+  const history=jest.fn().mockResolvedValue({...scope,page:0,hasNext:false,entries:[entry]});
+  const submit=jest.fn();
+  const context=jest.fn().mockResolvedValue(session.context);
+  jest.mocked(readPendingHoldReview).mockResolvedValue(null);
+  jest.mocked(createPosApiClient).mockReturnValue({context,saleRecoveryStatus:query,saleRecoveryReconciliation:handoff,
+    saleRecoveryEvidence:history,submitSaleRecoveryReview:submit} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  try{
+    await act(async()=>{renderer=ReactTestRenderer.create(panel(session));});
+    const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+    act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+    act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+    await act(async()=>{node('sale-recovery-query','onPress').props.onPress();});
+    await act(async()=>{node('sale-recovery-case-query','onPress').props.onPress();});
+    await act(async()=>{node('sale-recovery-evidence-query','onPress').props.onPress();});
+    act(()=>node('hold-preview-select-'+entry.evidenceId,'onPress').props.onPress());
+    expect(context).not.toHaveBeenCalled();
+    await act(async()=>{node('hold-preview-verify','onPress').props.onPress();});
+    expect(renderer.root.findAllByProps({testID:'hold-preview-verified'}).length).toBeGreaterThan(0);
+    expect(submit).not.toHaveBeenCalled();
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(''));
+    expect(renderer.root.findAllByProps({testID:'hold-request-preview'})).toHaveLength(0);
+  }finally{
+    if(renderer)act(()=>renderer.unmount());
+    AppState.currentState=previous;
   }
 });
