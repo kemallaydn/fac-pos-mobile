@@ -1,5 +1,11 @@
 # Project status
 
+## POS-MOB-049: Mobile sale lifecycle and exact split tender (2026-11-26)
+
+- Added immutable domain models matching the backend's separate payment/recording/receipt/sync outcomes and exact-amount split tender. UNKNOWN blocks every new attempt; no automatic charge retry or active financial caller.
+- Canonical decimal-string money with bigint arithmetic and explicit currency/minor digits, strict reachable-state decoding, bounded attempts and unique evidence. Executed the pinned backend Java model to generate an independent oracle: 17 states / 272 event pairs match. Ten local Node tests, TypeScript and ESLint PASS; accessor/sparse-array regressions reject changing inputs before replay. Exact-head CI pending. See docs/POS_MOB_049_SALE_DOMAIN.md.
+- Actual checkout/quote/tender APIs, trusted financial evidence, durable activation and physical vendor acceptance remain required; the model itself grants no authority.
+
 ## POS-MOB-047: Gated durable HOLD request submission (2026-11-26)
 - Complete OWNER two-step submission and explicit GET-only recovery panel; final send snapshots and rechecks all immutable case/evidence metadata before durable UUID preparation/readback and one POST. Scope/session/selection/foreground fences prevent stale dispatch; no retry, delete, payment or case release.
 - Native registration is opt-in Android debug only (`-PfacPosHoldReviewSubmission=true`); default debug, release and iOS retain read-only recovery. Native methods and JS runtime accessor both check the gate. Local full Jest 140/140 PASS (25 suites), TypeScript PASS, changed-code ESLint PASS and HOLD Python schema/bridge 7/7 PASS; exact-head CI/native compilation pending at authoring. User performs physical-device acceptance; live staging is not claimed. See docs/POS_MOB_047_HOLD_SUBMISSION_UI.md.
