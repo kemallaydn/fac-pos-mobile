@@ -102,6 +102,13 @@ test('POS-INT-005 production client/coordinator against a local HTTPS SAMPLE con
       delete env.NODE_EXTRA_CA_CERTS;
       delete env.NODE_OPTIONS;
       delete env.NODE_TEST_CONTEXT;
+      // The SAMPLE peer is loopback-only. Never let host runner proxy settings
+      // redirect the certificate-verifying test to an external proxy.
+      delete env.NODE_USE_ENV_PROXY;
+      for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
+                          'http_proxy', 'https_proxy', 'all_proxy']) delete env[name];
+      env.NO_PROXY = '127.0.0.1,localhost,::1';
+      env.no_proxy = env.NO_PROXY;
       if (mode === 'trusted') env.NODE_EXTRA_CA_CERTS = join(directory, 'ca.pem');
       const result = spawnSync(process.execPath,
         ['--test', '--test-reporter=tap', join(repo, 'tests/integration/https-recovery-scenarios.cjs')],
