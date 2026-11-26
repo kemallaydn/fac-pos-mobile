@@ -22,7 +22,6 @@ jobs:
       CI: 'true'
       npm_config_fetch_retries: '1'
       npm_config_fetch_timeout: '30000'
-      POS_ANDROID_ARTIFACT_DIR: ${{ runner.temp }}/fac-pos-mobile-android
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -61,6 +60,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile native modules, lint and package the debug APK
         shell: bash
+        env:
+          POS_ANDROID_ARTIFACT_DIR: ${{ runner.temp }}/fac-pos-mobile-android
         run: bash scripts/ci-android-debug.sh
       - name: Upload debug APK and its build identity
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
