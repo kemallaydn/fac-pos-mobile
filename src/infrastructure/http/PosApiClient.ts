@@ -238,6 +238,10 @@ export type SaleRecoveryReviewEntry=Readonly<{
 export type SaleRecoveryReviewPage=Readonly<Omit<SaleRecoveryReviewQuery,'accessToken'|'limit'> & {
   hasNext:boolean;entries:readonly SaleRecoveryReviewEntry[];
 }>;
+export type SaleRecoveryReviewSubmission=SaleRecoveryReviewScope & Readonly<{requestId:string;evidenceId:string}>;
+export type SaleRecoveryReviewReceipt=Readonly<Omit<SaleRecoveryReviewSubmission,'accessToken'> & {
+  expiresAt:string;duplicate:boolean;
+}>;
 export type SaleRecoveryReviewStatus=Readonly<Omit<SaleRecoveryReviewScope,'accessToken'> & {
   entry:SaleRecoveryReviewEntry;
 }>;
@@ -948,7 +952,7 @@ export function createPosApiClient(options: PosApiOptions) {
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
-    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
+    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
@@ -964,7 +968,7 @@ export function createPosApiClient(options: PosApiOptions) {
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
     if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
-        (method === 'POST' && path.startsWith('/api/v1/financial-actions/pending/'))) {
+        (method === 'POST' && (path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -1192,6 +1196,23 @@ export function createPosApiClient(options: PosApiOptions) {
         seen.add(key);previous=row;return row;
       });
       return {...scope,page:input.page,hasNext:value.hasNext,entries};
+    },
+    /** Dormant transport. Caller must persist the exact request before dispatch; never auto-retry. */
+    async submitSaleRecoveryReview(input:SaleRecoveryReviewSubmission):Promise<SaleRecoveryReviewReceipt> {
+      const query=reviewScopeQuery(input);
+      if(typeof input.requestId!=='string'||!UUID.test(input.requestId)||
+          typeof input.evidenceId!=='string'||!UUID.test(input.evidenceId))throw new PosApiFailure('CONFIGURATION');
+      const value=await request(`/api/v1/sale-recovery/review-requests/${input.requestId}/submit`,'POST',
+        verifiedAccessToken(input.accessToken),undefined,200,query+'&evidenceId='+encodeURIComponent(input.evidenceId));
+      if(!strictObject(value,[...REVIEW_SCOPE_IDS,'requestId','evidenceId','expiresAt','duplicate']))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      const scope=decodeReviewScope(value,input);
+      if(typeof value.requestId!=='string'||!UUID.test(value.requestId)||
+          value.requestId.toLowerCase()!==input.requestId.toLowerCase()||
+          typeof value.evidenceId!=='string'||!UUID.test(value.evidenceId)||
+          value.evidenceId.toLowerCase()!==input.evidenceId.toLowerCase()||
+          !validIsoDate(value.expiresAt)||typeof value.duplicate!=='boolean')throw new PosApiFailure('INVALID_RESPONSE');
+      return {...scope,requestId:input.requestId,evidenceId:input.evidenceId,expiresAt:value.expiresAt,duplicate:value.duplicate};
     },
     async saleRecoveryReviewStatus(input:SaleRecoveryReviewScope & {requestId:string}):Promise<SaleRecoveryReviewStatus> {
       const query=reviewScopeQuery(input);

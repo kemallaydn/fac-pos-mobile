@@ -1,5 +1,8 @@
 # Project status
 
+## POS-MOB-042: Dormant durable HOLD submission foundation (2026-11-25)
+- Backend #87 contract: typed single-attempt POST client, exact UUID/receipt validation, no-store; no runtime caller. Separate native-only SQLite identity journal generates UUID, persists complete target and origin/actor scope, enforces one unresolved per actor/store, rejects duplicate evidence and replacement, supports scoped readback and future exact-observation CAS. No UI or bridge; no financial authority. Node/Python regressions staged, exact-head CI and native build NOT RUN. See docs/POS_MOB_042_HOLD_SUBMISSION_JOURNAL.md. Next: verified scope factory and no-retry application coordinator.
+
 ## POS-MOB-041: HOLD review request history client (2026-11-25)
 - Backend #87 merged as f8b7175b; exact-head backend CI 45607132764 passed. Typed GET-only history and exact request status client validates all five IDs, pagination, order, unique request IDs, 300-second expiry and local decision timestamps. Node regression tests staged.
 - Stacked on mobile #50 to preserve its exact-head CI. Explicit OWNER-only history and per-row status controls added after OPEN-case handoff; manual pagination, local HOLD labels, generation invalidation on input/scope/session/background changes. Jest authorization and explicit-query regression staged. New CI NOT RUN at authoring; no submission, approval, financial dispatch, native or staging certification. Next: durable submission design.

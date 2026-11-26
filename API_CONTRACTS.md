@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-042 (backend #87)
+POST /api/v1/sale-recovery/review-requests/{requestId}/submit: exact five scope UUIDs plus evidenceId query, no body, no-store. Strict echoed request/evidence/scope, expiresAt and duplicate. Transport only, no caller, no retry. Native identity journal is not financial authority.
+
 ## POS-MOB-041 (backend #87)
 GET /api/v1/sale-recovery/review-requests and GET /api/v1/sale-recovery/review-requests/{requestId}: exact five scoped UUIDs, OWNER-only backend authorization, bounded page/limit on history, no-store. Local states PENDING, EXPIRED, HOLD_APPROVED, REJECTED never establish financial outcome. No mutation or release.
 
