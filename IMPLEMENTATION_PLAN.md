@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-046: Native mutation journal port and coordinator composition, deliberately unregistered; seven Jest and one Python boundary test staged. CI, native build, process-kill and enabled staging required before registration and UI submit.
+
 - [ ] POS-MOB-045: OWNER HOLD evidence selection and read-only verified request preview; six Jest regressions staged. CI/native/staging pending; submission remains disabled.
 
 - [ ] POS-MOB-044: Explicit OWNER read-only native HOLD restart inspection; Jest/Python tests staged. CI/native/staging pending; no submission or observation bridge.
