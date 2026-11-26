@@ -186,4 +186,45 @@ describe('strict status outbox bridge',()=>{
     expect(()=>decodeStatusReadWork({...work(),leaseToken:null})).toThrow();
     expect(()=>decodeStatusReadWork({...work(),caseId:id(6)})).toThrow();
   });
+  it('never invokes changing digest or kind accessors at unknown-data boundaries',async()=>{
+    let digestReads=0;
+    const digestGetter=jest.fn(()=>++digestReads<=2?'a'.repeat(64):'not-a-digest');
+    const raw=Object.defineProperty({...work()},'referenceDigest',{enumerable:true,get:digestGetter});
+    expect(()=>decodeStatusReadWork(raw)).toThrow('accessors');
+    expect(digestGetter).not.toHaveBeenCalled();
+    let kindReads=0;
+    const kindGetter=jest.fn(()=>++kindReads===1?'SALE_STATUS':'CHARGE');
+    const target=Object.defineProperty({...sale},'kind',{enumerable:true,get:kindGetter});
+    expect(()=>statusReadTarget(target)).toThrow();
+    const native=port();
+    await expect(createStatusReadOutbox(()=>native).enqueue(scope,target)).rejects.toThrow();
+    expect(native.enqueue).not.toHaveBeenCalled();
+    expect(kindGetter).not.toHaveBeenCalled();
+    expect(()=>decodeStatusReadWork(Object.defineProperty({...work()},'kind',
+      {enumerable:true,get:kindGetter}))).toThrow('accessors');
+    expect(kindGetter).not.toHaveBeenCalled();
+  });
+  it('rejects symbol, hidden and inherited extras and keeps copied data immutable',()=>{
+    for(const extra of [Symbol('extra'),'hidden']) {
+      const raw=Object.defineProperty({...work()},extra,{value:true,enumerable:false});
+      expect(()=>decodeStatusReadWork(raw)).toThrow();
+      expect(()=>statusReadTarget(Object.defineProperty({...sale},extra,{value:true,enumerable:false}))).toThrow();
+    }
+    expect(()=>decodeStatusReadWork(Object.assign(Object.create({extra:true}),work()))).toThrow();
+    const raw={...work()},decoded=decodeStatusReadWork(raw);
+    raw.referenceDigest='not-a-digest'; raw.version=8;
+    expect(decoded.referenceDigest).toBe('a'.repeat(64));
+    expect(decoded.version).toBe(1);
+    expect(Object.isFrozen(decoded)).toBe(true);
+    expect(decodeStatusReadWork(Object.assign(Object.create(null),work()))).toEqual(work());
+  });
+  it('snapshots the native scope without invoking an origin accessor or admitting extra fields',async()=>{
+    const native=port(),journal=createStatusReadOutbox(()=>native);
+    const origin=jest.fn(()=>scope.origin);
+    await expect(journal.claim(Object.defineProperty({...scope},'origin',{get:origin}))).rejects.toThrow('accessors');
+    expect(origin).not.toHaveBeenCalled();
+    expect(native.claim).not.toHaveBeenCalled();
+    await expect(journal.claim(Object.assign({...scope},{unexpected:true}))).rejects.toThrow();
+    expect(native.claim).not.toHaveBeenCalled();
+  });
 });

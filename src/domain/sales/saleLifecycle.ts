@@ -1,3 +1,5 @@
+import {dataRecord} from '../strictSnapshot.ts';
+
 /** Structural mirror of backend SaleLifecycle, never provider or payment authority. */
 export type SaleOutcome = 'NOT_STARTED' | 'IN_FLIGHT' | 'UNKNOWN' | 'CONFIRMED' | 'REJECTED';
 export type SaleLifecycle = Readonly<{
@@ -29,10 +31,7 @@ function invalid(): never { throw new Error('Invalid sale lifecycle transition o
 
 /** Validates reachable structure only. A decoded CONFIRMED value is not trusted evidence. */
 export function decodeSaleLifecycle(value: unknown): SaleLifecycle {
-  if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      Object.keys(value).length !== stages.length ||
-      !stages.every(key => Object.prototype.hasOwnProperty.call(value, key))) { return invalid(); }
-  const source = value as Record<string, unknown>;
+  const source = dataRecord(value, stages);
   let previousConfirmed = true;
   for (const key of stages) {
     if (!outcomes.includes(source[key] as SaleOutcome) ||

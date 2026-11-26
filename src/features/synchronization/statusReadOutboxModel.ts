@@ -1,3 +1,5 @@
+import {dataRecord} from '../../domain/strictSnapshot.ts';
+
 export type StatusReadScope=Readonly<{origin:string;actorId:string;merchantId:string;storeId:string}>;
 export type StatusReadTarget=
   | Readonly<{kind:'SALE_STATUS';terminalId:string;clientTransactionId:string}>
@@ -13,17 +15,15 @@ export function statusReadId(value:unknown):string {
   if(typeof value!=='string'||!UUID.test(value))throw new Error('Invalid status work identity');
   return value;
 }
-function exact(value:unknown,keys:readonly string[]):Record<string,unknown> {
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==keys.length||
-      !keys.every(key=>Object.prototype.hasOwnProperty.call(value,key)))throw new Error('Invalid status work');
-  return value as Record<string,unknown>;
-}
 export function statusReadTarget(value:unknown):StatusReadTarget {
-  const kind=(value as {kind?:unknown}|null)?.kind;
+  // Select the union shape from a data descriptor, never by invoking an unknown getter.
+  const descriptor=value&&typeof value==='object'?Object.getOwnPropertyDescriptor(value,'kind'):undefined;
+  const kind=descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')?descriptor.value:undefined;
   const keys=kind==='SALE_STATUS'?['kind','terminalId','clientTransactionId']:
     kind==='HOLD_REVIEW_STATUS'?['kind','terminalId','clientTransactionId','caseId','requestId','evidenceId']:null;
   if(!keys)throw new Error('Only status reads are admitted');
-  const row=exact(value,keys);
+  const row=dataRecord(value,keys);
+  if(row.kind!==kind)throw new Error('Status work kind changed');
   const common={terminalId:statusReadId(row.terminalId),clientTransactionId:statusReadId(row.clientTransactionId)};
   return kind==='SALE_STATUS'?Object.freeze({kind,...common}):Object.freeze({kind:'HOLD_REVIEW_STATUS',...common,
     caseId:statusReadId(row.caseId),requestId:statusReadId(row.requestId),evidenceId:statusReadId(row.evidenceId)});
@@ -34,7 +34,7 @@ export function workTarget(work:StatusReadWork):StatusReadTarget {
       caseId:work.caseId,requestId:work.requestId,evidenceId:work.evidenceId});
 }
 export function decodeStatusReadWork(value:unknown):StatusReadWork {
-  const row=exact(value,['kind','intentId','terminalId','clientTransactionId','caseId','requestId','evidenceId',
+  const row=dataRecord(value,['kind','intentId','terminalId','clientTransactionId','caseId','requestId','evidenceId',
     'referenceDigest','state','attempts','version','nextAttemptAt','leaseToken','leaseUntil']);
   const target=workTarget(row as StatusReadWork);
   const intentId=statusReadId(row.intentId);

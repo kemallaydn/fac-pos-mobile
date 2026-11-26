@@ -1,3 +1,5 @@
+import {dataRecord} from '../strictSnapshot.ts';
+
 export type CurrencyUnit = Readonly<{code: string; minorDigits: number}>;
 const maxMinor = 9223372036854775807n;
 
@@ -19,12 +21,7 @@ export function minorDecimal(value: bigint): string {
 }
 
 export function currencyUnit(value: unknown): CurrencyUnit {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 ||
-      !Object.prototype.hasOwnProperty.call(value, 'code') ||
-      !Object.prototype.hasOwnProperty.call(value, 'minorDigits')) {
-    throw new Error('Explicit currency and minor-unit scale required');
-  }
-  const unit = value as Record<string, unknown>;
+  const unit = dataRecord(value, ['code', 'minorDigits']);
   if (typeof unit.code !== 'string' || !/^[A-Z]{3}$/.test(unit.code) ||
       !Number.isInteger(unit.minorDigits) || (unit.minorDigits as number) < 0 ||
       (unit.minorDigits as number) > 3) { throw new Error('Invalid currency unit'); }

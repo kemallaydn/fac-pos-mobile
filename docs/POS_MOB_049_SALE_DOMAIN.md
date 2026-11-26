@@ -34,10 +34,12 @@ npx tsc --noEmit
 npx eslint src/domain/sales
 ```
 
-Eight local tests passed, including the exhaustive oracle, malformed snapshots,
+Ten local tests passed, including the exhaustive oracle, malformed snapshots,
 timeouts, amounts above 2^53, maximum-long overflow, partial approval, currency
 scale mismatch, evidence reuse, restart decoding and the attempt bound. Local
-TypeScript and ESLint passed. Exact-head GitHub Actions is tracked by the PR.
+TypeScript and ESLint passed. Accessors are rejected without invoking them; own
+data descriptors are copied once and sparse/accessor arrays are rejected before
+replay. Exact-head GitHub Actions is tracked by the PR.
 
 ## Authority boundary and remaining integration
 

@@ -124,3 +124,35 @@ test('twenty-attempt bound survives rehydration and verified declines', () => {
   assert.throws(() => startTender(state, uid(21), 'CARD', TRY, '100'));
   assert.equal(state.attempts.length, 20);
 });
+
+test('accessors cannot swap validated lifecycle/currency/tender values and are never invoked', () => {
+  let reads = 0;
+  const state = {...initialSaleLifecycle(), recording:'CONFIRMED',receipt:'CONFIRMED',sync:'CONFIRMED'};
+  Object.defineProperty(state, 'payment', {enumerable:true, get() { reads++; return reads < 3 ? 'CONFIRMED' : 'UNKNOWN'; }});
+  assert.throws(() => decodeSaleLifecycle(state));
+  const unit = {minorDigits:2};
+  Object.defineProperty(unit, 'code', {enumerable:true, get() { reads++; return 'TRY'; }});
+  assert.throws(() => currencyUnit(unit));
+  const attempt = {id:uid(1),method:'CARD',requestedMinor:'100',evidenceId:uid(101)};
+  Object.defineProperty(attempt, 'outcome', {enumerable:true, get() { reads++; return 'CONFIRMED'; }});
+  assert.throws(() => decodeSplitTender({currency:TRY,totalMinor:'100',attempts:[attempt]}));
+  assert.equal(reads, 0);
+});
+
+test('sparse arrays, accessor indices and extra hidden/symbol fields are rejected', () => {
+  const base = openSplitTender(TRY, '100');
+  assert.throws(() => decodeSplitTender({...base, attempts:Array(1)}));
+  const accessor = [];
+  let called = false;
+  Object.defineProperty(accessor, '0', {get() { called = true; return {}; }, enumerable:true});
+  assert.throws(() => decodeSplitTender({...base, attempts:accessor}));
+  assert.equal(called, false);
+  const extra = [];
+  extra.hidden = 'unexpected';
+  assert.throws(() => decodeSplitTender({...base, attempts:extra}));
+  const state = {...initialSaleLifecycle(), [Symbol('unexpected')]: true};
+  assert.throws(() => decodeSaleLifecycle(state));
+  const hidden = {...initialSaleLifecycle()};
+  Object.defineProperty(hidden, 'unexpected', {value:true});
+  assert.throws(() => decodeSaleLifecycle(hidden));
+});

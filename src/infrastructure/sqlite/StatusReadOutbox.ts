@@ -1,4 +1,5 @@
 import {canonicalPosApiOrigin} from '../http/PosApiClient';
+import {dataRecord} from '../../domain/strictSnapshot.ts';
 import {decodeStatusReadWork,requireStatusReadLease,statusReadId,statusReadTarget,workTarget,
   type StatusReadScope,type StatusReadTarget,type StatusReadWork} from '../../features/synchronization/statusReadOutboxModel';
 
@@ -17,9 +18,11 @@ export type StatusReadJournal=Readonly<{
   defer:(scope:StatusReadScope,work:StatusReadWork,manualReview:boolean)=>Promise<void>;
 }>;
 export function statusReadScopeArgs(scope:StatusReadScope):ScopeArgs {
-  const origin=canonicalPosApiOrigin(scope.origin);
-  if(origin!==scope.origin)throw new Error('Status work origin must be canonical');
-  return [origin,statusReadId(scope.actorId),statusReadId(scope.merchantId),statusReadId(scope.storeId)];
+  const snapshot=dataRecord(scope,['origin','actorId','merchantId','storeId']);
+  if(typeof snapshot.origin!=='string')throw new Error('Status work origin must be canonical');
+  const origin=canonicalPosApiOrigin(snapshot.origin);
+  if(origin!==snapshot.origin)throw new Error('Status work origin must be canonical');
+  return [origin,statusReadId(snapshot.actorId),statusReadId(snapshot.merchantId),statusReadId(snapshot.storeId)];
 }
 function leaseArgs(scope:StatusReadScope,value:StatusReadWork):LeaseArgs {
   const work=requireStatusReadLease(value);
