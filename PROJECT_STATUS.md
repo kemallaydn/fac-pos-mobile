@@ -1,5 +1,8 @@
 # Project status
 
+## POS-MOB-044: Read-only native HOLD recovery inspection (2026-11-25)
+- Registered Android pending-only bridge and OWNER explicit restart inspection UI. Fresh context, exact scope and own request/evidence matching before display; no local mutation or POST. Five Jest cases and one Python boundary test staged. CI/native/staging NOT RUN; creation/observation bridge and submission UI remain dormant until verified. See docs/POS_MOB_044_HOLD_RECOVERY_READ.md.
+
 ## POS-MOB-043: Dormant HOLD submission coordinator (2026-11-25)
 - Fresh OWNER context, OPEN case/evidence recheck, explicit confirmation, durable write/readback, single POST and GET-only exact recovery; no receipt-based clearance, stale result or retry. Native-only scope adapter reuses canonical HTTPS validation. Nine Jest cases staged; exact-head CI and native/staging NOT RUN. No registered bridge or UI, financial dispatch or release. See docs/POS_MOB_043_HOLD_COORDINATOR.md. Next: bridge and explicit recovery UI after verification.
 

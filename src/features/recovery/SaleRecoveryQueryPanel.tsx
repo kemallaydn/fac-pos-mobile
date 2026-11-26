@@ -5,6 +5,7 @@ import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type Sa
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
 import {readScopedSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
 import {queryScopedSaleRecovery} from './queryScopedSaleRecovery';
+import HoldReviewRecoveryPanel from './HoldReviewRecoveryPanel';
 
 type Props=Readonly<{palette:PosPalette;baseUrl:string;session:PosSessionSnapshot;merchantId:string;storeId:string}>;
 const CASE_REASONS:Record<ReconciliationReason,string>={
@@ -190,6 +191,8 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   ] as const:[];
   return <View testID="sale-recovery-query-panel" style={s.card}>
     <Text style={s.title}>Sunucudaki satış kaydını sorgula</Text>
+    {canReviewEvidence()?<HoldReviewRecoveryPanel palette={palette} baseUrl={baseUrl} session={session}
+      merchantId={merchantId} storeId={storeId}/>:null}
     <Text style={s.hint}>{'Sunucu: '+(origin||'Geçersiz adres')+' · Mağaza: '+storeId}</Text>
     <Text style={s.warning}>Yalnızca bu sunucu ve mağazadan doğrulanmış kayıt kimliklerini gir. Cihazdaki eski kayıtlar otomatik aktarılmaz.</Text>
     <TextInput testID="sale-recovery-terminal" accessibilityLabel="Terminal UUID" style={s.input}
