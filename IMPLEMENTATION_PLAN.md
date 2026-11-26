@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-051: Source-backed TechPos/Profilo/SoftPos/TMS status characterization, safe amount/unknown handling and isolated unavailable device ports implemented with SAMPLE fixtures. Exact-head CI pending; real SDK license/version, native compatibility, authenticated binding and user hardware acceptance remain required. No working vendor payment/printer integration claimed.
+
 - [ ] POS-MOB-050: Native durable GET-only status outbox, immutable intent/reference, atomic lease/CAS/history, bounded retry/manual review and injected scoped worker implemented. Local Jest 22/22, SQLite 8/8, TypeScript/ESLint PASS; exact-head native/CI/staging pending. Unregistered; financial recording/sync receiver contract still OPEN.
 
 - [ ] POS-MOB-049: Sale lifecycle and exact split-tender domain implemented; independent compiled-backend oracle covers all 272 transitions. Local Node/TypeScript/ESLint PASS, exact-head CI pending. Actual financial API/evidence/activation remains a separate prerequisite.

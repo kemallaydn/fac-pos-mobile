@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-051
+No new backend/provider endpoint. Isolated device ports are UNAVAILABLE; legacy response projections only characterize read-only patterns and always carry financialAuthority NONE, HOLD, retryAllowed false. Backend LegacyStatusInterpreter and ProviderStatusAttestation remain the semantic and trust references. Mobile patterns cannot become CAPTURED/DECLINED/RECORDED evidence without the independently verified provider binding.
+
 ## POS-MOB-050
 No new route. Unregistered durable recovery outbox admits only existing `GET /api/v1/sale-recovery/status` and exact `GET /api/v1/sale-recovery/review-requests/{requestId}`, after fresh context/role checks. Stable original operation identity, scoped native lease CAS and bounded GET-only retries; unknown/foreign/404 status never establishes no-payment or releases a recovery journal. Actual recording/sync mutation receiver remains unpublished and is not dispatched.
 
