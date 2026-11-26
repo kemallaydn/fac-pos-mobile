@@ -1,5 +1,7 @@
 # Implementation plan
 
+- [ ] POS-MOB-048: Independent Android debug APK/lint gate on Ubuntu Actions, pinned Node/JDK/actions, generated toolchain extraction, disposable signing, verified ABI/package/signature and downloadable artifact. Implementation complete; first actual CI build pending. Device/process-kill, vendor and release acceptance remain separate.
+
 - [ ] POS-MOB-046: Native mutation journal port and coordinator composition, deliberately unregistered; seven Jest and one Python boundary test staged. CI, native build, process-kill and enabled staging required before registration and UI submit.
 
 - [ ] POS-MOB-045: OWNER HOLD evidence selection and read-only verified request preview; six Jest regressions staged. CI/native/staging pending; submission remains disabled.
@@ -103,3 +105,4 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 - [ ] POS-MOB-014: Keyboard-wedge scanner input retained across Enter with store/terminal authorization gating; source and React Jest tests staged, Android hardware verification open.
 - [ ] POS-MOB-013: Undo only last local product or quantity edit via scope-resetting pure reducer; source/Jest tests staged; exact-head CI and Android a11y smoke pending. See docs/POS_MOB_013_BASKET_UNDO.md.
 - [ ] POS-MOB-015: View-only basket sorting by insertion, Turkish name or quantity; regression tests staged, exact-head CI and device review pending.
+

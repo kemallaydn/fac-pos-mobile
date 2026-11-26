@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# POS-MOB-048: compile the existing CLI project; never use release signing keys.
+set -euo pipefail
+project_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$project_root"
+: "${ANDROID_HOME:?Android SDK must be configured}"
+: "${POS_ANDROID_ARTIFACT_DIR:?Set a disposable Android artifact directory}"
+case "$POS_ANDROID_ARTIFACT_DIR" in
+  /*) ;;
+  *) echo 'Artifact directory must be absolute' >&2; exit 1 ;;
+esac
+test -f android/gradle/wrapper/gradle-wrapper.jar
+test -f node_modules/react-native/package.json
+test ! -e android/app/debug.keystore || {
+  echo 'Refusing to use an existing debug keystore in CI' >&2
+  exit 1
+}
+node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Node 24 required")'
+java -version
+
+# The official template references this path, but the repository intentionally
+# ignores all keystores. Generate a new, disposable debug identity for this run.
+trap 'rm -f -- "$project_root/android/app/debug.keystore"' EXIT
+keytool -genkeypair -noprompt -storetype PKCS12 \
+  -keystore android/app/debug.keystore -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 \
+  -dname 'CN=FAC POS CI Debug,OU=CI,O=FAC POS,C=TR'
+
+(
+  cd android
+  ./gradlew --no-daemon --console=plain --stacktrace --max-workers=2 \
+    :app:assembleDebug :app:lintDebug \
+    -PreactNativeArchitectures=arm64-v8a,x86_64
+)
+
+apk_path=android/app/build/outputs/apk/debug/app-debug.apk
+test -s "$apk_path"
+build_tools="$(node scripts/android-ci-pins.mjs | sed -n 's/^build_tools=//p')"
+"$ANDROID_HOME/build-tools/$build_tools/apksigner" verify --verbose "$apk_path"
+python3 - "$apk_path" <<'PY'
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    entries = set(apk.namelist())
+    assert 'AndroidManifest.xml' in entries, 'APK manifest missing'
+    assert 'classes.dex' in entries, 'Native application bytecode missing'
+    for abi in ('arm64-v8a', 'x86_64'):
+        assert any(path.startswith(f'lib/{abi}/') and path.endswith('.so') for path in entries), f'{abi} libraries missing'
+PY
+
+mkdir -p "$POS_ANDROID_ARTIFACT_DIR"
+cp "$apk_path" "$POS_ANDROID_ARTIFACT_DIR/fac-pos-mobile-debug.apk"
+(
+  cd "$POS_ANDROID_ARTIFACT_DIR"
+  sha256sum fac-pos-mobile-debug.apk > fac-pos-mobile-debug.apk.sha256
+)
+git rev-parse HEAD > "$POS_ANDROID_ARTIFACT_DIR/source-commit.txt"
+cat > "$POS_ANDROID_ARTIFACT_DIR/README.txt" <<'TEXT'
+FAC POS Android debug build (arm64-v8a and x86_64)
+
+This verifies native compilation, Android lint and APK packaging/signature.
+It is a developer debug APK and uses Metro (npm start) for JavaScript.
+It has a fresh temporary signing identity for this CI run, not a release key.
+Do not uninstall a device app containing unresolved recovery records just to
+replace a debug signature; use a separate emulator/test installation instead.
+No emulator/device execution, POS SDK, payment or fiscal certification is implied.
+TEXT
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  cat >> "$GITHUB_STEP_SUMMARY" <<'TEXT'
+### Android debug build
+
+- Native modules compiled; Android lint and APK signature/package checks passed.
+- APK includes arm64-v8a and x86_64 libraries. Artifact includes SHA-256 and source commit.
+- Developer debug build requires Metro. Device, process-kill and POS/payment tests remain separate.
+TEXT
+fi
