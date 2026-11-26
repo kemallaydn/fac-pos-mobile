@@ -1,5 +1,9 @@
 # Mobile API contracts — migration baseline
 
+## POS-INT-005
+
+Eight existing ping/identity/recovery/HOLD operations are pinned from backend `f8b7175b9b76a3beba8c38b870289180890c71c6` OpenAPI, including exact parameters, bearer requirements, response schemas and no-body contract. Actual client/coordinator HTTPS tests use authored SAMPLE responses validated against that snapshot; no backend execution or production activation is implied. Lost HOLD response recovers the original persisted request with GET only. A read-only staging smoke is supplied but real staging is unexecuted. See docs/POS_INT_005_HTTPS_CONTRACT.md.
+
 ## POS-MOB-052
 No new HTTP route. Pure financial projections mirror backend SaleCancellationPolicy, RefundLedger, FiscalReceiptIntent and RefundFollowupIntent at f8b7175b. Quote/scope/UUID/digest/evidence fields are structural associations, not independent payment proof. Archived ITEM allocation is preserved without recomputing tax; uncertain/duplicate receipt state never grants another issue or print. Runtime provider/fiscal actions remain unavailable.
 

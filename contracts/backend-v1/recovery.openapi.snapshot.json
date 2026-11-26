@@ -1,0 +1,839 @@
+{
+  "source": {
+    "repository": "kemallaydn/fac-pos-backend",
+    "commit": "f8b7175b9b76a3beba8c38b870289180890c71c6",
+    "path": "src/main/resources/contracts/openapi/fac-pos-v1.yaml",
+    "sha256": "57330942c52cbf84d21fa436919d3a311d7726e03a76ac90038b843834a7f317",
+    "classification": "PINNED_SOURCE_SCHEMA"
+  },
+  "operations": {
+    "GET /api/v1/system/ping": {
+      "operationId": "getSystemPingV1",
+      "security": [],
+      "parameters": [],
+      "requestBodyAllowed": false,
+      "featureFlag": null
+    },
+    "GET /api/v1/auth/me": {
+      "operationId": "getCurrentPosUserV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBodyAllowed": false,
+      "featureFlag": null
+    },
+    "GET /api/v1/auth/context": {
+      "operationId": "getCurrentPosContextV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBodyAllowed": false,
+      "featureFlag": null
+    },
+    "GET /api/v1/sale-recovery/status": {
+      "operationId": "getSaleRecoveryStatusV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "merchantId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "storeId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "clientTransactionId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "requestBodyAllowed": false,
+      "featureFlag": "fac.pos.sales.recovery-status-enabled"
+    },
+    "GET /api/v1/sale-recovery/reconciliation": {
+      "operationId": "getSaleRecoveryReconciliationV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "merchantId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "storeId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "clientTransactionId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "requestBodyAllowed": false,
+      "featureFlag": "fac.pos.sales.recovery-status-enabled"
+    },
+    "GET /api/v1/sale-recovery/evidence": {
+      "operationId": "getSaleRecoveryEvidenceV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "merchantId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "storeId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "clientTransactionId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "caseId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 0
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      ],
+      "requestBodyAllowed": false,
+      "featureFlag": "fac.pos.sales.recovery-status-enabled"
+    },
+    "POST /api/v1/sale-recovery/review-requests/{requestId}/submit": {
+      "operationId": "submitSaleRecoveryReviewRequestV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "requestId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "merchantId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "storeId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "clientTransactionId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "caseId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "evidenceId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "requestBodyAllowed": false,
+      "featureFlag": "fac.pos.sales.reconciliation-request-enabled"
+    },
+    "GET /api/v1/sale-recovery/review-requests/{requestId}": {
+      "operationId": "getSaleRecoveryReviewRequestStatusV1",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "requestId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "merchantId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "storeId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "clientTransactionId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "caseId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "requestBodyAllowed": false,
+      "featureFlag": "fac.pos.sales.recovery-status-enabled"
+    }
+  },
+  "responses": {
+    "GET /api/v1/system/ping": {
+      "$ref": "#/components/schemas/SystemPing"
+    },
+    "GET /api/v1/auth/me": {
+      "$ref": "#/components/schemas/CurrentPosUser"
+    },
+    "GET /api/v1/auth/context": {
+      "$ref": "#/components/schemas/CurrentPosContext"
+    },
+    "GET /api/v1/sale-recovery/status": {
+      "$ref": "#/components/schemas/SaleRecoveryStatus"
+    },
+    "GET /api/v1/sale-recovery/reconciliation": {
+      "$ref": "#/components/schemas/SaleRecoveryReconciliation"
+    },
+    "GET /api/v1/sale-recovery/evidence": {
+      "$ref": "#/components/schemas/SaleRecoveryEvidencePage"
+    },
+    "POST /api/v1/sale-recovery/review-requests/{requestId}/submit": {
+      "$ref": "#/components/schemas/SaleRecoveryReviewRequestReceipt"
+    },
+    "GET /api/v1/sale-recovery/review-requests/{requestId}": {
+      "$ref": "#/components/schemas/SaleRecoveryReviewRequestStatus"
+    }
+  },
+  "components": {
+    "schemas": {
+      "SystemPing": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "UP",
+            "example": "UP"
+          }
+        }
+      },
+      "CurrentPosUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "POS-local user UUID, not the external identity-login string ID."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "CurrentPosContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userId",
+          "merchants"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorizedMerchant"
+            }
+          }
+        }
+      },
+      "AuthorizedMerchant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "role",
+          "stores"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "MANAGER",
+              "CASHIER",
+              "AUDITOR"
+            ],
+            "description": "Provisional business role. NOT proof of terminal activation."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorizedStore"
+            }
+          }
+        }
+      },
+      "AuthorizedStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "SaleRecoveryStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "merchantId",
+          "storeId",
+          "terminalId",
+          "clientTransactionId",
+          "quoteBound",
+          "tenderJournalPresent",
+          "lifecycleJournalPresent",
+          "localCancellationRecorded",
+          "openReconciliation"
+        ],
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quoteBound": {
+            "type": "boolean"
+          },
+          "tenderJournalPresent": {
+            "type": "boolean"
+          },
+          "lifecycleJournalPresent": {
+            "type": "boolean"
+          },
+          "localCancellationRecorded": {
+            "type": "boolean"
+          },
+          "openReconciliation": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SaleRecoveryReconciliation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "merchantId",
+          "storeId",
+          "terminalId",
+          "clientTransactionId",
+          "caseId",
+          "reason",
+          "status",
+          "openedAt"
+        ],
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_UNCERTAIN",
+              "TMS_UNCERTAIN",
+              "TMS_REJECTED",
+              "LOCAL_ACK_LOST",
+              "DEVICE_RECOVERY",
+              "RECEIPT_UNCERTAIN",
+              "RECEIPT_REJECTED",
+              "SYNC_UNCERTAIN",
+              "SYNC_REJECTED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN"
+            ]
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SaleRecoveryEvidencePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "merchantId",
+          "storeId",
+          "terminalId",
+          "clientTransactionId",
+          "caseId",
+          "page",
+          "hasNext",
+          "entries"
+        ],
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "evidenceId",
+                "providerKind",
+                "observation",
+                "observedAt",
+                "recordedAt",
+                "disposition"
+              ],
+              "properties": {
+                "evidenceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "providerKind": {
+                  "type": "string",
+                  "enum": [
+                    "ACQUIRER",
+                    "TMS"
+                  ]
+                },
+                "observation": {
+                  "type": "string",
+                  "enum": [
+                    "CAPTURED",
+                    "DECLINED",
+                    "RECORDED",
+                    "REJECTED",
+                    "PENDING"
+                  ]
+                },
+                "observedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "recordedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "disposition": {
+                  "type": "string",
+                  "enum": [
+                    "HOLD"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "SaleRecoveryReviewRequestReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "merchantId",
+          "storeId",
+          "terminalId",
+          "clientTransactionId",
+          "caseId",
+          "evidenceId",
+          "requestId",
+          "expiresAt",
+          "duplicate"
+        ],
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duplicate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SaleRecoveryReviewRequestStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "merchantId",
+          "storeId",
+          "terminalId",
+          "clientTransactionId",
+          "caseId",
+          "entry"
+        ],
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientTransactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entry": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "requestId",
+              "evidenceId",
+              "ownRequest",
+              "requestedAt",
+              "expiresAt",
+              "state",
+              "decidedAt"
+            ],
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "evidenceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ownRequest": {
+                "type": "boolean"
+              },
+              "requestedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "EXPIRED",
+                  "HOLD_APPROVED",
+                  "REJECTED"
+                ]
+              },
+              "decidedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

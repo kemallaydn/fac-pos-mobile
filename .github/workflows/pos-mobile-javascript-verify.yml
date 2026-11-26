@@ -91,6 +91,9 @@ jobs:
       - name: Jest check
         shell: bash
         run: npm test -- --runInBand --passWithNoTests
+      - name: Verify HTTPS recovery contract with isolated SAMPLE server
+        shell: bash
+        run: node --test tests/integration/https-recovery-contract.test.mjs
       - name: Clean npm dependencies from self-hosted runner workspace
         if: ${{ always() }}
         shell: bash

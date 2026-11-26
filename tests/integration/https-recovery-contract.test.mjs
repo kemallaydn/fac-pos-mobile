@@ -1,0 +1,118 @@
+/* eslint-env es2022, node */
+import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join, relative, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import test from 'node:test';
+import ts from 'typescript';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+/** Compile the actual production dependency graph; never replace client/coordinator logic. */
+function compileProductionGraph(destination) {
+  const completed = new Set();
+  function compile(source) {
+    if (completed.has(source)) return;
+    assert.ok(source.startsWith(join(repo, 'src') + sep));
+    completed.add(source);
+    const emitted = ts.transpileModule(readFileSync(source, 'utf8'), {
+      fileName: source,
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        rewriteRelativeImportExtensions: true,
+      },
+      reportDiagnostics: true,
+    });
+    const errors = (emitted.diagnostics ?? []).filter(d => d.category === ts.DiagnosticCategory.Error);
+    assert.deepEqual(errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')), []);
+    const target = join(destination, relative(repo, source).replace(/\.ts$/, '.js'));
+    mkdirSync(dirname(target), {recursive: true});
+    writeFileSync(target, emitted.outputText);
+    for (const match of emitted.outputText.matchAll(/require\(["']([^"']+)["']\)/g)) {
+      const dependency = match[1];
+      assert.ok(dependency.startsWith('.'), `Unexpected runtime dependency: ${dependency}`);
+      const base = resolve(dirname(source), dependency.replace(/\.(js|ts)$/, ''));
+      compile(base + '.ts');
+    }
+  }
+  writeFileSync(join(destination, 'package.json'), '{"type":"commonjs"}\n');
+  compile(join(repo, 'src/infrastructure/http/PosApiClient.ts'));
+  compile(join(repo, 'src/features/recovery/createHoldReviewSubmission.ts'));
+  assert.ok(completed.size >= 4, 'Production coordinator dependencies must be included');
+}
+
+function createEphemeralCertificates(directory) {
+  // Config-based SAN works with macOS OpenSSL/LibreSSL; no unsupported -addext.
+  const config = join(directory, 'sample-openssl.cnf');
+  writeFileSync(config, `[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = FAC POS SAMPLE Contract CA
+[v3_ca]
+basicConstraints = critical,CA:true
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+[server_cert]
+basicConstraints = critical,CA:false
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+[alt_names]
+DNS.1 = localhost
+IP.1 = 127.0.0.1
+`);
+  function openssl(args) {
+    try {
+      execFileSync('openssl', args, {cwd: directory, stdio: 'pipe', timeout: 20000});
+    } catch (error) {
+      throw new Error(`OpenSSL certificate setup failed (${error.code ?? error.status}). Install OpenSSL; TLS verification must stay enabled.`);
+    }
+  }
+  openssl(['version']);
+  openssl(['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '1',
+    '-config', config, '-extensions', 'v3_ca', '-keyout', 'ca.key', '-out', 'ca.pem']);
+  openssl(['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256',
+    '-config', config, '-subj', '/CN=localhost', '-keyout', 'server.key', '-out', 'server.csr']);
+  openssl(['x509', '-req', '-in', 'server.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key',
+    '-CAcreateserial', '-out', 'server.pem', '-days', '1', '-sha256',
+    '-extfile', config, '-extensions', 'server_cert']);
+  chmodSync(join(directory, 'ca.key'), 0o600);
+  chmodSync(join(directory, 'server.key'), 0o600);
+}
+
+test('POS-INT-005 production client/coordinator against a local HTTPS SAMPLE contract server', {timeout: 60000}, t => {
+  assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED, '0', 'Run with TLS verification enabled');
+  const directory = mkdtempSync(join(tmpdir(), 'fac-pos-https-sample-'));
+  chmodSync(directory, 0o700);
+  try {
+    const compiled = join(directory, 'compiled');
+    mkdirSync(compiled);
+    compileProductionGraph(compiled);
+    createEphemeralCertificates(directory);
+    for (const mode of ['trusted', 'untrusted']) {
+      const env = {...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '1',
+        FAC_POS_CONTRACT_COMPILED_ROOT: compiled,
+        FAC_POS_CONTRACT_CERT_DIR: directory,
+        FAC_POS_CONTRACT_MODE: mode};
+      // Node reads extra CAs only at process start. Do not disable verification or use a fake fetch.
+      delete env.NODE_EXTRA_CA_CERTS;
+      delete env.NODE_OPTIONS;
+      delete env.NODE_TEST_CONTEXT;
+      if (mode === 'trusted') env.NODE_EXTRA_CA_CERTS = join(directory, 'ca.pem');
+      const result = spawnSync(process.execPath,
+        ['--test', '--test-reporter=tap', join(repo, 'tests/integration/https-recovery-scenarios.cjs')],
+        {cwd: repo, env, encoding: 'utf8', timeout: 25000, maxBuffer: 1024 * 1024});
+      t.diagnostic(`${mode} TLS child:\n${result.stdout ?? ''}`);
+      assert.ifError(result.error);
+      assert.equal(result.signal, null, `Child interrupted: ${result.signal}`);
+      assert.equal(result.status, 0, `${mode} child failed:\n${result.stdout}\n${result.stderr}`);
+      assert.match(result.stdout, mode === 'trusted' ? /# tests 10\b/ : /# tests 1\b/, 'All child scenarios must execute');
+    }
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});

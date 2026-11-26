@@ -1,5 +1,10 @@
 # Project status
 
+## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
+
+- Actual production client and hardened HOLD coordinator run against an explicitly SAMPLE TLS server using a runtime-only CA with certificate verification enabled. Pinned backend OpenAPI shapes/parameters, exact UUID/body/no-store/bearer, lost-response GET-only recovery, denied scope, malformed replies, timeout and refused redirect are checked; no invented checkout routes or provider implementation.
+- Local 10 trusted + 1 untrusted TLS scenarios and 145 existing source tests PASS. CI receives a separate post-install integration step. This is transport/contract integration, not a running Java backend, native or live staging result. Opt-in read-only staging harness is supplied and tested against the SAMPLE server; real staging remains NOT RUN. See docs/POS_INT_005_HTTPS_CONTRACT.md.
+
 ## POS-MOB-052: Refund, cancellation and fiscal obligation projections (2026-11-26)
 - Pure backend-parity cancellation classification and immutable monetary refund capacity reuse POS-MOB-049 exact money/lifecycle/tender types. Original quote scope/id/digest association, per-tender confirmed+unresolved reservations, all-tender outstanding lock, exact verified amount/zero decline, distinct evidence and 100-attempt cap; every preview denies financial mutation/retry authority.
 - Receipt intent duplicate/unknown handling never permits dispatch/reprint; confirmed ITEM follow-up preserves archived net/tax/gross and stock-inspection rows without client tax allocation or inventory change. 28 focused source tests, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. Descriptors reject accessors/sparse arrays and preserve immutable snapshots without invoking getters. No HTTP/provider/UI activation or fiscal certification. See docs/POS_MOB_052_FINANCIAL_FLOW_PROJECTIONS.md.
