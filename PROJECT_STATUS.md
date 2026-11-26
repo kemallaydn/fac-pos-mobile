@@ -1,5 +1,9 @@
 # Project status
 
+## POS-MOB-051: Device adapter boundaries and legacy status characterization (2026-11-26)
+- TechPos/Profilo/SoftPos isolated payment-status, receipt-status and print ports remain explicitly UNAVAILABLE; immutable capability descriptors, no activation flags, NativeModules/network calls or charge/refund/reprint dispatcher. Pure sanitized status projections characterize source-backed legacy patterns with financialAuthority NONE, HOLD and retryAllowed false.
+- Exact expected/observed amount checks prevent legacy amount overwrite; malformed/partial/conflicting/timeout input stays UNKNOWN. 33 SAMPLE fixtures plus five boundary groups (38 focused Node tests), full source-contract suite 175/175, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. SDK/license/ABI, authenticated provider binding, complete status/receipt contracts and physical acceptance remain external requirements. See docs/POS_MOB_051_DEVICE_ADAPTER_BOUNDARIES.md.
+
 ## POS-MOB-050: Durable status-read recovery outbox (2026-11-26)
 
 - Added native SQLite GET-only work for existing sale status and own HOLD request status contracts: immutable origin/actor/store/target and SHA-256 reference binding, original operation UUID, atomic 30-second lease/version CAS, trigger-created append-only history and a 200-unfinished-item scope bound. Expired leases become delayed status reads; at most five claims with exponential backoff/jitter, then manual review. No charge/refund/print/close/submit/sync write command, reset, delete or financial release.

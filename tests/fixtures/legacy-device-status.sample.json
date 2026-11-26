@@ -1,0 +1,483 @@
+{
+  "classification": "SAMPLE",
+  "description": "Synthetic minimal status projections; no production or customer/device data.",
+  "legacyCommit": "6e58d67e28e2383cfb5152a43b7ae5d874d92718",
+  "backendCommit": "f8b7175b9b76a3beba8c38b870289180890c71c6",
+  "cases": [
+    {
+      "name": "start acknowledgement is not capture",
+      "protocol": "PAYMENT_START",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "responseStatus": {
+              "successful": true
+            }
+          }
+        }
+      },
+      "expectedSignal": "ACKNOWLEDGED",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "start rejection is only request pattern",
+      "protocol": "PAYMENT_START",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "responseStatus": {
+              "successful": false
+            }
+          }
+        }
+      },
+      "expectedSignal": "REJECTED_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "string boolean is not admitted",
+      "protocol": "PAYMENT_START",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "responseStatus": {
+              "successful": "true"
+            }
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "MALFORMED"
+    },
+    {
+      "name": "backend payment status SUCCESSFUL",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "processStatus": "SUCCESSFUL"
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "backend payment status FAILED",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "processStatus": "FAILED"
+        }
+      },
+      "expectedSignal": "REJECTED_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "backend payment status PENDING",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "processStatus": "PENDING"
+        }
+      },
+      "expectedSignal": "PENDING_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "unrecognized processing status",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "processStatus": "PROCESSING"
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED"
+    },
+    {
+      "name": "conflicting acknowledgement and status",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "processStatus": "SUCCESSFUL",
+          "responseHeader": {
+            "responseStatus": {
+              "successful": false
+            }
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "CONFLICTING_FIELDS"
+    },
+    {
+      "name": "observed TMS spelling TMS_0000",
+      "protocol": "TMS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "status": {
+              "code": "TMS_0000"
+            }
+          }
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "observed TMS spelling TMS-0000",
+      "protocol": "TMS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "status": {
+              "code": "TMS-0000"
+            }
+          }
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN"
+    },
+    {
+      "name": "synthetic TMS rejection is not proof",
+      "protocol": "TMS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "status": {
+              "code": "TMS_0001"
+            }
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED"
+    },
+    {
+      "name": "literal null cannot gain success from text",
+      "protocol": "TMS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "status": {
+              "code": "null",
+              "description": "Islem basarili"
+            }
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED"
+    },
+    {
+      "name": "TMS contradictory success flag",
+      "protocol": "TMS",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "responseHeader": {
+            "status": {
+              "code": "TMS_0000",
+              "successful": false
+            }
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "CONFLICTING_FIELDS"
+    },
+    {
+      "name": "TechPos legacy sale pattern 00",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "00",
+          "amount": "100"
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "TechPos legacy sale pattern Y1",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "Y1",
+          "amount": "100"
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "TechPos legacy sale pattern Y3",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "Y3",
+          "amount": "100"
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "TechPos RESULT_OK empty-intent sentinel",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": 1
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "MALFORMED",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "TechPos partial amount is never overwritten",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "00",
+          "amount": "50"
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "AMOUNT_MISMATCH",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "TechPos missing expected amount",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "00",
+          "amount": "100"
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "AMOUNT_UNVERIFIED"
+    },
+    {
+      "name": "TechPos unknown bank code not assumed decline",
+      "protocol": "TECHPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "respcode": "05",
+          "amount": "100"
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "Profilo complete dormant legacy pattern",
+      "protocol": "PROFILO_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "resultCode": 0,
+          "isPaymentDone": true,
+          "amount": 100,
+          "bankErrorCode": "00"
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "Profilo timeout is not declined",
+      "protocol": "PROFILO_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "resultCode": 500,
+          "isPaymentDone": false,
+          "amount": 100
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "Profilo paymentDone false is not success",
+      "protocol": "PROFILO_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "resultCode": 0,
+          "isPaymentDone": false,
+          "amount": 100
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "Profilo conflicting bank field",
+      "protocol": "PROFILO_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "resultCode": 0,
+          "isPaymentDone": true,
+          "amount": 100,
+          "bankErrorCode": "05"
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "CONFLICTING_FIELDS",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "Profilo partial amount stays unknown",
+      "protocol": "PROFILO_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "resultCode": 0,
+          "isPaymentDone": true,
+          "amount": 75
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "AMOUNT_MISMATCH",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "SoftPos exact decimal projection",
+      "protocol": "SOFTPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "transactionStatus": true,
+          "posDetailedInfo": {
+            "amount": "1.00",
+            "respCode": "00"
+          }
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "SoftPos decimal conversion has no rounding",
+      "protocol": "SOFTPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "transactionStatus": true,
+          "posDetailedInfo": {
+            "amount": "0.29"
+          }
+        }
+      },
+      "expectedSignal": "SUCCESS_PATTERN",
+      "expectedReason": "OBSERVED_PATTERN",
+      "expectedMinor": "29"
+    },
+    {
+      "name": "SoftPos false is not provider decline",
+      "protocol": "SOFTPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "transactionStatus": false,
+          "posDetailedInfo": {
+            "amount": "1.00"
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "UNRECOGNIZED",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "SoftPos conflicting detail response",
+      "protocol": "SOFTPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "transactionStatus": true,
+          "posDetailedInfo": {
+            "amount": "1.00",
+            "respCode": "05"
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "CONFLICTING_FIELDS",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "SoftPos partial decimal amount",
+      "protocol": "SOFTPOS_SALE",
+      "reply": {
+        "kind": "RESPONSE",
+        "body": {
+          "transactionStatus": true,
+          "posDetailedInfo": {
+            "amount": "0.50"
+          }
+        }
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "AMOUNT_MISMATCH",
+      "expectedMinor": "100"
+    },
+    {
+      "name": "transport TIMEOUT",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "TIMEOUT"
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "TRANSPORT_UNCERTAIN"
+    },
+    {
+      "name": "transport DISCONNECTED",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "DISCONNECTED"
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "TRANSPORT_UNCERTAIN"
+    },
+    {
+      "name": "transport UNAVAILABLE",
+      "protocol": "PAYMENT_STATUS",
+      "reply": {
+        "kind": "UNAVAILABLE"
+      },
+      "expectedSignal": "UNKNOWN",
+      "expectedReason": "TRANSPORT_UNCERTAIN"
+    }
+  ]
+}
