@@ -56,9 +56,15 @@ runner, CI jobs queue normally while development continues independently.
 
 ## Download and use
 
-Open the successful **POS Mobile Android debug build** workflow run and download
-`fac-pos-mobile-debug-<commit>`. Artifacts are retained for seven days. This is a
+If the upload steps succeed, open the **POS Mobile Android debug build** workflow
+run and download `fac-pos-mobile-debug-<commit>`. Artifacts are retained for seven
+days. Artifact publication is separate from the required native gate: quota or
+transport failures emit an explicit warning and summary, while compilation,
+lint, signature and ABI verification still fail the job on error. A green build
+does not imply that an APK is available to download. This is a
 developer debug APK requiring Metro (`npm start`), not a production distribution.
+Start Metro from the exact revision recorded in `source-commit.txt`, so JavaScript
+and the compiled native bridges use the same source contract.
 Lint reports are a separate artifact, including when lint fails.
 
 Each run has a fresh debug signing identity. Use a disposable emulator or a
@@ -69,8 +75,13 @@ and is not performed by this workflow.
 ## Verification boundary
 
 Local checks: YAML parse, Bash syntax, and pin extraction from the actual Gradle
-file. The initial real workflow result must be checked on the exact PR commit
-before merging; it is pending at authoring time.
+file. [Run 45787396234](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45787396234),
+head `dddd995c3abfc78caf4819ca9f4675c384f0fdb2` (merge-test source
+`3ade12057531fd976ddcae190eb4fd9a63f92995`), passed native compilation, lint,
+APK signature and both ABI checks: 110 Gradle tasks, `BUILD SUCCESSFUL in 13m 34s`.
+Only the two artifact uploads failed, with GitHub's explicit artifact storage
+quota error. That run did not publish a downloadable artifact. The latest PR
+commit must still receive its own required CI result before merging.
 
 A successful run establishes native compilation, Android lint, package content
 and signature verification only. It does not execute an emulator, prove SQLite
