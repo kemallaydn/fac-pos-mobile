@@ -51,10 +51,18 @@ PY
 
 mkdir -p "$POS_ANDROID_ARTIFACT_DIR"
 cp "$apk_path" "$POS_ANDROID_ARTIFACT_DIR/fac-pos-mobile-debug.apk"
-(
-  cd "$POS_ANDROID_ARTIFACT_DIR"
-  sha256sum fac-pos-mobile-debug.apk > fac-pos-mobile-debug.apk.sha256
-)
+python3 - "$POS_ANDROID_ARTIFACT_DIR" <<'PY'
+import hashlib
+import sys
+from pathlib import Path
+directory = Path(sys.argv[1])
+apk = directory / 'fac-pos-mobile-debug.apk'
+digest = hashlib.sha256()
+with apk.open('rb') as stream:
+    for block in iter(lambda: stream.read(1024 * 1024), b''):
+        digest.update(block)
+(directory / 'fac-pos-mobile-debug.apk.sha256').write_text(f'{digest.hexdigest()}  {apk.name}\n')
+PY
 git rev-parse HEAD > "$POS_ANDROID_ARTIFACT_DIR/source-commit.txt"
 cat > "$POS_ANDROID_ARTIFACT_DIR/README.txt" <<'TEXT'
 FAC POS Android debug build (arm64-v8a and x86_64)

@@ -1,6 +1,6 @@
 # Implementation plan
 
-- [ ] POS-MOB-048: Independent Android debug APK/lint gate on Ubuntu Actions, pinned Node/JDK/actions, generated toolchain extraction, disposable signing, verified ABI/package/signature and downloadable artifact. Implementation complete; first actual CI build pending. Device/process-kill, vendor and release acceptance remain separate.
+- [ ] POS-MOB-048: Android debug APK/lint gate on the existing Mac runner, pinned Node/JDK/actions, generated toolchain extraction, disposable signing, verified ABI/package/signature and downloadable artifact. Hosted run failed before allocation; actual native build pending. Device/process-kill, vendor and release acceptance remain separate.
 
 - [ ] POS-MOB-046: Native mutation journal port and coordinator composition, deliberately unregistered; seven Jest and one Python boundary test staged. CI, native build, process-kill and enabled staging required before registration and UI submit.
 
