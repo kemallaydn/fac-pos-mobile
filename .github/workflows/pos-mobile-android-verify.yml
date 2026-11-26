@@ -2,8 +2,52 @@ name: POS Mobile Android debug build
 
 on:
   pull_request:
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'app.json'
+      - '.npmrc'
+      - 'react-native.config.*'
+      - 'babel.config.*'
+      - 'metro.config.*'
+      - 'codegen.config.*'
+      - '**/specs/**'
+      - '**/Native*.js'
+      - '**/Native*.jsx'
+      - '**/Native*.ts'
+      - '**/Native*.tsx'
+      - '**/*NativeComponent.js'
+      - '**/*NativeComponent.jsx'
+      - '**/*NativeComponent.ts'
+      - '**/*NativeComponent.tsx'
+      - '.github/workflows/pos-mobile-android*.yml'
+      - 'scripts/*android*'
   push:
     branches: [main]
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'npm-shrinkwrap.json'
+      - 'app.json'
+      - '.npmrc'
+      - 'react-native.config.*'
+      - 'babel.config.*'
+      - 'metro.config.*'
+      - 'codegen.config.*'
+      - '**/specs/**'
+      - '**/Native*.js'
+      - '**/Native*.jsx'
+      - '**/Native*.ts'
+      - '**/Native*.tsx'
+      - '**/*NativeComponent.js'
+      - '**/*NativeComponent.jsx'
+      - '**/*NativeComponent.ts'
+      - '**/*NativeComponent.tsx'
+      - '.github/workflows/pos-mobile-android*.yml'
+      - 'scripts/*android*'
   workflow_dispatch:
 
 permissions:
@@ -105,6 +149,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          settings-path: ${{ runner.temp }}/fac-pos-mobile-maven
+          overwrite-settings: false
       - name: Read the generated Android toolchain pins
         id: android-pins
         shell: bash
@@ -115,7 +161,7 @@ jobs:
         id: installed-android
         shell: bash
         env:
-          POS_COMPILE_SDK: ${{ steps.android-pins.outputs.compile_sdk }}
+          POS_PLATFORM_SDK: ${{ steps.android-pins.outputs.platform_sdk }}
           POS_BUILD_TOOLS: ${{ steps.android-pins.outputs.build_tools }}
           POS_NDK: ${{ steps.android-pins.outputs.ndk }}
         run: |
@@ -124,7 +170,7 @@ jobs:
           selected="$pos_sdk_cache"
           complete=false
           for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "$pos_sdk_cache"; do
-            if [ -f "$candidate/platforms/android-$POS_COMPILE_SDK/android.jar" ] &&
+            if [ -f "$candidate/platforms/android-$POS_PLATFORM_SDK/android.jar" ] &&
                [ -x "$candidate/build-tools/$POS_BUILD_TOOLS/apksigner" ] &&
                [ -f "$candidate/ndk/$POS_NDK/source.properties" ] &&
                [ "$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/ndk/$POS_NDK/source.properties" | tr -d '\r')" = "$POS_NDK" ] &&
@@ -149,12 +195,12 @@ jobs:
         if: ${{ steps.installed-android.outputs.complete != 'true' }}
         shell: bash
         env:
-          POS_COMPILE_SDK: ${{ steps.android-pins.outputs.compile_sdk }}
+          POS_PLATFORM_SDK: ${{ steps.android-pins.outputs.platform_sdk }}
           POS_BUILD_TOOLS: ${{ steps.android-pins.outputs.build_tools }}
           POS_NDK: ${{ steps.android-pins.outputs.ndk }}
         run: |
           set -euo pipefail
-          sdkmanager --install "platforms;android-$POS_COMPILE_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1'
+          sdkmanager --install "platforms;android-$POS_PLATFORM_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1'
       - name: Install JavaScript dependencies from the lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile native modules, lint and package the debug APK
@@ -184,3 +230,4 @@ jobs:
         run: |
           rm -rf -- node_modules android/.gradle android/build android/app/build android/app/.cxx
           rm -rf -- "${RUNNER_TEMP:?}/fac-pos-mobile-gradle"
+          rm -rf -- "${RUNNER_TEMP:?}/fac-pos-mobile-maven"

@@ -31,6 +31,12 @@ runner, CI jobs queue normally while development continues independently.
 - `scripts/android-ci-pins.mjs` extracts the single compile SDK, build-tools and
   NDK pins from the authentic `android/build.gradle`. It rejects ambiguous or
   missing declarations rather than silently selecting another toolchain.
+- Google's current stable SDK catalog calls the API 37 baseline package
+  `platforms;android-37.0` (revision 2, channel 0). The installer uses that exact
+  package while Gradle retains `compileSdkVersion = 37`. It does not select the
+  higher 37.1/37.2 API revisions or use a preview channel. The initial Mac attempt
+  failed before compilation because the unsuffixed `android-37` package does not
+  exist; this mapping fixes the catalog name.
 - The Android job installs those SDK packages plus CMake 3.22.1, then installs
   JavaScript dependencies using the existing lockfile without lifecycle scripts.
 - `scripts/ci-android-debug.sh` generates a disposable debug keystore only when
@@ -39,6 +45,11 @@ runner, CI jobs queue normally while development continues independently.
 - Gradle runs `:app:assembleDebug :app:lintDebug` with arm64-v8a and x86_64.
   The build compiles all source Kotlin modules, including dormant bridge classes;
   it does not register or enable them.
+- Native workflow path filters cover Android sources/tests, dependency locks,
+  React Native/codegen configuration/specs and native workflow/build scripts.
+  Pure TypeScript domain or document changes retain the unfiltered JS/source
+  checks without rebuilding an unchanged native tree. Any future custom codegen
+  source directory must be added to these filters when configured.
 - `apksigner` verifies the APK. ZIP inspection checks application bytecode,
   manifest and both selected ABIs. The artifact carries the APK SHA-256 and
   exact compiled Git SHA (the merge-test commit for a pull request).
@@ -76,3 +87,5 @@ authenticated staging or authorize production feature activation.
   for SDK package installation.
 - [GitHub artifact action](https://github.com/actions/upload-artifact)
   for bounded-retention workflow artifacts.
+- [Google Android SDK catalog](https://dl.google.com/android/repository/repository2-3.xml)
+  for the exact stable API 37.0 package name.
