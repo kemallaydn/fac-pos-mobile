@@ -87,3 +87,47 @@ test('evidence fails closed on mismatched scope, wrong provider, time, release a
   }
   assert.deepEqual((await client(async()=>json({...evidencePage,entries:[]})).saleRecoveryEvidence(evidenceInput)).entries,[]);
 });
+
+const reviewEntry={requestId:'47b92363-b8a2-4cc3-8dc1-a27782a282c5',evidenceId:evidenceEntry.evidenceId,
+  ownRequest:true,requestedAt:'2026-11-24T12:00:00.123456Z',expiresAt:'2026-11-24T12:05:00.123456Z',
+  state:'PENDING',decidedAt:null};
+const reviewPage={...scope,caseId:handoff.caseId,page:0,hasNext:false,entries:[reviewEntry]};
+test('review history GET is scoped, no-store, and read-only',async()=>{
+  const api=client(async(url,init)=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests');
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId,page:'0',limit:'20'});
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    assert.equal(init.headers['Cache-Control'],'no-store');
+    assert.equal(init.headers.Authorization,'Bearer '+accessToken);
+    return json(reviewPage);
+  });
+  assert.deepEqual(await api.saleRecoveryReviewRequests(evidenceInput),reviewPage);
+});
+test('review history rejects invalid scope, contradictory decision, expiry and repeated IDs',async()=>{
+  for(const value of [{...reviewPage,caseId:input.terminalId},{...reviewPage,hasNext:true},
+    {...reviewPage,entries:[reviewEntry,reviewEntry]},
+    ...[{state:'APPROVED'},{state:'HOLD_APPROVED'},{decidedAt:reviewEntry.requestedAt},
+      {expiresAt:'2026-11-24T12:05:00.123457Z'},{releaseAllowed:true}].map(patch=>({...reviewPage,entries:[{...reviewEntry,...patch}]}))]){
+    await assert.rejects(client(async()=>json(value)).saleRecoveryReviewRequests(evidenceInput),
+      e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  }
+  const decided={...reviewEntry,state:'HOLD_APPROVED',decidedAt:'2026-11-24T12:01:00Z'};
+  assert.deepEqual((await client(async()=>json({...reviewPage,entries:[decided]}))
+    .saleRecoveryReviewRequests(evidenceInput)).entries,[decided]);
+});
+test('exact review request status GET cannot substitute a different request or a missing record',async()=>{
+  const request={...input,caseId:handoff.caseId,requestId:reviewEntry.requestId};
+  const response={...scope,caseId:handoff.caseId,entry:reviewEntry};
+  const api=client(async(url,init)=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,'/api/v1/sale-recovery/review-requests/'+reviewEntry.requestId);
+    assert.deepEqual(Object.fromEntries(u.searchParams),{...scope,caseId:handoff.caseId});
+    assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+    return json(response);
+  });
+  assert.deepEqual(await api.saleRecoveryReviewStatus(request),response);
+  await assert.rejects(client(async()=>json({...response,entry:{...reviewEntry,requestId:handoff.caseId}}))
+    .saleRecoveryReviewStatus(request),e=>e instanceof PosApiFailure&&e.kind==='INVALID_RESPONSE');
+  await assert.rejects(client(async()=>({ok:false,status:404,json:async()=>({})})).saleRecoveryReviewStatus(request));
+});

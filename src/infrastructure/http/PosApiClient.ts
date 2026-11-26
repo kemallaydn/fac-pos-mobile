@@ -229,6 +229,18 @@ export type SaleRecoveryEvidenceQuery=SaleRecoveryQuery & Readonly<{caseId:strin
 export type SaleRecoveryEvidencePage=Readonly<Omit<SaleRecoveryEvidenceQuery,'accessToken'|'limit'> & {
   hasNext:boolean;entries:readonly SaleRecoveryEvidenceEntry[];
 }>;
+export type SaleRecoveryReviewScope=SaleRecoveryQuery & Readonly<{caseId:string}>;
+export type SaleRecoveryReviewQuery=SaleRecoveryReviewScope & Readonly<{page:number;limit:number}>;
+export type SaleRecoveryReviewEntry=Readonly<{
+  requestId:string;evidenceId:string;ownRequest:boolean;requestedAt:string;expiresAt:string;
+  state:'PENDING'|'EXPIRED'|'HOLD_APPROVED'|'REJECTED';decidedAt:string|null;
+}>;
+export type SaleRecoveryReviewPage=Readonly<Omit<SaleRecoveryReviewQuery,'accessToken'|'limit'> & {
+  hasNext:boolean;entries:readonly SaleRecoveryReviewEntry[];
+}>;
+export type SaleRecoveryReviewStatus=Readonly<Omit<SaleRecoveryReviewScope,'accessToken'> & {
+  entry:SaleRecoveryReviewEntry;
+}>;
 export type FinancialDecisionState = 'PENDING' | 'EXPIRED' | 'APPROVED' | 'REJECTED';
 export type FinancialHistoryEntry = Readonly<{
   requestId:string; kind:FinancialReviewEntry['kind']; requestedAt:string; state:FinancialDecisionState;
@@ -322,6 +334,41 @@ function auditKeyOlder(nextAt: string, nextId: string,
   return nextSecond < oldSecond || (nextSecond === oldSecond &&
     (nextNanos < oldNanos || (nextNanos === oldNanos &&
       nextId.toLowerCase() < previousId.toLowerCase())));
+}
+const REVIEW_SCOPE_IDS=['merchantId','storeId','terminalId','clientTransactionId','caseId'] as const;
+function reviewScopeQuery(input:SaleRecoveryReviewScope):string {
+  if(!input||REVIEW_SCOPE_IDS.some(k=>typeof input[k]!=='string'||!UUID.test(input[k])))
+    throw new PosApiFailure('CONFIGURATION');
+  return '?'+REVIEW_SCOPE_IDS.map(k=>k+'='+encodeURIComponent(input[k])).join('&');
+}
+function decodeReviewScope(value:Record<string,unknown>,input:SaleRecoveryReviewScope) {
+  for(const k of REVIEW_SCOPE_IDS){
+    const id=value[k];
+    if(typeof id!=='string'||!UUID.test(id)||id.toLowerCase()!==input[k].toLowerCase())
+      throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
+    clientTransactionId:input.clientTransactionId,caseId:input.caseId};
+}
+function decodeReviewEntry(entry:unknown):SaleRecoveryReviewEntry {
+  if(!strictObject(entry,['requestId','evidenceId','ownRequest','requestedAt','expiresAt','state','decidedAt'])||
+      typeof entry.requestId!=='string'||!UUID.test(entry.requestId)||
+      typeof entry.evidenceId!=='string'||!UUID.test(entry.evidenceId)||typeof entry.ownRequest!=='boolean'||
+      !validIsoDate(entry.requestedAt)||!validIsoDate(entry.expiresAt)||
+      (entry.state!=='PENDING'&&entry.state!=='EXPIRED'&&entry.state!=='HOLD_APPROVED'&&entry.state!=='REJECTED'))
+    throw new PosApiFailure('INVALID_RESPONSE');
+  const [start,nanos]=auditInstantParts(entry.requestedAt),[end,endNanos]=auditInstantParts(entry.expiresAt);
+  if(end-start!==300||endNanos!==nanos)throw new PosApiFailure('INVALID_RESPONSE');
+  if(entry.state==='PENDING'||entry.state==='EXPIRED'){
+    if(entry.decidedAt!==null)throw new PosApiFailure('INVALID_RESPONSE');
+  }else{
+    if(!validIsoDate(entry.decidedAt))throw new PosApiFailure('INVALID_RESPONSE');
+    const [decision,decisionNanos]=auditInstantParts(entry.decidedAt);
+    if(decision<start||(decision===start&&decisionNanos<nanos)||
+        decision>end||(decision===end&&decisionNanos>=endNanos))throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {requestId:entry.requestId,evidenceId:entry.evidenceId,ownRequest:entry.ownRequest,
+    requestedAt:entry.requestedAt,expiresAt:entry.expiresAt,state:entry.state,decidedAt:entry.decidedAt as string|null};
 }
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -899,7 +946,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
@@ -1121,6 +1168,41 @@ export function createPosApiClient(options: PosApiOptions) {
       });
       return {merchantId:input.merchantId,storeId:input.storeId,terminalId:input.terminalId,
         clientTransactionId:input.clientTransactionId,caseId:input.caseId,page:input.page,hasNext:value.hasNext,entries};
+    },
+    /** Historical local HOLD requests only; never permission to release or charge. */
+    async saleRecoveryReviewRequests(input:SaleRecoveryReviewQuery):Promise<SaleRecoveryReviewPage> {
+      const query=reviewScopeQuery(input);
+      if(!Number.isInteger(input.page)||input.page<0||input.page>1000||
+          !Number.isInteger(input.limit)||input.limit<1||input.limit>50)
+        throw new PosApiFailure('CONFIGURATION');
+      const value=await request('/api/v1/sale-recovery/review-requests','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query+'&page='+input.page+'&limit='+input.limit);
+      if(!strictObject(value,[...REVIEW_SCOPE_IDS,'page','hasNext','entries'])||value.page!==input.page||
+          typeof value.hasNext!=='boolean'||!Array.isArray(value.entries)||value.entries.length>input.limit||
+          (value.hasNext&&(input.page===1000||value.entries.length!==input.limit)))
+        throw new PosApiFailure('INVALID_RESPONSE');
+      const scope=decodeReviewScope(value,input);
+      const seen=new Set<string>();
+      let previous:SaleRecoveryReviewEntry|undefined;
+      const entries=value.entries.map(raw=>{
+        const row=decodeReviewEntry(raw);
+        const key=row.requestId.toLowerCase();
+        if(seen.has(key)||(previous&&!auditKeyOlder(row.requestedAt,row.requestId,previous.requestedAt,previous.requestId)))
+          throw new PosApiFailure('INVALID_RESPONSE');
+        seen.add(key);previous=row;return row;
+      });
+      return {...scope,page:input.page,hasNext:value.hasNext,entries};
+    },
+    async saleRecoveryReviewStatus(input:SaleRecoveryReviewScope & {requestId:string}):Promise<SaleRecoveryReviewStatus> {
+      const query=reviewScopeQuery(input);
+      if(typeof input.requestId!=='string'||!UUID.test(input.requestId))throw new PosApiFailure('CONFIGURATION');
+      const value=await request(`/api/v1/sale-recovery/review-requests/${input.requestId}`,'GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      if(!strictObject(value,[...REVIEW_SCOPE_IDS,'entry']))throw new PosApiFailure('INVALID_RESPONSE');
+      const scope=decodeReviewScope(value,input);
+      const entry=decodeReviewEntry(value.entry);
+      if(entry.requestId.toLowerCase()!==input.requestId.toLowerCase())throw new PosApiFailure('INVALID_RESPONSE');
+      return {...scope,entry};
     },
     /** Existing exact OPEN case only. No case resolution, payment or journal release. */
     async saleRecoveryReconciliation(input:SaleRecoveryQuery):Promise<SaleRecoveryReconciliation> {

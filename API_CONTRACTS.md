@@ -1,5 +1,8 @@
 # Mobile API contracts — migration baseline
 
+## POS-MOB-041 (backend #87)
+GET /api/v1/sale-recovery/review-requests and GET /api/v1/sale-recovery/review-requests/{requestId}: exact five scoped UUIDs, OWNER-only backend authorization, bounded page/limit on history, no-store. Local states PENDING, EXPIRED, HOLD_APPROVED, REJECTED never establish financial outcome. No mutation or release.
+
 ## POS-MOB-040 (backend #84 dependency)
 
 GET `/api/v1/sale-recovery/evidence` with merchantId/storeId/terminalId/clientTransactionId/caseId/page/limit; OWNER, exact previously queried OPEN case, strict response including HOLD-only entries and archived timestamps. No raw proof, mutation, release or provider inquiry. Pagination is live; no snapshot guarantee.
