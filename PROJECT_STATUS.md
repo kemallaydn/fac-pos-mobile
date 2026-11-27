@@ -1,5 +1,11 @@
 # Project status
 
+## CI TLS certificate trust correction (2026-11-27)
+
+- GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.
+- Exact-head CI SUCCESS remains required before merge. Android/physical POS tests remain independent.
+
+
 ## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
 
 - CI hardening: isolated SAMPLE TLS child processes explicitly clear inherited environment proxy settings only for loopback traffic, preserve strict certificate verification, and run a separate authenticated TLS preflight with error codes safe for job logs. This does not affect production or staging client proxy behavior. PR #64 observed NETWORK_UNAVAILABLE on its local HTTPS contract step; rerun exact-head HTTPS CI to establish whether the isolation resolves it.

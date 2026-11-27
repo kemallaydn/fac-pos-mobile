@@ -80,6 +80,9 @@ IP.1 = 127.0.0.1
   openssl(['x509', '-req', '-in', 'server.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key',
     '-CAcreateserial', '-out', 'server.pem', '-days', '1', '-sha256',
     '-extfile', config, '-extensions', 'server_cert']);
+  // Fail immediately if macOS OpenSSL created an invalid CA/leaf relationship.
+  // TLS verification itself remains enabled for the production-client test.
+  openssl(['verify', '-CAfile', 'ca.pem', 'server.pem']);
   chmodSync(join(directory, 'ca.key'), 0o600);
   chmodSync(join(directory, 'server.key'), 0o600);
 }
