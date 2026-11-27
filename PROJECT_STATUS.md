@@ -1,5 +1,10 @@
 # Project status
 
+## POS-MOB-055 native CI Maven outage containment (2026-11-27)
+
+- Native #66 Android debug CI previously failed in `:gradle-plugin:shared:compileKotlin` while resolving Kotlin artifacts because Maven Central could not be reached (DNS UnknownHostException), before compiling the app. JS and source jobs were SUCCESS.
+- Added a fail-fast, strictly bounded HTTPS HEAD availability probe against the exact Maven Central public origin before installing JavaScript dependencies and invoking Gradle. This does not bypass Android lint, compilation, signature/ABI checks or TLS verification. It cannot repair an offline runner: DNS/network service must recover for a successful native build. A new exact-head Android build remains pending and the release variant stays disabled.
+
 ## POS-MOB-055: Fail-closed Android release gate (2026-11-26)
 
 - Corrected the React Native starter's unsafe release build configuration, which used the debug signing configuration for the release variant. The AGP `androidComponents.beforeVariants` API now disables release variants; release APK/bundle tasks must not be offered before vendor/PSP/fiscal approvals, production signing and hardware/staging acceptance. Debug variants and CI debug APK/signature/ABI checks are unchanged.

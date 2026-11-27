@@ -18,5 +18,7 @@ test('automatic emulator-free debug build and debug HOLD default-off gate remain
   assert.match(build, /pull_request:/);
   assert.match(build, /push:/);
   assert.match(build, /scripts\/ci-android-debug\.sh/);
+  assert.match(build, /Fail fast if Maven Central cannot resolve for native dependencies/);
+  assert.match(build, /--connect-timeout 5 --max-time 15 --retry 2/);
   assert.doesNotMatch(build, /scripts\/ci-android-emulator\.py/);
 });
