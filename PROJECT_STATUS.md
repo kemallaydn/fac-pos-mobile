@@ -1,5 +1,11 @@
 # Project status
 
+## CI TLS certificate trust correction (2026-11-27)
+
+- GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.
+- Exact-head CI SUCCESS remains required before merge. Android/physical POS tests remain independent.
+
+
 ## POS-MOB-053: Android SQLite and process-death instrumentation (2026-11-26)
 
 - Added eight native instrumentation cases covering HOLD persistence/concurrent preparation/scope/CAS, sale UNKNOWN and immutable history, actual V1→V2 migration, negative-decision isolation, corrupt-file preservation and status-read outbox exclusive leases/backoff/exhaustion.

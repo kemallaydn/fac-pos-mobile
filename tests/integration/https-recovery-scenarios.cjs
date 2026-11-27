@@ -3,7 +3,7 @@
 
 const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
-const {connect} = require('node:tls');
+const {connect, getCACertificates, setDefaultCACertificates} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
@@ -16,6 +16,18 @@ const compiled = process.env.FAC_POS_CONTRACT_COMPILED_ROOT;
 const certificates = process.env.FAC_POS_CONTRACT_CERT_DIR;
 assert.ok(compiled && certificates, 'Run the outer HTTPS contract gate, not this child directly');
 assert.equal(process.env.NODE_TLS_REJECT_UNAUTHORIZED, '1');
+
+// Node 24's built-in fetch and TLS handshake must trust the *isolated SAMPLE CA*
+// only inside this disposable child process. Explicitly add it before the first
+// connection; NODE_EXTRA_CA_CERTS alone was not honored by the Mac CI runner.
+// Preserve all system/bundled trust anchors and require normal certificate checks.
+// The separate untrusted child never loads this CA and must reject the peer.
+if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+  assert.equal(typeof setDefaultCACertificates, 'function', 'Node 24.5+ required for strict SAMPLE CA test');
+  const caPem = readFileSync(join(certificates, 'ca.pem'), 'utf8');
+  assert.match(caPem, /^-----BEGIN CERTIFICATE-----/);
+  setDefaultCACertificates([...getCACertificates('default'), caPem]);
+}
 const {createPosApiClient} = require(join(compiled, 'src/infrastructure/http/PosApiClient.js'));
 const {createHoldReviewSubmission} = require(join(compiled, 'src/features/recovery/createHoldReviewSubmission.js'));
 const fixture = JSON.parse(readFileSync(join(repo, 'contracts/backend-v1/recovery.samples.json'), 'utf8'));
