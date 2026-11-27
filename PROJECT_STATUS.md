@@ -1,5 +1,11 @@
 # Project status
 
+## CI TLS certificate trust correction (2026-11-27)
+
+- GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.
+- Exact-head CI SUCCESS remains required before merge. Android/physical POS tests remain independent.
+
+
 ## POS-MOB-054: Read-only day-close checklist and device recovery review (2026-11-26)
 
 - Existing manual daily sales/refund report now shows unbound reservations and pending/reconciliation/unresolved/excluded/refund-review exceptions per currency and scale. Immutable exact-money projection; no cross-currency totals, fiscal policy or close/settlement authority, including all-zero results.
