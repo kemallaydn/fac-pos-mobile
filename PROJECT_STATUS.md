@@ -522,3 +522,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 
 - [Issue #193](https://github.com/kemallaydn/fac-pos-mobile/issues/193): `ConnectivityPanel` reuses token-based `PosNotice` with the same `backend-ping-result` testID and original status wording; idle/checking/process-reachable stay neutral, invalid-url/timeout/unreachable/unexpected use caution. Ping UP is **not** POS/terminal/payment ready. No changes to HTTPS validation, read-only ping request, auth/session lock or network stale-response guard.
 - New `__tests__/ConnectivityNotice.test.tsx` covers all stage mappings, light/dark accessibility, initial locked-session UI. [Acceptance scope](docs/design/POS_DS_003_CONNECTIVITY_NOTICES.md). Exact-head CI not yet verified at authoring, local source/device tests NOT RUN. Parent Design System and cashier #164 remain OPEN; no PMS/PSP/fiscal/hardware activation.
+
+## POS-DS-005 | Kasa empty/restricted Design System dilimi (2026-11-29, PR branch)
+
+- [Issue #199](https://github.com/kemallaydn/fac-pos-mobile/issues/199): `src/design-system/components/PosEmptyState.tsx` eklendi. `CashierOverview` boş sepet ve yetkili mağaza oturumu gerektiren durumları tek, erişilebilir token tabanlı bileşenle gösteriyor; exact `cashier-recent-empty` native Text testID ve Türkçe metinler korundu.
+- [Ayrıntı ve kalan onaylar](docs/design/POS_DS_005_CASHIER_EMPTY_STATE.md). `__tests__/PosEmptyState.test.tsx` ve eski `CashierOverview.test.tsx` kaynak regresyonlarını exact-head CI ile doğrulamak gerekiyor. Bu satırda **lokal test, gerçek Android screenshot/TalkBack/200% font veya sağlayıcı kabulü NOT RUN**. Finansal ödeme kapalı, yetkisiz sepet maskesi değişmedi. #164 epic açık.

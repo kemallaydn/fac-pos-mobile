@@ -196,3 +196,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-DS-003 | Consistent ping state notices (2026-11-29)
 
 - [ ] [Issue #193](https://github.com/kemallaydn/fac-pos-mobile/issues/193): consume `PosNotice` in connectivity result without modifying `GET /api/v1/system/ping`, generation guard, stage text or session URL lock. Required exact-head JS/source CI and visual accessibility/device follow-up; [scope and gaps](docs/design/POS_DS_003_CONNECTIVITY_NOTICES.md). Avoid any false finance/terminal readiness inference.
+
+## POS-DS-005 | Kasa boş sepet erişilebilir ortak bileşen (2026-11-29)
+
+- [ ] [Issue #199](https://github.com/kemallaydn/fac-pos-mobile/issues/199): `PosEmptyState` bileşenini gerçek `CashierOverview` içinde iki durumla tüket; testID/mesajlar, yetkisiz masking ve disabled payment aynı kalmalı. Yeni Jest + mevcut cashier/App regresyonu, exact-head JS/source CI ve [QA notu](docs/design/POS_DS_005_CASHIER_EMPTY_STATE.md). Gerçek telefon/tablet görsel-TalkBack/200% font ve sağlayıcı ödeme onayı ayrı ve açık.
