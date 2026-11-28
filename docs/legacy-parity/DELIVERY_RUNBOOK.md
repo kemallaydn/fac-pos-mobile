@@ -28,3 +28,9 @@ Source: `mobile-sales-new@6e58d67e` (read-only). Targets: `fac-pos-mobile` and `
 ## Open release proof still required
 
 Current legacy parity gaps include functional checkout with authoritative price and stock; licensed native device SDK; provider payment, reversal and fiscal e-archive; production approved login/merchant/terminal activation; secure staging E2E; Android emulator reboot/process-kill and physical-device acceptance.
+
+## POS-INT-008 | New-agent companion runbooks
+
+Before applying this historical phase plan, read [AI_HANDOFF.md](../../AI_HANDOFF.md) and the executable [AI_DELIVERY_WORKFLOW.md](../AI_DELIVERY_WORKFLOW.md). For a precise issue source-to-UI/backend/test/approval checklist use [LEGACY_FEATURE_EXECUTION_PLAYBOOK.md](LEGACY_FEATURE_EXECUTION_PLAYBOOK.md). For phone/tablet cashier visual acceptance and profile components use [RETAIL_POS_DESIGN_SYSTEM_PLAN.md](../design/RETAIL_POS_DESIGN_SYSTEM_PLAN.md). Architecture refactors use [MOBILE_ARCHITECTURE_EVOLUTION.md](../architecture/MOBILE_ARCHITECTURE_EVOLUTION.md).
+
+Keep the original 145-row register as the source of **what** must eventually exist; these runbooks govern **how** to build/test/accept it. A partial UI/API/model/CI milestone never overrides a missing provider, physical-device or fiscal gate. The live GitHub state and exact code/CI are authoritative over dated checkboxes.
