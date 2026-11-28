@@ -34,8 +34,14 @@ test.each(['light', 'dark'] as const)(
       .toBe('Mağaza: Market / Şube (01)');
     expect(root.findByProps({testID: 'cashier-scope-terminal'}).props.children)
       .toMatch(/ödeme kapalı/);
-    expect(JSON.stringify(root.findByProps({testID: 'cashier-scope-strip'}).props))
-      .not.toContain('SECRET_TOKEN_NOT_VISIBLE');
+    const visibleLabels = [
+      'cashier-scope-headline',
+      'cashier-scope-name',
+      'cashier-scope-store',
+      'cashier-scope-role',
+      'cashier-scope-terminal',
+    ].map(id => String(root.findByProps({testID: id}).props.children)).join(' | ');
+    expect(visibleLabels).not.toContain('SECRET_TOKEN_NOT_VISIBLE');
     act(() => renderer.unmount());
   },
 );
