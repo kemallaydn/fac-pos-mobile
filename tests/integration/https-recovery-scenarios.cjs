@@ -27,7 +27,17 @@ if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
   assert.equal(typeof setDefaultCACertificates, 'function', 'Node 24.5+ required for strict SAMPLE CA test');
   const caPem = readFileSync(join(certificates, 'ca.pem'), 'utf8');
   assert.match(caPem, /^-----BEGIN CERTIFICATE-----/);
+  const expectedCA = new X509Certificate(caPem).fingerprint256;
+  const containsSampleCA = certs => certs.some(pem => {
+    try {return new X509Certificate(pem).fingerprint256 === expectedCA;}
+    catch {return false;}
+  });
+  const extraHasSampleCA = containsSampleCA(getCACertificates('extra'));
   setDefaultCACertificates([...getCACertificates('default'), caPem]);
+  const defaultHasSampleCA = containsSampleCA(getCACertificates('default'));
+  // Trust membership only, never reveal PEM, secrets, or certificate fingerprints.
+  process.stderr.write('SAMPLE_NODE_CA_EXTRA_' + extraHasSampleCA +
+    '_DEFAULT_' + defaultHasSampleCA + String.fromCharCode(10));
 }
 const {createPosApiClient} = require(join(compiled, 'src/infrastructure/http/PosApiClient.js'));
 const {createHoldReviewSubmission} = require(join(compiled, 'src/features/recovery/createHoldReviewSubmission.js'));
