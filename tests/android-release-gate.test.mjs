@@ -22,3 +22,14 @@ test('automatic emulator-free debug build and debug HOLD default-off gate remain
   assert.match(build, /--connect-timeout 5 --max-time 15 --retry 2/);
   assert.doesNotMatch(build, /scripts\/ci-android-emulator\.py/);
 });
+
+test('native Gradle verification fails closed after a bounded period without skipping compile or lint', () => {
+  const script = readFileSync(new URL('../scripts/ci-android-debug.sh', import.meta.url), 'utf8');
+  assert.match(script, /subprocess\.Popen\(command, start_new_session=True\)/);
+  assert.match(script, /process\.wait\(timeout=30 \* 60\)/);
+  assert.match(script, /os\.killpg\(process\.pid, signum\)/);
+  assert.match(script, /forward_signal\(signal\.SIGKILL\)/);
+  assert.match(script, /':app:assembleDebug', ':app:lintDebug'/);
+  assert.match(script, /apksigner["']? verify|apksigner" verify/);
+  assert.doesNotMatch(script, /NODE_TLS_REJECT_UNAUTHORIZED=0|--offline|--exclude-task\s+lint/);
+});
