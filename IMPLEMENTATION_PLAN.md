@@ -1,3 +1,7 @@
+## POS-UX-007: new independent Fiyat Gör identity-only slice (2026-11-28)
+
+- [ ] [Issue #175](https://github.com/kemallaydn/fac-pos-mobile/issues/175): create source-backed modern PriceLookup tab with authorized terminal selection, safe barcode/Enter lookup and read-only result. Fail closed on NOT_FOUND/UNKNOWN/mismatch/scope changes; no price/tax/stock authorization, shopping cart mutation or payment. [Spec](docs/POS_UX_007_PRICE_LOOKUP_IDENTITY.md), exact-head CI and separate on-device acceptance. Broader legacy PriceLookup #174 remains OPEN.
+
 ## POS-CAT-003 verified catalog store scope (2026-11-28)
 
 - [ ] [Issue #172](https://github.com/kemallaydn/fac-pos-mobile/issues/172) hardens catalog UI and terminal/lookup eligibility against forged local store IDs/labels and stale baskets; source-backed tests and [spec](docs/POS_CAT_003_VERIFIED_CATALOG_SCOPE.md). Exact-head CI required before merge. Hardware scanner, authenticated staging PMS and price/stock authority remain separate gates.
