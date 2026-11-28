@@ -190,7 +190,13 @@ async function withSampleServer(options, run) {
       // Report only a TLS error code, not tokens, endpoints or certificate bytes.
       await new Promise((resolveProbe, rejectProbe) => {
         const socket = connect({host: '127.0.0.1', port: server.address().port,
-          servername: 'localhost', rejectUnauthorized: true});
+          servername: 'localhost',
+          // Pin the throwaway SAMPLE CA for this independent probe. Some macOS
+          // Node 24 TLS contexts ignore a runtime default-CA update here.
+          // The real production fetch still runs with normal verification and
+          // the isolated child CA store; the untrusted child must still fail.
+          ca: readFileSync(join(certificates, 'ca.pem'), 'utf8'),
+          rejectUnauthorized: true});
         socket.setTimeout(5000, () => socket.destroy(Object.assign(new Error('TLS probe timeout'), {code: 'TIMEOUT'})));
         socket.once('secureConnect', () => {
           if (!socket.authorized) {
