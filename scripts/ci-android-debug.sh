@@ -28,9 +28,50 @@ keytool -genkeypair -noprompt -storetype PKCS12 \
 
 (
   cd android
-  ./gradlew --no-daemon --console=plain --stacktrace --max-workers=2 \
-    :app:assembleDebug :app:lintDebug \
-    -PreactNativeArchitectures=arm64-v8a,x86_64
+  # The self-hosted Mac can lose a Gradle/Maven connection indefinitely. Keep
+  # native compilation mandatory but terminate a stuck descendant group before
+  # GitHub's 45-minute job limit and preserve Gradle's exit code.
+  python3 - <<'PY'
+import os
+import signal
+import subprocess
+import sys
+
+command = [
+    './gradlew', '--no-daemon', '--console=plain', '--stacktrace',
+    '--max-workers=2', ':app:assembleDebug', ':app:lintDebug',
+    '-PreactNativeArchitectures=arm64-v8a,x86_64',
+]
+process = subprocess.Popen(command, start_new_session=True)
+
+def forward_signal(signum):
+    try:
+        os.killpg(process.pid, signum)
+    except ProcessLookupError:
+        pass
+
+def on_cancel(signum, _frame):
+    forward_signal(signum)
+    raise SystemExit(128 + signum)
+
+signal.signal(signal.SIGINT, on_cancel)
+signal.signal(signal.SIGTERM, on_cancel)
+try:
+    status = process.wait(timeout=30 * 60)
+except subprocess.TimeoutExpired:
+    print('::error::Android native compile/lint exceeded 30 minutes; failing closed', file=sys.stderr, flush=True)
+    forward_signal(signal.SIGTERM)
+    try:
+        process.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        forward_signal(signal.SIGKILL)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            print('::error::Gradle process group did not exit after SIGKILL', file=sys.stderr, flush=True)
+    raise SystemExit(124)
+raise SystemExit(status)
+PY
 )
 
 apk_path=android/app/build/outputs/apk/debug/app-debug.apk
