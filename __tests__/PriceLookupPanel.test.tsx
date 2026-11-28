@@ -1,0 +1,194 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import type {
+  PosSessionSnapshot, PosStoreSelection,
+} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+
+const userId = 'b4f91c06-8f99-4e2f-ac05-80e6fb7846be';
+const merchantId = 'deedba45-9d71-4886-b09b-173d0a2d0820';
+const storeId = '1063223e-911a-4ba1-a1ef-3a127498ff3f';
+const terminalId = '7671c23b-927c-48ea-a49c-8c0d1d9a02d2';
+const barcode = '0869000000001';
+const session: PosSessionSnapshot = {
+  accessToken: 'TEST_TOKEN_NEVER_DISPLAY',
+  accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+  user: {id: userId, displayName: 'Kasiyer'},
+  context: {userId, merchants: [{
+    id: merchantId, name: 'Onaylı Market', role: 'CASHIER',
+    stores: [{id: storeId, name: 'Merkez', code: 'STORE1'}],
+  }]},
+};
+const selection: PosStoreSelection = {
+  merchantId, storeId, merchantName: 'SAHTE MARKET',
+  storeName: 'SAHTE MAGAZA',
+};
+const palette = getPosPalette('light');
+const eligibleTerminals = jest.fn();
+const lookupCatalog = jest.fn();
+
+function mount(
+  auth: PosSessionSnapshot | null = session,
+  store: PosStoreSelection | null = selection,
+) {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <PriceLookupPanel palette={palette} baseUrl="https://pos.example.test"
+        session={auth} selectedStore={store}/>,
+    );
+  });
+  const button = (testID: string) => renderer.root.findAllByProps({testID})
+    .find(node => typeof node.props.onPress === 'function');
+  return {renderer, button};
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  eligibleTerminals.mockResolvedValue({
+    terminals: [{id: terminalId, code: 'POS-01'}],
+  });
+  lookupCatalog.mockResolvedValue({
+    status: 'FOUND',
+    item: {barcode, stockCode: 'SKU-01', description: 'Deneme Ürün'},
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals,
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+});
+
+test.each([
+  ['signed out', null, selection],
+  ['expired', {...session, accessTokenExpiresAt: '2000-01-01T00:00:00Z'}, selection],
+  ['foreign store', session, {...selection, storeId: 'foreign'}],
+  ['no store', session, null],
+] as const)('%s never renders product identities or calls provider',
+  (_reason, auth, store) => {
+    const {renderer, button} = mount(
+      auth as PosSessionSnapshot | null, store as PosStoreSelection | null,
+    );
+    expect(renderer.root.findByProps({testID: 'price-lookup-locked'})).toBeDefined();
+    expect(renderer.root.findByProps({testID: 'price-lookup-amount-unavailable'}))
+      .toBeDefined();
+    expect(renderer.root.findAllByProps({testID: 'price-lookup-store'})).toHaveLength(0);
+    expect(renderer.root.findAllByProps({testID: 'price-lookup-found'})).toHaveLength(0);
+    expect(button('price-lookup-load-terminals')).toBeUndefined();
+    expect(createPosApiClient).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  },
+);
+
+test('authorized store and eligible terminal allow identity-only manual/Enter lookup', async () => {
+  const {renderer, button} = mount();
+  expect(renderer.root.findByProps({testID: 'price-lookup-store'}).props.children)
+    .toBe('Onaylı Market / Merkez');
+  expect(button('price-lookup-search')?.props.disabled).toBe(true);
+  await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+  expect(eligibleTerminals).toHaveBeenCalledWith({
+    merchantId, storeId, accessToken: 'TEST_TOKEN_NEVER_DISPLAY',
+  });
+  act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+  const input = renderer.root.findByProps({testID: 'price-lookup-barcode'});
+  expect(input.props.submitBehavior).toBe('submit');
+  expect(input.props.returnKeyType).toBe('done');
+  act(() => {input.props.onChangeText(barcode);});
+  expect(button('price-lookup-search')?.props.disabled).toBe(false);
+  await act(async () => {
+    renderer.root.findByProps({testID: 'price-lookup-barcode'}).props.onSubmitEditing();
+    renderer.root.findByProps({testID: 'price-lookup-barcode'}).props.onSubmitEditing();
+  });
+  expect(lookupCatalog).toHaveBeenCalledTimes(1);
+  expect(lookupCatalog).toHaveBeenCalledWith({
+    merchantId, storeId, terminalId, barcode,
+    accessToken: 'TEST_TOKEN_NEVER_DISPLAY',
+  });
+  expect(renderer.root.findByProps({testID: 'price-lookup-found'})).toBeDefined();
+  expect(renderer.root.findByProps({testID: 'price-lookup-amount-unavailable'}))
+    .toBeDefined();
+  expect(renderer.root.findByProps({testID: 'price-lookup-notice'}).props.children)
+    .toMatch(/Fiyat, KDV ve stok henüz doğrulanmadı/);
+  act(() => renderer.unmount());
+});
+
+test('not-found or mismatched barcode never shows stale product or any price', async () => {
+  lookupCatalog.mockResolvedValueOnce({
+    status: 'FOUND', item: {barcode: '123456', stockCode: 'WRONG', description: 'Yanlış'},
+  }).mockResolvedValueOnce({status: 'NOT_FOUND', item: null});
+  const {renderer, button} = mount();
+  await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+  act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+  act(() => {
+    renderer.root.findByProps({testID: 'price-lookup-barcode'})
+      .props.onChangeText(barcode);
+  });
+  await act(async () => {button('price-lookup-search')!.props.onPress();});
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-found'})).toHaveLength(0);
+  expect(renderer.root.findByProps({testID: 'price-lookup-notice'}).props.children)
+    .toMatch(/farklı veya eksik/);
+  await act(async () => {button('price-lookup-search')!.props.onPress();});
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-found'})).toHaveLength(0);
+  expect(renderer.root.findByProps({testID: 'price-lookup-notice'}).props.children)
+    .toMatch(/bulunamadı/);
+  act(() => renderer.unmount());
+});
+
+test('an in-flight response after logout cannot reveal a former-store product', async () => {
+  let settle!: (result: {
+    status: 'FOUND'; item: {barcode: string; stockCode: string; description: string};
+  }) => void;
+  lookupCatalog.mockImplementation(() => new Promise(resolve => {settle = resolve;}));
+  const {renderer, button} = mount();
+  await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+  act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+  act(() => {
+    renderer.root.findByProps({testID: 'price-lookup-barcode'})
+      .props.onChangeText(barcode);
+  });
+  act(() => {button('price-lookup-search')!.props.onPress();});
+  act(() => {
+    renderer.update(<PriceLookupPanel palette={palette}
+      baseUrl="https://pos.example.test" session={null} selectedStore={null}/>);
+  });
+  await act(async () => {
+    settle({status: 'FOUND', item: {
+      barcode, stockCode: 'STALE', description: 'Eski Ürün',
+    }});
+  });
+  expect(renderer.root.findByProps({testID: 'price-lookup-locked'})).toBeDefined();
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-found'})).toHaveLength(0);
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'})).toHaveLength(0);
+  act(() => renderer.unmount());
+});
+
+test('editing invalidates a delayed lookup even for the same valid store', async () => {
+  let settle!: (result: {
+    status: 'FOUND'; item: {barcode: string; stockCode: string; description: string};
+  }) => void;
+  lookupCatalog.mockImplementation(() => new Promise(resolve => {settle = resolve;}));
+  const {renderer, button} = mount();
+  await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+  act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+  act(() => {
+    renderer.root.findByProps({testID: 'price-lookup-barcode'})
+      .props.onChangeText(barcode);
+  });
+  act(() => {button('price-lookup-search')!.props.onPress();});
+  act(() => {
+    renderer.root.findByProps({testID: 'price-lookup-barcode'})
+      .props.onChangeText('0869000000002');
+  });
+  await act(async () => {
+    settle({status: 'FOUND', item: {barcode, stockCode: 'STALE', description: 'Eski'}});
+  });
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-found'})).toHaveLength(0);
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'})).toHaveLength(0);
+  act(() => renderer.unmount());
+});
