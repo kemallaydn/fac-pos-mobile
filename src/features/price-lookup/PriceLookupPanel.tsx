@@ -99,7 +99,10 @@ export default function PriceLookupPanel({
 
   // Old async requests cannot populate a new store/session or a remounted UI.
   useEffect(() => {
-    requestVersion.current++;
+    // Capture the ref object for cleanup; its mutable counter must be
+    // incremented at unmount, never restored from an obsolete snapshot.
+    const versionRef = requestVersion;
+    versionRef.current++;
     activeLookup.current = null;
     setTerminals([]);
     setTerminalScope(null);
@@ -109,7 +112,7 @@ export default function PriceLookupPanel({
     setNotice('');
     setBusy(false);
     setLoadingTerminals(false);
-    return () => {requestVersion.current++;};
+    return () => {versionRef.current++;};
   }, [session, selectedStore, baseUrl]);
 
   function isCurrent(
