@@ -29,8 +29,10 @@ test.each(['light', 'dark'] as const)(
       expect(node.props.style.color).toBe(variant === 'restricted'
         ? getPosPalette(scheme).caution
         : getPosPalette(scheme).muted);
-      expect(renderer.root.findAllByProps({testID: 'sample-empty'}))
-        .toHaveLength(1);
+      // React Test Renderer includes a composite Text wrapper and its host.
+      // Count rendered native testID occurrences rather than internal fibers.
+      const rendered = JSON.stringify(renderer.toJSON());
+      expect(rendered.split('"testID":"sample-empty"').length - 1).toBe(1);
       act(() => renderer.unmount());
     }
   },
