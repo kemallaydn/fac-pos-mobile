@@ -6,6 +6,8 @@
 
 - [ ] POS-INT-005: Pinned backend recovery contract snapshot, actual production client/coordinator over verified HTTPS, ephemeral trusted/untrusted CA checks and GET-only lost-response recovery implemented. Eleven TLS scenarios and existing source gate pass locally; exact-head CI pending. Opt-in staging read-only harness is ready; live staging/backend/device acceptance remains open.
 
+- [ ] POS-MOB-055: Prevent accidental Android release artifacts before certification. Remove template debug-key release signing and explicitly disable the AGP release variant. Keep debug APK and source/CI gates intact; release signing, production bundling and real-device acceptance require separate approval. Source guard staged; exact-head native CI pending. PR #66.
+
 - [ ] POS-MOB-052: Pure backend-parity cancellation/refund-capacity and receipt/fiscal-item follow-up projections with golden source tests implemented. No live mutation authority, dispatch, VAT allocator, reprint or stock movement. Exact-head CI, authenticated durable admission and real provider/fiscal/device acceptance remain separate.
 
 - [ ] POS-MOB-051: Source-backed TechPos/Profilo/SoftPos/TMS status characterization, safe amount/unknown handling and isolated unavailable device ports implemented with SAMPLE fixtures. Exact-head CI pending; real SDK license/version, native compatibility, authenticated binding and user hardware acceptance remain required. No working vendor payment/printer integration claimed.
