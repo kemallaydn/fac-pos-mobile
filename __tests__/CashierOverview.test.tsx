@@ -28,6 +28,12 @@ test.each([false, true])(
       .toEqual(['Toplam adet: ', 5]);
     expect(renderer.root.findByProps({testID: 'cashier-amount-unavailable'}))
       .toBeDefined();
+    expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000029'}))
+      .toBeDefined();
+    expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000012'}))
+      .toBeDefined();
+    expect(renderer.root.findAllByProps({testID: 'cashier-recent-empty'}))
+      .toEqual([]);
     const payment = renderer.root.findByProps({testID: 'cashier-payment-disabled'});
     expect(payment.props.disabled).toBe(true);
     expect(payment.props.accessibilityState).toEqual({disabled: true});
@@ -50,6 +56,27 @@ test('an empty or signed-out basket never shows fake money or an enabled payment
   });
   expect(renderer.root.findByProps({testID: 'cashier-quantity-count'}).props.children)
     .toEqual(['Toplam adet: ', 0]);
+  expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled)
+    .toBe(true);
+  expect(renderer.root.findByProps({testID: 'cashier-recent-empty'}).props.children)
+    .toMatch(/yetkili mağaza/);
+  act(() => renderer.unmount());
+});
+
+test('unscoped overview never renders stale product identities', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CashierOverview lines={sampleLines} palette={getPosPalette('light')}
+        tablet={true} scoped={false} />,
+    );
+  });
+  expect(renderer.root.findAllByProps({testID: 'cashier-recent-8690000000012'}))
+    .toEqual([]);
+  expect(renderer.root.findAllByProps({testID: 'cashier-recent-8690000000029'}))
+    .toEqual([]);
+  expect(renderer.root.findByProps({testID: 'cashier-recent-empty'}).props.children)
+    .toMatch(/yetkili mağaza/);
   expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled)
     .toBe(true);
   act(() => renderer.unmount());
