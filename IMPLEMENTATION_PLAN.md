@@ -1,3 +1,7 @@
+## POS-REF-003 shared asynchronous eligible terminal loader (2026-11-28)
+
+- [ ] [Issue #180](https://github.com/kemallaydn/fac-pos-mobile/issues/180): both Kasa and Fiyat Gör use injected read-only terminal eligibility loader with synchronous double-tap guard, authenticated scope, generation cancellation, stale response fail-closed and explicit error retry. [Tests/contract](docs/POS_REF_003_ELIGIBLE_TERMINAL_USE_CASE.md). Exact-head CI before merge; partial #177 only, no financial activation.
+
 ## POS-REF-002 shared pure terminal authorization (2026-11-28)
 
 - [ ] [Issue #178](https://github.com/kemallaydn/fac-pos-mobile/issues/178): move shared authenticated store resolution and exact eligible terminal match out of screens into small pure `features/terminal` model with Node source tests and unchanged Kasa/Fiyat Gör behavior. Exact-head CI required. Broader network cancellation/use-case extraction #177 remains OPEN; no payment or native SDK enablement.

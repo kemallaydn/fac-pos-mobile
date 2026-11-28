@@ -1,3 +1,8 @@
+## POS-REF-003: shared async eligible terminal loader (2026-11-28)
+
+- [Issue #180](https://github.com/kemallaydn/fac-pos-mobile/issues/180) introduces injected read-only `features/terminal/eligibleTerminalUseCase.ts` to deduplicate rapid requests synchronously, resolve server-trusted store scope, discard stale responses/errors on logout/store/baseUrl change and reject expired/foreign grants. Kasa and Fiyat Gör reuse the same use-case but retain their independent UI.
+- Tests cover double terminal-load tap, stale logout/overlapping loader generations, port failures and retry. [Design and boundaries](docs/POS_REF_003_ELIGIBLE_TERMINAL_USE_CASE.md). Exact-head TS/ESLint/Jest/HTTPS/source CI required; overarching #177 remains OPEN for further lifecycle consolidation and real-device acceptance. No price/stock/PSP/payment/fiscal enablement.
+
 ## POS-REF-002: shared pure store/terminal authorization checks (2026-11-28)
 
 - [Issue #178](https://github.com/kemallaydn/fac-pos-mobile/issues/178) unifies Kasa and independent Fiyat Gör scope/eligible terminal checks in `features/terminal/terminalScopeModel.ts` with exact server-context store labels and ID+code membership. Node tests cover local forged labels, expired/foreign scope and missing/modified eligible terminal identities. All existing screen UI behavior and payment-disabled safeguards remain unchanged.

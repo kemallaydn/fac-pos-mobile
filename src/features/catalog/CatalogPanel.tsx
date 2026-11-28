@@ -20,6 +20,7 @@ import {
 import {
   resolveVerifiedTerminalStore, terminalIsEligible,
 } from '../terminal/terminalScopeModel';
+import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -114,6 +115,7 @@ export default function CatalogPanel({
   const clearFingerprint = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
+  const terminalLoader = useRef(createEligibleTerminalLoader());
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -121,9 +123,20 @@ export default function CatalogPanel({
   // The view derives the selected scope from the current server-returned context.
   const verifiedStore = resolveVerifiedTerminalStore(session, selectedStore);
   const hasVerifiedStore = verifiedStore !== null;
+  const currentScope = useRef({session, baseUrl,
+    merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId});
+  currentScope.current = {session, baseUrl,
+    merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId};
   const s = stylesFor(palette);
 
-  useEffect(() => () => {requestVersion.current++;}, []);
+  useEffect(() => {
+    const requestRef = requestVersion;
+    const loader = terminalLoader.current;
+    return () => {
+      requestRef.current++;
+      loader.invalidate();
+    };
+  }, []);
 
   // Hardware keyboard-wedge scanners need a focused input to send keystrokes.
   // Focus only for an authenticated operator with an explicitly selected,
@@ -144,6 +157,7 @@ export default function CatalogPanel({
   // Invalidate outstanding terminal/barcode requests when authentication scope changes.
   useEffect(() => {
     requestVersion.current++;
+    terminalLoader.current.invalidate();
     activeLookup.current = null;
     clearFingerprint.current = null;
     setConfirmClear(false);
@@ -159,7 +173,7 @@ export default function CatalogPanel({
 
   async function loadTerminals() {
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
-        loadingTerminals || busy) return;
+        loadingTerminals || busy || terminalLoader.current.isLoading()) return;
     const version = ++requestVersion.current;
     activeLookup.current = null;
     setTerminals([]);
@@ -170,27 +184,29 @@ export default function CatalogPanel({
     setNotice('');
     setLoadingTerminals(true);
     onClear();
+    const stillCurrent = () => version === requestVersion.current &&
+      currentScope.current.session === session &&
+      currentScope.current.baseUrl === baseUrl &&
+      currentScope.current.merchantId === verifiedStore.merchantId &&
+      currentScope.current.storeId === verifiedStore.storeId;
     try {
-      const result = await createPosApiClient({
-        baseUrl: baseUrl.trim(), timeoutMs: 8000,
-      }).eligibleTerminals({
-        accessToken: session.accessToken, merchantId: verifiedStore.merchantId,
-        storeId: verifiedStore.storeId,
+      const result = await terminalLoader.current.load({
+        session, selectedStore: verifiedStore,
+        isCurrent: stillCurrent,
+        read: query => createPosApiClient({
+          baseUrl: baseUrl.trim(), timeoutMs: 8000,
+        }).eligibleTerminals(query),
       });
-      if (version !== requestVersion.current) return;
-      if (!sessionHasValidScope(session)) {
-        setNotice('Oturum süresi doldu. Tekrar giriş yap.');
-        return;
-      }
+      if (result.kind !== 'LOADED' || !stillCurrent()) return;
       setTerminals(result.terminals);
       setTerminalsLoaded(true);
       if (result.terminals.length === 0) {
         setNotice('Bu mağazada güveni doğrulanmış etkin terminal bulunamadı.');
       }
     } catch (error) {
-      if (version === requestVersion.current) setNotice(describeLookupError(error));
+      if (stillCurrent()) setNotice(describeLookupError(error));
     } finally {
-      if (version === requestVersion.current) setLoadingTerminals(false);
+      if (stillCurrent()) setLoadingTerminals(false);
     }
   }
 

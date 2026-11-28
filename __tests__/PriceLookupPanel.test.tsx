@@ -192,3 +192,39 @@ test('editing invalidates a delayed lookup even for the same valid store', async
   expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'})).toHaveLength(0);
   act(() => renderer.unmount());
 });
+
+
+test('rapid double tap loads eligible terminals exactly once', async () => {
+  let resolve!: (value: {terminals: {id: string; code: string}[]}) => void;
+  eligibleTerminals.mockImplementation(() =>
+    new Promise(done => {resolve = done;}));
+  const {renderer, button} = mount();
+  act(() => {
+    button('price-lookup-load-terminals')!.props.onPress();
+    button('price-lookup-load-terminals')!.props.onPress();
+  });
+  expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+  await act(async () => {resolve({terminals: [{id: terminalId, code: 'POS-01'}]});});
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}).length)
+    .toBeGreaterThan(0);
+  act(() => renderer.unmount());
+});
+
+test('slow eligible terminal result cannot populate Fiyat Gor after sign out', async () => {
+  let resolve!: (value: {terminals: {id: string; code: string}[]}) => void;
+  eligibleTerminals.mockImplementation(() =>
+    new Promise(done => {resolve = done;}));
+  const {renderer, button} = mount();
+  act(() => {
+    button('price-lookup-load-terminals')!.props.onPress();
+    renderer.update(
+      <PriceLookupPanel palette={palette} baseUrl="https://pos.example.test"
+        session={null} selectedStore={null}/>,
+    );
+  });
+  await act(async () => {resolve({terminals: [{id: terminalId, code: 'POS-01'}]});});
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-locked'}).length)
+    .toBeGreaterThan(0);
+  expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'})).toHaveLength(0);
+  act(() => renderer.unmount());
+});
