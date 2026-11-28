@@ -1,5 +1,9 @@
 # Implementation plan
 
+- [ ] POS-INT-007: Cross-repo status and release checkpoint (2026-11-28).
+   Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
 - [ ] POS-MOB-052: Pure backend-parity cancellation/refund-capacity and receipt/fiscal-item follow-up projections with golden source tests implemented. No live mutation authority, dispatch, VAT allocator, reprint or stock movement. Exact-head CI, authenticated durable admission and real provider/fiscal/device acceptance remain separate.
 
 - [ ] POS-MOB-051: Source-backed TechPos/Profilo/SoftPos/TMS status characterization, safe amount/unknown handling and isolated unavailable device ports implemented with SAMPLE fixtures. Exact-head CI pending; real SDK license/version, native compatibility, authenticated binding and user hardware acceptance remain required. No working vendor payment/printer integration claimed.
