@@ -1,3 +1,7 @@
+## POS-UX-003 safe recent cashier lines (2026-11-28)
+
+- [ ] [Issue #170](https://github.com/kemallaydn/fac-pos-mobile/issues/170): scoped four-line recent basket preview in modern phone/tablet overview, no money or payment. Source/Jest regression and exact-head CI required; no device validation or legacy parity acceptance claimed. See `docs/POS_UX_003_RECENT_CASHIER_LINES.md`.
+
 ## POS-UX-002 cashier session/store header (2026-11-28)
 
 - [ ] [Issue #168](https://github.com/kemallaydn/fac-pos-mobile/issues/168) source-only safe cashier scope strip: trusted actor/merchant/store/role presentation, no trust inference from local selection labels, device state permanently unverified; exact-head CI required. Legacy parity LEG-028/132, real terminal activation, on-device accessibility and regulated payment acceptance stay separately open.

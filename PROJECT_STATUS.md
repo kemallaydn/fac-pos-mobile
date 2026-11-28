@@ -1,3 +1,8 @@
+## POS-UX-003: recent identity-only items in cashier summary (2026-11-28)
+
+- [Issue #170](https://github.com/kemallaydn/fac-pos-mobile/issues/170): the existing safe cashier overview now shows up to four most recently appended identity-only catalog rows, quantities and exact barcodes. A pure immutable `recentCashierLines` projection never changes basket order or creates prices. Scoped read uses the *verified session context* matcher, not merely a non-null local store choice; signed-out, expired, foreign scopes hide product labels.
+- Jest phone/tablet and shell logout tests + pure Node model tests added; exact-head TS, ESLint, Jest and source contracts CI required. Payment stays nonoperational, terminal unverified, price/stock/tax contract not connected. LEG-019/029/030/130/131 remain OPEN. See [spec](docs/POS_UX_003_RECENT_CASHIER_LINES.md).
+
 ## POS-UX-002: source-backed cashier identity and safe store status strip (2026-11-28)
 
 - [POS-UX-002 / issue #168](https://github.com/kemallaydn/fac-pos-mobile/issues/168) adds a pure `cashierScopeModel` and responsive shared `CashierScopeStrip` beneath the permanent financial-disabled banner. Only a valid session with matching server-provided merchant/store IDs discloses the cashier, merchant/store and role; expired or foreign scopes reveal no stale names. The device is **always** labelled not verified and payment disabled.

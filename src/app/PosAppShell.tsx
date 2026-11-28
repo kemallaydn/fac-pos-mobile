@@ -21,6 +21,7 @@ import {
 } from '../features/catalog/basketHistoryModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
 import CashierScopeStrip from '../features/session/CashierScopeStrip';
+import {describeCashierScope} from '../features/session/cashierScopeModel';
 import OwnerRosterPanel from '../features/session/OwnerRosterPanel';
 import OwnerAuditHistoryPanel from '../features/session/OwnerAuditHistoryPanel';
 import ReconciliationReviewPanel from '../features/session/ReconciliationReviewPanel';
@@ -396,7 +397,7 @@ export default function PosAppShell() {
                         palette={palette}
                         lines={basket.lines}
                         tablet={tablet}
-                        scoped={!!session && !!selectedStore}
+                        scoped={describeCashierScope(session, selectedStore).status === 'STORE_SELECTED'}
                       />
                       <View style={s.cashierCatalog}>
                     {session && selectedStore ? (
