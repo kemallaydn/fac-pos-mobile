@@ -120,6 +120,7 @@ export default function CatalogPanel({
     ? selectAuthorizedStore(session.context, selectedStore.merchantId,
       selectedStore.storeId)
     : null;
+  const hasVerifiedStore = verifiedStore !== null;
   const s = stylesFor(palette);
 
   useEffect(() => () => {requestVersion.current++;}, []);
@@ -128,11 +129,11 @@ export default function CatalogPanel({
   // Focus only for an authenticated operator with an explicitly selected,
   // server-returned terminal. Never auto-focus a locked/foreign store.
   useEffect(() => {
-    if (quickScan && sessionHasValidScope(session) && verifiedStore &&
+    if (quickScan && sessionHasValidScope(session) && hasVerifiedStore &&
         terminals.some(t => t.id === terminalId)) {
       barcodeInputRef.current?.focus();
     }
-  }, [quickScan, terminalId, terminals, session, selectedStore]);
+  }, [quickScan, terminalId, terminals, session, selectedStore, hasVerifiedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
   useEffect(() => {
