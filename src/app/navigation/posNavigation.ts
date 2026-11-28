@@ -4,6 +4,7 @@ import {layoutTokens} from '../../design-system/posTheme.ts';
 export const NAV_ITEMS = [
   {id: 'home', title: 'Başlangıç', hint: 'Kurulum ve servis durumu'},
   {id: 'operations', title: 'Kasa', hint: 'Barkod ve ürün kimliği sepeti'},
+  {id: 'price-lookup', title: 'Fiyat Gör', hint: 'Ürün kimliği sorgusu · fiyat onayı bekleniyor'},
   {id: 'settings', title: 'Ayarlar', hint: 'Bağlantı ve cihaz bilgisi'},
 ] as const;
 
