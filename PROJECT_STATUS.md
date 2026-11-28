@@ -1,3 +1,9 @@
+## POS-ARCH-002 | Kasa barkod input/focus kaynak ayrıştırması (2026-11-29, PR öncesi)
+
+- [Issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197): mevcut `CatalogPanel` içindeki keyboard-wedge barkod alanı `CatalogBarcodeInput` bileşenine taşındı, native ref/Enter/testID ve 56dp hedef korunuyor. Yetkili scope/terminal için mevcut otomatik odak koşulu saf `catalogScannerFocusModel.ts` ile test edilebilir hale getirildi.
+- [Sözleşme ve kabul sınırları](docs/architecture/POS_ARCH_002_CATALOG_SCANNER_INPUT.md); yeni `__tests__/CatalogBarcodeInput.test.tsx`, mevcut `CatalogTerminalPicker.test.tsx` ve App regresyonları ile TypeScript/Jest/HTTP CI doğrulanmalı. Bu satır yazılırken **testler yerelde çalıştırılmadı, PR exact-head CI henüz doğrulanmadı**.
+- Hızlı okutma default OFF; fiyat/tahsilat, yetki, geri alma, UNKNOWN ve terminal eşlemesi aynen kapalı/güvenli. [LEG-010 #78](https://github.com/kemallaydn/fac-pos-mobile/issues/78), [LEG-134 #157](https://github.com/kemallaydn/fac-pos-mobile/issues/157) ve market UX [#164](https://github.com/kemallaydn/fac-pos-mobile/issues/164) gerçek cihaz/hardware kabulüne kadar açık kalır. Android barkod/TalkBack/200% font **NOT RUN**.
+
 ## POS-UX-008 | Market-first responsive Kasa workspace (2026-11-29, source in PR branch)
 
 - [Issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191) under [Kasa UX epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164): extracted presentational `src/features/cashier/CashierWorkspace.tsx` from `PosAppShell`; existing `CatalogPanel` and basket callbacks remain one source, while `CashierOverview` fills its parent column.
