@@ -201,3 +201,68 @@ test('quick scan never adds a mismatching or unverified provider product', async
   expect(renderer.root.findAllByProps({testID: 'catalog-found-item'})).toHaveLength(0);
   act(() => renderer.unmount());
 });
+
+
+test('rapid terminal load double tap is one request and clears basket once', async () => {
+  let resolve!: (value: {terminals: {id: string; code: string}[]}) => void;
+  const eligibleTerminals = jest.fn().mockImplementation(() =>
+    new Promise(done => {resolve = done;}));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onClear = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette('light')}
+        baseUrl="https://pos.example.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
+        onQuantity={jest.fn()} onClear={onClear} onReplace={jest.fn()}/>,
+    );
+  });
+  const button = renderer.root.findAllByProps({testID: 'catalog-terminal-load'})
+    .find(n => typeof n.props.onPress === 'function')!;
+  act(() => {button.props.onPress(); button.props.onPress();});
+  expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+  expect(onClear).toHaveBeenCalledTimes(1);
+  await act(async () => {resolve({terminals: [{id: terminalId, code: 'POS-01'}]});});
+  expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'})).toHaveLength(1);
+  act(() => renderer.unmount());
+});
+
+test('pending terminal list from former session never reappears after logout', async () => {
+  let resolve!: (value: {terminals: {id: string; code: string}[]}) => void;
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals: jest.fn().mockImplementation(() =>
+      new Promise(done => {resolve = done;})),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const callbacks = {
+    onAdd: jest.fn(), onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+    onClear: jest.fn(), onReplace: jest.fn(),
+  };
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette('light')}
+        baseUrl="https://pos.example.test"
+        session={session} selectedStore={selectedStore} lines={[]}
+        {...callbacks}/>,
+    );
+  });
+  const btn = renderer.root.findAllByProps({testID: 'catalog-terminal-load'})
+    .find(n => typeof n.props.onPress === 'function')!;
+  act(() => {
+    btn.props.onPress();
+    renderer.update(
+      <CatalogPanel palette={getPosPalette('light')}
+        baseUrl="https://pos.example.test"
+        session={null} selectedStore={null} lines={[]}
+        {...callbacks}/>,
+    );
+  });
+  await act(async () => {resolve({terminals: [{id: terminalId, code: 'POS-01'}]});});
+  expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'})).toHaveLength(0);
+  expect(renderer.root.findAllByProps({testID: 'catalog-locked'})).toHaveLength(1);
+  act(() => renderer.unmount());
+});
