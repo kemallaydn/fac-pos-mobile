@@ -200,3 +200,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-DS-005 | Kasa boş sepet erişilebilir ortak bileşen (2026-11-29)
 
 - [ ] [Issue #199](https://github.com/kemallaydn/fac-pos-mobile/issues/199): `PosEmptyState` bileşenini gerçek `CashierOverview` içinde iki durumla tüket; testID/mesajlar, yetkisiz masking ve disabled payment aynı kalmalı. Yeni Jest + mevcut cashier/App regresyonu, exact-head JS/source CI ve [QA notu](docs/design/POS_DS_005_CASHIER_EMPTY_STATE.md). Gerçek telefon/tablet görsel-TalkBack/200% font ve sağlayıcı ödeme onayı ayrı ve açık.
+
+## POS-ARCH-003 | Kasa sepet satırlarını küçük UI bileşenine ayır (2026-11-29)
+
+- [ ] [Issue #201](https://github.com/kemallaydn/fac-pos-mobile/issues/201): `CatalogBasketLine` her ürünü eski native testID, adet +/-/Kaldır ve `QuantityEditor` ile sunar; `CatalogPanel` tek yetkili basket/scoped search/clear/undo koordinatörü olarak kalır. [Doküman](docs/architecture/POS_ARCH_003_CATALOG_BASKET_LINE.md); yeni light/dark/999/adet Jest ve exact-head JS/source contracts CI şart. Native cihaz/büyük sepet/200% font/kontrast kabulü NOT RUN, finansal işlem kapalı.
