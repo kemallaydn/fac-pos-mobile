@@ -1,5 +1,9 @@
 # FAC POS Mobile
 
+> **AI developer / autonomous agent? START HERE:** [AGENTS.md](AGENTS.md) → [AI_HANDOFF.md](AI_HANDOFF.md) → [SESSION_STATE.md](SESSION_STATE.md) → [Agent START / DURING / END protocol](docs/agent/SESSION_PROTOCOL.md). Before editing, verify GitHub state and commit a unique checkpoint under `docs/agent/sessions/`; at pause or finish record branch, PR, exact-head CI, blockers and next actions. This is a snapshot handoff, not permission to enable finance or close hardware/provider acceptance.
+> Integrations: `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/fac-pos.mdc`; tools without repository-instruction support must read `AGENTS.md` explicitly. Older readme status below can be historical.
+
+
 React Native CLI + TypeScript based POS client.
 
 ## Goals

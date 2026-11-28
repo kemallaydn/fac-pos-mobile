@@ -1,3 +1,5 @@
+> **CURRENT AGENT HANDOFF (POS-INT-009):** This is a historical engineering log, not a live dashboard. Before relying on any dated status below, read [SESSION_STATE.md](SESSION_STATE.md) and the latest `docs/agent/sessions/` record, then recheck GitHub main, PR head and CI in both repositories. Follow [SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) for start/end writes; pending CI is not a PASS.
+
 ## POS-INT-008: AI agent handoff and retail POS execution documentation (authored 2026-11-28)
 
 - Documentation-only [mobile PR #183](https://github.com/kemallaydn/fac-pos-mobile/pull/183) and companion [backend PR #167](https://github.com/kemallaydn/fac-pos-backend/pull/167). Adds `AI_HANDOFF.md`, exact-head Issue/PR/CI/acceptance workflow, market-first Design System plan, incremental feature-first architecture and 145-LEG execution guide. Wires `AGENTS.md`, design brief and legacy runbook; no runtime, dependency, provider, payment or release flag changed.

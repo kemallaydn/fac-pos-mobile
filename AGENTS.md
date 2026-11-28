@@ -1,5 +1,8 @@
 # Agent development rules — FAC POS Mobile
 
+> **MANDATORY FIRST ACTION (POS-INT-009):** Read [AI_HANDOFF.md](AI_HANDOFF.md), then [SESSION_STATE.md](SESSION_STATE.md), then [docs/agent/SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) and the newest committed session/PR checkpoint **before** implementation. At work START, DURING milestones and END/PAUSE, commit a unique session record following [SESSION_TEMPLATE.md](docs/agent/SESSION_TEMPLATE.md). Verify both repos' live GitHub truth; old snapshots do not authorize merges or financial operations. For Claude/Gemini/Copilot/Cursor there are short project-specific pointer files; tools without auto-loading must be given this file explicitly.
+
+
 Read README.md, PROJECT_CONTEXT.md, BUSINESS_RULES.md, API_CONTRACTS.md, ARCHITECTURE.md, IMPLEMENTATION_PLAN.md, PROJECT_STATUS.md before every substantial task.
 
 Reference sources: read-only kemallaydn/mobile-sales-new (main @ 6e58d67e28e2383cfb5152a43b7ae5d874d92718), API provider fac-pos-backend.
