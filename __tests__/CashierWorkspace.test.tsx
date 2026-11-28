@@ -1,0 +1,132 @@
+import React from 'react';
+import {Text, View} from 'react-native';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import CashierWorkspace, {
+  getCashierLayoutMode,
+} from '../src/features/cashier/CashierWorkspace';
+import {getPosPalette} from '../src/design-system/posTheme';
+
+const sampleLines = [
+  {barcode: '8690000000012', stockCode: 'SKU-A', description: 'Su', quantity: 2},
+];
+
+test.each([
+  [390, false, 'handheld'],
+  [767, false, 'handheld'],
+  [768, true, 'stacked-tablet'],
+  [1099, true, 'stacked-tablet'],
+  [1100, true, 'split-tablet'],
+  [1279, true, 'split-tablet'],
+  [1280, true, 'wide-tablet'],
+  [1440, true, 'wide-tablet'],
+] as const)(
+  'cashier layout is %s/%s -> %s without squeezing narrow tablets',
+  (width, tablet, mode) => {
+    expect(getCashierLayoutMode(width, tablet)).toBe(mode);
+  },
+);
+
+test('an invalid viewport never grants an untested wide tablet layout', () => {
+  expect(getCashierLayoutMode(Number.NaN, true)).toBe('handheld');
+  expect(getCashierLayoutMode(Number.POSITIVE_INFINITY, true)).toBe('handheld');
+});
+
+test.each([
+  {width: 390, tablet: false, mode: 'handheld' as const},
+  {width: 1024, tablet: true, mode: 'stacked-tablet' as const},
+  {width: 1150, tablet: true, mode: 'split-tablet' as const},
+  {width: 1360, tablet: true, mode: 'wide-tablet' as const},
+])(
+  'cashier $mode layout preserves one catalog, safe overview and no price ($width)',
+  ({width, tablet, mode}) => {
+    const onOpenPriceLookup = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <CashierWorkspace
+          viewportWidth={width}
+          tablet={tablet}
+          palette={getPosPalette(tablet ? 'dark' : 'light')}
+          scoped={false}
+          lines={sampleLines}
+          onOpenPriceLookup={onOpenPriceLookup}>
+          <View testID="catalog-stub"><Text>Barkod ve sepet</Text></View>
+        </CashierWorkspace>,
+      );
+    });
+    const workspace = renderer.root.findByProps({testID: 'cashier-workspace'});
+    expect(workspace.props.style.flexDirection).toBe(
+      mode === 'wide-tablet' || mode === 'split-tablet' ? 'row' : 'column',
+    );
+    expect(renderer.root.findAllByProps({testID: 'catalog-stub'}))
+      .toHaveLength(1);
+    expect(renderer.root.findAllByProps({testID: 'cashier-catalog-column'}))
+      .toHaveLength(1);
+    expect(renderer.root.findAllByProps({testID: 'cashier-summary-column'}))
+      .toHaveLength(1);
+
+    // Scanner/basket always comes before the unavailable totals panel.
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json.indexOf('"testID":"cashier-catalog-column"')).toBeLessThan(
+      json.indexOf('"testID":"cashier-summary-column"'),
+    );
+    expect(renderer.root.findByProps({testID: 'cashier-line-count'})
+      .props.children).toEqual(['Ürün satırı: ', 0]);
+    expect(renderer.root.findAllByProps({testID: 'cashier-recent-8690000000012'}))
+      .toHaveLength(0);
+    expect(renderer.root.findAllByProps({testID: 'cashier-amount-unavailable'})
+      .length).toBeGreaterThan(0);
+
+    const payment = renderer.root
+      .findAllByProps({testID: 'cashier-payment-disabled'})
+      .find(node => node.props.accessibilityRole === 'button');
+    expect(payment?.props.disabled).toBe(true);
+    expect(payment?.props.onPress).toBeUndefined();
+
+    if (mode === 'wide-tablet') {
+      expect(renderer.root.findAllByProps({testID: 'cashier-shortcuts'}))
+        .toHaveLength(1);
+      expect(renderer.root.findByProps({testID: 'cashier-categories-unavailable'})
+        .props.children).toMatch(/henüz bağlı değil/);
+      const shortcut = renderer.root
+        .findAllByProps({testID: 'cashier-price-lookup-shortcut'})
+        .find(node => typeof node.props.onPress === 'function');
+      expect(shortcut?.props.accessibilityLabel).toBe('Fiyat Gör ekranına geç');
+      act(() => shortcut!.props.onPress());
+      expect(onOpenPriceLookup).toHaveBeenCalledTimes(1);
+    } else {
+      expect(renderer.root.findAllByProps({testID: 'cashier-shortcuts'}))
+        .toHaveLength(0);
+      expect(onOpenPriceLookup).not.toHaveBeenCalled();
+    }
+
+    act(() => renderer.unmount());
+  },
+);
+
+test('authorized but unpriced basket shows identities only, without payment', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CashierWorkspace
+        viewportWidth={1360}
+        tablet={true}
+        palette={getPosPalette('light')}
+        scoped={true}
+        lines={sampleLines}
+        onOpenPriceLookup={jest.fn()}>
+        <View testID="catalog-stub"/>
+      </CashierWorkspace>,
+    );
+  });
+  expect(renderer.root.findByProps({testID: 'cashier-line-count'})
+    .props.children).toEqual(['Ürün satırı: ', 1]);
+  expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000012'}))
+    .toBeDefined();
+  const payment = renderer.root
+    .findAllByProps({testID: 'cashier-payment-disabled'})
+    .find(node => node.props.accessibilityRole === 'button');
+  expect(payment?.props.onPress).toBeUndefined();
+  expect(payment?.props.disabled).toBe(true);
+  act(() => renderer.unmount());
+});
