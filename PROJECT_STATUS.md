@@ -1,3 +1,9 @@
+## POS-DS-002 | Shared controlled HTTPS text input (2026-11-29, feature branch)
+
+- [Issue #189](https://github.com/kemallaydn/fac-pos-mobile/issues/189) adds tokenized accessible `PosTextField` under `src/design-system/components/` and migrates the existing `ConnectivityPanel` HTTPS URL field, keeping `backend-base-url-input` testID, value/change, 56dp target, maxLength/keyboard, session lock and voluntary read-only ping behavior unchanged.
+- New `__tests__/PosTextField.test.tsx` covers light/dark, URL semantics, non-editable state and locked connection panel. `__tests__/App.test.tsx` remains unchanged for shell behavior. Exact-head CI and device QA **not yet verified** at this authoring step.
+- [Behavior and acceptance note](docs/design/POS_DS_002_TEXT_FIELD.md). No new API, device scanner, payment, price/stock, production capability or SDK. 200% font, TalkBack, rendered screenshots, real hardware and provider signoff remain **NOT RUN**. Parent UX epic #164 stays open.
+
 ## POS-DS-001 | First accessible retail cashier primitives (2026-11-29, source in feature branch)
 
 - [Issue #185](https://github.com/kemallaydn/fac-pos-mobile/issues/185), linked to market-first Kasa epic #164: source now has `PosActionButton` and `PosNotice` in `src/design-system/components/`, consumed by the existing `CashierOverview` to show a disabled checkout and authoritative-price-unavailable notice. It keeps existing testIDs, identity-only basket, 56dp minimum action height, no onPress for disabled action, semantic light/dark and HOLD warning treatment.
