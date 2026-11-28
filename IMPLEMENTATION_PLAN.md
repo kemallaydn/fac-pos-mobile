@@ -204,3 +204,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-ARCH-003 | Kasa sepet satırlarını küçük UI bileşenine ayır (2026-11-29)
 
 - [ ] [Issue #201](https://github.com/kemallaydn/fac-pos-mobile/issues/201): `CatalogBasketLine` her ürünü eski native testID, adet +/-/Kaldır ve `QuantityEditor` ile sunar; `CatalogPanel` tek yetkili basket/scoped search/clear/undo koordinatörü olarak kalır. [Doküman](docs/architecture/POS_ARCH_003_CATALOG_BASKET_LINE.md); yeni light/dark/999/adet Jest ve exact-head JS/source contracts CI şart. Native cihaz/büyük sepet/200% font/kontrast kabulü NOT RUN, finansal işlem kapalı.
+
+## POS-REF-001 | Tek ortak terminal seçim listesi (2026-11-29)
+
+- [ ] [Teknik borç #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): zaten paylaşılan read-only eligibleTerminalUseCase üzerine `EligibleTerminalChoices` UI eklenerek Kasa/Fiyat Gör radio seçimleri ortaklaştırılıyor. [Kaynak/QA](docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md). Mevcut terminalIsEligible, session/store invalidation ve network/duplicate guards korunmalı; yeni Jest, PriceLookupPanel ve CatalogTerminalPicker regresyonları, exact-head TS/Jest/source CI şart. Ortak React state yönetimi ile gerçek terminal/hardware/UX kabulü ayrı iş ve NOT RUN.
