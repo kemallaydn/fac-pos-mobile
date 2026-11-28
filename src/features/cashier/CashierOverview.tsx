@@ -1,4 +1,5 @@
 import React from 'react';
+import {recentCashierLines} from './recentCashierLines';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {catalogDraftItemCount, type CatalogDraftLine} from '../catalog/catalogDraftModel';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
@@ -16,6 +17,7 @@ type Props = Readonly<{
  */
 export default function CashierOverview({lines, palette, tablet, scoped}: Props) {
   const totalQuantity = catalogDraftItemCount(lines);
+  const recent = recentCashierLines(lines, scoped);
   const styles = StyleSheet.create({
     panel: {
       width: tablet ? 260 : '100%',
@@ -29,6 +31,14 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
     heading: {fontSize: 19, fontWeight: '800', color: palette.ink},
     scope: {color: palette.muted, lineHeight: 20, fontSize: 13},
     count: {color: palette.ink, fontSize: 17, fontWeight: '700'},
+    recentGroup: {gap: space.sm, borderTopWidth: 1, borderTopColor: palette.border,
+      paddingTop: space.md},
+    recentHeading: {color: palette.ink, fontWeight: '800', fontSize: 15},
+    recentItem: {padding: space.sm, borderRadius: 10,
+      backgroundColor: palette.surfaceAlt, gap: space.xs},
+    recentName: {color: palette.ink, fontWeight: '700', fontSize: 14},
+    recentDetail: {color: palette.muted, fontSize: 12},
+    recentEmpty: {color: palette.muted, fontSize: 13, lineHeight: 20},
     amount: {
       padding: space.md,
       backgroundColor: palette.cautionSoft,
@@ -63,6 +73,31 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
           ? 'Ürün kimlikleri doğrulanabilir, fakat bu liste fiyatlı bir satış değildir.'
           : 'Ürün eklemek için oturum aç ve yetkili mağazanı seç.'}
       </Text>
+      <View testID="cashier-recent-group" style={styles.recentGroup}>
+        <Text style={styles.recentHeading}>Son ürünler · fiyatsız liste</Text>
+        {recent.length === 0 ? (
+          <Text testID="cashier-recent-empty" style={styles.recentEmpty}>
+            {scoped
+              ? 'Ürün ekledikçe son okutulanlar burada görünür.'
+              : 'Ürünleri görmek için yetkili mağaza oturumu gerekli.'}
+          </Text>
+        ) : recent.map(line => (
+          <View key={line.barcode} testID={'cashier-recent-' + line.barcode}
+            style={styles.recentItem}>
+            <Text style={styles.recentName} numberOfLines={2}>
+              {line.description}
+            </Text>
+            <Text style={styles.recentDetail} numberOfLines={2}>
+              {'Adet: ' + line.quantity + ' · Barkod: ' + line.barcode}
+            </Text>
+          </View>
+        ))}
+        {scoped && lines.length > 4 ? (
+          <Text testID="cashier-recent-more" style={styles.recentDetail}>
+            {'+' + (lines.length - 4) + ' ürün satırı daha'}
+          </Text>
+        ) : null}
+      </View>
       <View testID="cashier-amount-unavailable" style={styles.amount}>
         <Text style={styles.amountTitle}>Ödenecek tutar: Kullanılamıyor</Text>
         <Text style={styles.amountHint}>
