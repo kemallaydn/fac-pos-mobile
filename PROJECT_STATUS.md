@@ -4,6 +4,18 @@
 - Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
 
 
+## CI TLS certificate trust correction (2026-11-27)
+
+- GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.
+- Exact-head CI SUCCESS remains required before merge. Android/physical POS tests remain independent.
+
+
+## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
+
+- CI hardening: isolated SAMPLE TLS child processes explicitly clear inherited environment proxy settings only for loopback traffic, preserve strict certificate verification, and run a separate authenticated TLS preflight with error codes safe for job logs. This does not affect production or staging client proxy behavior. PR #64 observed NETWORK_UNAVAILABLE on its local HTTPS contract step; rerun exact-head HTTPS CI to establish whether the isolation resolves it.
+- Actual production client and hardened HOLD coordinator run against an explicitly SAMPLE TLS server using a runtime-only CA with certificate verification enabled. Pinned backend OpenAPI shapes/parameters, exact UUID/body/no-store/bearer, lost-response GET-only recovery, denied scope, malformed replies, timeout and refused redirect are checked; no invented checkout routes or provider implementation.
+- Local 10 trusted + 1 untrusted TLS scenarios and 145 existing source tests PASS. CI receives a separate post-install integration step. This is transport/contract integration, not a running Java backend, native or live staging result. Opt-in read-only staging harness is supplied and tested against the SAMPLE server; real staging remains NOT RUN. See docs/POS_INT_005_HTTPS_CONTRACT.md.
+
 ## POS-MOB-055 native CI Maven outage containment (2026-11-27)
 
 - Native #66 Android debug CI previously failed in `:gradle-plugin:shared:compileKotlin` while resolving Kotlin artifacts because Maven Central could not be reached (DNS UnknownHostException), before compiling the app. JS and source jobs were SUCCESS.

@@ -1,0 +1,100 @@
+{
+  "classification": "SAMPLE_NOT_LIVE_PROVIDER_DATA",
+  "ping": {
+    "status": "UP"
+  },
+  "user": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "displayName": "Sample Operator"
+  },
+  "context": {
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "merchants": [
+      {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "name": "Sample Merchant",
+        "role": "OWNER",
+        "stores": [
+          {
+            "id": "00000000-0000-0000-0000-000000000003",
+            "code": "SAMPLE",
+            "name": "Sample Store"
+          }
+        ]
+      }
+    ]
+  },
+  "query": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005"
+  },
+  "handoff": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005",
+    "caseId": "00000000-0000-0000-0000-000000000006",
+    "reason": "TMS_UNCERTAIN",
+    "status": "OPEN",
+    "openedAt": "2026-11-26T08:00:00Z"
+  },
+  "evidence": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005",
+    "caseId": "00000000-0000-0000-0000-000000000006",
+    "page": 0,
+    "hasNext": false,
+    "entries": [
+      {
+        "evidenceId": "00000000-0000-0000-0000-000000000008",
+        "providerKind": "TMS",
+        "observation": "RECORDED",
+        "observedAt": "2026-11-26T07:59:59Z",
+        "recordedAt": "2026-11-26T08:00:00Z",
+        "disposition": "HOLD"
+      }
+    ]
+  },
+  "saleStatus": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005",
+    "quoteBound": true,
+    "tenderJournalPresent": true,
+    "lifecycleJournalPresent": true,
+    "localCancellationRecorded": false,
+    "openReconciliation": true
+  },
+  "requestReceipt": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005",
+    "caseId": "00000000-0000-0000-0000-000000000006",
+    "requestId": "00000000-0000-0000-0000-000000000007",
+    "evidenceId": "00000000-0000-0000-0000-000000000008",
+    "expiresAt": "2026-11-26T08:05:00Z",
+    "duplicate": false
+  },
+  "requestStatus": {
+    "merchantId": "00000000-0000-0000-0000-000000000002",
+    "storeId": "00000000-0000-0000-0000-000000000003",
+    "terminalId": "00000000-0000-0000-0000-000000000004",
+    "clientTransactionId": "00000000-0000-0000-0000-000000000005",
+    "caseId": "00000000-0000-0000-0000-000000000006",
+    "entry": {
+      "requestId": "00000000-0000-0000-0000-000000000007",
+      "evidenceId": "00000000-0000-0000-0000-000000000008",
+      "ownRequest": true,
+      "requestedAt": "2026-11-26T08:00:00Z",
+      "expiresAt": "2026-11-26T08:05:00Z",
+      "state": "PENDING",
+      "decidedAt": null
+    }
+  }
+}

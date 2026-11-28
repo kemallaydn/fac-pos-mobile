@@ -4,6 +4,8 @@
    Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
 
 
+- [ ] POS-INT-005: Pinned backend recovery contract snapshot, actual production client/coordinator over verified HTTPS, ephemeral trusted/untrusted CA checks and GET-only lost-response recovery implemented. Eleven TLS scenarios and existing source gate pass locally; exact-head CI pending. Opt-in staging read-only harness is ready; live staging/backend/device acceptance remains open.
+
 - [ ] POS-MOB-055: Prevent accidental Android release artifacts before certification. Remove template debug-key release signing and explicitly disable the AGP release variant. Keep debug APK and source/CI gates intact; release signing, production bundling and real-device acceptance require separate approval. Source guard staged; exact-head native CI pending. PR #66.
 
 - [ ] POS-MOB-052: Pure backend-parity cancellation/refund-capacity and receipt/fiscal-item follow-up projections with golden source tests implemented. No live mutation authority, dispatch, VAT allocator, reprint or stock movement. Exact-head CI, authenticated durable admission and real provider/fiscal/device acceptance remain separate.
