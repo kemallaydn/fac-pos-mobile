@@ -1,3 +1,8 @@
+## POS-UX-008 | Market Kasa responsive layout initial source delivery (2026-11-29)
+
+- [ ] [Issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191): compose existing scanner/basket (one state) and safe unpriced Kasa summary for handheld, stacked narrow tablet, two-column mid-tablet and three-column wide tablet; actual category/favorites intentionally unavailable, existing Fiyat Gör read-only route only.
+- [Contract and known gaps](docs/design/POS_UX_008_MARKET_CASHIER_LAYOUT.md): exact-head TypeScript/Jest/source CI before squash. On-device 360/768/1280dp screenshots, keyboard scanner focus, TalkBack/200% font/contrast and sticky handheld summary **not yet accepted**. Source-only PR cannot close Kasa epic #164 or any provider-backed LEG issue.
+
 ## POS-DS-002 | Shared text input component for safe Connectivity (2026-11-29)
 
 - [ ] [Issue #189](https://github.com/kemallaydn/fac-pos-mobile/issues/189): add controlled accessible 56dp `PosTextField` and consume it in existing `ConnectivityPanel`; preserve HTTPS URL editing contract, lock semantics and manual-only ping. [Source/remaining gates](docs/design/POS_DS_002_TEXT_FIELD.md). Exact-head mobile JS/source CI before merge, physical device screenshot/a11y/keyboard tests separately NOT RUN; no backend/payment/terminal/price change.
