@@ -39,7 +39,7 @@ test('clear requires two explicit actions, cancellation and changed-cart confirm
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   function render(lines: typeof line[]) {
     return <CatalogPanel palette={palette} baseUrl="https://pos.example.test"
-      session={null} selectedStore={null} lines={lines}
+      session={session} selectedStore={store} lines={lines}
       onClear={onClear} onAdd={jest.fn()} onBatchAdd={jest.fn()} onQuantity={jest.fn()}
       onReplace={jest.fn()} />;
   }
