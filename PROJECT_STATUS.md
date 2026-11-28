@@ -1,3 +1,8 @@
+## POS-UX-002: source-backed cashier identity and safe store status strip (2026-11-28)
+
+- [POS-UX-002 / issue #168](https://github.com/kemallaydn/fac-pos-mobile/issues/168) adds a pure `cashierScopeModel` and responsive shared `CashierScopeStrip` beneath the permanent financial-disabled banner. Only a valid session with matching server-provided merchant/store IDs discloses the cashier, merchant/store and role; expired or foreign scopes reveal no stale names. The device is **always** labelled not verified and payment disabled.
+- Tests added for signed-out/expired/foreign store, untrusted selection labels, long-lived session, React UI dark/light and shell logout. Exact-head Jest/TypeScript/ESLint/source CI and hardware UX QA remain separate gates. LEG-028/132 remain OPEN. See [source + acceptance](docs/POS_UX_002_CASHIER_SCOPE_STRIP.md).
+
 ## POS-UX-001: Safe cashier summary in development (2026-11-28)
 
 - [POS-UX-001 / issue #165](https://github.com/kemallaydn/fac-pos-mobile/issues/165) adds a modern phone/tablet cashier workspace summary alongside the existing scoped identity-only catalog and basket. The panel displays only product line/quantity counts, never monetary totals; price/tax/stock remain unverified, payment remains explicitly disabled with no callback.
