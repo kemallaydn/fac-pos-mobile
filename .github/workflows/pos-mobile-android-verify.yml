@@ -201,6 +201,21 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --install "platforms;android-$POS_PLATFORM_SDK" "build-tools;$POS_BUILD_TOOLS" "ndk;$POS_NDK" 'cmake;3.22.1'
+      - name: Fail fast if Maven Central cannot resolve for native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CI previously waited ~23 minutes while Kotlin jars could not be
+          # resolved because repo.maven.apache.org DNS was unavailable.
+          # Probe the exact public Maven origin with bounded network retries,
+          # without changing Gradle repositories, TLS trust, or artifact bytes.
+          maven_probe='https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.2.0/kotlin-compiler-embeddable-2.2.0.pom'
+          if ! curl --fail --silent --show-error --location --head \
+              --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 2 \
+              --retry-all-errors "$maven_probe" > /dev/null; then
+            echo '::error::Maven Central DNS/HTTPS unavailable on the Mac runner. Restore network resolution before retrying native compilation.'
+            exit 1
+          fi
       - name: Install JavaScript dependencies from the lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile native modules, lint and package the debug APK
