@@ -46,17 +46,28 @@ export function createEligibleTerminalLoader() {
         return {kind: 'DENIED', terminals: []};
       }
 
+      // Capture the original authority before I/O. A different *authorized*
+      // store or rotated token is still a different request scope, even if
+      // the caller accidentally mutates a reused JS object in place.
+      const merchantId = store.merchantId;
+      const storeId = store.storeId;
+      const accessToken = input.session.accessToken;
       const ticket = ++generation;
       loading = true;
-      const stillValid = () =>
-        ticket === generation && input.isCurrent() &&
-        resolveVerifiedTerminalStore(input.session, input.selectedStore) !== null;
+      const stillValid = () => {
+        if (ticket !== generation || !input.isCurrent() ||
+            input.session?.accessToken !== accessToken) return false;
+        const currentStore = resolveVerifiedTerminalStore(
+          input.session, input.selectedStore);
+        return currentStore?.merchantId === merchantId &&
+          currentStore?.storeId === storeId;
+      };
 
       try {
         const result = await input.read({
-          accessToken: input.session.accessToken,
-          merchantId: store.merchantId,
-          storeId: store.storeId,
+          accessToken,
+          merchantId,
+          storeId,
         });
         if (!stillValid()) return {kind: 'STALE', terminals: []};
         return {kind: 'LOADED', terminals: result.terminals};
