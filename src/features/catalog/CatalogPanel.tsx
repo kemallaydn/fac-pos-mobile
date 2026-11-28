@@ -15,8 +15,10 @@ import {
   type CatalogDraftSort,
 } from './catalogDraftModel';
 import {
-  selectAuthorizedStore, sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
+  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
+import {resolveVerifiedTerminalStore, terminalIsEligible} from
+  '../terminal/terminalScopeModel';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -116,10 +118,7 @@ export default function CatalogPanel({
   linesRef.current = lines;
   // Never trust locally editable store names or IDs as catalog authorization.
   // The view derives the selected scope from the current server-returned context.
-  const verifiedStore = session && sessionHasValidScope(session) && selectedStore
-    ? selectAuthorizedStore(session.context, selectedStore.merchantId,
-      selectedStore.storeId)
-    : null;
+  const verifiedStore = resolveVerifiedTerminalStore(session, selectedStore);
   const hasVerifiedStore = verifiedStore !== null;
   const s = stylesFor(palette);
 
@@ -196,7 +195,7 @@ export default function CatalogPanel({
 
   function chooseTerminal(terminal: EligiblePosTerminal) {
     if (!sessionHasValidScope(session) || !verifiedStore ||
-        !terminals.some(t => t.id === terminal.id && t.code === terminal.code)) return;
+        !terminalIsEligible(terminal, terminals)) return;
     requestVersion.current++;
     activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
