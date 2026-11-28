@@ -88,6 +88,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Release and ordinary debug builds retain the read-only HOLD flow.
         buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED", "false"
     }
@@ -126,6 +127,8 @@ androidComponents {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
