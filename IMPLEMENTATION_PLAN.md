@@ -1,3 +1,7 @@
+## POS-REF-002 shared pure terminal authorization (2026-11-28)
+
+- [ ] [Issue #178](https://github.com/kemallaydn/fac-pos-mobile/issues/178): move shared authenticated store resolution and exact eligible terminal match out of screens into small pure `features/terminal` model with Node source tests and unchanged Kasa/Fiyat Gör behavior. Exact-head CI required. Broader network cancellation/use-case extraction #177 remains OPEN; no payment or native SDK enablement.
+
 ## POS-UX-007: new independent Fiyat Gör identity-only slice (2026-11-28)
 
 - [ ] [Issue #175](https://github.com/kemallaydn/fac-pos-mobile/issues/175): create source-backed modern PriceLookup tab with authorized terminal selection, safe barcode/Enter lookup and read-only result. Fail closed on NOT_FOUND/UNKNOWN/mismatch/scope changes; no price/tax/stock authorization, shopping cart mutation or payment. [Spec](docs/POS_UX_007_PRICE_LOOKUP_IDENTITY.md), exact-head CI and separate on-device acceptance. Broader legacy PriceLookup #174 remains OPEN.
