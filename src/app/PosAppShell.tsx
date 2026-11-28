@@ -20,6 +20,7 @@ import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
+import CashierScopeStrip from '../features/session/CashierScopeStrip';
 import OwnerRosterPanel from '../features/session/OwnerRosterPanel';
 import OwnerAuditHistoryPanel from '../features/session/OwnerAuditHistoryPanel';
 import ReconciliationReviewPanel from '../features/session/ReconciliationReviewPanel';
@@ -264,6 +265,11 @@ export default function PosAppShell() {
               <Text style={s.eyebrow}>
                 GELİŞTİRME ÖNİZLEMESİ · FİNANSAL İŞLEMLER KAPALI
               </Text>
+              <CashierScopeStrip
+                palette={palette}
+                session={session}
+                selectedStore={selectedStore}
+              />
             </View>
             <ScrollView contentContainerStyle={s.scroll}>
               <View style={s.content}>

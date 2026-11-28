@@ -1,3 +1,7 @@
+## POS-UX-002 cashier session/store header (2026-11-28)
+
+- [ ] [Issue #168](https://github.com/kemallaydn/fac-pos-mobile/issues/168) source-only safe cashier scope strip: trusted actor/merchant/store/role presentation, no trust inference from local selection labels, device state permanently unverified; exact-head CI required. Legacy parity LEG-028/132, real terminal activation, on-device accessibility and regulated payment acceptance stay separately open.
+
 ## In progress: POS-UX-001 cashier workspace (2026-11-28)
 
 - [ ] [Issue #165](https://github.com/kemallaydn/fac-pos-mobile/issues/165) modern safe cassette of basket counts and unavailable amount/payment. Source code and Jest smoke are in the feature PR; exact-head CI, Android screenshot/real devices and deeper legacy feature parity remain independent gates. No financial activation. See `docs/POS_UX_001_SAFE_CASHIER_SUMMARY.md`.

@@ -32,6 +32,9 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   }
 
   expect(screenExists('screen-home')).toBe(true);
+  expect(screenExists('cashier-scope-strip')).toBe(true);
+  expect(screenExists('cashier-scope-terminal')).toBe(true);
+  expect(screenExists('cashier-scope-store')).toBe(false);
   expect(screenExists('pos-session-login')).toBe(true);
   const submit = renderer.root.findAllByProps({testID: 'pos-login-submit'})
     .find(item => typeof item.props.onPress === 'function');
