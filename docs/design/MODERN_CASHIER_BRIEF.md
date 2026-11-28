@@ -68,3 +68,9 @@ Deliver per-screen design tokens, compact/expanded variants, loaded/empty/error/
 ## Suggested component map
 
 `PosShell`, `ScopeStatusBar`, `ScannerField`, `CategoryRail`, `ProductSearch`, `BasketLine`, `QuantityStepper`, `OrderTotals`, `TenderTile`, `PaymentProgress`, `HoldBanner`, `ReceiptDelivery`, `ApprovalSheet`, `DeviceHealthCard`, `DayCloseChecklist`. Components are **proposed**, not presumed implemented.
+
+## Implementation companion: retail-market-first design delivery (POS-INT-008)
+
+Use [RETAIL_POS_DESIGN_SYSTEM_PLAN.md](RETAIL_POS_DESIGN_SYSTEM_PLAN.md) as the **screen/component delivery checklist** for this v1 brief. It preserves the single shared domain while adding explicit supermarket vs apparel **presentation profiles**, handheld/tablet state matrix, scanner/weight/keyboard focus validation, design component extraction, contrast/accessibility acceptance, and separate physical-device/provider evidence.
+
+Order: (1) shared semantic tokens/components, (2) Kasa as phone/tablet reference with safe read-only states, (3) link every LEG behavior to concrete UI and backend contract, (4) staging/vendor/physical-device acceptance. A Figma-ready or generated reference is **not** a screenshot of working FAC POS. Verified server quote and payment approval remain requirements for displaying authorized money or enabling checkout.
