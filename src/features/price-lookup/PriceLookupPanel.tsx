@@ -6,9 +6,12 @@ import {
   type CatalogIdentityItem, type EligiblePosTerminal,
 } from '../../infrastructure/http/PosApiClient';
 import {
-  selectAuthorizedStore, sessionHasValidScope,
+  sessionHasValidScope,
   type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
+import {
+  resolveVerifiedTerminalStore, terminalIsEligible,
+} from '../terminal/terminalScopeModel';
 import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
 
 type Props = Readonly<{
@@ -79,10 +82,7 @@ export default function PriceLookupPanel({
   palette, baseUrl, session, selectedStore,
 }: Props) {
   const s = stylesFor(palette);
-  const store = session && sessionHasValidScope(session) && selectedStore
-    ? selectAuthorizedStore(session.context, selectedStore.merchantId,
-      selectedStore.storeId)
-    : null;
+  const store = resolveVerifiedTerminalStore(session, selectedStore);
 
   const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
   const [terminalScope, setTerminalScope] = useState<TerminalScope | null>(null);
@@ -180,8 +180,7 @@ export default function PriceLookupPanel({
 
   function chooseTerminal(selected: EligiblePosTerminal) {
     if (!session || !store || !scopeMatches ||
-        !visibleTerminals.some(item =>
-          item.id === selected.id && item.code === selected.code)) return;
+        !terminalIsEligible(selected, visibleTerminals)) return;
     requestVersion.current++;
     activeLookup.current = null;
     setTerminalId(selected.id);
