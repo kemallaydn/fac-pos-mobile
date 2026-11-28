@@ -17,8 +17,9 @@ import {
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
-import {resolveVerifiedTerminalStore, terminalIsEligible} from
-  '../terminal/terminalScopeModel';
+import {
+  resolveVerifiedTerminalStore, terminalIsEligible,
+} from '../terminal/terminalScopeModel';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
