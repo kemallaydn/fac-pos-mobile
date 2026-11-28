@@ -1,0 +1,83 @@
+import React from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {catalogDraftItemCount, type CatalogDraftLine} from '../catalog/catalogDraftModel';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+
+type Props = Readonly<{
+  lines: readonly CatalogDraftLine[];
+  palette: PosPalette;
+  tablet: boolean;
+  scoped: boolean;
+}>;
+
+/**
+ * Identity-only cashier overview. No quote, payment, fiscal or terminal status
+ * can be derived from a barcode draft. No HTTP/SDK/journal hooks exist here.
+ */
+export default function CashierOverview({lines, palette, tablet, scoped}: Props) {
+  const totalQuantity = catalogDraftItemCount(lines);
+  const styles = StyleSheet.create({
+    panel: {
+      width: tablet ? 260 : '100%',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: palette.border,
+      backgroundColor: palette.surface,
+      padding: space.lg,
+      gap: space.md,
+    },
+    heading: {fontSize: 19, fontWeight: '800', color: palette.ink},
+    scope: {color: palette.muted, lineHeight: 20, fontSize: 13},
+    count: {color: palette.ink, fontSize: 17, fontWeight: '700'},
+    amount: {
+      padding: space.md,
+      backgroundColor: palette.cautionSoft,
+      borderRadius: 10,
+    },
+    amountTitle: {color: palette.caution, fontSize: 15, fontWeight: '800'},
+    amountHint: {color: palette.caution, lineHeight: 21, marginTop: space.xs},
+    action: {
+      minHeight: layoutTokens.minTouchTarget,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: palette.border,
+      backgroundColor: palette.surfaceAlt,
+      paddingHorizontal: space.md,
+      opacity: 0.65,
+    },
+    actionText: {color: palette.ink, fontSize: 15, fontWeight: '700'},
+  });
+  return (
+    <View testID="cashier-overview" style={styles.panel} accessible={false}>
+      <Text style={styles.heading}>Kasa özeti</Text>
+      <Text testID="cashier-line-count" style={styles.count}>
+        Ürün satırı: {lines.length}
+      </Text>
+      <Text testID="cashier-quantity-count" style={styles.count}>
+        Toplam adet: {totalQuantity}
+      </Text>
+      <Text style={styles.scope}>
+        {scoped
+          ? 'Ürün kimlikleri doğrulanabilir, fakat bu liste fiyatlı bir satış değildir.'
+          : 'Ürün eklemek için oturum aç ve yetkili mağazanı seç.'}
+      </Text>
+      <View testID="cashier-amount-unavailable" style={styles.amount}>
+        <Text style={styles.amountTitle}>Ödenecek tutar: Kullanılamıyor</Text>
+        <Text style={styles.amountHint}>
+          Fiyat, KDV, stok ve terminal onayı henüz doğrulanmadı. Tahsilat kapalı.
+        </Text>
+      </View>
+      <Pressable
+        testID="cashier-payment-disabled"
+        accessibilityRole="button"
+        accessibilityLabel="Ödeme yapılamaz, fiyat ve terminal doğrulaması bekleniyor"
+        accessibilityState={{disabled: true}}
+        disabled={true}
+        style={styles.action}>
+        <Text style={styles.actionText}>Ödeme henüz kullanılamıyor</Text>
+      </Pressable>
+    </View>
+  );
+}
