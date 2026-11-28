@@ -34,10 +34,13 @@ test.each([false, true])(
       .toBeDefined();
     expect(renderer.root.findAllByProps({testID: 'cashier-recent-empty'}))
       .toEqual([]);
-    const payment = renderer.root.findByProps({testID: 'cashier-payment-disabled'});
-    expect(payment.props.disabled).toBe(true);
-    expect(payment.props.accessibilityState).toEqual({disabled: true});
-    expect(payment.props.onPress).toBeUndefined();
+    // Target the native Pressable, not the reusable composite wrapper.
+    const payment = renderer.root.findAllByProps({testID: 'cashier-payment-disabled'})
+      .find(node => node.props.accessibilityRole === 'button');
+    expect(payment).toBeDefined();
+    expect(payment!.props.disabled).toBe(true);
+    expect(payment!.props.accessibilityState).toEqual({disabled: true});
+    expect(payment!.props.onPress).toBeUndefined();
     act(() => renderer.unmount());
   },
 );
