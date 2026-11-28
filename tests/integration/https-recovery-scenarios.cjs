@@ -226,7 +226,28 @@ async function withSampleServer(options, run) {
         child.stdin.end(); // s_client completes after verified handshake.
       });
     }
-    await run({baseUrl, requests, client: createPosApiClient({baseUrl, timeoutMs: 1000})});
+    // Exercise the real Node fetch transport unchanged. If it fails, emit
+    // only the sanitized underlying error code, never tokens, URLs, or certs.
+    // The production client continues to map any failure to NETWORK_UNAVAILABLE.
+    let reportedFetchFailure = false;
+    async function observedNativeFetch(url, init) {
+      try {
+        return await fetch(url, init);
+      } catch (error) {
+        if (!reportedFetchFailure && process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+          const cause = error && error.cause;
+          const raw = cause && cause.code;
+          const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/.test(raw)
+            ? raw : 'UNKNOWN';
+          process.stderr.write('SAMPLE_NATIVE_FETCH_CAUSE_' + code + '\\n');
+          reportedFetchFailure = true;
+        }
+        throw error;
+      }
+    }
+    await run({baseUrl, requests, client: createPosApiClient({
+      baseUrl, timeoutMs: 1000, transport: observedNativeFetch,
+    })});
     assert.deepEqual(errors, [], 'SAMPLE server wire assertions');
   } finally {
     server.closeAllConnections();
