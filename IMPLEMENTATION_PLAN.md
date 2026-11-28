@@ -1,3 +1,7 @@
+## POS-DS-002 | Shared text input component for safe Connectivity (2026-11-29)
+
+- [ ] [Issue #189](https://github.com/kemallaydn/fac-pos-mobile/issues/189): add controlled accessible 56dp `PosTextField` and consume it in existing `ConnectivityPanel`; preserve HTTPS URL editing contract, lock semantics and manual-only ping. [Source/remaining gates](docs/design/POS_DS_002_TEXT_FIELD.md). Exact-head mobile JS/source CI before merge, physical device screenshot/a11y/keyboard tests separately NOT RUN; no backend/payment/terminal/price change.
+
 ## POS-DS-001 | Shared Kasa status/action UI primitives (2026-11-29)
 
 - [ ] [Issue #185](https://github.com/kemallaydn/fac-pos-mobile/issues/185): first safe Design System slice under epic #164: `PosActionButton`, `PosNotice` and real `CashierOverview` migration, disabled payment by construction, existing testIDs and source regressions. [Contract/remaining gates](docs/design/POS_DS_001_SHARED_CASHIER_PRIMITIVES.md). Exact-head required CI before merge; phone/tablet screenshot, TalkBack, contrast and physical scanner/device acceptance separately NOT RUN. This does not complete the whole modern cashier or enable price/payment.
