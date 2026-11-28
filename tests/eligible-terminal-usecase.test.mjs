@@ -119,3 +119,40 @@ test('port errors fail closed and release the gate for retry', async () => {
   pending.reject(new Error('old tenant request'));
   assert.equal((await old).kind, 'STALE');
 });
+
+test('in-place switch to another authorized store discards old terminal response', async () => {
+  const loader = createEligibleTerminalLoader();
+  const otherStoreId = '0dc4a1c0-7c0d-42b9-9bc0-83cc0eb13887';
+  const changingSession = {
+    ...session,
+    context: {...session.context, merchants: [{
+      ...session.context.merchants[0],
+      stores: [...session.context.merchants[0].stores,
+        {id: otherStoreId, code: 'TWO', name: 'Another authorized store'}],
+    }]},
+  };
+  const changingSelection = {...selection};
+  const task = deferred();
+  const pending = loader.load({
+    session: changingSession, selectedStore: changingSelection,
+    read: () => task.promise, isCurrent: () => true,
+  });
+  changingSelection.storeId = otherStoreId;
+  task.resolve({terminals});
+  assert.deepEqual(await pending, {kind: 'STALE', terminals: []});
+  assert.equal(loader.isLoading(), false);
+});
+
+test('in-place token rotation discards old terminal response', async () => {
+  const loader = createEligibleTerminalLoader();
+  const changingSession = {...session};
+  const task = deferred();
+  const pending = loader.load({
+    session: changingSession, selectedStore: selection,
+    read: () => task.promise, isCurrent: () => true,
+  });
+  changingSession.accessToken = 'ROTATED_SECRET';
+  task.resolve({terminals});
+  assert.deepEqual(await pending, {kind: 'STALE', terminals: []});
+  assert.equal(loader.isLoading(), false);
+});
