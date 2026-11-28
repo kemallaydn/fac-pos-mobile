@@ -16,8 +16,9 @@ type Props = Readonly<{
  * can be derived from a barcode draft. No HTTP/SDK/journal hooks exist here.
  */
 export default function CashierOverview({lines, palette, tablet, scoped}: Props) {
-  const totalQuantity = catalogDraftItemCount(lines);
-  const recent = recentCashierLines(lines, scoped);
+  const visibleLines = scoped ? lines : [];
+  const totalQuantity = catalogDraftItemCount(visibleLines);
+  const recent = recentCashierLines(visibleLines, scoped);
   const styles = StyleSheet.create({
     panel: {
       width: tablet ? 260 : '100%',
@@ -63,7 +64,7 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
     <View testID="cashier-overview" style={styles.panel} accessible={false}>
       <Text style={styles.heading}>Kasa özeti</Text>
       <Text testID="cashier-line-count" style={styles.count}>
-        Ürün satırı: {lines.length}
+        Ürün satırı: {visibleLines.length}
       </Text>
       <Text testID="cashier-quantity-count" style={styles.count}>
         Toplam adet: {totalQuantity}
@@ -92,9 +93,9 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
             </Text>
           </View>
         ))}
-        {scoped && lines.length > 4 ? (
+        {scoped && visibleLines.length > 4 ? (
           <Text testID="cashier-recent-more" style={styles.recentDetail}>
-            {'+' + (lines.length - 4) + ' ürün satırı daha'}
+            {'+' + (visibleLines.length - 4) + ' ürün satırı daha'}
           </Text>
         ) : null}
       </View>
