@@ -56,6 +56,12 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('catalog-locked')).toBe(true);
   expect(screenExists('catalog-add-button')).toBe(false);
   expect(screenExists('catalog-search-button')).toBe(false);
+  expect(screenExists('nav-price-lookup')).toBe(true);
+  pressTab('nav-price-lookup');
+  expect(screenExists('screen-price-lookup')).toBe(true);
+  expect(screenExists('price-lookup-locked')).toBe(true);
+  expect(screenExists('price-lookup-amount-unavailable')).toBe(true);
+  expect(screenExists('price-lookup-found')).toBe(false);
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
   expect(screenExists('screen-operations')).toBe(false);
