@@ -413,7 +413,7 @@ export default function CatalogPanel({
         )}
       </View>
       <View style={s.card} testID="catalog-basket">
-        <Text style={s.title}>Ürün listesi · {catalogDraftItemCount(scopedLines)} adet</Text>
+        <Text testID="catalog-basket-count" style={s.title}>Ürün listesi · {catalogDraftItemCount(scopedLines)} adet</Text>
         <TextInput
           testID="basket-search-input"
           accessibilityLabel="Listedeki ürünleri ara"
