@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import IdentityDraftPanel from './IdentityDraftPanel';
 import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
-import QuantityEditor from './QuantityEditor';
+import CatalogBasketLine from './CatalogBasketLine';
 import BulkBarcodePanel from './BulkBarcodePanel';
 import CatalogBarcodeInput from './CatalogBarcodeInput';
 import {shouldFocusCatalogBarcode} from './catalogScannerFocusModel';
@@ -69,7 +69,6 @@ function stylesFor(p: PosPalette) {
       justifyContent: 'center', alignItems: 'center', backgroundColor: p.surfaceAlt,
       borderRadius: 10, borderWidth: 1, borderColor: p.border,
     },
-    qtyText: {color: p.ink, fontSize: 17, fontWeight: '800'},
     lineTitle: {color: p.ink, fontSize: 16, fontWeight: '700'},
     warning: {
       color: p.caution, backgroundColor: p.cautionSoft,
@@ -470,44 +469,12 @@ export default function CatalogPanel({
           Fiyat, KDV, stok ve tahsilat hesaplanmaz. Satış başlatılamaz.
         </Text>
         {visibleLines.map(line => (
-          <View key={line.barcode} style={s.card} testID={'basket-line-' + line.barcode}>
-            <Text style={s.lineTitle}>{line.description}</Text>
-            <Text style={s.hint}>{line.stockCode + ' · ' + line.barcode}</Text>
-            <View style={s.row}>
-              <Pressable
-                testID={'basket-minus-' + line.barcode}
-                accessibilityRole="button"
-                accessibilityLabel={line.description + ' adedi azalt'}
-                onPress={() => onQuantity(line.barcode, line.quantity - 1)}
-                style={s.qtyButton}>
-                <Text style={s.qtyText}>−</Text>
-              </Pressable>
-              <Text style={s.qtyText}>{line.quantity}</Text>
-              <Pressable
-                testID={'basket-plus-' + line.barcode}
-                accessibilityRole="button"
-                accessibilityLabel={line.description + ' adedi artır'}
-                disabled={line.quantity >= 999}
-                onPress={() => onQuantity(line.barcode, line.quantity + 1)}
-                style={[s.qtyButton, line.quantity >= 999 && s.disabled]}>
-                <Text style={s.qtyText}>+</Text>
-              </Pressable>
-              <Pressable
-                testID={'basket-remove-' + line.barcode}
-                accessibilityRole="button"
-                onPress={() => onQuantity(line.barcode, 0)}
-                style={[s.qtyButton, {paddingHorizontal: space.md}]}>
-                <Text style={s.qtyText}>Kaldır</Text>
-              </Pressable>
-            </View>
-            <QuantityEditor
-              palette={palette}
-              barcode={line.barcode}
-              description={line.description}
-              quantity={line.quantity}
-              onQuantity={quantity => onQuantity(line.barcode, quantity)}
-            />
-          </View>
+          <CatalogBasketLine
+            key={line.barcode}
+            palette={palette}
+            line={line}
+            onQuantity={onQuantity}
+          />
         ))}
         {scopedLines.length > 0 && visibleLines.length === 0 ? (
           <Text testID="basket-search-empty" style={s.hint}>
