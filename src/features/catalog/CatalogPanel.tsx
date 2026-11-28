@@ -15,7 +15,7 @@ import {
   type CatalogDraftSort,
 } from './catalogDraftModel';
 import {
-  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
+  selectAuthorizedStore, sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,6 +114,12 @@ export default function CatalogPanel({
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
+  // Never trust locally editable store names or IDs as catalog authorization.
+  // The view derives the selected scope from the current server-returned context.
+  const verifiedStore = session && sessionHasValidScope(session) && selectedStore
+    ? selectAuthorizedStore(session.context, selectedStore.merchantId,
+      selectedStore.storeId)
+    : null;
   const s = stylesFor(palette);
 
   useEffect(() => () => {requestVersion.current++;}, []);
@@ -122,7 +128,7 @@ export default function CatalogPanel({
   // Focus only for an authenticated operator with an explicitly selected,
   // server-returned terminal. Never auto-focus a locked/foreign store.
   useEffect(() => {
-    if (quickScan && sessionHasValidScope(session) && selectedStore &&
+    if (quickScan && sessionHasValidScope(session) && verifiedStore &&
         terminals.some(t => t.id === terminalId)) {
       barcodeInputRef.current?.focus();
     }
@@ -151,7 +157,7 @@ export default function CatalogPanel({
   }, [baseUrl, session, selectedStore]);
 
   async function loadTerminals() {
-    if (!session || !selectedStore || !sessionHasValidScope(session) ||
+    if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         loadingTerminals || busy) return;
     const version = ++requestVersion.current;
     activeLookup.current = null;
@@ -167,8 +173,8 @@ export default function CatalogPanel({
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
       }).eligibleTerminals({
-        accessToken: session.accessToken, merchantId: selectedStore.merchantId,
-        storeId: selectedStore.storeId,
+        accessToken: session.accessToken, merchantId: verifiedStore.merchantId,
+        storeId: verifiedStore.storeId,
       });
       if (version !== requestVersion.current) return;
       if (!sessionHasValidScope(session)) {
@@ -188,7 +194,7 @@ export default function CatalogPanel({
   }
 
   function chooseTerminal(terminal: EligiblePosTerminal) {
-    if (!sessionHasValidScope(session) ||
+    if (!sessionHasValidScope(session) || !verifiedStore ||
         !terminals.some(t => t.id === terminal.id && t.code === terminal.code)) return;
     requestVersion.current++;
     activeLookup.current = null;
@@ -219,7 +225,7 @@ export default function CatalogPanel({
   }
 
   async function lookup(autoAdd = false) {
-    if (!session || !selectedStore || !sessionHasValidScope(session) ||
+    if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         !UUID.test(terminalId) || !terminals.some(t => t.id === terminalId) ||
         !BARCODE.test(barcode) || busy || loadingTerminals ||
         activeLookup.current !== null) return;
@@ -232,8 +238,8 @@ export default function CatalogPanel({
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
       }).lookupCatalog({
-        accessToken: session.accessToken, merchantId: selectedStore.merchantId,
-        storeId: selectedStore.storeId, terminalId, barcode,
+        accessToken: session.accessToken, merchantId: verifiedStore.merchantId,
+        storeId: verifiedStore.storeId, terminalId, barcode,
       });
       if (currentRequest !== requestVersion.current) return;
       if (!sessionHasValidScope(session)) {
@@ -276,7 +282,7 @@ export default function CatalogPanel({
   }
 
   const visibleLines = sortCatalogDraft(searchCatalogDraft(lines, basketSearch), basketSort);
-  const canLookup = sessionHasValidScope(session) && !!selectedStore &&
+  const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
 
@@ -284,14 +290,14 @@ export default function CatalogPanel({
     <View testID="catalog-panel">
       <View style={s.card}>
         <Text style={s.title}>Barkodla ürün sorgula</Text>
-        {!session || !selectedStore ? (
+        {!session || !verifiedStore ? (
           <Text style={s.warning} testID="catalog-locked">
             Önce Başlangıç ekranında oturum aç ve yetkili mağazanı seç.
           </Text>
         ) : (
           <>
-            <Text style={s.hint}>
-              {selectedStore.merchantName + ' / ' + selectedStore.storeName}
+            <Text testID="catalog-verified-store-label" style={s.hint}>
+              {verifiedStore.merchantName + ' / ' + verifiedStore.storeName}
             </Text>
             <Text style={s.hint}>
               Sunucudan mağazana atanmış ve güveni doğrulanmış terminalleri getir.
@@ -372,7 +378,7 @@ export default function CatalogPanel({
               <Text style={s.warning} testID="catalog-notice"
                 accessibilityLiveRegion="polite">{notice}</Text>
             )}
-            {found && sessionHasValidScope(session) ? (
+            {found && sessionHasValidScope(session) && verifiedStore ? (
               <View testID="catalog-found-item" style={s.card}>
                 <Text style={s.lineTitle}>{found.description}</Text>
                 <Text style={s.hint}>{found.stockCode + ' · ' + found.barcode}</Text>
@@ -526,16 +532,16 @@ export default function CatalogPanel({
           </>
         ) : <Text style={s.hint}>Henüz ürün eklenmedi.</Text>}
       </View>
-      {session && selectedStore && sessionHasValidScope(session) &&
+      {session && verifiedStore && sessionHasValidScope(session) &&
        UUID.test(terminalId) && terminals.some(t => t.id === terminalId) ? (
         <>
         <IdentityDraftPanel
-          key={session.user.id + ':' + selectedStore.merchantId + ':' +
-            selectedStore.storeId + ':' + terminalId}
+          key={session.user.id + ':' + verifiedStore.merchantId + ':' +
+            verifiedStore.storeId + ':' + terminalId}
           palette={palette}
           baseUrl={baseUrl}
           session={session}
-          store={selectedStore}
+          store={verifiedStore}
           terminalId={terminalId}
           lines={lines}
           onReplace={onReplace}
@@ -543,19 +549,19 @@ export default function CatalogPanel({
           deletedDraftId={deletedSavedDraftId}
         />
         <BulkBarcodePanel
-          key={'batch:' + session.user.id + ':' + selectedStore.merchantId +
-            ':' + selectedStore.storeId + ':' + terminalId}
+          key={'batch:' + session.user.id + ':' + verifiedStore.merchantId +
+            ':' + verifiedStore.storeId + ':' + terminalId}
           palette={palette} baseUrl={baseUrl} session={session}
-          store={selectedStore} terminalId={terminalId}
+          store={verifiedStore} terminalId={terminalId}
           lines={lines} onBatchAdd={onBatchAdd}
         />
         <OwnDraftHistoryPanel
-          key={'history:' + session.user.id + ':' + selectedStore.merchantId + ':' +
-            selectedStore.storeId + ':' + terminalId}
+          key={'history:' + session.user.id + ':' + verifiedStore.merchantId + ':' +
+            verifiedStore.storeId + ':' + terminalId}
           palette={palette}
           baseUrl={baseUrl}
           session={session}
-          store={selectedStore}
+          store={verifiedStore}
           terminalId={terminalId}
           lines={lines}
           onDeleted={draftId => {
