@@ -1,5 +1,20 @@
 # Project status
 
+## Verified current integration checkpoint — 2026-11-28 (Europe/Istanbul)
+
+This is the latest **observed** POS mobile source/CI snapshot, prior to this documentation-only sync. It supersedes older dated authoring notes below where they say PRs are open or CI is pending.
+
+- Mobile `main` at `06f75bf8402000f73fe3b1eb104466a08926967f`, [source contracts run 46152065517](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065517) **SUCCESS** and [JS/TypeScript/ESLint/Jest/real SAMPLE HTTPS run 46152065497](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065497) **SUCCESS**. Exactly **zero open mobile PRs** at the 2026-11-28 API snapshot, before this documentation PR.
+- [#63 POS-INT-005](https://github.com/kemallaydn/fac-pos-mobile/pull/63) merged at this main SHA; trusted ephemeral **exact-leaf pinned** local HTTPS scenarios **10/10 PASS**, independent untrusted-peer rejection **1/1 PASS**, and **188/188 Jest PASS** on [exact-head run 46151888661](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46151888661). The prior synthetic CA-chain Mac TLS failure is resolved for the **SAMPLE test only**, not a certification of live staging CA trust. The test never disables certificate verification.
+- [#66 release guard](https://github.com/kemallaydn/fac-pos-mobile/pull/66) merged at `8fc47f2726f4e544519afc9c0ee3a87ce63bbcec`; release variants remain disabled pending external approval. [#69 read-only day-close](https://github.com/kemallaydn/fac-pos-mobile/pull/69) merged at `44804ba402246a1e6edc844b4c7da6c70f67c871`. [#70 Android SQLite instrumentation source](https://github.com/kemallaydn/fac-pos-mobile/pull/70) merged at `216b163f82a8d8d39b156232759eebbef175ec94`. Old stacked #64 and #65 were closed **unmerged** after matching feature content was verified on main.
+- Native debug build/lint/APK was **SUCCESS** for #70 exact-head [run 46146524167](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46146524167), and on the post-#70 native main SHA `216b163f...` [run 46148431897](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46148431897). The later #63 merge changes only contract/test/workflow/docs; **do not claim a separate Android build of the current final main SHA**.
+- [#68 Mac CI TLS blocker](https://github.com/kemallaydn/fac-pos-mobile/issues/68) was closed as resolved. Backend `main` separately observed at `1ccf4cca19dfab5dc43220e330cab721bf971129`, [verify run 46138347504](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46138347504) SUCCESS.
+- **Still unverified/not authorized:** manual Android emulator SQLite process-death instrumentation, physical POS devices/scanners/printers, actual authenticated staging E2E and staging CA-chain trust, licensed vendor SDKs, payment/fiscal/provider certification, production release and financial action activation. Code merge and SAMPLE transport tests are **not** production acceptance.
+
+For the cross-repository gate matrix see [POS-INT-007](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md); for real HTTPS limitations see [POS-INT-005](docs/POS_INT_005_HTTPS_CONTRACT.md). All subsequent dated sections below preserve **historical authoring-state context**, not a live PR dashboard.
+
+---
+
 ## POS-INT-007: Cross-repo status and release checkpoint (2026-11-28)
 - Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
 
