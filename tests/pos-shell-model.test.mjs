@@ -20,6 +20,7 @@ test('phone and tablet share a single deterministic breakpoint', () => {
 
 test('navigation limits itself to the three implemented local screens', () => {
   assert.deepEqual(NAV_ITEMS.map(item => item.id), ['home', 'operations', 'settings']);
+  assert.equal(NAV_ITEMS[1].title, 'Kasa');
   for (const item of NAV_ITEMS) {
     assert.equal(resolvePosRoute(item.id), item.id);
     assert.ok(item.title.length > 0);
