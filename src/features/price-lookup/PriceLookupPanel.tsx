@@ -12,6 +12,7 @@ import {
 import {
   resolveVerifiedTerminalStore, terminalIsEligible,
 } from '../terminal/terminalScopeModel';
+import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
 
 type Props = Readonly<{
@@ -94,14 +95,17 @@ export default function PriceLookupPanel({
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
-  const currentContext = useRef({session, store});
-  currentContext.current = {session, store};
+  const terminalLoader = useRef(createEligibleTerminalLoader());
+  const currentContext = useRef({session, store, baseUrl});
+  currentContext.current = {session, store, baseUrl};
 
   // Old async requests cannot populate a new store/session or a remounted UI.
   useEffect(() => {
     // Capture the ref object for cleanup; its mutable counter must be
     // incremented at unmount, never restored from an obsolete snapshot.
     const versionRef = requestVersion;
+    const loader = terminalLoader.current;
+    loader.invalidate();
     versionRef.current++;
     activeLookup.current = null;
     setTerminals([]);
@@ -112,7 +116,7 @@ export default function PriceLookupPanel({
     setNotice('');
     setBusy(false);
     setLoadingTerminals(false);
-    return () => {versionRef.current++;};
+    return () => {versionRef.current++; loader.invalidate();};
   }, [session, selectedStore, baseUrl]);
 
   function isCurrent(
@@ -121,6 +125,7 @@ export default function PriceLookupPanel({
     const current = currentContext.current;
     return version === requestVersion.current &&
       current.session === requestedSession &&
+      current.baseUrl === baseUrl &&
       current.store?.merchantId === requestedStore.merchantId &&
       current.store?.storeId === requestedStore.storeId &&
       sessionHasValidScope(requestedSession);
@@ -146,7 +151,7 @@ export default function PriceLookupPanel({
 
   async function loadTerminals() {
     if (!session || !store || !sessionHasValidScope(session) ||
-        loadingTerminals || busy) return;
+        loadingTerminals || busy || terminalLoader.current.isLoading()) return;
     const version = ++requestVersion.current;
     activeLookup.current = null;
     setTerminals([]);
@@ -157,13 +162,14 @@ export default function PriceLookupPanel({
     setNotice('');
     setLoadingTerminals(true);
     try {
-      const response = await createPosApiClient({
-        baseUrl: baseUrl.trim(), timeoutMs: 8000,
-      }).eligibleTerminals({
-        accessToken: session.accessToken,
-        merchantId: store.merchantId, storeId: store.storeId,
+      const response = await terminalLoader.current.load({
+        session, selectedStore: store,
+        isCurrent: () => isCurrent(version, session, store),
+        read: query => createPosApiClient({
+          baseUrl: baseUrl.trim(), timeoutMs: 8000,
+        }).eligibleTerminals(query),
       });
-      if (!isCurrent(version, session, store)) return;
+      if (response.kind !== 'LOADED' || !isCurrent(version, session, store)) return;
       setTerminals(response.terminals);
       setTerminalScope({
         session, merchantId: store.merchantId, storeId: store.storeId, baseUrl,
