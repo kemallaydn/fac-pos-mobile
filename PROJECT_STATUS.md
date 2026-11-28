@@ -1,3 +1,9 @@
+## POS-UX-007: independent Fiyat Gör identity-only screen (2026-11-28)
+
+- [Issue #175](https://github.com/kemallaydn/fac-pos-mobile/issues/175) introduces a separate `price-lookup` local navigation route and feature-first `features/price-lookup` module. The new screen requests only server-eligible terminal IDs and authenticated read-only product identity, then displays barcode/stock code/description, **never** a price. Merchant/store names are obtained from the live server-authenticated context.
+- Pure `decidePriceLookup` discards unexpected provider pricing fields and enforces exact barcode match; input edits, terminal/store/session changes and unmount invalidate asynchronous results. No basket mutations, payment, journal or vendor SDK. Node and Jest test inputs include NOT_FOUND, mismatch, expired/foreign scope, Enter double submit and stale response after logout.
+- Exact-head TypeScript/ESLint/Jest/HTTPS and source contract CI required before merge. [Source and acceptance](docs/POS_UX_007_PRICE_LOOKUP_IDENTITY.md). Original [PriceLookup parity #174](https://github.com/kemallaydn/fac-pos-mobile/issues/174) stays OPEN for approved prices, native scanners and real Android/device validation.
+
 ## POS-CAT-003: catalog store authorization mirrors verified session context (2026-11-28)
 
 - [Issue #172](https://github.com/kemallaydn/fac-pos-mobile/issues/172): catalog lookup, terminal loading, scanner focus, displayed merchant/store labels, found identity and basket counts now derive trusted scope from `selectAuthorizedStore(session.context, merchantId, storeId)` with live session validity checks. Forged local name, foreign store, expired session and signed-out view cannot display stale product identities or trigger provider lookup.
