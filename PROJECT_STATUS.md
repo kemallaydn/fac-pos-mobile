@@ -1,5 +1,9 @@
 # Project status
 
+## POS-INT-007: Cross-repo status and release checkpoint (2026-11-28)
+- Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
 ## CI TLS certificate trust correction (2026-11-27)
 
 - GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.

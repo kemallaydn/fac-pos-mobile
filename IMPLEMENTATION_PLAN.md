@@ -1,5 +1,9 @@
 # Implementation plan
 
+- [ ] POS-INT-007: Cross-repo status and release checkpoint (2026-11-28).
+   Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
 - [ ] POS-MOB-053: Real Android SQLite instrumentation and abrupt process-death/readback for HOLD, sale, negative-decision and status-read outbox journals. Eight native cases plus fresh-process verification implemented with isolated test databases. Emulator CI is **manual-only** (`workflow_dispatch`), not a PR/push merge gate; native process-death evidence is still pending. Normal CI keeps JS/Jest/TS/lint, SQLite host source tests and emulator-free Android APK builds when applicable. Depends on POS-MOB-048/POS-MOB-050; physical device acceptance remains separate.
 
 - [ ] POS-MOB-054: Read-only day-close checklist implemented on the existing sales/refund report, with exact per-currency exceptions and bounded device-wide recovery summary. Lifecycle/permission regression tests pass locally; exact-head CI and physical UI/staging acceptance remain separate. Actual fiscal close/settlement endpoint and policy are not supplied.
