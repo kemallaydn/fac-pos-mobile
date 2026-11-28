@@ -1,0 +1,29 @@
+# POS-REF-001 | Shared read-only eligible terminal choices
+
+Refs [technical debt issue #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177), earlier shared [eligible terminal loader](../POS_REF_003_ELIGIBLE_TERMINAL_USE_CASE.md), and [market cashier design epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164).
+
+## Before
+
+`CatalogPanel.tsx` and `PriceLookupPanel.tsx` had separate JSX terminal radio lists with identical test and accessibility semantics. Both already used the injected `createEligibleTerminalLoader` and resolved a server-authorized store plus eligible terminal list. Each has independent local state, request-version guards and allowed/denied conditions.
+
+## After: small reusable view, no new authority
+
+- `src/features/terminal/EligibleTerminalChoices.tsx` renders only the **already server-returned** `EligiblePosTerminal[]` passed by its caller. No direct SDK/HTTP call, credential access, backend claim or local free-text ID field.
+- It exposes a `catalog` or `price-lookup` visual variant to preserve each prior layout's spacing while sharing role `radio`, selected state, screen-reader label `Terminal ${code}`, selected suffix ` · SEÇİLİ` and minimum 56dp controls.
+- `CatalogPanel.tsx` still chooses through `chooseTerminal`, which validates `sessionHasValidScope`, verified store and `terminalIsEligible` for the current returned list and cancels old lookups. `catalog-terminal-choices` and each `catalog-terminal-choice-*` native testID stay unchanged.
+- `PriceLookupPanel.tsx` still decides through its own `chooseTerminal` with `scopeMatches`, signed-in session and `terminalIsEligible`. `price-lookup-terminals` and each `price-lookup-terminal-*` testID stay unchanged.
+- Empty/denied lists remain hidden by the **caller**. A listed ID does **not** prove the operator possesses or activated the physical terminal. Financial payment, quote and fiscal actions remain disabled.
+
+## Source and acceptance matrix
+
+| Requirement | Evidence/gate |
+| --- | --- |
+| Shared testIDs, two named variants, theme, selected radio label and 56dp | New `__tests__/EligibleTerminalChoices.test.tsx` |
+| Empty trusted list never renders a forged local terminal choice | New `__tests__/EligibleTerminalChoices.test.tsx` |
+| Existing authorized Kasa selection, scanner and duplicate guard | Existing `__tests__/CatalogTerminalPicker.test.tsx` and App suites |
+| Existing Fiyat Gör selected scope, stale/out-of-order GET responses, store switching | Existing `__tests__/PriceLookupPanel.test.tsx` and app suites |
+| TypeScript, ESLint, Jest, HTTP/source contracts | **Exact-head GitHub Actions SUCCESS required**; record run IDs in PR |
+| Real Android phone/tablet, accessible TalkBack/200% text, terminal physical link/firmware | **NOT RUN** |
+| PSP/TMS/PMS canonical pricing/stock/VAT, payment/receipt/fiscal certification | **NOT RUN, NOT ENABLED** |
+
+This is an incremental view-only step toward #177, not completion of its shared React state/orchestration scope or device acceptance. Parent #177 and Kasa epic #164 should stay OPEN. The POS-REF-001 number is reused deliberately, not a new atomic parity completion.
