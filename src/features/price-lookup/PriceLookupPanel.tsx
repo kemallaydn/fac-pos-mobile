@@ -201,7 +201,11 @@ export default function PriceLookupPanel({
   }
 
   async function lookup() {
+    // Repeated Enter events can invoke the same stale render callback before
+    // React paints the busy state. The live ref, not a captured boolean, is
+    // the authoritative in-flight duplicate-request guard.
     if (!session || !store || !selectedTerminal || !canLookup ||
+        activeLookup.current !== null || busy || loadingTerminals ||
         !sessionHasValidScope(session)) return;
     const requestedBarcode = barcode;
     const requestedTerminal = selectedTerminal.id;
