@@ -1,0 +1,326 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure,
+  type CatalogIdentityItem, type EligiblePosTerminal,
+} from '../../infrastructure/http/PosApiClient';
+import {
+  selectAuthorizedStore, sessionHasValidScope,
+  type PosSessionSnapshot, type PosStoreSelection,
+} from '../session/posSessionModel';
+import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot | null;
+  selectedStore: PosStoreSelection | null;
+}>;
+
+type TerminalScope = Readonly<{
+  session: PosSessionSnapshot;
+  merchantId: string;
+  storeId: string;
+  baseUrl: string;
+}>;
+
+type FoundIdentity = TerminalScope & Readonly<{
+  terminalId: string;
+  barcode: string;
+  item: CatalogIdentityItem;
+}>;
+
+function stylesFor(p: PosPalette) {
+  return StyleSheet.create({
+    card: {backgroundColor: p.surface, borderColor: p.border,
+      borderWidth: 1, borderRadius: 16, padding: space.lg, gap: space.md},
+    heading: {color: p.ink, fontSize: 23, fontWeight: '800'},
+    intro: {color: p.muted, fontSize: 14, lineHeight: 22},
+    label: {color: p.ink, fontWeight: '700', fontSize: 15},
+    input: {minHeight: layoutTokens.minTouchTarget, color: p.ink,
+      backgroundColor: p.canvas, borderRadius: 10, borderColor: p.border,
+      borderWidth: 1, paddingHorizontal: space.md, fontSize: 16},
+    action: {minHeight: layoutTokens.minTouchTarget, borderRadius: 10,
+      backgroundColor: p.accent, justifyContent: 'center',
+      alignItems: 'center', padding: space.md},
+    actionText: {color: p.canvas, fontWeight: '800', fontSize: 15},
+    secondary: {backgroundColor: p.surfaceAlt, borderColor: p.border,
+      borderWidth: 1},
+    secondaryText: {color: p.ink},
+    disabled: {opacity: 0.45},
+    warning: {color: p.caution, backgroundColor: p.cautionSoft,
+      borderRadius: 10, padding: space.md, lineHeight: 22},
+    found: {borderWidth: 1, borderRadius: 12, borderColor: p.border,
+      backgroundColor: p.surfaceAlt, padding: space.lg, gap: space.sm},
+    foundTitle: {color: p.ink, fontWeight: '800', fontSize: 18},
+    foundMeta: {color: p.muted, fontSize: 14},
+    choices: {gap: space.sm},
+  });
+}
+
+function describeFailure(error: unknown): string {
+  if (error instanceof PosApiFailure) {
+    if (error.kind === 'UNAUTHORIZED') return 'Oturum geçersiz. Tekrar giriş yap.';
+    if (error.kind === 'FORBIDDEN') return 'Mağaza veya terminal yetkisi doğrulanamadı.';
+    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
+      return 'Sunucuya erişilemiyor. Ürün ve fiyat doğrulanmadı.';
+    }
+    if (error.kind === 'CONFIGURATION') return 'HTTPS adresi, terminal veya barkod geçersiz.';
+  }
+  return 'Ürün doğrulanamadı. Fiyat gösterilemiyor.';
+}
+
+/**
+ * Separate legacy PriceLookup presentation, read-only identity ONLY.
+ * No item add, quote, payment, fiscal issuance or device SDK.
+ */
+export default function PriceLookupPanel({
+  palette, baseUrl, session, selectedStore,
+}: Props) {
+  const s = stylesFor(palette);
+  const store = session && sessionHasValidScope(session) && selectedStore
+    ? selectAuthorizedStore(session.context, selectedStore.merchantId,
+      selectedStore.storeId)
+    : null;
+
+  const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
+  const [terminalScope, setTerminalScope] = useState<TerminalScope | null>(null);
+  const [terminalId, setTerminalId] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [found, setFound] = useState<FoundIdentity | null>(null);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loadingTerminals, setLoadingTerminals] = useState(false);
+  const requestVersion = useRef(0);
+  const activeLookup = useRef<number | null>(null);
+  const currentContext = useRef({session, store});
+  currentContext.current = {session, store};
+
+  // Old async requests cannot populate a new store/session or a remounted UI.
+  useEffect(() => {
+    requestVersion.current++;
+    activeLookup.current = null;
+    setTerminals([]);
+    setTerminalScope(null);
+    setTerminalId('');
+    setBarcode('');
+    setFound(null);
+    setNotice('');
+    setBusy(false);
+    setLoadingTerminals(false);
+    return () => {requestVersion.current++;};
+  }, [session, selectedStore, baseUrl]);
+
+  function isCurrent(
+    version: number, requestedSession: PosSessionSnapshot, requestedStore: PosStoreSelection,
+  ): boolean {
+    const current = currentContext.current;
+    return version === requestVersion.current &&
+      current.session === requestedSession &&
+      current.store?.merchantId === requestedStore.merchantId &&
+      current.store?.storeId === requestedStore.storeId &&
+      sessionHasValidScope(requestedSession);
+  }
+
+  const scopeMatches = !!store && !!session && !!terminalScope &&
+    terminalScope.session === session &&
+    terminalScope.merchantId === store.merchantId &&
+    terminalScope.storeId === store.storeId &&
+    terminalScope.baseUrl === baseUrl &&
+    sessionHasValidScope(session);
+  const visibleTerminals = scopeMatches ? terminals : [];
+  const selectedTerminal = visibleTerminals.find(t => t.id === terminalId);
+  const shown = found && scopeMatches && found.session === session &&
+    found.merchantId === store?.merchantId &&
+    found.storeId === store?.storeId && found.baseUrl === baseUrl &&
+    found.terminalId === terminalId && found.barcode === barcode &&
+    sessionHasValidScope(session)
+      ? found.item : null;
+  const canLookup = !!selectedTerminal && !!session && !!store &&
+    isPriceLookupBarcode(barcode) && !busy && !loadingTerminals &&
+    activeLookup.current === null;
+
+  async function loadTerminals() {
+    if (!session || !store || !sessionHasValidScope(session) ||
+        loadingTerminals || busy) return;
+    const version = ++requestVersion.current;
+    activeLookup.current = null;
+    setTerminals([]);
+    setTerminalScope(null);
+    setTerminalId('');
+    setBarcode('');
+    setFound(null);
+    setNotice('');
+    setLoadingTerminals(true);
+    try {
+      const response = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).eligibleTerminals({
+        accessToken: session.accessToken,
+        merchantId: store.merchantId, storeId: store.storeId,
+      });
+      if (!isCurrent(version, session, store)) return;
+      setTerminals(response.terminals);
+      setTerminalScope({
+        session, merchantId: store.merchantId, storeId: store.storeId, baseUrl,
+      });
+      if (response.terminals.length === 0) {
+        setNotice('Bu mağazada sorgu için yetkili terminal bulunamadı.');
+      }
+    } catch (error) {
+      if (isCurrent(version, session, store)) setNotice(describeFailure(error));
+    } finally {
+      if (isCurrent(version, session, store)) setLoadingTerminals(false);
+    }
+  }
+
+  function chooseTerminal(selected: EligiblePosTerminal) {
+    if (!session || !store || !scopeMatches ||
+        !visibleTerminals.some(item =>
+          item.id === selected.id && item.code === selected.code)) return;
+    requestVersion.current++;
+    activeLookup.current = null;
+    setTerminalId(selected.id);
+    setBarcode('');
+    setFound(null);
+    setBusy(false);
+    setNotice('');
+  }
+
+  function editBarcode(value: string) {
+    requestVersion.current++;
+    activeLookup.current = null;
+    setBarcode(value);
+    setFound(null);
+    setBusy(false);
+    setNotice('');
+  }
+
+  async function lookup() {
+    if (!session || !store || !selectedTerminal || !canLookup ||
+        !sessionHasValidScope(session)) return;
+    const requestedBarcode = barcode;
+    const requestedTerminal = selectedTerminal.id;
+    const version = ++requestVersion.current;
+    activeLookup.current = version;
+    setBusy(true);
+    setFound(null);
+    setNotice('');
+    try {
+      const response = await createPosApiClient({
+        baseUrl: baseUrl.trim(), timeoutMs: 8000,
+      }).lookupCatalog({
+        accessToken: session.accessToken, merchantId: store.merchantId,
+        storeId: store.storeId, terminalId: requestedTerminal,
+        barcode: requestedBarcode,
+      });
+      if (!isCurrent(version, session, store)) return;
+      const outcome = decidePriceLookup(response, requestedBarcode);
+      if (outcome.kind === 'FOUND') {
+        setFound({
+          session, merchantId: store.merchantId, storeId: store.storeId,
+          baseUrl, terminalId: requestedTerminal,
+          barcode: requestedBarcode, item: outcome.item,
+        });
+      }
+      setNotice(outcome.message);
+    } catch (error) {
+      if (isCurrent(version, session, store)) setNotice(describeFailure(error));
+    } finally {
+      if (activeLookup.current === version) activeLookup.current = null;
+      if (isCurrent(version, session, store)) setBusy(false);
+    }
+  }
+
+  return (
+    <View testID="price-lookup-panel" style={s.card}>
+      <Text style={s.heading}>Fiyat Gör</Text>
+      <Text style={s.intro}>
+        Barkoddan ürün kimliğini sorgula. Fiyat gösterimi için doğrulanmış
+        mağaza fiyat sözleşmesi ve terminal onayı bekleniyor.
+      </Text>
+      {!session || !store ? (
+        <Text testID="price-lookup-locked" style={s.warning}>
+          Başlangıç ekranında oturum açıp yetkili mağazanı seç.
+        </Text>
+      ) : (
+        <>
+          <Text testID="price-lookup-store" style={s.label}>
+            {store.merchantName + ' / ' + store.storeName}
+          </Text>
+          <Pressable testID="price-lookup-load-terminals"
+            accessibilityRole="button"
+            accessibilityLabel="Sorgu için yetkili terminalleri getir"
+            disabled={busy || loadingTerminals}
+            accessibilityState={{disabled: busy || loadingTerminals}}
+            onPress={() => {void loadTerminals();}}
+            style={[s.action, (busy || loadingTerminals) && s.disabled]}>
+            <Text style={s.actionText}>
+              {loadingTerminals ? 'Terminaller yükleniyor…' : 'Yetkili terminalleri getir'}
+            </Text>
+          </Pressable>
+          {visibleTerminals.length > 0 ? (
+            <View testID="price-lookup-terminals" style={s.choices}>
+              <Text style={s.label}>Terminal seç</Text>
+              {visibleTerminals.map(t => (
+                <Pressable key={t.id}
+                  testID={'price-lookup-terminal-' + t.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={'Terminal ' + t.code}
+                  accessibilityState={{selected: terminalId === t.id}}
+                  onPress={() => chooseTerminal(t)}
+                  style={[s.action, s.secondary]}>
+                  <Text style={[s.actionText, s.secondaryText]}>
+                    {t.code + (terminalId === t.id ? ' · SEÇİLİ' : '')}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Text style={s.label}>Ürün barkodu</Text>
+          <TextInput testID="price-lookup-barcode"
+            accessibilityLabel="Fiyat Gör ürün barkodu"
+            value={scopeMatches ? barcode : ''}
+            onChangeText={editBarcode}
+            editable={!!selectedTerminal && !busy}
+            maxLength={64}
+            autoCapitalize="none" autoCorrect={false}
+            submitBehavior="submit" returnKeyType="done"
+            onSubmitEditing={() => {void lookup();}}
+            placeholder="Barkodu elle gir veya Enter ile okut"
+            placeholderTextColor={palette.muted}
+            style={s.input}/>
+          <Pressable testID="price-lookup-search"
+            accessibilityRole="button"
+            accessibilityLabel="Ürün kimliğini sorgula"
+            accessibilityState={{disabled: !canLookup}}
+            disabled={!canLookup}
+            onPress={() => {void lookup();}}
+            style={[s.action, !canLookup && s.disabled]}>
+            <Text style={s.actionText}>
+              {busy ? 'Sorgulanıyor…' : 'Ürün kimliğini sorgula'}
+            </Text>
+          </Pressable>
+          {notice ? (
+            <Text testID="price-lookup-notice"
+              accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+          ) : null}
+          {shown ? (
+            <View testID="price-lookup-found" style={s.found}>
+              <Text style={s.foundTitle}>{shown.description}</Text>
+              <Text style={s.foundMeta}>{'Stok kodu: ' + shown.stockCode}</Text>
+              <Text style={s.foundMeta}>{'Barkod: ' + shown.barcode}</Text>
+            </View>
+          ) : null}
+        </>
+      )}
+      <View testID="price-lookup-amount-unavailable" style={s.warning}>
+        <Text style={s.label}>Fiyat: Kullanılamıyor</Text>
+        <Text style={s.intro}>
+          KDV, stok ve güncel fiyat doğrulanmadı. Buradan satış veya tahsilat yapılamaz.
+        </Text>
+      </View>
+    </View>
+  );
+}
