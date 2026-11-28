@@ -14,6 +14,7 @@ import {
   resolveVerifiedTerminalStore, terminalIsEligible,
 } from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
+import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
 
 type Props = Readonly<{
@@ -60,7 +61,6 @@ function stylesFor(p: PosPalette) {
       backgroundColor: p.surfaceAlt, padding: space.lg, gap: space.sm},
     foundTitle: {color: p.ink, fontWeight: '800', fontSize: 18},
     foundMeta: {color: p.muted, fontSize: 14},
-    choices: {gap: space.sm},
   });
 }
 
@@ -274,22 +274,15 @@ export default function PriceLookupPanel({
             </Text>
           </Pressable>
           {visibleTerminals.length > 0 ? (
-            <View testID="price-lookup-terminals" style={s.choices}>
-              <Text style={s.label}>Terminal seç</Text>
-              {visibleTerminals.map(t => (
-                <Pressable key={t.id}
-                  testID={'price-lookup-terminal-' + t.id}
-                  accessibilityRole="radio"
-                  accessibilityLabel={'Terminal ' + t.code}
-                  accessibilityState={{selected: terminalId === t.id}}
-                  onPress={() => chooseTerminal(t)}
-                  style={[s.action, s.secondary]}>
-                  <Text style={[s.actionText, s.secondaryText]}>
-                    {t.code + (terminalId === t.id ? ' · SEÇİLİ' : '')}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <EligibleTerminalChoices
+              variant="price-lookup"
+              palette={palette}
+              containerTestID="price-lookup-terminals"
+              choiceTestIDPrefix="price-lookup-terminal-"
+              terminals={visibleTerminals}
+              selectedTerminalId={terminalId}
+              onSelect={chooseTerminal}
+            />
           ) : null}
           <Text style={s.label}>Ürün barkodu</Text>
           <TextInput testID="price-lookup-barcode"

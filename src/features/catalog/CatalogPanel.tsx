@@ -23,6 +23,7 @@ import {
   resolveVerifiedTerminalStore, terminalIsEligible,
 } from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
+import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -342,24 +343,15 @@ export default function CatalogPanel({
               </Text>
             </Pressable>
             {terminalsLoaded && terminals.length > 0 ? (
-              <View testID="catalog-terminal-choices">
-                <Text style={s.label}>Terminal seç</Text>
-                {terminals.map(terminal => (
-                  <Pressable
-                    key={terminal.id}
-                    testID={'catalog-terminal-choice-' + terminal.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{selected: terminalId === terminal.id}}
-                    accessibilityLabel={'Terminal ' + terminal.code}
-                    onPress={() => chooseTerminal(terminal)}
-                    style={[s.action, s.secondary,
-                      terminalId === terminal.id && {borderColor: palette.accent}]}>
-                    <Text style={[s.actionText, s.secondaryText]}>
-                      {terminal.code + (terminalId === terminal.id ? ' · SEÇİLİ' : '')}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <EligibleTerminalChoices
+                variant="catalog"
+                palette={palette}
+                containerTestID="catalog-terminal-choices"
+                choiceTestIDPrefix="catalog-terminal-choice-"
+                terminals={terminals}
+                selectedTerminalId={terminalId}
+                onSelect={chooseTerminal}
+              />
             ) : null}
             <Pressable
               testID="catalog-quick-scan-toggle"
