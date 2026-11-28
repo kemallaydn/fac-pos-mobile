@@ -9,8 +9,9 @@ import {
   sessionHasValidScope,
   type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
-import {resolveVerifiedTerminalStore, terminalIsEligible} from
-  '../terminal/terminalScopeModel';
+import {
+  resolveVerifiedTerminalStore, terminalIsEligible,
+} from '../terminal/terminalScopeModel';
 import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
 
 type Props = Readonly<{
