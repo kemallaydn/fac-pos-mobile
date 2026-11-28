@@ -14,7 +14,7 @@ type Props = Readonly<{
  * The parent owns scope, terminal authorization, focus timing, pending
  * requests and basket mutation. A native scanner SDK is not connected here.
  */
-const CatalogBarcodeInput = forwardRef<TextInput, Props>(
+const CatalogBarcodeInput = forwardRef<React.ComponentRef<typeof TextInput>, Props>(
   function CatalogBarcodeInput({palette, value, onChangeText, onSubmit}, ref) {
     const styles = StyleSheet.create({
       input: {
