@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
+import {connect, createServer} from 'node:tls';
+import {once} from 'node:events';
 import ts from 'typescript';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -137,6 +139,60 @@ test('POS-INT-005 production client/coordinator against a local HTTPS SAMPLE con
       assert.match(result.stdout, mode === 'trusted' ? /# tests 10\b/ : /# tests 1\b/, 'All child scenarios must execute');
     }
   } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});
+
+// A strict TLS contrast: trust precisely the self-signed leaf on loopback.
+// A CA-signed SAMPLE server fails on the Mac runner even with an explicit CA.
+// This independent comparison tells us whether Node's trusted certificate
+// handling is broken for *all* local peers or only for a generated CA chain.
+// No HTTPS request, TLS bypass, external host, or production code is involved.
+test('POS-INT-005 pinned self-signed loopback TLS contrast', {timeout: 12000}, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'fac-pos-strict-peer-'));
+  let server;
+  try {
+    const config = join(directory, 'selfsigned.cnf');
+    writeFileSync(config, [
+      '[req]', 'distinguished_name = dn', 'prompt = no', '[dn]', 'CN = localhost',
+      '[server_cert]', 'basicConstraints = critical,CA:false',
+      'keyUsage = critical,digitalSignature,keyEncipherment',
+      'extendedKeyUsage = serverAuth', 'subjectAltName = @alt_names',
+      '[alt_names]', 'DNS.1 = localhost', 'IP.1 = 127.0.0.1', '',
+    ].join('\n'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+      '-sha256', '-days', '1', '-config', config, '-extensions', 'server_cert',
+      '-keyout', join(directory, 'peer.key'), '-out', join(directory, 'peer.pem')],
+    {cwd: directory, stdio: 'pipe', timeout: 12000});
+    chmodSync(join(directory, 'peer.key'), 0o600);
+    const pem = readFileSync(join(directory, 'peer.pem'));
+    server = createServer({key: readFileSync(join(directory, 'peer.key')), cert: pem});
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const status = await new Promise(resolveStatus => {
+      const socket = connect({
+        host: '127.0.0.1', port: server.address().port,
+        servername: 'localhost', ca: pem, rejectUnauthorized: true, timeout: 3000,
+      });
+      let settled = false;
+      function finish(outcome) {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        resolveStatus(outcome);
+      }
+      socket.once('secureConnect', () => finish(socket.authorized ? 'VERIFIED' : 'UNAUTHORIZED'));
+      socket.once('error', error => {
+        const raw = error && error.code;
+        finish(typeof raw === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/.test(raw) ?
+          raw : 'UNKNOWN_ERROR');
+      });
+      socket.once('timeout', () => finish('TIMEOUT'));
+    });
+    t.diagnostic('SAMPLE_SELFSIGNED_LEAF_PIN_' + status);
+    assert.equal(status, 'VERIFIED', 'Even an exact trusted leaf must pass strict Node TLS verification');
+  } finally {
+    if (server) await new Promise(resolveClosed => server.close(resolveClosed));
     rmSync(directory, {recursive: true, force: true});
   }
 });
