@@ -1,3 +1,15 @@
+## Latest verified agent snapshot | 2026-11-28T21:51:39Z UTC (POS-UX-007 START)
+
+This **newer verified snapshot** supersedes the older date-specific status below; always query live GitHub again before changes.
+
+- Mobile `main`: `209753d80dad1025602275a3b89d4e8237955cc6` after [#188](https://github.com/kemallaydn/fac-pos-mobile/pull/188) and [#190](https://github.com/kemallaydn/fac-pos-mobile/pull/190) CI-green squash merges. Prior Design System PR #186 also merged.
+- Backend last verified main: `12497075e0dc86341c944021bdd1f64444a725fb`. No backend code changes in POS-UX-007.
+- **Open PRs checked:** mobile 0, backend 0 *before* opening new market layout PR. **Open issues checked:** mobile 100, backend 64. Both counts are snapshots, not live subscriptions.
+- Active source branch `feat/pos-ux-007-responsive-market-cashier` for [issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191), developer start/checkpoints at [2026-11-28T2150Z-pos-ux-007-mobile.md](docs/agent/sessions/2026-11-28T2150Z-pos-ux-007-mobile.md).
+- **Current next actions:** finish source/QA tests and PR; check exact-head GitHub CI and merged status; no kiosk/handheld provider/device/staging acceptance from source CI. Follow [agent protocol](docs/agent/SESSION_PROTOCOL.md).
+
+---
+
 # FAC POS Mobile | LAST VERIFIED project snapshot
 
 **As-of: 2026-11-28T18:57:28Z (UTC). This is a committed snapshot, NOT live GitHub state.** The successor must first use [AGENTS.md](AGENTS.md) -> [AI_HANDOFF.md](AI_HANDOFF.md) -> [agent session protocol](docs/agent/SESSION_PROTOCOL.md) and then verify actual GitHub main, PR heads, CI and issue statuses. Never infer that the numbers below still hold.
