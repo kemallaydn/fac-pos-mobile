@@ -58,15 +58,16 @@ test.each([
     expect(workspace.props.style.flexDirection).toBe(
       mode === 'wide-tablet' || mode === 'split-tablet' ? 'row' : 'column',
     );
-    expect(renderer.root.findAllByProps({testID: 'catalog-stub'}))
-      .toHaveLength(1);
-    expect(renderer.root.findAllByProps({testID: 'cashier-catalog-column'}))
-      .toHaveLength(1);
-    expect(renderer.root.findAllByProps({testID: 'cashier-summary-column'}))
-      .toHaveLength(1);
+    // Count only rendered native nodes; RN test renderer can include both
+    // composite and host instances with the same testID.
+    const json = JSON.stringify(renderer.toJSON());
+    const hostCount = (testID: string) =>
+      json.split('"testID":"' + testID + '"').length - 1;
+    expect(hostCount('catalog-stub')).toBe(1);
+    expect(hostCount('cashier-catalog-column')).toBe(1);
+    expect(hostCount('cashier-summary-column')).toBe(1);
 
     // Scanner/basket always comes before the unavailable totals panel.
-    const json = JSON.stringify(renderer.toJSON());
     expect(json.indexOf('"testID":"cashier-catalog-column"')).toBeLessThan(
       json.indexOf('"testID":"cashier-summary-column"'),
     );
@@ -84,8 +85,7 @@ test.each([
     expect(payment?.props.onPress).toBeUndefined();
 
     if (mode === 'wide-tablet') {
-      expect(renderer.root.findAllByProps({testID: 'cashier-shortcuts'}))
-        .toHaveLength(1);
+      expect(hostCount('cashier-shortcuts')).toBe(1);
       expect(renderer.root.findByProps({testID: 'cashier-categories-unavailable'})
         .props.children).toMatch(/henüz bağlı değil/);
       const shortcut = renderer.root
@@ -95,8 +95,7 @@ test.each([
       act(() => shortcut!.props.onPress());
       expect(onOpenPriceLookup).toHaveBeenCalledTimes(1);
     } else {
-      expect(renderer.root.findAllByProps({testID: 'cashier-shortcuts'}))
-        .toHaveLength(0);
+      expect(hostCount('cashier-shortcuts')).toBe(0);
       expect(onOpenPriceLookup).not.toHaveBeenCalled();
     }
 
