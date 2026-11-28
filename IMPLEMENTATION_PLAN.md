@@ -1,3 +1,7 @@
+## POS-CAT-003 verified catalog store scope (2026-11-28)
+
+- [ ] [Issue #172](https://github.com/kemallaydn/fac-pos-mobile/issues/172) hardens catalog UI and terminal/lookup eligibility against forged local store IDs/labels and stale baskets; source-backed tests and [spec](docs/POS_CAT_003_VERIFIED_CATALOG_SCOPE.md). Exact-head CI required before merge. Hardware scanner, authenticated staging PMS and price/stock authority remain separate gates.
+
 ## POS-UX-003 safe recent cashier lines (2026-11-28)
 
 - [ ] [Issue #170](https://github.com/kemallaydn/fac-pos-mobile/issues/170): scoped four-line recent basket preview in modern phone/tablet overview, no money or payment. Source/Jest regression and exact-head CI required; no device validation or legacy parity acceptance claimed. See `docs/POS_UX_003_RECENT_CASHIER_LINES.md`.
