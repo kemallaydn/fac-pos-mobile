@@ -5,6 +5,7 @@ import {catalogDraftItemCount, type CatalogDraftLine} from '../catalog/catalogDr
 import {space, type PosPalette} from '../../design-system/posTheme';
 import PosActionButton from '../../design-system/components/PosActionButton';
 import PosNotice from '../../design-system/components/PosNotice';
+import PosEmptyState from '../../design-system/components/PosEmptyState';
 
 type Props = Readonly<{
   lines: readonly CatalogDraftLine[];
@@ -41,7 +42,6 @@ export default function CashierOverview({lines, palette, scoped}: Props) {
       backgroundColor: palette.surfaceAlt, gap: space.xs},
     recentName: {color: palette.ink, fontWeight: '700', fontSize: 14},
     recentDetail: {color: palette.muted, fontSize: 12},
-    recentEmpty: {color: palette.muted, fontSize: 13, lineHeight: 20},
   });
   return (
     <View testID="cashier-overview" style={styles.panel} accessible={false}>
@@ -60,11 +60,14 @@ export default function CashierOverview({lines, palette, scoped}: Props) {
       <View testID="cashier-recent-group" style={styles.recentGroup}>
         <Text style={styles.recentHeading}>Son ürünler · fiyatsız liste</Text>
         {recent.length === 0 ? (
-          <Text testID="cashier-recent-empty" style={styles.recentEmpty}>
-            {scoped
+          <PosEmptyState
+            palette={palette}
+            textTestID="cashier-recent-empty"
+            variant={scoped ? 'empty' : 'restricted'}
+            message={scoped
               ? 'Ürün ekledikçe son okutulanlar burada görünür.'
               : 'Ürünleri görmek için yetkili mağaza oturumu gerekli.'}
-          </Text>
+          />
         ) : recent.map(line => (
           <View key={line.barcode} testID={'cashier-recent-' + line.barcode}
             style={styles.recentItem}>
