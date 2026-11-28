@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {space, type PosPalette} from '../../design-system/posTheme';
+import PosTextField from '../../design-system/components/PosTextField';
 import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
 import {
   classifyPingError,
@@ -28,17 +29,6 @@ function makeStyles(p: PosPalette) {
     title: {fontSize: 16, fontWeight: '700', color: p.ink},
     description: {fontSize: 14, lineHeight: 22, color: p.muted, marginTop: space.sm},
     fieldLabel: {fontWeight: '700', color: p.ink, marginTop: space.lg, marginBottom: space.sm},
-    field: {
-      minHeight: 56,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      borderWidth: 1,
-      borderColor: p.border,
-      borderRadius: 10,
-      color: p.ink,
-      backgroundColor: p.canvas,
-      fontSize: 15,
-    },
     button: {
       minHeight: 56,
       borderRadius: 10,
@@ -104,7 +94,8 @@ export default function ConnectivityPanel({
           Aktif oturum varken sunucu değiştirilemez. Önce çıkış yap.
         </Text>
       ) : null}
-      <TextInput
+      <PosTextField
+        palette={palette}
         testID="backend-base-url-input"
         accessibilityLabel="Sunucu HTTPS adresi"
         accessibilityHint="Örnek: https://pos.example.com"
@@ -112,12 +103,10 @@ export default function ConnectivityPanel({
         onChangeText={changeBaseUrl}
         editable={!locked}
         placeholder="https://pos.example.com"
-        placeholderTextColor={palette.muted}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
         maxLength={250}
-        style={s.field}
       />
       <Pressable
         testID="backend-ping-button"
