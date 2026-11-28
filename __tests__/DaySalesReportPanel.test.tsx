@@ -1,14 +1,25 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import DaySalesReportPanel, {formatReportMinor} from '../src/features/session/DaySalesReportPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+import {readSaleRecovery} from '../src/infrastructure/sqlite/SaleRecoveryRead';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+jest.mock('../src/infrastructure/sqlite/SaleRecoveryRead',()=>({
+  ...jest.requireActual('../src/infrastructure/sqlite/SaleRecoveryRead'),readSaleRecovery:jest.fn(),
+}));
+const originalAppState=AppState.currentState;
+beforeEach(()=>{
+  AppState.currentState='active';
+  jest.mocked(readSaleRecovery).mockReset().mockResolvedValue('UNAVAILABLE');
+});
+afterEach(()=>{AppState.currentState=originalAppState;});
 const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
 const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
 const userId='d05a5ddd-7aa0-44e8-9c84-e28e28c2e470';

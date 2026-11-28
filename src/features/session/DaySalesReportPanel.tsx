@@ -1,12 +1,19 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {createPosApiClient, PosApiFailure, type DaySalesRefundReport} from '../../infrastructure/http/PosApiClient';
+import {readSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
+import DayCloseChecklist,{type DayCloseLocalState} from './DayCloseChecklist';
+import {assessDayClose,type DayCloseAssessment} from './dayCloseAssessment';
 import {canReviewStore} from './ReconciliationReviewPanel';
 import type {PosSessionSnapshot} from './posSessionModel';
 
 type Props=Readonly<{palette:PosPalette; baseUrl:string; session:PosSessionSnapshot;
   merchantId:string; storeId:string}>;
+type RequestIdentity=Readonly<{
+  token:number;baseUrl:string;session:PosSessionSnapshot;accessToken:string;expiresAt:string;actorId:string;
+  context:PosSessionSnapshot['context'];merchantId:string;storeId:string;day:string;
+}>;
 
 /** Exact string rendering; never coerce 64-bit minor amounts to floating point. */
 export function formatReportMinor(minor:string, digits:number):string {
@@ -19,46 +26,86 @@ const today=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
 
 export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,storeId}:Props) {
   const [day,setDay]=useState(today);
-  const [report,setReport]=useState<DaySalesRefundReport|null>(null);
+  const [storedReport,setReport]=useState<DaySalesRefundReport|null>(null);
+  const [assessment,setAssessment]=useState<DayCloseAssessment|null>(null);
+  const [localState,setLocalState]=useState<DayCloseLocalState>('UNAVAILABLE');
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const generation=useRef(0);
   const pending=useRef(false);
+  const foregroundRef=useRef(foreground);
+  const localGeneration=useRef(0);
+  const localTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const loadedIdentity=useRef<RequestIdentity|null>(null);
+  const live=useRef({baseUrl,session,merchantId,storeId,day});
+  live.current={baseUrl,session,merchantId,storeId,day};
   const authorized=()=>canReviewStore(session,merchantId,storeId);
+  const cancelLocal=useCallback(()=>{
+    localGeneration.current++;
+    if(localTimer.current!==null){clearTimeout(localTimer.current);localTimer.current=null;}
+  },[]);
+  const invalidate=useCallback(()=>{
+    generation.current++;pending.current=false;loadedIdentity.current=null;cancelLocal();
+    setReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setBusy(false);setNotice('');
+  },[cancelLocal]);
 
   useEffect(()=>{
     const sub=AppState.addEventListener('change',state=>{
-      if(state==='active')return;
-      generation.current++;
-      pending.current=false;
-      setReport(null);setBusy(false);setNotice('');
+      foregroundRef.current=state==='active';setForeground(foregroundRef.current);
+      if(!foregroundRef.current)invalidate();
     });
-    const invalidate=()=>{generation.current++;};
-    return ()=>{invalidate();sub.remove();};
-  },[]);
+    const dispose=()=>{generation.current++;pending.current=false;cancelLocal();};
+    return ()=>{dispose();sub.remove();};
+  },[cancelLocal,invalidate]);
   useEffect(()=>{
-    generation.current++;
-    pending.current=false;
-    setReport(null);setBusy(false);setNotice('');
-  },[session.accessToken,session.accessTokenExpiresAt,session.user.id,session.context,merchantId,storeId,baseUrl]);
+    invalidate();
+  },[invalidate,session,session.accessToken,session.accessTokenExpiresAt,session.user.id,session.context,merchantId,storeId,baseUrl]);
 
   function changeDay(next:string) {
-    generation.current++;
-    pending.current=false;
-    setDay(next);setReport(null);setBusy(false);setNotice('');
+    invalidate();setDay(next);
+  }
+  function isCurrent(request:RequestIdentity):boolean{
+    const now=live.current;
+    return request.token===generation.current&&foregroundRef.current&&AppState.currentState==='active'&&
+      now.baseUrl===request.baseUrl&&now.session===request.session&&now.session.accessToken===request.accessToken&&
+      now.session.accessTokenExpiresAt===request.expiresAt&&now.session.user.id===request.actorId&&
+      now.session.context===request.context&&now.merchantId===request.merchantId&&now.storeId===request.storeId&&
+      now.day===request.day&&canReviewStore(now.session,now.merchantId,now.storeId);
+  }
+  function readLocal(request:RequestIdentity){
+    const token=++localGeneration.current;
+    const finish=(value:unknown)=>{
+      if(token!==localGeneration.current)return;
+      cancelLocal();
+      if(isCurrent(request))setLocalState(value==='EMPTY'||value==='BLOCKED'?value:'UNAVAILABLE');
+    };
+    // This read never holds the report's loading lock; a silent bridge stays unknown after five seconds.
+    localTimer.current=setTimeout(()=>finish('UNAVAILABLE'),5000);
+    try{readSaleRecovery().then(finish,()=>finish('UNAVAILABLE'));}
+    catch{finish('UNAVAILABLE');}
   }
   async function load() {
-    if(pending.current || !authorized())return;
+    if(pending.current||!authorized()||!foregroundRef.current||AppState.currentState!=='active')return;
     const token=++generation.current;
+    const request:RequestIdentity={token,baseUrl,session,accessToken:session.accessToken,
+      expiresAt:session.accessTokenExpiresAt,actorId:session.user.id,context:session.context,merchantId,storeId,day};
+    cancelLocal();loadedIdentity.current=null;
     pending.current=true;
-    setReport(null);setNotice('');setBusy(true);
+    setReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setNotice('');setBusy(true);
     try {
       const result=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:20000})
-        .daySalesRefundReport({accessToken:session.accessToken,merchantId,storeId,day});
-      if(token!==generation.current || !authorized())return;
-      setReport(result);
+        .daySalesRefundReport({accessToken:request.accessToken,merchantId:request.merchantId,storeId:request.storeId,day:request.day});
+      if(!isCurrent(request))return;
+      const review=assessDayClose(result);
+      if(result.sales.merchantId.toLowerCase()!==merchantId.toLowerCase()||
+        result.sales.storeId.toLowerCase()!==storeId.toLowerCase()||result.sales.day!==request.day)
+        throw new PosApiFailure('INVALID_RESPONSE');
+      loadedIdentity.current=request;
+      setReport(result);setAssessment(review);setLocalState('CHECKING');
+      readLocal(request);
     } catch(error) {
-      if(token!==generation.current)return;
+      if(!isCurrent(request))return;
       setNotice(error instanceof PosApiFailure && error.kind==='FORBIDDEN'
         ? 'Satış raporu kapalı veya mağaza yetkin yok.'
         : error instanceof PosApiFailure && error.kind==='CONFIGURATION'
@@ -70,6 +117,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
+  const report=storedReport&&loadedIdentity.current&&isCurrent(loadedIdentity.current)?storedReport:null;
   const s=StyleSheet.create({
     card:{backgroundColor:palette.surface,borderColor:palette.border,borderWidth:1,
       borderRadius:16,padding:space.lg,marginTop:space.lg},
@@ -91,8 +139,8 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
     <TextInput style={[s.control,s.input]} value={day} onChangeText={changeDay}
       testID="day-sales-date" accessibilityLabel="Rapor tarihi, yıl ay gün" autoCorrect={false}
       autoCapitalize="none" maxLength={10} placeholder="YYYY-AA-GG" placeholderTextColor={palette.muted}/>
-    <Pressable testID="day-sales-load" accessibilityRole="button" disabled={busy}
-      accessibilityState={{disabled:busy}} style={s.control} onPress={()=>{void load();}}>
+    <Pressable testID="day-sales-load" accessibilityRole="button" disabled={busy||!foreground}
+      accessibilityState={{disabled:busy||!foreground}} style={s.control} onPress={()=>{load();}}>
       <Text style={s.buttonText}>{busy?'Yükleniyor…':'Raporu getir'}</Text>
     </Pressable>
     {report?<View testID="day-sales-result">
@@ -123,6 +171,8 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
           <Text style={s.warning}>{'Belirsiz/bekleyen talep tutarı (tahsilat değil): '+money(row.unresolvedRequestedMinor)}</Text>
         </View>;
       })}
+      {assessment?<DayCloseChecklist palette={palette} assessment={assessment} localState={localState}
+        formatMinor={formatReportMinor}/>:null}
     </View>:null}
     {notice?<Text style={s.warning} testID="day-sales-notice" accessibilityLiveRegion="polite">{notice}</Text>:null}
   </View>;

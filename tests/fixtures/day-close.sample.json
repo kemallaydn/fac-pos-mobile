@@ -1,0 +1,52 @@
+{
+  "classification": "SAMPLE",
+  "source": {
+    "repository": "kemallaydn/fac-pos-backend",
+    "commit": "f8b7175b9b76a3beba8c38b870289180890c71c6",
+    "contract": "docs/DAY_SALES_REFUND_REPORT_API_V1.md",
+    "semantics": "docs/DAY_REFUND_SUMMARY_V1.md"
+  },
+  "report": {
+    "sales": {
+      "merchantId": "47b92363-b8a2-4cc3-8dc1-a27782a282c1",
+      "storeId": "cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2",
+      "day": "2026-11-24",
+      "zone": "Europe/Istanbul",
+      "start": "2026-11-23T21:00:00Z",
+      "endExclusive": "2026-11-24T21:00:00Z",
+      "asOf": "2026-11-24T12:00:00Z",
+      "basis": "QUOTE_BOUND_RESERVATION_DAY",
+      "unboundReservationCount": "9007199254740993",
+      "currencies": [
+        {
+          "currency": "TRY", "minorDigits": 2,
+          "completedCount": 1, "pendingCount": 1, "reconciliationCount": 1,
+          "completedNetMinor": "10000", "completedTaxMinor": "2000", "completedGrossMinor": "12000",
+          "completedCashMinor": "3000", "completedCardMinor": "9000",
+          "pendingConfirmedMinor": "500", "reconciliationConfirmedMinor": "700", "unresolvedRequestedMinor": "900"
+        },
+        {
+          "currency": "JPY", "minorDigits": 0,
+          "completedCount": 1, "pendingCount": 0, "reconciliationCount": 0,
+          "completedNetMinor": "100", "completedTaxMinor": "0", "completedGrossMinor": "100",
+          "completedCashMinor": "100", "completedCardMinor": "0",
+          "pendingConfirmedMinor": "0", "reconciliationConfirmedMinor": "0", "unresolvedRequestedMinor": "0"
+        }
+      ]
+    },
+    "refunds": [
+      {
+        "currency": "TRY", "minorDigits": 2,
+        "confirmedRefundMinor": "2000", "refundedCashMinor": "1000", "refundedCardMinor": "1000",
+        "retainedCompletedMinor": "10000", "unresolvedRefundRequestedMinor": "400", "refundReviewSaleCount": 1,
+        "excludedConfirmedRefundMinor": "100", "excludedUnresolvedRefundMinor": "200", "excludedReviewSaleCount": 1
+      },
+      {
+        "currency": "JPY", "minorDigits": 0,
+        "confirmedRefundMinor": "0", "refundedCashMinor": "0", "refundedCardMinor": "0",
+        "retainedCompletedMinor": "100", "unresolvedRefundRequestedMinor": "0", "refundReviewSaleCount": 0,
+        "excludedConfirmedRefundMinor": "0", "excludedUnresolvedRefundMinor": "0", "excludedReviewSaleCount": 0
+      }
+    ]
+  }
+}
