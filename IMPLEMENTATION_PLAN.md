@@ -168,3 +168,6 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 - [ ] POS-MOB-013: Undo only last local product or quantity edit via scope-resetting pure reducer; source/Jest tests staged; exact-head CI and Android a11y smoke pending. See docs/POS_MOB_013_BASKET_UNDO.md.
 - [ ] POS-MOB-015: View-only basket sorting by insertion, Turkish name or quantity; regression tests staged, exact-head CI and device review pending.
 
+## POS-ARCH-001 | AppShell navigation display extraction (2026-11-29)
+
+- [ ] [Issue #187](https://github.com/kemallaydn/fac-pos-mobile/issues/187) migrates local `menu()` rendering to `PosNavigationMenu` without changing route ids, session guards, financial actions or tablet/phone behavior. New source Jest tests plus unchanged App/Shell regressions. [Design/acceptance spec](docs/architecture/POS_ARCH_001_NAVIGATION_MENU.md). Exact-head CI before merge. Further AppShell refactors, hardware UX and the full Kasa epic remain OPEN.
