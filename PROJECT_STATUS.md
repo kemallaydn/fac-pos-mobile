@@ -482,3 +482,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - No native scanner bridge, vendor device certification, priced quote or payment. Empty/unverified/mismatched results still fail closed. UI Jest asserts the submit/return-key behavior; exact HEAD full CI and device tests remain OPEN.
 - See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.
 
+## POS-ARCH-001 | Local navigator component extraction (2026-11-29, feature branch)
+
+- [Issue #187](https://github.com/kemallaydn/fac-pos-mobile/issues/187), part of broad Kasa UX epic #164. `src/app/navigation/PosNavigationMenu.tsx` holds the prior phone/tablet local tab menu, preserving four NAV_ITEMS, route IDs, testIDs, role/title/hints, 56dp target, responsive selected styles. `PosAppShell` still owns route and session/store/basket state; no new financial behavior or dependencies.
+- New `__tests__/PosNavigationMenu.test.tsx` checks phone/tablet and light/dark route selection; unchanged `__tests__/App.test.tsx` and `__tests__/PosBasketUndoShell.test.tsx` remain safety regressions. Exact-head CI not yet verified at writing; mark tests NOT RUN LOCALLY.
+- [Detailed acceptance boundary](docs/architecture/POS_ARCH_001_NAVIGATION_MENU.md). Native screenshots, TalkBack/200% text and real device/PSP/PMS/terminal tests NOT RUN; #164 and LEG acceptance remain open. Parallel Design System PR #186 is independent; preserve exact-head verification.
