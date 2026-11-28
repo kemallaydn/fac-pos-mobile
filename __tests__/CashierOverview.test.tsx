@@ -77,6 +77,10 @@ test('unscoped overview never renders stale product identities', () => {
     .toEqual([]);
   expect(renderer.root.findByProps({testID: 'cashier-recent-empty'}).props.children)
     .toMatch(/yetkili mağaza/);
+  expect(renderer.root.findByProps({testID: 'cashier-line-count'}).props.children)
+    .toEqual(['Ürün satırı: ', 0]);
+  expect(renderer.root.findByProps({testID: 'cashier-quantity-count'}).props.children)
+    .toEqual(['Toplam adet: ', 0]);
   expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled)
     .toBe(true);
   act(() => renderer.unmount());
