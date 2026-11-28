@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
 const {X509Certificate} = require('node:crypto');
+const {channel} = require('node:diagnostics_channel');
 const {getCACertificates, setDefaultCACertificates} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
@@ -240,24 +241,46 @@ async function withSampleServer(options, run) {
     // only the sanitized underlying error code, never tokens, URLs, or certs.
     // The production client continues to map any failure to NETWORK_UNAVAILABLE.
     let reportedFetchFailure = false;
-    async function observedNativeFetch(url, init) {
-      try {
-        return await fetch(url, init);
-      } catch (error) {
-        if (!reportedFetchFailure && process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
-          const cause = error && error.cause;
-          const raw = cause && cause.code;
-          const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/.test(raw)
-            ? raw : 'UNKNOWN';
-          process.stderr.write('SAMPLE_NATIVE_FETCH_CAUSE_' + code + '\\n');
-          reportedFetchFailure = true;
-        }
-        throw error;
+    // Inspect Undici's requested destination without exposing hostnames,
+    // URLs, bearer tokens, certificate data, or network traffic.
+    const undiciConnect = channel('undici:client:beforeConnect');
+    const expectedPort = String(server.address().port);
+    let peerRoute = 'UNSEEN';
+    const onBeforeConnect = message => {
+      const params = message && message.connectParams;
+      const hostname = params && params.hostname;
+      const host = params && params.host;
+      const port = params && params.port;
+      if (typeof hostname === 'string' || typeof host === 'string') {
+        const local = hostname === '127.0.0.1' ||
+          host === '127.0.0.1' || host === '127.0.0.1:' + expectedPort;
+        peerRoute = local && String(port) === expectedPort ? 'LOCAL' : 'OTHER';
       }
+    };
+    undiciConnect.subscribe(onBeforeConnect);
+    try {
+      async function observedNativeFetch(url, init) {
+        try {
+          return await fetch(url, init);
+        } catch (error) {
+          if (!reportedFetchFailure && process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+            const cause = error && error.cause;
+            const raw = cause && cause.code;
+            const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/.test(raw)
+              ? raw : 'UNKNOWN';
+            process.stderr.write('SAMPLE_NATIVE_FETCH_CAUSE_' + code +
+              '_ROUTE_' + peerRoute + String.fromCharCode(10));
+            reportedFetchFailure = true;
+          }
+          throw error;
+        }
+      }
+      await run({baseUrl, requests, client: createPosApiClient({
+        baseUrl, timeoutMs: 1000, transport: observedNativeFetch,
+      })});
+    } finally {
+      undiciConnect.unsubscribe(onBeforeConnect);
     }
-    await run({baseUrl, requests, client: createPosApiClient({
-      baseUrl, timeoutMs: 1000, transport: observedNativeFetch,
-    })});
     assert.deepEqual(errors, [], 'SAMPLE server wire assertions');
   } finally {
     server.closeAllConnections();
