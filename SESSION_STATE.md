@@ -1,3 +1,14 @@
+## POS-ARCH-002 latest verified snapshot | 2026-11-28T22:08:48Z UTC
+
+**This snapshot is not live state.** Verify current GitHub, PR head and run IDs before any merge.
+
+- Mobile `main`: `52e465b8732938346f80806bb1cbe6a53967e9a7` after [PR #196](https://github.com/kemallaydn/fac-pos-mobile/pull/196), with both exact-head JS and source-contract checks completed SUCCESS. Earlier responsive market Kasa #192 and connectivity #194 also merged.
+- Mobile open PRs 0, backend open PRs 0 **at snapshot time before new scanner PR**; mobile open Issues 100 (including newly opened [POS-ARCH-002 issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197)). Backend main `12497075e0dc86341c944021bdd1f64444a725fb` last observed in previous workflow, **NOT RECHECKED** in this session.
+- In-progress scanner source refactor on branch `refactor/pos-arch-002-catalog-barcode-input`, with [agent session checkpoint](docs/agent/sessions/2026-11-28T2208Z-pos-arch-002-mobile.md). No backend or monetary changes.
+- Next: issue-linked source PR, exact-head mobile JS/Jest/TypeScript/source CI, then safe merge if all green. Real keyboard-wedge, Android, accessibility and provider testing remain **NOT RUN**; #78/#157/#164 not closed by this source PR.
+
+---
+
 ## Latest verified agent snapshot | 2026-11-28T21:51:39Z UTC (POS-UX-008 START)
 
 This **newer verified snapshot** supersedes the older date-specific status below; always query live GitHub again before changes.
