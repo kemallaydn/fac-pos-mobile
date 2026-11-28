@@ -63,10 +63,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DIR=/opt/homebrew/opt/node@24/bin
+          # The installed, trusted GitHub Actions runner already bundles
+          # Node 24.22+, while Homebrew may still expose Node 24.15.
+          # Compare strict TLS verification on the newer local binary without
+          # downloading executables, modifying CA trust, or disabling TLS.
+          : "${RUNNER_WORKSPACE:?}"
+          case "$RUNNER_WORKSPACE" in
+            */_work/*) runner_root="${RUNNER_WORKSPACE%%/_work/*}" ;;
+            *) echo '::error::Unexpected runner workspace layout'; exit 1 ;;
+          esac
+          runner_dir="$runner_root/externals/node24/bin"
+          homebrew_dir=/opt/homebrew/opt/node@24/bin
+          DIR="$homebrew_dir"
+          if [ -x "$runner_dir/node" ] &&
+             "$runner_dir/node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===24&&b>=20?0:1)'; then
+            DIR="$runner_dir"
+          fi
           test -x "$DIR/node" || { echo '::error::Node 24 missing'; exit 1; }
+          "$DIR/node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===24&&b>=5?0:1)'
           echo "$DIR" >> "$GITHUB_PATH"
-          "$DIR/node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===24&&b>=3?0:1)'
+          echo "::notice::CI selected trusted Node runtime $("$DIR/node" --version)"
       - name: Verify free disk and npm lockfile
         shell: bash
         run: |
