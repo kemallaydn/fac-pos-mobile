@@ -1,8 +1,10 @@
 import React from 'react';
 import {recentCashierLines} from './recentCashierLines';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
 import {catalogDraftItemCount, type CatalogDraftLine} from '../catalog/catalogDraftModel';
-import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {space, type PosPalette} from '../../design-system/posTheme';
+import PosActionButton from '../../design-system/components/PosActionButton';
+import PosNotice from '../../design-system/components/PosNotice';
 
 type Props = Readonly<{
   lines: readonly CatalogDraftLine[];
@@ -40,25 +42,6 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
     recentName: {color: palette.ink, fontWeight: '700', fontSize: 14},
     recentDetail: {color: palette.muted, fontSize: 12},
     recentEmpty: {color: palette.muted, fontSize: 13, lineHeight: 20},
-    amount: {
-      padding: space.md,
-      backgroundColor: palette.cautionSoft,
-      borderRadius: 10,
-    },
-    amountTitle: {color: palette.caution, fontSize: 15, fontWeight: '800'},
-    amountHint: {color: palette.caution, lineHeight: 21, marginTop: space.xs},
-    action: {
-      minHeight: layoutTokens.minTouchTarget,
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: palette.border,
-      backgroundColor: palette.surfaceAlt,
-      paddingHorizontal: space.md,
-      opacity: 0.65,
-    },
-    actionText: {color: palette.ink, fontSize: 15, fontWeight: '700'},
   });
   return (
     <View testID="cashier-overview" style={styles.panel} accessible={false}>
@@ -99,21 +82,20 @@ export default function CashierOverview({lines, palette, tablet, scoped}: Props)
           </Text>
         ) : null}
       </View>
-      <View testID="cashier-amount-unavailable" style={styles.amount}>
-        <Text style={styles.amountTitle}>Ödenecek tutar: Kullanılamıyor</Text>
-        <Text style={styles.amountHint}>
-          Fiyat, KDV, stok ve terminal onayı henüz doğrulanmadı. Tahsilat kapalı.
-        </Text>
-      </View>
-      <Pressable
+      <PosNotice
+        testID="cashier-amount-unavailable"
+        palette={palette}
+        tone="caution"
+        title="Ödenecek tutar: Kullanılamıyor"
+        message="Fiyat, KDV, stok ve terminal onayı henüz doğrulanmadı. Tahsilat kapalı."
+      />
+      <PosActionButton
         testID="cashier-payment-disabled"
-        accessibilityRole="button"
+        palette={palette}
+        label="Ödeme henüz kullanılamıyor"
         accessibilityLabel="Ödeme yapılamaz, fiyat ve terminal doğrulaması bekleniyor"
-        accessibilityState={{disabled: true}}
         disabled={true}
-        style={styles.action}>
-        <Text style={styles.actionText}>Ödeme henüz kullanılamıyor</Text>
-      </Pressable>
+      />
     </View>
   );
 }
