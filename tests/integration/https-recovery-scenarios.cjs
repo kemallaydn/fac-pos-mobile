@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
 const {X509Certificate} = require('node:crypto');
 const {channel} = require('node:diagnostics_channel');
-const {getCACertificates, setDefaultCACertificates} = require('node:tls');
+const {connect, getCACertificates, setDefaultCACertificates} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
@@ -45,6 +45,7 @@ const {createHoldReviewSubmission} = require(join(compiled, 'src/features/recove
 const fixture = JSON.parse(readFileSync(join(repo, 'contracts/backend-v1/recovery.samples.json'), 'utf8'));
 const contract = JSON.parse(readFileSync(join(repo, 'contracts/backend-v1/recovery.openapi.snapshot.json'), 'utf8'));
 let reportedNodeTlsServerPath = false;
+let reportedStrictPeer = false;
 const TOKEN = 'sample.owner-token.v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE = '/api/v1/sale-recovery';
@@ -241,6 +242,43 @@ async function withSampleServer(options, run) {
         });
         child.stdin.end(); // s_client completes after verified handshake.
       });
+    }
+    if (process.env.FAC_POS_CONTRACT_MODE === 'trusted' && !reportedStrictPeer) {
+      reportedStrictPeer = true;
+      // Independent Node TLS probe uses the exact throwaway CA and requires
+      // certificate verification. It never bypasses TLS or sends HTTP.
+      // Compare only boolean peer identity and a sanitized error code.
+      const expectedLeaf = new X509Certificate(
+        readFileSync(join(certificates, 'server.pem'))).fingerprint256;
+      const probeResult = await new Promise(resolveProbe => {
+        const socket = connect({
+          host: '127.0.0.1', port: server.address().port,
+          servername: 'localhost', ca: readFileSync(join(certificates, 'ca.pem')),
+          rejectUnauthorized: true, timeout: 3000,
+        });
+        let finished = false;
+        const finish = (status, error) => {
+          if (finished) return;
+          finished = true;
+          let peer = 'UNAVAILABLE';
+          try {
+            const certificate = socket.getPeerCertificate(true);
+            if (certificate && certificate.raw) {
+              peer = new X509Certificate(certificate.raw).fingerprint256 === expectedLeaf ?
+                'EXPECTED' : 'OTHER';
+            }
+          } catch {}
+          const raw = error && error.code;
+          const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/.test(raw)
+            ? raw : 'NONE';
+          socket.destroy();
+          resolveProbe(status + '_PEER_' + peer + '_CODE_' + code);
+        };
+        socket.once('secureConnect', () => finish(socket.authorized ? 'VERIFIED' : 'DENIED'));
+        socket.once('error', error => finish('ERROR', error));
+        socket.once('timeout', () => finish('TIMEOUT'));
+      });
+      process.stderr.write('SAMPLE_STRICT_NODE_TLS_' + probeResult + String.fromCharCode(10));
     }
     // Exercise the real Node fetch transport unchanged. If it fails, emit
     // only the sanitized underlying error code, never tokens, URLs, or certs.
