@@ -1,3 +1,8 @@
+## POS-INT-008: AI agent handoff and retail POS execution documentation (authored 2026-11-28)
+
+- Documentation-only [mobile PR #183](https://github.com/kemallaydn/fac-pos-mobile/pull/183) and companion [backend PR #167](https://github.com/kemallaydn/fac-pos-backend/pull/167). Adds `AI_HANDOFF.md`, exact-head Issue/PR/CI/acceptance workflow, market-first Design System plan, incremental feature-first architecture and 145-LEG execution guide. Wires `AGENTS.md`, design brief and legacy runbook; no runtime, dependency, provider, payment or release flag changed.
+- **Authoring-time state:** PR/CI completion and merge were not yet verified when this entry was written. Inspect the linked PRs, workflow runs and current `main` instead of assuming success. Physical scanner/scale/terminal/printer, staging and fiscal/PSP acceptance remain **NOT VERIFIED**.
+
 ## POS-REF-003: shared async eligible terminal loader (2026-11-28)
 
 - [Issue #180](https://github.com/kemallaydn/fac-pos-mobile/issues/180) introduces injected read-only `features/terminal/eligibleTerminalUseCase.ts` to deduplicate rapid requests synchronously, resolve server-trusted store scope, discard stale responses/errors on logout/store/baseUrl change and reject expired/foreign grants. Kasa and Fiyat Gör reuse the same use-case but retain their independent UI.
