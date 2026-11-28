@@ -1,0 +1,56 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import CashierOverview from '../src/features/cashier/CashierOverview';
+import {getPosPalette} from '../src/design-system/posTheme';
+
+const sampleLines = [
+  {barcode: '8690000000012', stockCode: 'A', description: 'Su', quantity: 2},
+  {barcode: '8690000000029', stockCode: 'B', description: 'Meyve', quantity: 3},
+];
+
+test.each([false, true])(
+  'cashier summary stays identity-only and checkout-disabled on tablet=%s',
+  tablet => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <CashierOverview
+          lines={sampleLines}
+          palette={getPosPalette(tablet ? 'dark' : 'light')}
+          tablet={tablet}
+          scoped={true}
+        />,
+      );
+    });
+    expect(renderer.root.findByProps({testID: 'cashier-line-count'}).props.children)
+      .toEqual(['Ürün satırı: ', 2]);
+    expect(renderer.root.findByProps({testID: 'cashier-quantity-count'}).props.children)
+      .toEqual(['Toplam adet: ', 5]);
+    expect(renderer.root.findByProps({testID: 'cashier-amount-unavailable'}))
+      .toBeDefined();
+    const payment = renderer.root.findByProps({testID: 'cashier-payment-disabled'});
+    expect(payment.props.disabled).toBe(true);
+    expect(payment.props.accessibilityState).toEqual({disabled: true});
+    expect(payment.props.onPress).toBeUndefined();
+    act(() => renderer.unmount());
+  },
+);
+
+test('an empty or signed-out basket never shows fake money or an enabled payment action', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CashierOverview
+        lines={[]}
+        palette={getPosPalette('light')}
+        tablet={false}
+        scoped={false}
+      />,
+    );
+  });
+  expect(renderer.root.findByProps({testID: 'cashier-quantity-count'}).props.children)
+    .toEqual(['Toplam adet: ', 0]);
+  expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled)
+    .toBe(true);
+  act(() => renderer.unmount());
+});

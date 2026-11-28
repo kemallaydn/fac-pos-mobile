@@ -15,6 +15,7 @@ import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
+import CashierOverview from '../features/cashier/CashierOverview';
 import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
@@ -147,6 +148,17 @@ function stylesFor(p: PosPalette, tablet: boolean) {
       color: p.muted,
       fontSize: 12,
       marginTop: space.xs,
+    },
+    cashierWorkspace: {
+      width: '100%',
+      flexDirection: tablet ? 'row-reverse' : 'column',
+      alignItems: 'flex-start',
+      gap: space.lg,
+    },
+    cashierCatalog: {
+      width: tablet ? undefined : '100%',
+      flex: tablet ? 1 : undefined,
+      minWidth: 0,
     },
     basketUndo: {
       minHeight: layoutTokens.minTouchTarget,
@@ -368,11 +380,19 @@ export default function PosAppShell() {
                   </View>
                 ) : route === 'operations' ? (
                   <View testID="screen-operations">
-                    <Text style={s.title}>İşlemler</Text>
+                    <Text style={s.title}>Kasa</Text>
                     <Text style={s.subtitle}>
-                      Barkod sorgulama ve yerel ürün listesi hazır. Satış için
-                      doğrulanmış fiyat, stok ve terminal sözleşmeleri bekleniyor.
+                      Barkod doğrula, ürün kimliklerini sepete al. Fiyatlı satış ve tahsilat
+                      yalnızca onaylı sunucu ve cihaz sözleşmeleriyle açılacak.
                     </Text>
+                    <View testID="cashier-workspace" style={s.cashierWorkspace}>
+                      <CashierOverview
+                        palette={palette}
+                        lines={basket.lines}
+                        tablet={tablet}
+                        scoped={!!session && !!selectedStore}
+                      />
+                      <View style={s.cashierCatalog}>
                     {session && selectedStore ? (
                       <Pressable
                         testID="basket-undo-last"
@@ -400,6 +420,8 @@ export default function PosAppShell() {
                       onClear={() => dispatchBasket({type: 'clear'})}
                       onReplace={items => dispatchBasket({type: 'restore', lines: items})}
                     />
+                      </View>
+                    </View>
                     <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
                       <View key={item.title} style={s.card}>

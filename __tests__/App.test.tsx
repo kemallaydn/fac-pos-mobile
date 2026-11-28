@@ -40,6 +40,12 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-operations')).toBe(true);
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
+  expect(screenExists('cashier-workspace')).toBe(true);
+  expect(screenExists('cashier-amount-unavailable')).toBe(true);
+  const checkout = renderer.root.findAllByProps({testID: 'cashier-payment-disabled'})
+    .find(item => item.props.accessibilityRole === 'button');
+  expect(checkout?.props.disabled).toBe(true);
+  expect(checkout?.props.onPress).toBeUndefined();
   expect(screenExists('screen-home')).toBe(false);
   expect(screenExists('catalog-panel')).toBe(true);
   expect(screenExists('catalog-basket')).toBe(true);

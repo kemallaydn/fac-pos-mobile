@@ -1,3 +1,7 @@
+## In progress: POS-UX-001 cashier workspace (2026-11-28)
+
+- [ ] [Issue #165](https://github.com/kemallaydn/fac-pos-mobile/issues/165) modern safe cassette of basket counts and unavailable amount/payment. Source code and Jest smoke are in the feature PR; exact-head CI, Android screenshot/real devices and deeper legacy feature parity remain independent gates. No financial activation. See `docs/POS_UX_001_SAFE_CASHIER_SUMMARY.md`.
+
 # Implementation plan
 
 ## Current code and CI milestones (2026-11-28, verified GitHub snapshot)
