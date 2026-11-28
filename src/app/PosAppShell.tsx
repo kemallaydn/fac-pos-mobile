@@ -15,6 +15,7 @@ import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
 import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
+import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
 import CashierOverview from '../features/cashier/CashierOverview';
 import {
   basketHistoryReducer, initialBasketHistory,
@@ -439,6 +440,18 @@ export default function PosAppShell() {
                         </View>
                       </View>
                     ))}
+                  </View>
+                ) : route === 'price-lookup' ? (
+                  <View testID="screen-price-lookup">
+                    <PriceLookupPanel
+                      key={(session?.user.id ?? 'signed-out') + ':' +
+                        (selectedStore?.merchantId ?? 'no-merchant') + ':' +
+                        (selectedStore?.storeId ?? 'no-store')}
+                      palette={palette}
+                      baseUrl={baseUrl}
+                      session={session}
+                      selectedStore={selectedStore}
+                    />
                   </View>
                 ) : (
                   <View testID="screen-settings">
