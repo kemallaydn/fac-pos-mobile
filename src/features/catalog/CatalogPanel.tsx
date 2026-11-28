@@ -3,6 +3,8 @@ import IdentityDraftPanel from './IdentityDraftPanel';
 import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import QuantityEditor from './QuantityEditor';
 import BulkBarcodePanel from './BulkBarcodePanel';
+import CatalogBarcodeInput from './CatalogBarcodeInput';
+import {shouldFocusCatalogBarcode} from './catalogScannerFocusModel';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -142,8 +144,13 @@ export default function CatalogPanel({
   // Focus only for an authenticated operator with an explicitly selected,
   // server-returned terminal. Never auto-focus a locked/foreign store.
   useEffect(() => {
-    if (quickScan && sessionHasValidScope(session) && hasVerifiedStore &&
-        terminals.some(t => t.id === terminalId)) {
+    if (shouldFocusCatalogBarcode({
+      quickScan,
+      validScope: sessionHasValidScope(session),
+      storeVerified: hasVerifiedStore,
+      terminalId,
+      eligibleTerminals: terminals,
+    })) {
       barcodeInputRef.current?.focus();
     }
   }, [quickScan, terminalId, terminals, session, selectedStore, hasVerifiedStore]);
@@ -371,21 +378,12 @@ export default function CatalogPanel({
               ürün kimliği listeye eklenir. Fiyat ve ödeme yoktur.
             </Text>
             <Text style={s.label}>Barkod</Text>
-            <TextInput
-              testID="catalog-barcode-input"
+            <CatalogBarcodeInput
               ref={barcodeInputRef}
-              submitBehavior="submit"
-              returnKeyType="done"
-              accessibilityLabel="Ürün barkodu"
-              style={s.input}
+              palette={palette}
               value={barcode}
               onChangeText={editBarcode}
-              placeholder="Barkod gir veya klavye tarayıcısıyla okut"
-              placeholderTextColor={palette.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={64}
-              onSubmitEditing={() => {void lookup(quickScan);}}
+              onSubmit={() => {void lookup(quickScan);}}
             />
             <Pressable
               testID="catalog-search-button" accessibilityRole="button"

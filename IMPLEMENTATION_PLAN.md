@@ -1,3 +1,7 @@
+## POS-ARCH-002 | Kasa barkod girişini küçük güvenli bileşene ayır (2026-11-29)
+
+- [ ] [Issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197): native `CatalogBarcodeInput` ref/Enter/64-char contract, saf `shouldFocusCatalogBarcode` scope/terminal gate, mevcut `CatalogPanel` GET ve basket mantığı korunacak. Yeni Jest + `CatalogTerminalPicker` regresyonu, exact-head JS/source CI ve doküman/agent checkpoint gerekiyor. [Kaynak detay](docs/architecture/POS_ARCH_002_CATALOG_SCANNER_INPUT.md). Gerçek keyboard-wedge focus, Android tablet/telefon, TalkBack, cihaz sertifikasyonu ve sağlayıcı parasal onayı **AYRI / NOT RUN**.
+
 ## POS-UX-008 | Market Kasa responsive layout initial source delivery (2026-11-29)
 
 - [ ] [Issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191): compose existing scanner/basket (one state) and safe unpriced Kasa summary for handheld, stacked narrow tablet, two-column mid-tablet and three-column wide tablet; actual category/favorites intentionally unavailable, existing Fiyat Gör read-only route only.
