@@ -1,5 +1,9 @@
 # Project status
 
+## POS-INT-007: Cross-repo status and release checkpoint (2026-11-28)
+- Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
 ## POS-MOB-055 native CI Maven outage containment (2026-11-27)
 
 - Native #66 Android debug CI previously failed in `:gradle-plugin:shared:compileKotlin` while resolving Kotlin artifacts because Maven Central could not be reached (DNS UnknownHostException), before compiling the app. JS and source jobs were SUCCESS.
