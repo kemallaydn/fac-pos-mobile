@@ -44,6 +44,7 @@ const {createPosApiClient} = require(join(compiled, 'src/infrastructure/http/Pos
 const {createHoldReviewSubmission} = require(join(compiled, 'src/features/recovery/createHoldReviewSubmission.js'));
 const fixture = JSON.parse(readFileSync(join(repo, 'contracts/backend-v1/recovery.samples.json'), 'utf8'));
 const contract = JSON.parse(readFileSync(join(repo, 'contracts/backend-v1/recovery.openapi.snapshot.json'), 'utf8'));
+let reportedNodeTlsServerPath = false;
 const TOKEN = 'sample.owner-token.v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE = '/api/v1/sale-recovery';
@@ -192,7 +193,11 @@ async function withSampleServer(options, run) {
     }
     handle().catch(error => {errors.push(error); res.destroy();});
   });
-  server.on('tlsClientError', () => {}); // Expected only in the separate untrusted CA process.
+  // Count only connection events, never log network addresses or certificates.
+  const serverTls = {tcp: 0, secure: 0, rejected: 0};
+  server.on('connection', () => {serverTls.tcp++;});
+  server.on('secureConnection', () => {serverTls.secure++;});
+  server.on('tlsClientError', () => {serverTls.rejected++;});
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const baseUrl = `https://127.0.0.1:${server.address().port}`;
@@ -275,9 +280,24 @@ async function withSampleServer(options, run) {
           throw error;
         }
       }
-      await run({baseUrl, requests, client: createPosApiClient({
-        baseUrl, timeoutMs: 1000, transport: observedNativeFetch,
-      })});
+      // Baseline excludes our separately authenticated OpenSSL preflight.
+      // Native fetch failures expose one boolean-only socket diagnostic, so
+      // we can distinguish actual server traffic from a local routing shim.
+      const beforeNative = {...serverTls};
+      try {
+        await run({baseUrl, requests, client: createPosApiClient({
+          baseUrl, timeoutMs: 1000, transport: observedNativeFetch,
+        })});
+      } catch (error) {
+        if (!reportedNodeTlsServerPath && process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+          reportedNodeTlsServerPath = true;
+          process.stderr.write('SAMPLE_NODE_TLS_SERVER_TCP_' + (serverTls.tcp > beforeNative.tcp) +
+            '_SECURE_' + (serverTls.secure > beforeNative.secure) +
+            '_CLIENT_ERROR_' + (serverTls.rejected > beforeNative.rejected) +
+            String.fromCharCode(10));
+        }
+        throw error;
+      }
     } finally {
       undiciConnect.unsubscribe(onBeforeConnect);
     }
