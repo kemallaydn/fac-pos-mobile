@@ -1,12 +1,22 @@
 # Implementation plan
 
-- [ ] POS-INT-007: Cross-repo status and release checkpoint (2026-11-28).
-   Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+## Current code and CI milestones (2026-11-28, verified GitHub snapshot)
 
+- [x] **POS-INT-007 coordination snapshot:** mobile `main` `06f75bf8402000f73fe3b1eb104466a08926967f`, backend `main` `1ccf4cca19dfab5dc43220e330cab721bf971129`, zero open PRs in both repositories before this docs update; exact-main [mobile source 46152065517](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065517), [mobile JS/HTTPS 46152065497](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065497), [backend verify 46138347504](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46138347504) all SUCCESS. Not a release certificate.
+- [x] **POS-INT-005 strict SAMPLE HTTPS:** merged [#63](https://github.com/kemallaydn/fac-pos-mobile/pull/63) to mobile main `06f75bf8`. Real strict TLS/production client, exact ephemeral leaf pin, ten trusted scenarios, one untrusted rejection, 188 Jest tests; [exact-head JS gate 46151888661](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46151888661) SUCCESS. Real staging/backend E2E remains open.
+- [x] **POS-MOB-055 fail-closed Android release guard:** merged [#66](https://github.com/kemallaydn/fac-pos-mobile/pull/66) at `8fc47f27`; release variants disabled, debug build remains available. Release and vendor certification **not** complete.
+- [x] **POS-MOB-054 read-only day-close review:** merged standalone [#69](https://github.com/kemallaydn/fac-pos-mobile/pull/69) at `44804ba4`. Original stacked #64 closed unmerged.
+- [x] **POS-MOB-053 Android SQLite instrumentation source:** merged standalone [#70](https://github.com/kemallaydn/fac-pos-mobile/pull/70) at `216b163f`; exact-head [native Android debug build 46146524167](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46146524167) SUCCESS, and post-merge main native [46148431897](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46148431897) SUCCESS. Emulator process-death workflow has **not** run. Original stacked #65 closed unmerged.
 
-- [ ] POS-INT-005: Pinned backend recovery contract snapshot, actual production client/coordinator over verified HTTPS, ephemeral trusted/untrusted CA checks and GET-only lost-response recovery implemented. Eleven TLS scenarios and existing source gate pass locally; exact-head CI pending. Opt-in staging read-only harness is ready; live staging/backend/device acceptance remains open.
+## Still-open integration and release acceptance
 
-- [ ] POS-MOB-055: Prevent accidental Android release artifacts before certification. Remove template debug-key release signing and explicitly disable the AGP release variant. Keep debug APK and source/CI gates intact; release signing, production bundling and real-device acceptance require separate approval. Source guard staged; exact-head native CI pending. PR #66.
+- [ ] Real authenticated staging backend/mobile E2E with approved scoped credentials and verified staging CA chain (SAMPLE HTTPS test does not prove this).
+- [ ] Opt-in Android emulator process-death instrumentation for native SQLite recovery, then user-verified physical POS/printer/scanner tests.
+- [ ] Licensed hardware/provider SDK binding, payment/fiscal acceptance, authorized financial API and recorded evidence; review production gates separately before enabling mutations, HOLD submission or release signing.
+
+## Earlier module plan entries (historical authoring state and independent acceptance to verify)
+
+The unchecked items below are retained as historical per-module work/acceptance notes. An old `CI pending` claim does not override the verified 2026-11-28 main checkpoint above. Likewise a merged source milestone does **not** complete its staging, device, provider or fiscal acceptance.
 
 - [ ] POS-MOB-052: Pure backend-parity cancellation/refund-capacity and receipt/fiscal-item follow-up projections with golden source tests implemented. No live mutation authority, dispatch, VAT allocator, reprint or stock movement. Exact-head CI, authenticated durable admission and real provider/fiscal/device acceptance remain separate.
 
@@ -18,7 +28,7 @@
 
 - [ ] POS-MOB-047: Complete persistent HOLD submission UI, full immutable preview recheck, two explicit confirmations, native-before-POST ordering, GET-only restart observation and lifecycle tests. Default-off debug build gate; exact-head CI/native compilation and user device/staging acceptance tracked separately. No financial hold release.
 
-- [ ] POS-MOB-048: Android debug APK/lint gate on the existing Mac runner, pinned Node/JDK/actions, generated toolchain extraction, disposable signing, verified ABI/package/signature and downloadable artifact. Hosted run failed before allocation; actual native build pending. Device/process-kill, vendor and release acceptance remain separate.
+- [x] POS-MOB-048: Debug APK/lint/signature/ABI CI implemented and **verified** on Mac runner, including [post-#70 main Android run 46148431897](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46148431897); final #63 docs/contract-only main SHA has no separate native compile evidence. Emulator/process-kill, vendor SDK, device and release acceptance remain open.
 
 - [ ] POS-MOB-046: Native mutation journal port and coordinator composition, deliberately unregistered; seven Jest and one Python boundary test staged. CI, native build, process-kill and enabled staging required before registration and UI submit.
 
