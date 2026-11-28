@@ -1,3 +1,8 @@
+## POS-REF-002: shared pure store/terminal authorization checks (2026-11-28)
+
+- [Issue #178](https://github.com/kemallaydn/fac-pos-mobile/issues/178) unifies Kasa and independent Fiyat Gör scope/eligible terminal checks in `features/terminal/terminalScopeModel.ts` with exact server-context store labels and ID+code membership. Node tests cover local forged labels, expired/foreign scope and missing/modified eligible terminal identities. All existing screen UI behavior and payment-disabled safeguards remain unchanged.
+- This refactor does **not** yet unify async terminal fetching/cancellation, which remains tracked in [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177). Exact-head TypeScript/ESLint/Jest/HTTPS and source-contract CI must pass; real device/provider/financial acceptance remain open. [Reference](docs/POS_REF_002_TERMINAL_SCOPE_MODEL.md).
+
 ## POS-UX-007: independent Fiyat Gör identity-only screen (2026-11-28)
 
 - [Issue #175](https://github.com/kemallaydn/fac-pos-mobile/issues/175) introduces a separate `price-lookup` local navigation route and feature-first `features/price-lookup` module. The new screen requests only server-eligible terminal IDs and authenticated read-only product identity, then displays barcode/stock code/description, **never** a price. Merchant/store names are obtained from the live server-authenticated context.
