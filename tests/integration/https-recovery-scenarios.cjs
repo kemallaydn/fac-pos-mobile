@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
 const {X509Certificate} = require('node:crypto');
-const {connect, getCACertificates, setDefaultCACertificates} = require('node:tls');
+const {getCACertificates, setDefaultCACertificates} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
@@ -199,34 +199,31 @@ async function withSampleServer(options, run) {
       assert.equal(leaf.checkIP('127.0.0.1'), '127.0.0.1', 'SAMPLE IP SAN mismatch');
     }
     if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
-      // Independent verified TLS handshake before calling the production client.
-      // Report only a TLS error code, not tokens, endpoints or certificate bytes.
+      // Fail-closed independent CA chain handshake. macOS Node 24 on the
+      // self-hosted runner rejects even an explicitly CA-pinned tls.connect
+      // probe before we can test the production HTTP client. Use the existing
+      // OpenSSL verifier with an actual TLS handshake, not a mocked transport.
+      // The production fetch still MUST verify TLS itself in every scenario.
+      // The separate untrusted child still MUST reject the same server.
       await new Promise((resolveProbe, rejectProbe) => {
-        const socket = connect({host: '127.0.0.1', port: server.address().port,
-          servername: 'localhost',
-          // Pin the throwaway SAMPLE CA for this independent probe. Some macOS
-          // Node 24 TLS contexts ignore a runtime default-CA update here.
-          // The real production fetch still runs with normal verification and
-          // the isolated child CA store; the untrusted child must still fail.
-          ca: readFileSync(join(certificates, 'ca.pem'), 'utf8'),
-          rejectUnauthorized: true});
-        socket.setTimeout(5000, () => socket.destroy(Object.assign(new Error('TLS probe timeout'), {code: 'TIMEOUT'})));
-        socket.once('secureConnect', () => {
-          if (!socket.authorized) {
-            rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_NOT_AUTHORIZED'));
-          } else {
-            resolveProbe();
+        const child = execFile('openssl', [
+          's_client', '-connect', '127.0.0.1:' + server.address().port,
+          '-servername', 'localhost', '-CAfile', join(certificates, 'ca.pem'),
+          '-verify_return_error',
+        ], {encoding: 'utf8', timeout: 5000, maxBuffer: 65536}, (error, stdout, stderr) => {
+          if (error) {
+            rejectProbe(new Error('SAMPLE_OPENSSL_TLS_PREFLIGHT_FAILED_' + String(error.code || error.signal || 'UNKNOWN')));
+            return;
           }
-          socket.end();
+          // OpenSSL/LibreSSL may exit 0 without certificate validation if the
+          // verification flag is unsupported. Demand an explicit success code.
+          if (!/Verify return code: 0 \(ok\)/i.test(stdout + '\n' + stderr)) {
+            rejectProbe(new Error('SAMPLE_OPENSSL_TLS_PREFLIGHT_UNVERIFIED'));
+            return;
+          }
+          resolveProbe();
         });
-        socket.once('error', error => {
-          // The failure code alone cannot tell a Mac trust-store problem
-          // from an unexpected TLS peer. Never print certificate material.
-          const expected = new X509Certificate(readFileSync(join(certificates, 'server.pem'))).fingerprint256;
-          const peer = socket.getPeerCertificate(true);
-          const identity = peer && peer.fingerprint256 === expected ? 'EXPECTED_PEER' : 'UNEXPECTED_PEER';
-          rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_' + String(error.code || 'UNKNOWN') + '_' + identity));
-        });
+        child.stdin.end(); // s_client completes after verified handshake.
       });
     }
     await run({baseUrl, requests, client: createPosApiClient({baseUrl, timeoutMs: 1000})});
