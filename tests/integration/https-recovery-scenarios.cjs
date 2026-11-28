@@ -216,34 +216,6 @@ async function withSampleServer(options, run) {
       assert.ok(leaf.checkHost('localhost'), 'SAMPLE hostname mismatch');
       assert.equal(leaf.checkIP('127.0.0.1'), '127.0.0.1', 'SAMPLE IP SAN mismatch');
     }
-    if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
-      // Fail-closed independent CA chain handshake. macOS Node 24 on the
-      // self-hosted runner rejects even an explicitly leaf-pinned tls.connect
-      // probe before we can test the production HTTP client. Use the existing
-      // OpenSSL verifier with an actual TLS handshake, not a mocked transport.
-      // The production fetch still MUST verify TLS itself in every scenario.
-      // The separate untrusted child still MUST reject the same server.
-      await new Promise((resolveProbe, rejectProbe) => {
-        const child = execFile('openssl', [
-          's_client', '-connect', '127.0.0.1:' + server.address().port,
-          '-servername', 'localhost', '-CAfile', join(certificates, 'trust.pem'),
-          '-verify_return_error',
-        ], {encoding: 'utf8', timeout: 5000, maxBuffer: 65536}, (error, stdout, stderr) => {
-          if (error) {
-            rejectProbe(new Error('SAMPLE_OPENSSL_TLS_PREFLIGHT_FAILED_' + String(error.code || error.signal || 'UNKNOWN')));
-            return;
-          }
-          // OpenSSL/LibreSSL may exit 0 without certificate validation if the
-          // verification flag is unsupported. Demand an explicit success code.
-          if (!/Verify return code: 0 \(ok\)/i.test(stdout + '\n' + stderr)) {
-            rejectProbe(new Error('SAMPLE_OPENSSL_TLS_PREFLIGHT_UNVERIFIED'));
-            return;
-          }
-          resolveProbe();
-        });
-        child.stdin.end(); // s_client completes after verified handshake.
-      });
-    }
     if (process.env.FAC_POS_CONTRACT_MODE === 'trusted' && !reportedStrictPeer) {
       reportedStrictPeer = true;
       // Independent Node TLS probe uses the exact throwaway leaf pin and requires
@@ -280,6 +252,8 @@ async function withSampleServer(options, run) {
         socket.once('timeout', () => finish('TIMEOUT'));
       });
       process.stderr.write('SAMPLE_STRICT_NODE_TLS_' + probeResult + String.fromCharCode(10));
+      assert.equal(probeResult, 'VERIFIED_PEER_EXPECTED_CODE_NONE',
+        'Exact pinned SAMPLE peer requires a verified Node TLS handshake');
     }
     // Exercise the real Node fetch transport unchanged. If it fails, emit
     // only the sanitized underlying error code, never tokens, URLs, or certs.

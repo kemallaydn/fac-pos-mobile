@@ -1,5 +1,6 @@
 /* eslint-env es2022, node */
 import assert from 'node:assert/strict';
+import {X509Certificate} from 'node:crypto';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -69,9 +70,14 @@ function createEphemeralCertificates(directory) {
     '-config', config, '-extensions', 'server_cert', '-keyout', 'server.key',
     '-out', 'server.pem']);
   // The trust file contains the exact public leaf, never a private key.
-  // No process-wide or system trust store is changed.
+  // No system or parent-process trust store is changed.
   writeFileSync(join(directory, 'trust.pem'), readFileSync(join(directory, 'server.pem')));
-  openssl(['verify', '-CAfile', 'trust.pem', 'server.pem']);
+  const leaf = new X509Certificate(readFileSync(join(directory, 'server.pem')));
+  assert.equal(leaf.ca, false, 'Pinned SAMPLE peer must not be a CA');
+  assert.equal(leaf.issuer, leaf.subject, 'Pinned peer must be self-signed');
+  assert.equal(leaf.verify(leaf.publicKey), true, 'Invalid SAMPLE self-signature');
+  assert.ok(leaf.checkHost('localhost'), 'Invalid SAMPLE hostname');
+  assert.equal(leaf.checkIP('127.0.0.1'), '127.0.0.1', 'Invalid SAMPLE IP SAN');
   chmodSync(join(directory, 'server.key'), 0o600);
 }
 
