@@ -281,7 +281,11 @@ export default function CatalogPanel({
     }
   }
 
-  const visibleLines = sortCatalogDraft(searchCatalogDraft(lines, basketSearch), basketSort);
+  // The host may retain an old in-memory basket during a scope transition.
+  // Never display or edit that identity data without the current trusted store.
+  const scopedLines = verifiedStore ? lines : [];
+  const visibleLines = sortCatalogDraft(
+    searchCatalogDraft(scopedLines, basketSearch), basketSort);
   const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
@@ -385,7 +389,8 @@ export default function CatalogPanel({
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
-                    if (found.barcode !== barcode ||
+                    if (!sessionHasValidScope(session) || !verifiedStore ||
+                        found.barcode !== barcode ||
                         !canAddCatalogItem(linesRef.current, found)) {
                       setNotice('Liste sınırına ulaşıldı veya ürün kimliği değişti.');
                       return;
@@ -408,7 +413,7 @@ export default function CatalogPanel({
         )}
       </View>
       <View style={s.card} testID="catalog-basket">
-        <Text style={s.title}>Ürün listesi · {catalogDraftItemCount(lines)} adet</Text>
+        <Text style={s.title}>Ürün listesi · {catalogDraftItemCount(scopedLines)} adet</Text>
         <TextInput
           testID="basket-search-input"
           accessibilityLabel="Listedeki ürünleri ara"
@@ -442,7 +447,7 @@ export default function CatalogPanel({
         </View>
         {basketSearch.trim() ? (
           <Text style={s.hint} testID="basket-search-count">
-            {visibleLines.length + ' / ' + lines.length + ' ürün gösteriliyor'}
+            {visibleLines.length + ' / ' + scopedLines.length + ' ürün gösteriliyor'}
           </Text>
         ) : null}
         <Text style={s.warning}>
@@ -489,16 +494,16 @@ export default function CatalogPanel({
             />
           </View>
         ))}
-        {lines.length > 0 && visibleLines.length === 0 ? (
+        {scopedLines.length > 0 && visibleLines.length === 0 ? (
           <Text testID="basket-search-empty" style={s.hint}>
             Aramayla eşleşen ürün yok. Listedeki ürünler silinmedi.
           </Text>
         ) : null}
-        {lines.length > 0 ? (
+        {scopedLines.length > 0 ? (
           <>
             <Pressable testID="basket-clear" accessibilityRole="button"
               onPress={() => {
-                const fingerprint = JSON.stringify(lines);
+                const fingerprint = JSON.stringify(scopedLines);
                 if (!confirmClear || clearFingerprint.current !== fingerprint) {
                   clearFingerprint.current = fingerprint;
                   setConfirmClear(true);
