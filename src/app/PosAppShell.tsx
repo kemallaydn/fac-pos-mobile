@@ -35,10 +35,10 @@ import type {
 } from '../features/session/posSessionModel';
 import {
   getPosViewport,
-  NAV_ITEMS,
   PLANNED_OPERATIONS,
   type PosRoute,
 } from './navigation/posNavigation';
+import PosNavigationMenu from './navigation/PosNavigationMenu';
 
 function stylesFor(p: PosPalette, tablet: boolean) {
   return StyleSheet.create({
@@ -124,34 +124,6 @@ function stylesFor(p: PosPalette, tablet: boolean) {
       marginTop: space.md,
     },
     badgeText: {color: p.caution, fontSize: 12, fontWeight: '800'},
-    navBar: {
-      flexDirection: tablet ? 'column' : 'row',
-      padding: space.sm,
-      borderTopWidth: tablet ? 0 : 1,
-      borderTopColor: p.border,
-      backgroundColor: p.surface,
-    },
-    navItem: {
-      minHeight: layoutTokens.minTouchTarget,
-      flex: tablet ? undefined : 1,
-      alignItems: tablet ? 'flex-start' : 'center',
-      justifyContent: 'center',
-      paddingHorizontal: space.md,
-      borderRadius: 12,
-      marginBottom: tablet ? space.sm : 0,
-    },
-    navSelected: {backgroundColor: p.accentSoft},
-    navText: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: p.muted,
-    },
-    navTextSelected: {color: p.accent},
-    navHint: {
-      color: p.muted,
-      fontSize: 12,
-      marginTop: space.xs,
-    },
     cashierWorkspace: {
       width: '100%',
       flexDirection: tablet ? 'row-reverse' : 'column',
@@ -221,32 +193,6 @@ export default function PosAppShell() {
     dispatchBasket({type: 'reset'});
   }
 
-  function menu() {
-    return (
-      <View style={s.navBar} accessibilityLabel="Ana gezinme">
-        {NAV_ITEMS.map(item => {
-          const selected = route === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              testID={'nav-' + item.id}
-              accessibilityRole="tab"
-              accessibilityLabel={item.title}
-              accessibilityState={{selected}}
-              accessibilityHint={item.hint}
-              onPress={() => setRoute(item.id)}
-              style={[s.navItem, selected && s.navSelected]}>
-              <Text style={[s.navText, selected && s.navTextSelected]}>
-                {item.title}
-              </Text>
-              {tablet ? <Text style={s.navHint}>{item.hint}</Text> : null}
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  }
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
@@ -258,7 +204,14 @@ export default function PosAppShell() {
             <View style={s.sidebar}>
               <Text style={s.logo}>FAC POS</Text>
               <Text style={s.eyebrow}>MOBİL TERMİNAL</Text>
-              <View style={s.sidebarNav}>{menu()}</View>
+              <View style={s.sidebarNav}>
+                <PosNavigationMenu
+                  route={route}
+                  tablet={tablet}
+                  palette={palette}
+                  onSelectRoute={setRoute}
+                />
+              </View>
             </View>
           ) : null}
           <View style={s.body}>
@@ -491,7 +444,14 @@ export default function PosAppShell() {
                 </Text>
               </View>
             </ScrollView>
-            {!tablet ? menu() : null}
+            {!tablet ? (
+              <PosNavigationMenu
+                route={route}
+                tablet={tablet}
+                palette={palette}
+                onSelectRoute={setRoute}
+              />
+            ) : null}
           </View>
         </View>
       </SafeAreaView>
