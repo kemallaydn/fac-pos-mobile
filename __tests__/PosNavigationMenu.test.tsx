@@ -24,8 +24,11 @@ test.each([
     );
   });
 
-  expect(renderer.root.findAllByProps({accessibilityLabel: 'Ana gezinme'}))
-    .toHaveLength(1);
+  // The renderer may expose both the composite and native View instance.
+  const navigationLandmark = renderer.root
+    .findAllByProps({accessibilityLabel: 'Ana gezinme'})
+    .find(node => node.props.style !== undefined);
+  expect(navigationLandmark).toBeDefined();
   for (const item of NAV_ITEMS) {
     const tab = renderer.root.findByProps({testID: 'nav-' + item.id});
     expect(tab.props.accessibilityRole).toBe('tab');
