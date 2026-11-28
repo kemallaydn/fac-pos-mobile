@@ -1,5 +1,9 @@
 # Project status
 
+## POS-INT-007: Cross-repo status and release checkpoint (2026-11-28)
+- Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
 ## POS-MOB-052: Refund, cancellation and fiscal obligation projections (2026-11-26)
 - Pure backend-parity cancellation classification and immutable monetary refund capacity reuse POS-MOB-049 exact money/lifecycle/tender types. Original quote scope/id/digest association, per-tender confirmed+unresolved reservations, all-tender outstanding lock, exact verified amount/zero decline, distinct evidence and 100-attempt cap; every preview denies financial mutation/retry authority.
 - Receipt intent duplicate/unknown handling never permits dispatch/reprint; confirmed ITEM follow-up preserves archived net/tax/gross and stock-inspection rows without client tax allocation or inventory change. 28 focused source tests, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. Descriptors reject accessors/sparse arrays and preserve immutable snapshots without invoking getters. No HTTP/provider/UI activation or fiscal certification. See docs/POS_MOB_052_FINANCIAL_FLOW_PROJECTIONS.md.
