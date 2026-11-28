@@ -1,3 +1,9 @@
+## POS-INT-008 | Unified future-agent design, code and LEG delivery (2026-11-28)
+
+Before new feature work read [AI_HANDOFF.md](AI_HANDOFF.md), [docs/AI_DELIVERY_WORKFLOW.md](docs/AI_DELIVERY_WORKFLOW.md), [docs/design/RETAIL_POS_DESIGN_SYSTEM_PLAN.md](docs/design/RETAIL_POS_DESIGN_SYSTEM_PLAN.md), [docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md](docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md), and [docs/legacy-parity/LEGACY_FEATURE_EXECUTION_PLAYBOOK.md](docs/legacy-parity/LEGACY_FEATURE_EXECUTION_PLAYBOOK.md).
+
+Execution has **four complementary tracks**: shared Design System; market-first responsive Kasa with honest empty/error/UNKNOWN/HOLD states; 145-LEG feature-to-UI/backend mapping; separately evidenced staging/device/provider/fiscal acceptance. Perform small issue-linked PRs with exact-head CI and no premature issue closure. This is **documentation-only**: no new dependencies, navigation implementation, payment, price or device activation.
+
 ## POS-REF-003 shared asynchronous eligible terminal loader (2026-11-28)
 
 - [ ] [Issue #180](https://github.com/kemallaydn/fac-pos-mobile/issues/180): both Kasa and Fiyat Gör use injected read-only terminal eligibility loader with synchronous double-tap guard, authenticated scope, generation cancellation, stale response fail-closed and explicit error retry. [Tests/contract](docs/POS_REF_003_ELIGIBLE_TERMINAL_USE_CASE.md). Exact-head CI before merge; partial #177 only, no financial activation.
