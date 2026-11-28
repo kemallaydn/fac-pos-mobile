@@ -1,3 +1,8 @@
+## POS-CAT-003: catalog store authorization mirrors verified session context (2026-11-28)
+
+- [Issue #172](https://github.com/kemallaydn/fac-pos-mobile/issues/172): catalog lookup, terminal loading, scanner focus, displayed merchant/store labels, found identity and basket counts now derive trusted scope from `selectAuthorizedStore(session.context, merchantId, storeId)` with live session validity checks. Forged local name, foreign store, expired session and signed-out view cannot display stale product identities or trigger provider lookup.
+- Tests added for valid IDs with forged display labels, invalid merchant/store, expiry/logout, locked UI and unchanged authorized behavior. Exact-head TypeScript, ESLint, Jest/HTTPS + source contracts required; no real scanner/price/stock/provider payment acceptance. [Specification](docs/POS_CAT_003_VERIFIED_CATALOG_SCOPE.md); LEG-010/011 remain OPEN.
+
 ## POS-UX-003: recent identity-only items in cashier summary (2026-11-28)
 
 - [Issue #170](https://github.com/kemallaydn/fac-pos-mobile/issues/170): the existing safe cashier overview now shows up to four most recently appended identity-only catalog rows, quantities and exact barcodes. A pure immutable `recentCashierLines` projection never changes basket order or creates prices. Scoped read uses the *verified session context* matcher, not merely a non-null local store choice; signed-out, expired, foreign scopes hide product labels.
