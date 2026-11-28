@@ -19,26 +19,26 @@ const certificates = process.env.FAC_POS_CONTRACT_CERT_DIR;
 assert.ok(compiled && certificates, 'Run the outer HTTPS contract gate, not this child directly');
 assert.equal(process.env.NODE_TLS_REJECT_UNAUTHORIZED, '1');
 
-// Node 24's built-in fetch and TLS handshake must trust the *isolated SAMPLE CA*
+// Node 24's built-in fetch and TLS handshake must trust the *isolated SAMPLE leaf pin*
 // only inside this disposable child process. Explicitly add it before the first
-// connection; NODE_EXTRA_CA_CERTS alone was not honored by the Mac CI runner.
+// connection; The trusted process adds only the exact disposable public leaf.
 // Preserve all system/bundled trust anchors and require normal certificate checks.
-// The separate untrusted child never loads this CA and must reject the peer.
+// The separate untrusted child never loads this pin and must reject the peer.
 if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
   assert.equal(typeof setDefaultCACertificates, 'function', 'Node 24.5+ required for strict SAMPLE CA test');
-  const caPem = readFileSync(join(certificates, 'ca.pem'), 'utf8');
+  const caPem = readFileSync(join(certificates, 'trust.pem'), 'utf8');
   assert.match(caPem, /^-----BEGIN CERTIFICATE-----/);
-  const expectedCA = new X509Certificate(caPem).fingerprint256;
-  const containsSampleCA = certs => certs.some(pem => {
-    try {return new X509Certificate(pem).fingerprint256 === expectedCA;}
+  const expectedLeafPin = new X509Certificate(caPem).fingerprint256;
+  const containsPinnedLeaf = certs => certs.some(pem => {
+    try {return new X509Certificate(pem).fingerprint256 === expectedLeafPin;}
     catch {return false;}
   });
-  const extraHasSampleCA = containsSampleCA(getCACertificates('extra'));
+  const extraHasPinnedLeaf = containsPinnedLeaf(getCACertificates('extra'));
   setDefaultCACertificates([...getCACertificates('default'), caPem]);
-  const defaultHasSampleCA = containsSampleCA(getCACertificates('default'));
+  const defaultHasPinnedLeaf = containsPinnedLeaf(getCACertificates('default'));
   // Trust membership only, never reveal PEM, secrets, or certificate fingerprints.
-  process.stderr.write('SAMPLE_NODE_CA_EXTRA_' + extraHasSampleCA +
-    '_DEFAULT_' + defaultHasSampleCA + String.fromCharCode(10));
+  process.stderr.write('SAMPLE_NODE_PIN_EXTRA_' + extraHasPinnedLeaf +
+    '_DEFAULT_' + defaultHasPinnedLeaf + String.fromCharCode(10));
 }
 const {createPosApiClient} = require(join(compiled, 'src/infrastructure/http/PosApiClient.js'));
 const {createHoldReviewSubmission} = require(join(compiled, 'src/features/recovery/createHoldReviewSubmission.js'));
@@ -207,17 +207,18 @@ async function withSampleServer(options, run) {
       // Independently verify the signer, subject and hostname before probing
       // the connection. This distinguishes malformed ephemeral certificates
       // from a TLS transport or local machine trust-store failure.
-      const root = new X509Certificate(readFileSync(join(certificates, 'ca.pem')));
+      const pinned = new X509Certificate(readFileSync(join(certificates, 'trust.pem')));
       const leaf = new X509Certificate(readFileSync(join(certificates, 'server.pem')));
-      assert.equal(root.ca, true, 'SAMPLE root must be a CA');
-      assert.equal(leaf.issuer, root.subject, 'SAMPLE issuer/subject mismatch');
-      assert.equal(leaf.verify(root.publicKey), true, 'SAMPLE signature chain mismatch');
+      assert.equal(leaf.ca, false, 'SAMPLE leaf must not be a certificate authority');
+      assert.equal(pinned.fingerprint256, leaf.fingerprint256, 'SAMPLE trust must pin the exact leaf');
+      assert.equal(leaf.issuer, leaf.subject, 'SAMPLE leaf must be self-signed');
+      assert.equal(leaf.verify(leaf.publicKey), true, 'SAMPLE self-signature mismatch');
       assert.ok(leaf.checkHost('localhost'), 'SAMPLE hostname mismatch');
       assert.equal(leaf.checkIP('127.0.0.1'), '127.0.0.1', 'SAMPLE IP SAN mismatch');
     }
     if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
       // Fail-closed independent CA chain handshake. macOS Node 24 on the
-      // self-hosted runner rejects even an explicitly CA-pinned tls.connect
+      // self-hosted runner rejects even an explicitly leaf-pinned tls.connect
       // probe before we can test the production HTTP client. Use the existing
       // OpenSSL verifier with an actual TLS handshake, not a mocked transport.
       // The production fetch still MUST verify TLS itself in every scenario.
@@ -225,7 +226,7 @@ async function withSampleServer(options, run) {
       await new Promise((resolveProbe, rejectProbe) => {
         const child = execFile('openssl', [
           's_client', '-connect', '127.0.0.1:' + server.address().port,
-          '-servername', 'localhost', '-CAfile', join(certificates, 'ca.pem'),
+          '-servername', 'localhost', '-CAfile', join(certificates, 'trust.pem'),
           '-verify_return_error',
         ], {encoding: 'utf8', timeout: 5000, maxBuffer: 65536}, (error, stdout, stderr) => {
           if (error) {
@@ -245,7 +246,7 @@ async function withSampleServer(options, run) {
     }
     if (process.env.FAC_POS_CONTRACT_MODE === 'trusted' && !reportedStrictPeer) {
       reportedStrictPeer = true;
-      // Independent Node TLS probe uses the exact throwaway CA and requires
+      // Independent Node TLS probe uses the exact throwaway leaf pin and requires
       // certificate verification. It never bypasses TLS or sends HTTP.
       // Compare only boolean peer identity and a sanitized error code.
       const expectedLeaf = new X509Certificate(
@@ -253,7 +254,7 @@ async function withSampleServer(options, run) {
       const probeResult = await new Promise(resolveProbe => {
         const socket = connect({
           host: '127.0.0.1', port: server.address().port,
-          servername: 'localhost', ca: readFileSync(join(certificates, 'ca.pem')),
+          servername: 'localhost', ca: readFileSync(join(certificates, 'trust.pem')),
           rejectUnauthorized: true, timeout: 3000,
         });
         let finished = false;

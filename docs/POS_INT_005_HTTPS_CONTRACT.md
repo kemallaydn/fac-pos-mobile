@@ -47,18 +47,22 @@ The JavaScript CI workflow runs this command after TypeScript, ESLint and Jest.
 It is nested under `tests/integration` so the earlier dependency-free
 `tests/*.test.mjs` gate does not import TypeScript before `npm ci`.
 
-Each run creates a temporary CA and server certificate using OpenSSL config SAN
-entries for `localhost` and `127.0.0.1`. The config form works with macOS's older
-OpenSSL/LibreSSL and avoids `-addext`. Private keys live only in a temporary
-directory with mode 0700; keys have mode 0600. Cleanup runs in `finally`. No key or
-certificate is committed or uploaded as an artifact. A hard process termination
-may leave only those disposable test files for the runner's temporary cleanup.
+Each run creates a temporary **self-signed SAMPLE HTTPS leaf** (not a CA)
+with OpenSSL config SAN entries for `localhost` and `127.0.0.1`. Its exact
+public certificate is copied to a disposable `trust.pem` file. The trusted child
+pins **that exact leaf only** using `NODE_EXTRA_CA_CERTS` and Node's strict TLS
+verification; no system or global machine trust store is modified. This avoids
+macOS self-hosted Node 24's failure to validate a separately generated test CA
+chain while still requiring a real authenticated TLS handshake. The untrusted
+child receives no pin and **must reject before any HTTP request**. This gate
+tests exact-peer trust and fail-closed rejection; it is not a substitute for
+validating an actual staging server's CA chain or provider certificates.
 
-The trusted child starts with `NODE_EXTRA_CA_CERTS` pointing at the generated CA
-and TLS verification explicitly enabled. A separate child has no extra CA and
-must reject the server before any HTTP request arrives. The test never sets
-`NODE_TLS_REJECT_UNAUTHORIZED=0`. It removes inherited Node test-worker settings
-and asserts the expected child test counts so a silent child cannot pass.
+The config form also works with macOS OpenSSL/LibreSSL without `-addext`.
+Private keys live only in a temporary directory with mode 0700; keys have mode
+0600. Cleanup runs in `finally`. No key or certificate is committed or uploaded.
+The test never sets `NODE_TLS_REJECT_UNAUTHORIZED=0`, removes inherited Node
+test-worker settings and demands expected trusted/untrusted child test counts.
 
 The ten trusted scenarios and one untrusted scenario cover:
 
