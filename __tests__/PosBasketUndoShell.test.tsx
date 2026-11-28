@@ -100,8 +100,17 @@ test('cashier can undo last scanned product and removed line, but not a terminal
   const undo = () => renderer.root.findAllByProps({testID: 'basket-undo-last'})
     .find(node => typeof node.props.onPress === 'function');
 
+  expect(renderer.root.findByProps({testID: 'cashier-scope-headline'}).props.children)
+    .toBe('Oturum kapalı');
   press('fake-login');
+  expect(renderer.root.findAllByProps({testID: 'cashier-scope-name'})).toEqual([]);
   press('fake-select-store');
+  expect(renderer.root.findByProps({testID: 'cashier-scope-name'}).props.children)
+    .toBe('Kasiyer: Kasiyer');
+  expect(renderer.root.findByProps({testID: 'cashier-scope-store'}).props.children)
+    .toBe('Mağaza: Market / Merkez (MERKEZ)');
+  expect(renderer.root.findByProps({testID: 'cashier-scope-terminal'}).props.children)
+    .toMatch(/ödeme kapalı/);
   press('nav-operations');
   expect(count()).toBe('0');
   expect(undo()!.props.disabled).toBe(true);
@@ -128,6 +137,9 @@ test('cashier can undo last scanned product and removed line, but not a terminal
 
   press('nav-home');
   press('fake-logout');
+  expect(renderer.root.findByProps({testID: 'cashier-scope-headline'}).props.children)
+    .toBe('Oturum kapalı');
+  expect(renderer.root.findAllByProps({testID: 'cashier-scope-store'})).toEqual([]);
   press('nav-operations');
   expect(count()).toBe('0');
   expect(undo()).toBeUndefined();
