@@ -116,6 +116,8 @@ test('cashier can undo last scanned product and removed line, but not a terminal
   expect(undo()!.props.disabled).toBe(true);
 
   press('fake-add');
+  expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000012'}))
+    .toBeDefined();
   expect(count()).toBe('1');
   expect(undo()!.props.disabled).toBe(false);
   press('basket-undo-last');
@@ -141,6 +143,8 @@ test('cashier can undo last scanned product and removed line, but not a terminal
     .toBe('Oturum kapalı');
   expect(renderer.root.findAllByProps({testID: 'cashier-scope-store'})).toEqual([]);
   press('nav-operations');
+  expect(renderer.root.findAllByProps({testID: 'cashier-recent-8690000000012'}))
+    .toEqual([]);
   expect(count()).toBe('0');
   expect(undo()).toBeUndefined();
   act(() => renderer.unmount());
