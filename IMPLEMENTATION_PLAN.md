@@ -184,3 +184,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-ARCH-001 | AppShell navigation display extraction (2026-11-29)
 
 - [ ] [Issue #187](https://github.com/kemallaydn/fac-pos-mobile/issues/187) migrates local `menu()` rendering to `PosNavigationMenu` without changing route ids, session guards, financial actions or tablet/phone behavior. New source Jest tests plus unchanged App/Shell regressions. [Design/acceptance spec](docs/architecture/POS_ARCH_001_NAVIGATION_MENU.md). Exact-head CI before merge. Further AppShell refactors, hardware UX and the full Kasa epic remain OPEN.
+
+## POS-DS-003 | Consistent ping state notices (2026-11-29)
+
+- [ ] [Issue #193](https://github.com/kemallaydn/fac-pos-mobile/issues/193): consume `PosNotice` in connectivity result without modifying `GET /api/v1/system/ping`, generation guard, stage text or session URL lock. Required exact-head JS/source CI and visual accessibility/device follow-up; [scope and gaps](docs/design/POS_DS_003_CONNECTIVITY_NOTICES.md). Avoid any false finance/terminal readiness inference.

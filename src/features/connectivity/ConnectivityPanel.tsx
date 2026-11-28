@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {space, type PosPalette} from '../../design-system/posTheme';
 import PosTextField from '../../design-system/components/PosTextField';
+import PosNotice, {type PosNoticeTone} from '../../design-system/components/PosNotice';
 import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
 import {
   classifyPingError,
@@ -39,9 +40,19 @@ function makeStyles(p: PosPalette) {
     },
     disabled: {opacity: 0.45},
     buttonText: {color: p.canvas, fontSize: 16, fontWeight: '800'},
-    statusTitle: {color: p.ink, fontWeight: '700', marginTop: space.lg},
-    statusDetail: {color: p.muted, lineHeight: 21, marginTop: space.sm},
+    status: {marginTop: space.lg},
   });
+}
+
+/**
+ * Ping progress/reachability is informational, never proof that payment,
+ * authenticated store or physical POS terminal operations are ready.
+ */
+export function getPingNoticeTone(stage: ConnectionStage): PosNoticeTone {
+  return stage === 'invalid-url' || stage === 'timeout' ||
+    stage === 'unreachable' || stage === 'unexpected'
+    ? 'caution'
+    : 'neutral';
 }
 
 /** No address or token persisted. Read-only ping is initiated only by touch. */
@@ -118,9 +129,14 @@ export default function ConnectivityPanel({
         style={[s.button, disabled && s.disabled]}>
         <Text style={s.buttonText}>Yalnızca ping kontrolü</Text>
       </Pressable>
-      <View accessibilityLiveRegion="polite" testID="backend-ping-result">
-        <Text style={s.statusTitle}>{message.title}</Text>
-        <Text style={s.statusDetail}>{message.detail}</Text>
+      <View style={s.status}>
+        <PosNotice
+          testID="backend-ping-result"
+          palette={palette}
+          tone={getPingNoticeTone(stage)}
+          title={message.title}
+          message={message.detail}
+        />
       </View>
     </View>
   );
