@@ -112,9 +112,23 @@ test('POS-INT-005 production client/coordinator against a local HTTPS SAMPLE con
                           'http_proxy', 'https_proxy', 'all_proxy']) delete env[name];
       env.NO_PROXY = '127.0.0.1,localhost,::1';
       env.no_proxy = env.NO_PROXY;
-      if (mode === 'trusted') env.NODE_EXTRA_CA_CERTS = join(directory, 'ca.pem');
-      const result = spawnSync(process.execPath,
-        ['--test', '--test-reporter=tap', join(repo, 'tests/integration/https-recovery-scenarios.cjs')],
+      // macOS Node 24 native fetch did not honor the generated CA even when
+      // both NODE_EXTRA_CA_CERTS and tls.getCACertificates('default') contained
+      // it. Select OpenSSL's explicit, ephemeral CA file at process startup for
+      // the trusted test only. Keep certificate verification on in both modes.
+      // An untrusted test child never receives the SAMPLE CA or this flag.
+      delete env.NODE_USE_SYSTEM_CA;
+      delete env.SSL_CERT_FILE;
+      delete env.SSL_CERT_DIR;
+      const nodeArgs = [];
+      if (mode === 'trusted') {
+        env.NODE_EXTRA_CA_CERTS = join(directory, 'ca.pem');
+        env.SSL_CERT_FILE = join(directory, 'ca.pem');
+        nodeArgs.push('--use-openssl-ca');
+      }
+      nodeArgs.push('--test', '--test-reporter=tap',
+        join(repo, 'tests/integration/https-recovery-scenarios.cjs'));
+      const result = spawnSync(process.execPath, nodeArgs,
         {cwd: repo, env, encoding: 'utf8', timeout: 25000, maxBuffer: 1024 * 1024});
       t.diagnostic(`${mode} TLS child:\n${result.stdout ?? ''}`);
       assert.ifError(result.error);
