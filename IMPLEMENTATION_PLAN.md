@@ -11,6 +11,10 @@
 
 - [ ] [Issue #185](https://github.com/kemallaydn/fac-pos-mobile/issues/185): first safe Design System slice under epic #164: `PosActionButton`, `PosNotice` and real `CashierOverview` migration, disabled payment by construction, existing testIDs and source regressions. [Contract/remaining gates](docs/design/POS_DS_001_SHARED_CASHIER_PRIMITIVES.md). Exact-head required CI before merge; phone/tablet screenshot, TalkBack, contrast and physical scanner/device acceptance separately NOT RUN. This does not complete the whole modern cashier or enable price/payment.
 
+## POS-DS-004 | Fiyat Gör caution notice source adoption (2026-11-29)
+
+- [ ] [Issue #195](https://github.com/kemallaydn/fac-pos-mobile/issues/195): use shared `PosNotice` for exact prior unpriced warning, preserve outer testID, scoped lookup state and disabled money action. [Source/QA](docs/design/POS_DS_004_PRICE_LOOKUP_NOTICE.md), exact-head CI required, phone/tablet screenshot/TalkBack and PMS/PSP pricing acceptance still open.
+
 ## POS-INT-008 | Unified future-agent design, code and LEG delivery (2026-11-28)
 
 Before new feature work read [AI_HANDOFF.md](AI_HANDOFF.md), [docs/AI_DELIVERY_WORKFLOW.md](docs/AI_DELIVERY_WORKFLOW.md), [docs/design/RETAIL_POS_DESIGN_SYSTEM_PLAN.md](docs/design/RETAIL_POS_DESIGN_SYSTEM_PLAN.md), [docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md](docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md), and [docs/legacy-parity/LEGACY_FEATURE_EXECUTION_PLAYBOOK.md](docs/legacy-parity/LEGACY_FEATURE_EXECUTION_PLAYBOOK.md).

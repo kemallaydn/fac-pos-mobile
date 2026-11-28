@@ -17,6 +17,11 @@
 - Existing `__tests__/CashierOverview.test.tsx` assertions target the native pressable through the shared wrapper; new `__tests__/PosDesignPrimitives.test.tsx` checks disabled/read-only buttons, notices and light/dark. Exact-head CI result not yet verified at this authoring step; do not claim PASS until the GitHub run is checked.
 - [Source and acceptance note](docs/design/POS_DS_001_SHARED_CASHIER_PRIMITIVES.md): no runtime payment, PMS/provider, stock, tax or native changes. Real device screenshots/TalkBack/200% font/Android hardware and WCAG contrast audit are NOT RUN; full Design System and #164 remain open.
 
+## POS-DS-004 | Shared safe unpriced Fiyat Gör notice (2026-11-29, source branch)
+
+- [Issue #195](https://github.com/kemallaydn/fac-pos-mobile/issues/195): `PriceLookupPanel` retains the stable `price-lookup-amount-unavailable` wrapper and exact warning strings, but renders them via shared caution `PosNotice` with a distinct native accessibility announcement and semantic light/dark tokens.
+- [Evidence and excluded gates](docs/design/POS_DS_004_PRICE_LOOKUP_NOTICE.md). New `__tests__/PriceLookupUnavailableNotice.test.tsx` covers signed-out view, text/a11y and no false price or payment; existing `PriceLookupPanel.test.tsx` remains the stale-response/session/terminal contract suite. Local/device/physical UX NOT RUN; exact-head GitHub CI pending; no price, provider or payment enablement. Fiyat Gör #174 and Kasa #164 remain open.
+
 > **CURRENT AGENT HANDOFF (POS-INT-009):** This is a historical engineering log, not a live dashboard. Before relying on any dated status below, read [SESSION_STATE.md](SESSION_STATE.md) and the latest `docs/agent/sessions/` record, then recheck GitHub main, PR head and CI in both repositories. Follow [SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) for start/end writes; pending CI is not a PASS.
 
 ## POS-INT-008: AI agent handoff and retail POS execution documentation (authored 2026-11-28)

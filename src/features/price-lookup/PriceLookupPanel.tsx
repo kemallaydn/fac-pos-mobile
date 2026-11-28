@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import PosNotice from '../../design-system/components/PosNotice';
 import {
   createPosApiClient, PosApiFailure,
   type CatalogIdentityItem, type EligiblePosTerminal,
@@ -327,11 +328,14 @@ export default function PriceLookupPanel({
           ) : null}
         </>
       )}
-      <View testID="price-lookup-amount-unavailable" style={s.warning}>
-        <Text style={s.label}>Fiyat: Kullanılamıyor</Text>
-        <Text style={s.intro}>
-          KDV, stok ve güncel fiyat doğrulanmadı. Buradan satış veya tahsilat yapılamaz.
-        </Text>
+      <View testID="price-lookup-amount-unavailable">
+        <PosNotice
+          testID="price-lookup-price-unavailable-notice"
+          palette={palette}
+          tone="caution"
+          title="Fiyat: Kullanılamıyor"
+          message="KDV, stok ve güncel fiyat doğrulanmadı. Buradan satış veya tahsilat yapılamaz."
+        />
       </View>
     </View>
   );
