@@ -107,12 +107,22 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // No debug signing or production release output before device/SDK/staging
+            // certification and an independently reviewed release signing policy.
+            // This build type remains declared for compatibility with generated RN,
+            // but AndroidComponents disables the release variant below.
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+    }
+}
+
+// Disabled by default, including if a caller requests assembleRelease/bundleRelease.
+// No production POS artifact is allowed until vendor, fiscal, banking, staging,
+// device and signing evidence are approved in a separate release-readiness PR.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        variantBuilder.enable = false
     }
 }
 

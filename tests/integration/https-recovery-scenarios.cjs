@@ -3,6 +3,7 @@
 
 const assert = require('node:assert/strict');
 const {createServer} = require('node:https');
+const {X509Certificate} = require('node:crypto');
 const {connect, getCACertificates, setDefaultCACertificates} = require('node:tls');
 const {once} = require('node:events');
 const {execFile} = require('node:child_process');
@@ -186,6 +187,18 @@ async function withSampleServer(options, run) {
   const baseUrl = `https://127.0.0.1:${server.address().port}`;
   try {
     if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
+      // Independently verify the signer, subject and hostname before probing
+      // the connection. This distinguishes malformed ephemeral certificates
+      // from a TLS transport or local machine trust-store failure.
+      const root = new X509Certificate(readFileSync(join(certificates, 'ca.pem')));
+      const leaf = new X509Certificate(readFileSync(join(certificates, 'server.pem')));
+      assert.equal(root.ca, true, 'SAMPLE root must be a CA');
+      assert.equal(leaf.issuer, root.subject, 'SAMPLE issuer/subject mismatch');
+      assert.equal(leaf.verify(root.publicKey), true, 'SAMPLE signature chain mismatch');
+      assert.ok(leaf.checkHost('localhost'), 'SAMPLE hostname mismatch');
+      assert.equal(leaf.checkIP('127.0.0.1'), '127.0.0.1', 'SAMPLE IP SAN mismatch');
+    }
+    if (process.env.FAC_POS_CONTRACT_MODE === 'trusted') {
       // Independent verified TLS handshake before calling the production client.
       // Report only a TLS error code, not tokens, endpoints or certificate bytes.
       await new Promise((resolveProbe, rejectProbe) => {
@@ -207,7 +220,12 @@ async function withSampleServer(options, run) {
           socket.end();
         });
         socket.once('error', error => {
-          rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_' + String(error.code || 'UNKNOWN')));
+          // The failure code alone cannot tell a Mac trust-store problem
+          // from an unexpected TLS peer. Never print certificate material.
+          const expected = new X509Certificate(readFileSync(join(certificates, 'server.pem'))).fingerprint256;
+          const peer = socket.getPeerCertificate(true);
+          const identity = peer && peer.fingerprint256 === expected ? 'EXPECTED_PEER' : 'UNEXPECTED_PEER';
+          rejectProbe(new Error('SAMPLE_TLS_PREFLIGHT_' + String(error.code || 'UNKNOWN') + '_' + identity));
         });
       });
     }
