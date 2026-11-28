@@ -2,6 +2,23 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
+import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
+
+const userId = '3970b682-31d8-4a8c-b27c-c3c51d486990';
+const merchantId = '20d14630-378d-4cd6-8f65-664930ad817a';
+const storeId = '9bb1e6a5-eb2a-486d-9801-5b6ccfb09f10';
+const authorizedSession: PosSessionSnapshot = {
+  accessToken: 'basket-sort-unit-test',
+  accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+  user: {id: userId, displayName: 'Kasiyer'},
+  context: {userId, merchants: [{
+    id: merchantId, name: 'Market', role: 'CASHIER',
+    stores: [{id: storeId, code: 'MERKEZ', name: 'Merkez'}],
+  }]},
+};
+const authorizedStore: PosStoreSelection = {
+  merchantId, storeId, merchantName: 'Market', storeName: 'Merkez',
+};
 
 const rows = [
   {barcode: '0869000000002', stockCode: 'SKU-2', description: 'İçecek', quantity: 2},
@@ -18,7 +35,7 @@ test('cashier sorts the visible basket without changing identity, quantities or 
     renderer = ReactTestRenderer.create(
       <CatalogPanel
         palette={getPosPalette('light')} baseUrl="https://pos.example.test"
-        session={null} selectedStore={null} lines={rows}
+        session={authorizedSession} selectedStore={authorizedStore} lines={rows}
         onAdd={jest.fn()} onBatchAdd={jest.fn()} onQuantity={onQuantity}
         onClear={onClear} onReplace={onReplace}
       />,
