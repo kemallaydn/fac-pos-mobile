@@ -1,3 +1,8 @@
+## POS-UX-001: Safe cashier summary in development (2026-11-28)
+
+- [POS-UX-001 / issue #165](https://github.com/kemallaydn/fac-pos-mobile/issues/165) adds a modern phone/tablet cashier workspace summary alongside the existing scoped identity-only catalog and basket. The panel displays only product line/quantity counts, never monetary totals; price/tax/stock remain unverified, payment remains explicitly disabled with no callback.
+- **Verification:** exact-head JS/source CI required; native tablet/handheld screenshots and hardware acceptance remain open. LEG-029/030/130/131 are NOT complete. See [spec](docs/POS_UX_001_SAFE_CASHIER_SUMMARY.md). No backend/financial routes, device SDK, release or provider activation.
+
 # Project status
 
 ## Verified current integration checkpoint — 2026-11-28 (Europe/Istanbul)
