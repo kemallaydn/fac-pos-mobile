@@ -17,3 +17,9 @@ Reusable typography, semantic spacing, colors, form widgets, payment status, key
 
 ## Device compatibility
 Do not directly copy legacy .aar/.jar/.so binaries or signing keys. Verify licenses, ABI, min/target SDK, AGP, Android requirements, native bridge & new-architecture support with manufacturer docs and hardware.
+
+## POS-INT-008 | Incremental architecture execution
+
+The **approved target direction** for retail-profile UI and feature boundaries is documented in [docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md](docs/architecture/MOBILE_ARCHITECTURE_EVOLUTION.md). The detailed AI issue/design/CI/acceptance sequence lives in [AI_HANDOFF.md](AI_HANDOFF.md) and [docs/AI_DELIVERY_WORKFLOW.md](docs/AI_DELIVERY_WORKFLOW.md). Keep this document's existing financial safeguards.
+
+At this review, `PosAppShell.tsx` still combines local navigation, session and basket orchestration; `PosApiClient.ts` is a large typed HTTP boundary, and `posTheme.ts` already provides responsive and light/dark primitives. **These are as-is observations**. New provider/state/navigation libraries and the full target folder tree are **not claimed implemented**. Split by tested compatibility PRs rather than a one-shot rewrite; preserve unpriced identity-only basket and closed financial/device capabilities.
