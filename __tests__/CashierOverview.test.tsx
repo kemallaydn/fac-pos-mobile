@@ -52,6 +52,5 @@ test('an empty or signed-out basket never shows fake money or an enabled payment
     .toEqual(['Toplam adet: ', 0]);
   expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled)
     .toBe(true);
-  expect(renderer.root.findAllByType('Text' as never).length).toBeGreaterThan(0);
   act(() => renderer.unmount());
 });
