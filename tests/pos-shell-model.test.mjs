@@ -18,8 +18,10 @@ test('phone and tablet share a single deterministic breakpoint', () => {
   assert.ok(layoutTokens.minTouchTarget >= 48);
 });
 
-test('navigation limits itself to the three implemented local screens', () => {
-  assert.deepEqual(NAV_ITEMS.map(item => item.id), ['home', 'operations', 'settings']);
+test('navigation limits itself to four implemented non-financial local screens', () => {
+  assert.deepEqual(NAV_ITEMS.map(item => item.id),
+    ['home', 'operations', 'price-lookup', 'settings']);
+  assert.equal(NAV_ITEMS[2].title, 'Fiyat Gör');
   assert.equal(NAV_ITEMS[1].title, 'Kasa');
   for (const item of NAV_ITEMS) {
     assert.equal(resolvePosRoute(item.id), item.id);
