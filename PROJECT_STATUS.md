@@ -1,3 +1,10 @@
+## POS-UX-008 | Market-first responsive Kasa workspace (2026-11-29, source in PR branch)
+
+- [Issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191) under [Kasa UX epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164): extracted presentational `src/features/cashier/CashierWorkspace.tsx` from `PosAppShell`; existing `CatalogPanel` and basket callbacks remain one source, while `CashierOverview` fills its parent column.
+- Layouts: handheld and 768–1099dp tablet stack barcode/basket before unpriced summary; 1100–1279dp tablet splits 2 columns; >=1280dp tablet uses real `Fiyat Gör` quick navigation, catalog/basket and unavailable-money summary in 3 columns. Categories/favorites explicitly unavailable, no fake provider data or enabled payment.
+- [Layout/QA record](docs/design/POS_UX_008_MARKET_CASHIER_LAYOUT.md). New `__tests__/CashierWorkspace.test.tsx` covers breakpoints, single catalog, disabled payment, scope masking and navigation. Prior `App.test.tsx`, `CashierOverview.test.tsx`, `PosBasketUndoShell.test.tsx` are unchanged regression checks.
+- Authenticated staging, physical scanner/printer, screenshots, TalkBack/200% font, PMS/price/tax/stock/PSP/fiscal E2E **NOT RUN**. Source CI not yet verified at writing; no production approval, #164/LEG acceptance remains open. Prior independent [PR #188](https://github.com/kemallaydn/fac-pos-mobile/pull/188) and [PR #190](https://github.com/kemallaydn/fac-pos-mobile/pull/190) merged after green exact-head CI.
+
 ## POS-DS-002 | Shared controlled HTTPS text input (2026-11-29, feature branch)
 
 - [Issue #189](https://github.com/kemallaydn/fac-pos-mobile/issues/189) adds tokenized accessible `PosTextField` under `src/design-system/components/` and migrates the existing `ConnectivityPanel` HTTPS URL field, keeping `backend-base-url-input` testID, value/change, 56dp target, maxLength/keyboard, session lock and voluntary read-only ping behavior unchanged.

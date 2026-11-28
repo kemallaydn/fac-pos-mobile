@@ -16,7 +16,7 @@ import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
-import CashierOverview from '../features/cashier/CashierOverview';
+import CashierWorkspace from '../features/cashier/CashierWorkspace';
 import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
@@ -124,17 +124,6 @@ function stylesFor(p: PosPalette, tablet: boolean) {
       marginTop: space.md,
     },
     badgeText: {color: p.caution, fontSize: 12, fontWeight: '800'},
-    cashierWorkspace: {
-      width: '100%',
-      flexDirection: tablet ? 'row-reverse' : 'column',
-      alignItems: 'flex-start',
-      gap: space.lg,
-    },
-    cashierCatalog: {
-      width: tablet ? undefined : '100%',
-      flex: tablet ? 1 : undefined,
-      minWidth: 0,
-    },
     basketUndo: {
       minHeight: layoutTokens.minTouchTarget,
       justifyContent: 'center',
@@ -346,14 +335,13 @@ export default function PosAppShell() {
                       Barkod doğrula, ürün kimliklerini sepete al. Fiyatlı satış ve tahsilat
                       yalnızca onaylı sunucu ve cihaz sözleşmeleriyle açılacak.
                     </Text>
-                    <View testID="cashier-workspace" style={s.cashierWorkspace}>
-                      <CashierOverview
-                        palette={palette}
-                        lines={basket.lines}
-                        tablet={tablet}
-                        scoped={describeCashierScope(session, selectedStore).status === 'STORE_SELECTED'}
-                      />
-                      <View style={s.cashierCatalog}>
+                    <CashierWorkspace
+                      palette={palette}
+                      viewportWidth={width}
+                      tablet={tablet}
+                      scoped={describeCashierScope(session, selectedStore).status === 'STORE_SELECTED'}
+                      lines={basket.lines}
+                      onOpenPriceLookup={() => setRoute('price-lookup')}>
                     {session && selectedStore ? (
                       <Pressable
                         testID="basket-undo-last"
@@ -381,8 +369,7 @@ export default function PosAppShell() {
                       onClear={() => dispatchBasket({type: 'clear'})}
                       onReplace={items => dispatchBasket({type: 'restore', lines: items})}
                     />
-                      </View>
-                    </View>
+                    </CashierWorkspace>
                     <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
                       <View key={item.title} style={s.card}>

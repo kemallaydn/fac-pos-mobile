@@ -17,13 +17,13 @@ type Props = Readonly<{
  * Identity-only cashier overview. No quote, payment, fiscal or terminal status
  * can be derived from a barcode draft. No HTTP/SDK/journal hooks exist here.
  */
-export default function CashierOverview({lines, palette, tablet, scoped}: Props) {
+export default function CashierOverview({lines, palette, scoped}: Props) {
   const visibleLines = scoped ? lines : [];
   const totalQuantity = catalogDraftItemCount(visibleLines);
   const recent = recentCashierLines(visibleLines, scoped);
   const styles = StyleSheet.create({
     panel: {
-      width: tablet ? 260 : '100%',
+      width: '100%',
       borderRadius: 16,
       borderWidth: 1,
       borderColor: palette.border,
