@@ -1,3 +1,49 @@
+# FAC POS | CURRENT VERIFIED AGENT HANDOFF
+
+**As of 2026-11-28T22:26:49.014Z (UTC), POS-INT-010 snapshot.** This top section supersedes older, dated snapshots below. It is **not a live dashboard**: verify GitHub PR/main/CI again before making changes or merging.
+
+## Mandatory discovery order
+
+1. [AGENTS.md](AGENTS.md) → [AI_HANDOFF.md](AI_HANDOFF.md) → this `SESSION_STATE.md` → [session protocol](docs/agent/SESSION_PROTOCOL.md).
+2. Read newest `docs/agent/sessions/` checkpoint and linked PR/issue comments, then `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` and source/legacy contracts for the selected issue.
+3. Query **both repos' live main, open PRs, exact PR head SHAs and required workflow runs** before work; live GitHub/provider/device evidence overrides all dated notes. At work START/DURING/END persist a unique session file and PR/issue handoff.
+
+## GitHub truth verified at this snapshot
+
+| Field | Verified evidence |
+| --- | --- |
+| Mobile main | `35867a4f0ae9395e1456e7d4b04b9d00bbfd216a` (compare with `main` returned identical) |
+| Backend main | `12497075e0dc86341c944021bdd1f64444a725fb` (compare with `main` returned identical) |
+| Open mobile/backend PRs | 0 / 0 **before this docs-sync issue #204 PR** |
+| Open mobile issues | **At least 100**; GitHub issue search capped results at 100, exact total **NOT VERIFIED** |
+| Open backend issues | 64 returned by live issue search (below query cap) |
+| Current docs sync | [POS-INT-010 issue #204](https://github.com/kemallaydn/fac-pos-mobile/issues/204); [session checkpoint](docs/agent/sessions/2026-11-28T2226Z-pos-int-010-mobile.md) |
+| Source status | Zero new backend code, financial or native changes in this mobile UI source batch |
+
+## Latest green-CI merges (source acceptance ONLY)
+
+| Merged PR | Exact verified PR head | Required JavaScript / source contract CI | Main squash SHA |
+| --- | --- | --- | --- |
+| [#200](https://github.com/kemallaydn/fac-pos-mobile/pull/200), POS-DS-005 Kasa `PosEmptyState` | `aa154dbeb719e570415d0fdd414baead7cd04d39` | JS `46195660945` SUCCESS; contracts `46195660960` SUCCESS | `4a1adaef94470f53d8249ff1a31041793957b139` |
+| [#202](https://github.com/kemallaydn/fac-pos-mobile/pull/202), POS-ARCH-003 `CatalogBasketLine` | `402b6ea20d8bbd0ec8c5c474a15c4a752f472397` | JS `46196218609` SUCCESS; contracts `46196218588` SUCCESS | `afb641b094c81100170217e5e7deec05a5286ad7` |
+| [#203](https://github.com/kemallaydn/fac-pos-mobile/pull/203), POS-REF-001 shared terminal list | `06d3bdfd1af9aa97407cd82d7481f133792f32ec` | JS `46196448949` SUCCESS; contracts `46196448983` SUCCESS | `35867a4f0ae9395e1456e7d4b04b9d00bbfd216a` |
+
+Other earlier source milestones: Kasa layout #192, scanner/focus #198, shared Design System #186/#190/#194 and Fiyat Gör warning #196 are already merged. **Do not assume their existence closes the corresponding legacy feature or device/provider gate.**
+
+## Active blockers, truthful acceptance levels
+
+- **Source UI delivered, NOT device accepted:** responsive phone/768–1280dp market Kasa, unpriced/scoped basket and quantity controls, keyboard-wedge Enter, terminal radio selections and accessible caution/empty states. Actual Android on-device screenshots, TalkBack, 200% font, 80+ line performance, scanner focus/IME and visual contrast tests **NOT RUN**.
+- **Legacy parity OPEN:** [LEG-010 scanner/Enter #78](https://github.com/kemallaydn/fac-pos-mobile/issues/78), [LEG-134 scanner-first focus #157](https://github.com/kemallaydn/fac-pos-mobile/issues/157), [POS-REF-001 terminal state #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) and [modern Kasa epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164). Legacy vendor scanner event and 500ms raw-key modes are not ported/certified; read pinned source before claiming equivalence.
+- **Financial/device acceptance NOT ENABLED:** no provider-authorized PMS price/stock/VAT quote, physically certified POS/scale/printer, PSP/TMS/fiscal/receipt or approved staging payment E2E. A read-only terminal list is NOT an authorized transaction; user-visible amounts stay unavailable and payment buttons disabled. UNKNOWN/HOLD must not trigger automatic retries.
+
+## First actions for next agent
+
+1. Recheck live GitHub PR/CI and read [latest market epic checkpoint](https://github.com/kemallaydn/fac-pos-mobile/issues/164), plus [agent session protocol](docs/agent/SESSION_PROTOCOL.md). If any pending PR reappears, require both workflows green at **its exact current HEAD**; source merges already listed above are completed.
+2. Get **actual supported Android phone/tablet scanner and accessibility evidence** from the operator (sanitized screenshots, build SHA, device/Android version). Log PASS/FAIL/NOT RUN on #78/#157/#164/#177, not inferred success.
+3. Pick the next **non-monetary** LEG/POS issue, inspect real current UI/backend/legacy contracts and implement a small PR with tests while keeping provider/financial gates closed until approved real evidence.
+
+---
+
 ## POS-ARCH-002 latest verified snapshot | 2026-11-28T22:08:48Z UTC
 
 **This snapshot is not live state.** Verify current GitHub, PR head and run IDs before any merge.
