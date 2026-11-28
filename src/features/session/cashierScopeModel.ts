@@ -37,7 +37,7 @@ export function describeCashierScope(
   selection: PosStoreSelection | null,
   now: number = Date.now(),
 ): CashierScopePresentation {
-  if (!sessionHasValidScope(session, now)) {
+  if (!session || !sessionHasValidScope(session, now)) {
     return {
       status: 'SIGNED_OUT',
       headline: 'Oturum kapalı',
@@ -50,7 +50,7 @@ export function describeCashierScope(
   // Deliberately no operator/store names until this selection is found
   // in the authenticated context. A stale/forged local selection is not proof.
   const merchant = selection
-    ? session!.context.merchants.find(item => item.id === selection.merchantId)
+    ? session.context.merchants.find(item => item.id === selection.merchantId)
     : undefined;
   const store = merchant?.stores.find(item => item.id === selection?.storeId);
   if (!merchant || !store) {
@@ -66,7 +66,7 @@ export function describeCashierScope(
   return {
     status: 'STORE_SELECTED',
     headline: 'Mağaza seçildi · terminal yetkisi doğrulanmadı',
-    cashier: 'Kasiyer: ' + safeLabel(session!.user.displayName, 'Ad belirtilmedi'),
+    cashier: 'Kasiyer: ' + safeLabel(session.user.displayName, 'Ad belirtilmedi'),
     merchantStore: 'Mağaza: ' +
       safeLabel(merchant.name, 'İşletme') + ' / ' +
       safeLabel(store.name, 'Mağaza') + ' (' + safeLabel(store.code, 'Kod yok') + ')',
