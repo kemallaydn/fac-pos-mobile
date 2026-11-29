@@ -43,6 +43,7 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-operations')).toBe(true);
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
+  expect(screenExists('device-diagnostics-panel')).toBe(false);
   expect(screenExists('cashier-workspace')).toBe(true);
   // Phone recent-product history stays in the scroll region; only the
   // unavailable amount and disabled checkout live once in the pinned dock.
@@ -76,6 +77,16 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('screen-operations')).toBe(false);
   expect(screenExists('connectivity-panel')).toBe(true);
+  expect(screenExists('device-diagnostics-panel')).toBe(true);
+  expect(screenExists('device-diagnostics-os')).toBe(true);
+  expect(screenExists('device-diagnostics-viewport')).toBe(true);
+  expect(screenExists('device-diagnostics-font-scale')).toBe(true);
+  expect(screenExists('device-diagnostics-payment')).toBe(true);
+  const supportJson = JSON.stringify(renderer.toJSON());
+  expect(supportJson).toContain('Cihaz bağlantıları doğrulanmadı');
+  expect(supportJson).toContain('tahsilat kapalı');
+  expect(supportJson).not.toContain('SECRET_TOKEN_NOT_VISIBLE');
+  expect(supportJson).not.toContain('ödeme onaylandı');
   const pingButton = renderer.root.findAllByProps({testID: 'backend-ping-button'})
     .find(item => typeof item.props.onPress === 'function');
   expect(pingButton).toBeDefined();
