@@ -212,3 +212,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-009 | Handheld Kasa sabit durum dock'u (2026-11-29)
 
 - [ ] [Issue #206](https://github.com/kemallaydn/fac-pos-mobile/issues/206): telefon Kasa `operations` rotasında `ScrollView` dışında / alt nav üstünde, fiyatsız ve ödeme kapalı tek dock; authenticated `scoped` olmayan eski adetler maskelenir, `CashierWorkspace` direct/tablet default `full` korunur; telefon `recent-only` ile son ürünler listesini, eski undo regresyonunu korur. [Ayrıntı / gerçek cihaz kontrolü](docs/design/POS_UX_009_HANDHELD_STICKY_DOCK.md). New Jest + preexisting App/workspace/basket regression; exact-head JS/source CI şart, fiziksel 360–480dp keyboard-wedge, 200% font/TalkBack ve IME örtüşme testleri **NOT RUN**.
+
+## POS-DS-006 | Semantic palette 4.5:1 kontrast kaynak kapısı (2026-11-29)
+
+- [ ] [LEG-137 #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160) için P0 kaynak test dilimi: `PosPaletteContrast.test.ts` ile mevcut 20 light/dark foreground/background pairing AA normal-text eşiğinde otomatik korunur. [Sınır ve ekran/device test gereksinimi](docs/design/POS_DS_006_PALETTE_AA_CONTRAST.md). Exact-head JS/source CI şart, gerçek 200% Android / TalkBack / ekran görüntüsü ve vendor/provider onayı ayrı, ödeme kapalı.
