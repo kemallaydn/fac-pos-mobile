@@ -78,7 +78,9 @@ test.each(['light', 'dark'] as const)(
       .find(node => typeof node.props.onPress === 'function')!;
     const warnings = () => renderer.root.findAllByProps({testID: 'basket-qty-warning-' + barcode});
     try {
-      act(() => {input().props.onChangeText('0'); apply().props.onPress();});
+      act(() => {input().props.onChangeText('0');});
+      // Flush controlled input state before pressing Apply.
+      act(() => {apply().props.onPress();});
       expect(warnings()).toHaveLength(1);
       expect(warnings()[0].props.children).toBe('Adet 1 ile 999 arasında olmalı.');
       expect(warnings()[0].props.accessibilityLabel)
