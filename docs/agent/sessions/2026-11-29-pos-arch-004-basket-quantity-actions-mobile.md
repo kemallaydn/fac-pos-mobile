@@ -14,3 +14,8 @@ Only exact-head POS Mobile JavaScript baseline and source-contract workflow comp
 
 ## DURING / CI gate
 - Extracted read-only quantity actions row with 56dp actions, labels, testIDs, 999 disabled guard and barcode-bound callbacks into `CatalogBasketQuantityActions.tsx`. `CatalogBasketLine` retains identity and typed `QuantityEditor`, and owns no additional state. New direct light/dark and boundary Jest; existing CatalogBasketLine Jest remains integration contract. PR #232 still independently CI-gated; production quantity logic, backend, tax/payment untouched. No local Node/Android/TalkBack checks; exact-head two GitHub workflows required before merge.
+
+
+## Reconcile after #232 (2026-11-29)
+- Parallel #232 merged successfully at `de1e3f58a25a9b814c34d24d1abe22ea9b329ff1`. Prepared a two-parent merge commit that preserves the exact new main tree (including QuantityEditor accessibility and test repairs) plus POS-ARCH-004 new source/tests/docs. Shared status and plan are append-only in main-first chronological order.
+- Any original PR #233 CI run based on `164718c70cfd8a41c86a4897a653f94247ad6cc1` is STALE for merge. New exact merge HEAD requires two completed SUCCESS workflows. Physical scanner/Android/TalkBack/200% font and provider acceptance NOT RUN.
