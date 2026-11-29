@@ -4,7 +4,7 @@
 | --- | --- |
 | Session | 2026-11-29-pos-ux-009-handheld-dock-mobile |
 | Agent | ChatGPT GitHub connector |
-| State | IN_PROGRESS |
+| State | PAUSED_CI |
 | Date (Europe/Istanbul) | 2026-11-29 |
 | Repo / branch | kemallaydn/fac-pos-mobile / `feat/pos-ux-009-handheld-unpriced-dock` |
 | Mobile main | `62336046b3d17895678d46b6a9466bfba83227d5`, GitHub compared IDENTICAL with main |
@@ -35,3 +35,12 @@ Preserve prior test IDs, 56dp touch minimum, light/dark tokens, accessibility te
 - Scope/QA: `docs/design/POS_UX_009_HANDHELD_STICKY_DOCK.md`, appended `PROJECT_STATUS.md` and `IMPLEMENTATION_PLAN.md`. Latest pre-checkpoint source/docs commit `79e30bd9db5f17c1603d086032dc3e0d12b97fe6`.
 - GitHub connector source edits only. Local JS/TypeScript/Jest/native, device screenshot, TalkBack/200% text, scanner keyboard-wedge + IME collision, PMS/PSP/fiscal tests **NOT RUN**. Require GitHub **exact current PR HEAD** JS/Jest/TS/ESLint and source contract workflows SUCCESS before merge.
 - NEXT 1: open issue-linked PR, review expected source/files and mergeability. NEXT 2: inspect CI on final head, repair actual failures, never merge missing/queued/red. NEXT 3: if both green, squash with expected head guard, post main SHA and leave parent #164, LEG-131 and physical/operator gates open.
+
+## CHECKPOINT | 2026-11-29 | PAUSED_CI after regression correction
+
+- Initial PR #207 HEAD `b915680c9a161b934bd692e42045da3e406dd67b`: source contracts #46239077811 **SUCCESS**, JavaScript #46239077744 **FAILED** in preexisting `PosBasketUndoShell.test.tsx` because the AppShell phone had hidden all of `CashierOverview`, including the expected recently-scanned product `cashier-recent-8690000000012`. Other 41/42 suites and 274/275 tests passed, TypeScript/ESLint already passed. **Do not reuse the older source-contract success for this newer head**.
+- Fixed actual behavioral regression: `CashierOverview` now accepts `variant='recent-only'` and preserves the prior authorized/scoped last-product list within Kasa ScrollView while hiding ONLY inline counts/money/button. `CashierWorkspace` optional `inlineSummaryMode='full'` keeps prior tablet and direct consumer defaults. `PosAppShell` uses `inlineSummaryMode={tablet ? 'full' : 'recent-only'}`; one pinned phone `CashierHandheldDock` outside scroll continues to own count and disabled payment/amount.
+- Tests repaired/extended: `App.test.tsx` requires scrollable recent group plus exactly one amount/payment ID; `CashierWorkspace.test.tsx` checks recent-only composition; new `CashierOverview.test.tsx` cases verify scoped recent identities and unscoped masking. Original `PosBasketUndoShell.test.tsx` remains unchanged and should now pass.
+- Design/status/plan notes corrected to reflect that **only money status is pinned**, while scan/undo feedback remains in scroll. Last implementation/docs commit before this checkpoint: `ad8e4a5334e6f714d4a39adda2ed7f7c29af3bc9`.
+- Current PR: https://github.com/kemallaydn/fac-pos-mobile/pull/207. Real Android scanner/keyboard/IME/landscape, TalkBack/200%-font, PMS/PSP/fiscal acceptance **NOT RUN**; no financial flag or backend change.
+- NEXT 1: re-fetch exact current PR HEAD and required two GitHub workflow runs after committing this note. NEXT 2: inspect logs/fix if red; no merge before both SUCCESS. NEXT 3: squash guarded by PR head, post final main SHA and keep #164/LEG-131 device acceptance open.
