@@ -8,6 +8,8 @@ type Props = Readonly<{
   tablet: boolean;
   palette: PosPalette;
   onSelectRoute: (route: PosRoute) => void;
+  /** Already scoped and sanitized by the owning App shell. */
+  visibleRoutes?: readonly PosRoute[];
 }>;
 
 /**
@@ -15,7 +17,7 @@ type Props = Readonly<{
  * financial state remain owned by PosAppShell and backend contract boundaries.
  */
 export default function PosNavigationMenu({
-  route, tablet, palette, onSelectRoute,
+  route, tablet, palette, onSelectRoute, visibleRoutes,
 }: Props) {
   const styles = StyleSheet.create({
     navBar: {
@@ -42,7 +44,7 @@ export default function PosNavigationMenu({
 
   return (
     <View style={styles.navBar} accessibilityLabel="Ana gezinme">
-      {NAV_ITEMS.map(item => {
+      {NAV_ITEMS.filter(item => !visibleRoutes || visibleRoutes.includes(item.id)).map(item => {
         const selected = route === item.id;
         return (
           <Pressable
