@@ -15,7 +15,9 @@ import {
 } from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
-import {decidePriceLookup, isPriceLookupBarcode} from './priceLookupModel';
+import {
+  decidePriceLookup, focusAuthorizedPriceLookupBarcode, isPriceLookupBarcode,
+} from './priceLookupModel';
 
 type Props = Readonly<{
   palette: PosPalette;
@@ -94,6 +96,7 @@ export default function PriceLookupPanel({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
+  const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
   const terminalLoader = useRef(createEligibleTerminalLoader());
@@ -149,6 +152,10 @@ export default function PriceLookupPanel({
   const canLookup = !!selectedTerminal && !!session && !!store &&
     isPriceLookupBarcode(barcode) && !busy && !loadingTerminals &&
     activeLookup.current === null;
+  // Focus recovery is independent of a populated barcode; never use it as
+  // scanner/financial authority. The terminal must be server-eligible.
+  const canRefocus = scopeMatches && !!selectedTerminal && !busy &&
+    !loadingTerminals && activeLookup.current === null;
 
   async function loadTerminals() {
     if (!session || !store || !sessionHasValidScope(session) ||
@@ -286,6 +293,7 @@ export default function PriceLookupPanel({
           ) : null}
           <Text style={s.label}>Ürün barkodu</Text>
           <TextInput testID="price-lookup-barcode"
+            ref={barcodeInputRef}
             accessibilityLabel="Fiyat Gör ürün barkodu"
             value={scopeMatches ? barcode : ''}
             onChangeText={editBarcode}
@@ -297,6 +305,21 @@ export default function PriceLookupPanel({
             placeholder="Barkodu elle gir veya Enter ile okut"
             placeholderTextColor={palette.muted}
             style={s.input}/>
+          <Pressable testID="price-lookup-barcode-refocus"
+            accessibilityRole="button"
+            accessibilityLabel="Barkod alanına odaklan"
+            accessibilityHint="Yalnız seçilmiş yetkili terminalde barkod alanına döner; ürün sorgulamaz veya ödeme başlatmaz"
+            accessibilityState={{disabled: !canRefocus}}
+            disabled={!canRefocus}
+            onPress={() => {
+              focusAuthorizedPriceLookupBarcode(
+                canRefocus, barcodeInputRef.current);
+            }}
+            style={[s.action, s.secondary, !canRefocus && s.disabled]}>
+            <Text style={[s.actionText, s.secondaryText]}>
+              Barkod alanına odaklan
+            </Text>
+          </Pressable>
           <Pressable testID="price-lookup-search"
             accessibilityRole="button"
             accessibilityLabel="Ürün kimliğini sorgula"

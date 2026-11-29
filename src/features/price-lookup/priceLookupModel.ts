@@ -50,3 +50,19 @@ export function decidePriceLookup(
 export function isPriceLookupBarcode(value: string): boolean {
   return BARCODE.test(value);
 }
+
+
+/**
+ * LEG-010: local-only explicit recovery of keyboard-wedge barcode input focus.
+ * Caller must verify current session, server-owned store/eligible terminal,
+ * and idle lookup/terminal refresh before enabling. No scan, price, provider,
+ * payment or network action is performed by this helper.
+ */
+export function focusAuthorizedPriceLookupBarcode(
+  allowed: boolean,
+  input: Readonly<{focus(): void}> | null | undefined,
+): boolean {
+  if (!allowed || !input) return false;
+  input.focus();
+  return true;
+}
