@@ -12,3 +12,8 @@ Provide a single accessible native grouping with exact description, stock code, 
 
 ## Gates
 Both exact-head source contracts and JavaScript baseline must be completed SUCCESS before squash merge; Android TalkBack/200% text/hardware scanner/provider staging NOT RUN. Preserve #233 code if it merges while this PR is waiting; revalidate exact head.
+
+
+## DURING / CI gate
+
+- Updated `PriceLookupPanel.tsx` FOUND identity View with `accessible`, role `text`, and accessible label containing entire product name, stock code, barcode and unverified price/stock. Original three visible Text children/testID untouched, no new action. Extended PriceLookupPanel Jest light/dark and logout scope revoke; no provider money or invoice. Both current-HEAD CI checks mandatory; Android TalkBack/200% font/scanner and staging NOT RUN.

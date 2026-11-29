@@ -319,3 +319,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-014 | Adet doğrulama uyarısı erişilebilirliği
 
 - [ ] Kasa QuantityEditor uyarısını ürün adına bağlayan screen-reader label; native error live-region korunsun, 1..999 validasyon ve buton davranışı değişmesin. Light/dark Jest, exact-head CI; fiziksel Android TalkBack ayrı. Refs #160/#201/#164.
+
+
+## POS-UX-015 | Fiyat Gör kimlik özeti
+
+- [ ] Read-only Fiyat Gör FOUND ürününü tam adı/stok kodu/barkodu ile tek accessible View'de duyur; para/stok doğrulanmadı metnini dahil et. Light/dark Jest ve scope revoke regresyonu; exact-head JS/source CI, gerçek Android TalkBack/%200 font ayrı. Refs #160/#164. Para/PSP/fiscal/terminal SDK açma.

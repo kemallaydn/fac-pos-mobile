@@ -660,3 +660,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-014 | Kasa adet uyarısı ürün kimliğiyle seslendiriliyor (2026-11-29)
 
 - `QuantityEditor` 1..999 geçersiz adet uyarısı görsel metni değişmeden, TalkBack erişilebilir etiketinde tam ürün adıyla birlikte okunur; geçerli düzeltmede uyarı temizlenir. Light/dark Jest ve finansal olmayan davranış korunur. Refs #160/#201/#164. Exact-head CI beklenir, fiziksel Android TalkBack NOT RUN.
+
+
+## POS-UX-015 | Fiyat Gör doğrulanan ürün erişilebilir kimlik özeti (2026-11-29)
+
+- Fiyat Gör ekranında salt okunur doğrulanmış ürün kimliği (tam ürün adı, stok kodu, barkod ve fiyat/stok doğrulanmadı) native accessible View üzerinden tek açıklama olarak sunulur. Mevcut `price-lookup-found` testID, read-only GET, scope revoke ve fiyatsız `price-lookup-amount-unavailable` korunur. Light/dark Jest ve exact-head CI gerekli. Android TalkBack/200% font/scanner ve provider E2E NOT RUN; refs #160/#164.
