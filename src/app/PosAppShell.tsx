@@ -42,6 +42,7 @@ import {
   type PosRoute,
 } from './navigation/posNavigation';
 import PosNavigationMenu from './navigation/PosNavigationMenu';
+import {resolveVisiblePosRoute, visiblePosRoutes} from './navigation/posNavigationPolicy';
 
 function stylesFor(p: PosPalette, tablet: boolean) {
   return StyleSheet.create({
@@ -167,6 +168,14 @@ export default function PosAppShell() {
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionRef = useRef<PosSessionSnapshot | null>(null);
   const cashierScoped = describeCashierScope(session, selectedStore).status === 'STORE_SELECTED';
+  const availableRoutes = visiblePosRoutes(session, selectedStore);
+  // A role/scope downgrade cannot leave the previous Kasa or Fiyat Gör
+  // screen mounted, even during the render before state change effects.
+  const activeRoute = resolveVisiblePosRoute(route, availableRoutes);
+
+  function selectRoute(requested: PosRoute) {
+    setRoute(resolveVisiblePosRoute(requested, availableRoutes));
+  }
 
   usePosSessionExpiry(session, expired => {
     // Ignore an obsolete timer from a previous login/logout generation.
@@ -174,6 +183,7 @@ export default function PosAppShell() {
     sessionRef.current = null;
     setSession(null);
     setSelectedStore(null);
+    setRoute('home');
     dispatchBasket({type: 'reset'});
     setSessionNotice('Oturum süresi doldu. Tekrar giriş yap.');
   });
@@ -199,10 +209,11 @@ export default function PosAppShell() {
               <Text style={s.eyebrow}>MOBİL TERMİNAL</Text>
               <View style={s.sidebarNav}>
                 <PosNavigationMenu
-                  route={route}
+                  route={activeRoute}
                   tablet={tablet}
                   palette={palette}
-                  onSelectRoute={setRoute}
+                  onSelectRoute={selectRoute}
+                  visibleRoutes={availableRoutes}
                 />
               </View>
             </View>
@@ -222,7 +233,7 @@ export default function PosAppShell() {
             <ScrollView contentContainerStyle={s.scroll}>
               <View style={s.content}>
                 <SaleRecoveryIndicator palette={palette}/>
-                {route === 'home' ? (
+                {activeRoute === 'home' ? (
                   <View testID="screen-home">
                     <Text style={s.title}>Başlangıç</Text>
                     <Text style={s.subtitle}>
@@ -250,6 +261,7 @@ export default function PosAppShell() {
                         sessionRef.current = result;
                         setSession(result);
                         setSelectedStore(null);
+                        setRoute('home');
                         dispatchBasket({type: 'reset'});
                         setSessionNotice('');
                       }}
@@ -257,11 +269,13 @@ export default function PosAppShell() {
                         sessionRef.current = null;
                         setSession(null);
                         setSelectedStore(null);
+                        setRoute('home');
                         dispatchBasket({type: 'reset'});
                         setSessionNotice('');
                       }}
                       onSelect={store => {
                         setSelectedStore(store);
+                        setRoute('home');
                         dispatchBasket({type: 'reset'});
                       }}
                     />
@@ -332,7 +346,7 @@ export default function PosAppShell() {
                       </Text>
                     </View>
                   </View>
-                ) : route === 'operations' ? (
+                ) : activeRoute === 'operations' ? (
                   <View testID="screen-operations">
                     <Text style={s.title}>Kasa</Text>
                     <Text style={s.subtitle}>
@@ -347,7 +361,7 @@ export default function PosAppShell() {
                       scoped={cashierScoped}
                       inlineSummaryMode={tablet ? 'full' : 'recent-only'}
                       lines={basket.lines}
-                      onOpenPriceLookup={() => setRoute('price-lookup')}>
+                      onOpenPriceLookup={() => selectRoute('price-lookup')}>
                     {session && selectedStore ? (
                       <Pressable
                         testID="basket-undo-last"
@@ -387,7 +401,7 @@ export default function PosAppShell() {
                       </View>
                     ))}
                   </View>
-                ) : route === 'price-lookup' ? (
+                ) : activeRoute === 'price-lookup' ? (
                   <View testID="screen-price-lookup">
                     <PriceLookupPanel
                       key={(session?.user.id ?? 'signed-out') + ':' +
@@ -432,7 +446,7 @@ export default function PosAppShell() {
                 </Text>
               </View>
             </ScrollView>
-            {route === 'operations' && !tablet ? (
+            {activeRoute === 'operations' && !tablet ? (
               <CashierKeyboardAwareDock
                 palette={palette}
                 scoped={cashierScoped}
@@ -441,10 +455,11 @@ export default function PosAppShell() {
             ) : null}
             {!tablet ? (
               <PosNavigationMenu
-                route={route}
+                route={activeRoute}
                 tablet={tablet}
                 palette={palette}
-                onSelectRoute={setRoute}
+                onSelectRoute={selectRoute}
+                visibleRoutes={availableRoutes}
               />
             ) : null}
           </View>
