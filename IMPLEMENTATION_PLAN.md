@@ -224,3 +224,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## LEG-144 | Güvenli salt okunur cihaz desteği (2026-11-29)
 
 - [ ] [LEG-144 #163](https://github.com/kemallaydn/fac-pos-mobile/issues/163): legacy Tablet Settings karakterizasyonu: yönetici şifresi ve PAYCORE/PAX/Profilo native menülerini körlemesine çağırma. Yeni `DeviceDiagnosticsPanel` ve saf `deviceDiagnosticsModel` yalnız gerçekten ölçülen public OS/viewport/fontScale gösterir; scanner/printer/scale/terminal bilinçli `doğrulanmadı`. Kaynak testleri + mevcut App regression, exact-head JS/TypeScript/Jest/source contract CI; [gerçek cihaz kabul listesi](docs/design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md). Matris **P** kaynak temeli; fiziksel Android, erişilebilirlik, yönetici RBAC ve provider/fiscal kapıları **NOT RUN**.
+
+
+## LEG-139 | Kasa ağ erişimi uyarısı ve GET-only yeniden kontrol (2026-11-29)
+
+- [ ] [LEG-139 #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161): Yalnız `route=operations` içinde `CashierConnectivityBanner`; HTTPS ping 30 sn aralık ve elle kontrol, AppState background/foreground, stale response/host ve unmount koruması, mevcut sepet ve ödeme disabled kalacak. `src/features/connectivity/cashierReachabilityModel.ts` ile read-only status/unknown, [source tasarım ve kabul sınırları](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md), Jest bileşen/App regresyonu. Legacy NetInfo link statüsüyle backend ping farklıdır, üretici modülü/ödeme retry yok. Exact-head Mobile JS/TypeScript/Jest/ESLint + source contract CI yeşil olmadan merge yok. LEG issue staged Wi-Fi/TLS, Android TalkBack/large text, provider/finansal kabul için açık kalır.
