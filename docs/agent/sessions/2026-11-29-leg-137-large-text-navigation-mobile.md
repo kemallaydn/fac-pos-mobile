@@ -34,3 +34,12 @@ Current both repos main and open PR count verified via GitHub. Local CLI/Android
 1. Implement responsive nav and actual accessibility semantics only; preserve financial isolation.
 2. Commit tests and docs, update matrix LEG-137 N->P for source-only.
 3. Open `Refs #160` PR and require both completed SUCCESS exact PR HEAD mobile JavaScript/TypeScript/ESLint/Jest and source contracts workflows, plus mergeable before squash.
+
+## CHECKPOINT | 2026-11-29T12:54:32.795Z | IN_PROGRESS, source committed before PR
+
+- Changed `src/app/navigation/PosNavigationMenu.tsx` to wrap >1.6 fontScale phone tabs 2x2 with full scalable Text and min56dp touch; RN `fontScale` supplied by `PosAppShell.tsx`.
+- Tablet sidebar links moved to a bounded `ScrollView` under logo, screen headings in AppShell and Fiyat Gör now have explicit `accessibilityRole=header`; RBAC/route testIDs and payments unchanged.
+- New `__tests__/Leg137LargeTextNavigation.test.tsx` tests light/dark × 1/1.59/1.6/2/NaN phone, 200% tablet, scoped role hiding and nav actions; existing App Jest adds semantic header expectations.
+- `docs/design/LEG_137_LARGE_TEXT_NAVIGATION.md`, matrix N->P source only, append-only PROJECT_STATUS and IMPLEMENTATION_PLAN committed. Last feature/docs commit `3270980dd0327d838a769b74ecbb03ae4f17745c`.
+- Tests local Jest/TS/ESLint/Android NOT RUN through connected GitHub connector; require exact current PR HEAD both JS and source contract workflows SUCCESS, plus no merge conflict. Physical Android 200% font/TalkBack, screenshots, short-height scroll and staging NOT RUN.
+- NEXT: create PR (Refs #160), inspect changed paths and CI, fix code/tests on same branch if red; keep #160 OPEN.
