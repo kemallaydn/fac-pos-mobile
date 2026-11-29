@@ -5,6 +5,9 @@ import CatalogBasketLine from './CatalogBasketLine';
 import BulkBarcodePanel from './BulkBarcodePanel';
 import CatalogBarcodeInput from './CatalogBarcodeInput';
 import {
+  currentCatalogFound, type ScopedCatalogFound,
+} from './catalogFoundScopeModel';
+import {
   canRequestCatalogBarcodeFocus, shouldFocusCatalogBarcode,
 } from './catalogScannerFocusModel';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -111,7 +114,7 @@ export default function CatalogPanel({
   const [barcode, setBarcode] = useState('');
   const [basketSearch, setBasketSearch] = useState('');
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
-  const [found, setFound] = useState<CatalogIdentityItem | null>(null);
+  const [found, setFound] = useState<ScopedCatalogFound | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
@@ -273,6 +276,14 @@ export default function CatalogPanel({
         !BARCODE.test(barcode) || busy || loadingTerminals ||
         activeLookup.current !== null) return;
     const currentRequest = ++requestVersion.current;
+    // Guard delayed replies against a new render before effect cleanup.
+    const belongsToCurrentScope = () => {
+      const current = currentScope.current;
+      return currentRequest === requestVersion.current &&
+        current.session === session && current.baseUrl === baseUrl &&
+        current.merchantId === verifiedStore.merchantId &&
+        current.storeId === verifiedStore.storeId;
+    };
     activeLookup.current = currentRequest;
     setBusy(true);
     setFound(null);
@@ -284,7 +295,7 @@ export default function CatalogPanel({
         accessToken: session.accessToken, merchantId: verifiedStore.merchantId,
         storeId: verifiedStore.storeId, terminalId, barcode,
       });
-      if (currentRequest !== requestVersion.current) return;
+      if (!belongsToCurrentScope()) return;
       if (!sessionHasValidScope(session)) {
         setNotice('Oturum süresi doldu. Yeniden giriş yap.');
         return;
@@ -306,7 +317,11 @@ export default function CatalogPanel({
             }
           }
         } else {
-          setFound(result.item);
+          setFound({
+            item: result.item, session,
+            merchantId: verifiedStore.merchantId, storeId: verifiedStore.storeId,
+            baseUrl, terminalId, barcode,
+          });
           setNotice('Ürün kimliği doğrulandı. Fiyat ve stok henüz doğrulanmadı.');
         }
       } else if (result.status === 'NOT_FOUND') {
@@ -315,12 +330,12 @@ export default function CatalogPanel({
         setNotice('PMS ürün durumu belirsiz. Ürün listeye eklenemez.');
       }
     } catch (error) {
-      if (currentRequest === requestVersion.current) {
+      if (belongsToCurrentScope()) {
         setNotice(describeLookupError(error));
       }
     } finally {
       if (activeLookup.current === currentRequest) activeLookup.current = null;
-      if (currentRequest === requestVersion.current) setBusy(false);
+      if (belongsToCurrentScope()) setBusy(false);
     }
   }
 
@@ -339,6 +354,9 @@ export default function CatalogPanel({
     eligibleTerminals: terminals,
     busy,
     loadingTerminals,
+  });
+  const shownFound = currentCatalogFound({
+    found, session, store: verifiedStore, baseUrl, terminalId, barcode,
   });
 
   return (
@@ -431,27 +449,27 @@ export default function CatalogPanel({
               <Text style={s.warning} testID="catalog-notice"
                 accessibilityLiveRegion="polite">{notice}</Text>
             )}
-            {found && sessionHasValidScope(session) && verifiedStore ? (
+            {shownFound ? (
               <View testID="catalog-found-item" style={s.card}>
                 <View testID="catalog-found-summary" accessible={true}
                   accessibilityRole="text"
-                  accessibilityLabel={found.description + ', stok kodu ' +
-                    found.stockCode + ', barkod ' + found.barcode +
+                  accessibilityLabel={shownFound.description + ', stok kodu ' +
+                    shownFound.stockCode + ', barkod ' + shownFound.barcode +
                     '. Fiyat ve stok doğrulanmadı.'}>
-                  <Text style={s.lineTitle}>{found.description}</Text>
-                  <Text style={s.hint}>{found.stockCode + ' · ' + found.barcode}</Text>
+                  <Text style={s.lineTitle}>{shownFound.description}</Text>
+                  <Text style={s.hint}>{shownFound.stockCode + ' · ' + shownFound.barcode}</Text>
                 </View>
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
                     if (!sessionHasValidScope(session) || !verifiedStore ||
-                        found.barcode !== barcode ||
-                        !canAddCatalogItem(linesRef.current, found)) {
+                        shownFound.barcode !== barcode ||
+                        !canAddCatalogItem(linesRef.current, shownFound)) {
                       setNotice('Liste sınırına ulaşıldı veya ürün kimliği değişti.');
                       return;
                     }
                     try {
-                      onAdd(found);
+                      onAdd(shownFound);
                       setFound(null);
                       setBarcode('');
                       setNotice('Ürün kimliği listeye eklendi. Satış ve ödeme kapalı.');
