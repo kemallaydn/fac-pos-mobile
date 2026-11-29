@@ -12,3 +12,6 @@ Reset quickScan=false on current session/store/baseURL invalidation alongside ex
 
 ## Gates
 Both exact-head POS Mobile JS baseline and source contracts must be completed SUCCESS before squash merge. No physical Android scanner, Enter, TalkBack or provider test performed. Issues remain open.
+
+## DURING / CI gate
+- Source: reset quickScan to false on CatalogPanel's existing auth/store/baseURL invalidation effect, exactly alongside barcode/filter clearing. Test: light/dark authorized quick mode ON, logout, restore, no inherited checked state, reselect server terminal, explicit ON works. No HTTP/basket/provider/money behavior changed; real device NOT RUN.

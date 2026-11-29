@@ -187,3 +187,45 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: quick-scan choice fails closed after session/store transition',
+  async scheme => {
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    const lookupCatalog = jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const {renderer, button, props} = render(session, selected, scheme);
+    try {
+      await act(async () => {button('catalog-terminal-load')!.props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId)!.props.onPress();});
+      const toggle = () => button('catalog-quick-scan-toggle')!;
+      expect(toggle().props.accessibilityState).toEqual({checked: false});
+      act(() => {toggle().props.onPress();});
+      expect(toggle().props.accessibilityState).toEqual({checked: true});
+      act(() => {renderer.update(
+        <CatalogPanel {...props} session={null} selectedStore={null} />,
+      );});
+      expect(button('catalog-quick-scan-toggle')).toBeUndefined();
+      act(() => {renderer.update(<CatalogPanel {...props} />);});
+      expect(toggle().props.accessibilityState).toEqual({checked: false});
+      expect(toggle().props.accessibilityRole).toBe('switch');
+      expect(button('catalog-barcode-refocus')!.props.disabled).toBe(true);
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.value)
+        .toBe('');
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      await act(async () => {button('catalog-terminal-load')!.props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId)!.props.onPress();});
+      expect(toggle().props.accessibilityState).toEqual({checked: false});
+      act(() => {toggle().props.onPress();});
+      expect(toggle().props.accessibilityState).toEqual({checked: true});
+      expect(lookupCatalog).not.toHaveBeenCalled();
+    } finally {
+      act(() => renderer.unmount());
+    }
+  },
+);
