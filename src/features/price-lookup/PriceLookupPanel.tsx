@@ -248,7 +248,7 @@ export default function PriceLookupPanel({
 
   return (
     <View testID="price-lookup-panel" style={s.card}>
-      <Text style={s.heading}>Fiyat Gör</Text>
+      <Text style={s.heading} accessibilityRole="header" testID="price-lookup-heading">Fiyat Gör</Text>
       <Text style={s.intro}>
         Barkoddan ürün kimliğini sorgula. Fiyat gösterimi için doğrulanmış
         mağaza fiyat sözleşmesi ve terminal onayı bekleniyor.
