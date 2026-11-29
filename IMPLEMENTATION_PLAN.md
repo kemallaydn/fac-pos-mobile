@@ -329,3 +329,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-015 | Fiyat Gör kimlik özeti
 
 - [ ] Read-only Fiyat Gör FOUND ürününü tam adı/stok kodu/barkodu ile tek accessible View'de duyur; para/stok doğrulanmadı metnini dahil et. Light/dark Jest ve scope revoke regresyonu; exact-head JS/source CI, gerçek Android TalkBack/%200 font ayrı. Refs #160/#164. Para/PSP/fiscal/terminal SDK açma.
+
+
+## POS-UX-017 | Maksimum adet disabled handler koruması
+
+- [ ] Refs #201/#164: adet 999 iken disable edilmiş `+` eyleminin stale callback çağrısı 1000 dispatch etmesin. 998→999 geçerli, 999→1000 yasak; light/dark direct-handler Jest, mevcut sepet testleri, exact-head JS/source CI. Cihaz kabulü NOT RUN; fiyat/ödeme yok.

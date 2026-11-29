@@ -49,7 +49,10 @@ export default function CatalogBasketQuantityActions({
         accessibilityLabel={line.description + ' adedi artır, mevcut adet ' + line.quantity}
         accessibilityState={{disabled: line.quantity >= 999}}
         disabled={line.quantity >= 999}
-        onPress={() => onQuantity(line.barcode, line.quantity + 1)}
+        onPress={() => {
+          // Do not emit an impossible update from a delayed disabled press.
+          if (line.quantity < 999) onQuantity(line.barcode, line.quantity + 1);
+        }}
         style={[styles.action, line.quantity >= 999 && styles.disabled]}>
         <Text style={styles.actionText}>+</Text>
       </Pressable>

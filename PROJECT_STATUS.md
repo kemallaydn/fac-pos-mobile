@@ -670,3 +670,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-015 | Fiyat Gör doğrulanan ürün erişilebilir kimlik özeti (2026-11-29)
 
 - Fiyat Gör ekranında salt okunur doğrulanmış ürün kimliği (tam ürün adı, stok kodu, barkod ve fiyat/stok doğrulanmadı) native accessible View üzerinden tek açıklama olarak sunulur. Mevcut `price-lookup-found` testID, read-only GET, scope revoke ve fiyatsız `price-lookup-amount-unavailable` korunur. Light/dark Jest ve exact-head CI gerekli. Android TalkBack/200% font/scanner ve provider E2E NOT RUN; refs #160/#164.
+
+
+## POS-UX-017 | Kasa 999 adet artırma eylemi savunması (2026-11-29)
+
+- Sepet `CatalogBasketQuantityActions` 999 adetteki `+` düğmesini zaten disabled gösteriyordu, fakat gecikmiş/doğrudan `onPress` closure çağrısı 1000'i üst katmana gönderebiliyordu. Eylemin kendisi de 999 limitini koruyor; 998→999, azaltma/kaldırma, native testID/etiket/56dp aynı. Light/dark Jest; exact-head JS/source CI şart. Refs #201/#164; gerçek Android/scanner/TalkBack NOT RUN; ödeme ve finansal davranış kapalı.
