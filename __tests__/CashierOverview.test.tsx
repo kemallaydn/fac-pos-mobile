@@ -88,3 +88,41 @@ test('unscoped overview never renders stale product identities', () => {
     .toBe(true);
   act(() => renderer.unmount());
 });
+
+test.each([true, false])(
+  'phone recent-only panel preserves identities only for authorized store (scoped=%s)',
+  scoped => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <CashierOverview
+          lines={sampleLines}
+          palette={getPosPalette(scoped ? 'light' : 'dark')}
+          tablet={false}
+          scoped={scoped}
+          variant="recent-only"
+        />,
+      );
+    });
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json.split('"testID":"cashier-recent-group"').length - 1).toBe(1);
+    expect(json.split('"testID":"cashier-payment-disabled"').length - 1).toBe(0);
+    expect(json.split('"testID":"cashier-amount-unavailable"').length - 1).toBe(0);
+    expect(json.split('"testID":"cashier-quantity-count"').length - 1).toBe(0);
+    expect(json.split('"testID":"cashier-line-count"').length - 1).toBe(0);
+    if (scoped) {
+      expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000012'}))
+        .toBeDefined();
+      expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000029'}))
+        .toBeDefined();
+    } else {
+      expect(renderer.root.findAllByProps({testID: 'cashier-recent-8690000000012'}))
+        .toHaveLength(0);
+      expect(renderer.root.findByProps({testID: 'cashier-recent-empty'})
+        .props.children).toMatch(/yetkili mağaza/);
+      expect(json).not.toContain('8690000000012');
+      expect(json).not.toContain('Meyve');
+    }
+    act(() => renderer.unmount());
+  },
+);
