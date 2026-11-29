@@ -28,8 +28,8 @@ type Props = Readonly<{
   tablet: boolean;
   scoped: boolean;
   lines: readonly CatalogDraftLine[];
-  /** AppShell may render the same summary in a pinned phone dock instead. */
-  showInlineOverview?: boolean;
+  /** When phone has a pinned status dock, keep only recent products inline. */
+  inlineSummaryMode?: 'full' | 'recent-only';
   onOpenPriceLookup(): void;
   children: ReactNode;
 }>;
@@ -41,7 +41,7 @@ type Props = Readonly<{
  */
 export default function CashierWorkspace({
   palette, viewportWidth, tablet, scoped, lines,
-  showInlineOverview = true, onOpenPriceLookup, children,
+  inlineSummaryMode = 'full', onOpenPriceLookup, children,
 }: Props) {
   const mode = getCashierLayoutMode(viewportWidth, tablet);
   const wide = mode === 'wide-tablet';
@@ -101,16 +101,15 @@ export default function CashierWorkspace({
       <View testID="cashier-catalog-column" style={styles.catalog}>
         {children}
       </View>
-      {showInlineOverview ? (
-        <View testID="cashier-summary-column" style={styles.summary}>
-          <CashierOverview
-            palette={palette}
-            tablet={tablet}
-            scoped={scoped}
-            lines={lines}
-          />
-        </View>
-      ) : null}
+      <View testID="cashier-summary-column" style={styles.summary}>
+        <CashierOverview
+          palette={palette}
+          tablet={tablet}
+          scoped={scoped}
+          lines={lines}
+          variant={inlineSummaryMode}
+        />
+      </View>
     </View>
   );
 }
