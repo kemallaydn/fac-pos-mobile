@@ -12,6 +12,7 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
+import DeviceDiagnosticsPanel from '../features/device/DeviceDiagnosticsPanel';
 import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
@@ -420,12 +421,7 @@ export default function PosAppShell() {
                         Ping sonucu oturum açmaz; terminal veya ödeme izni vermez.
                       </Text>
                     </View>
-                    <View style={s.card}>
-                      <Text style={s.cardTitle}>Cihaz yetenekleri</Text>
-                      <Text style={s.cardDetail}>
-                        Yazıcı, barkod ve banka SDK köprüleri bağlı değil; sertifikalı cihaz testi yapılmadı.
-                      </Text>
-                    </View>
+                    <DeviceDiagnosticsPanel palette={palette} />
                   </View>
                 )}
                 <Text style={s.footer}>
