@@ -12,3 +12,6 @@ Reset local draft and warning when canonical `barcode` identity changes (in addi
 
 ## Boundaries & gates
 No backend, native/hardware/PSP/fiscal, real price, VAT, stock or sales activation. Physical Android TalkBack/200% font/scanner/provider E2E NOT RUN. Exact-head **both** POS Mobile JavaScript baseline and source contracts must complete SUCCESS, PR mergeable; if #234 merges first, reconcile append-only status/plan and rerun exact-head CI. No local Node command executed through connected GitHub-only workflow.
+
+## DURING
+- Product-specific unsaved text and warnings must not carry to a reused `QuantityEditor` instance: scope the existing reset useEffect on `[quantity, barcode]` rather than quantity only. Added independent light/dark Jest switching to product B and C with same quantity, clearing both invalid warning and uncommitted 45, retaining explicit user apply only for new product. Existing callback/validation and testIDs unchanged. No direct device test; exact-head CI required.

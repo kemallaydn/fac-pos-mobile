@@ -16,10 +16,11 @@ export default function QuantityEditor({
 }: Props) {
   const [draft, setDraft] = useState(String(quantity));
   const [warning, setWarning] = useState('');
+  // A reused editor must never show another barcode's unsaved quantity.
   useEffect(() => {
     setDraft(String(quantity));
     setWarning('');
-  }, [quantity]);
+  }, [quantity, barcode]);
 
   function change(value: string) {
     if (/^\d{0,3}$/.test(value)) {

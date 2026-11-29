@@ -665,3 +665,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-ARCH-004 | Kasa sepeti adet eylemlerinin bileşen sınırı (2026-11-29)
 
 - #201 zaten `CatalogBasketLine` ayrımını içeriyordu. Takip düzenlemesiyle +/-/Kaldır ve mevcut adet okunabilirliği salt sunum `CatalogBasketQuantityActions` içinde; `QuantityEditor` ve güvenli yetkili taslak akışı değişmiyor. Light/dark bağımsız Jest + mevcut entegrasyon testleri ve exact-head CI gerekli. #232 paralel PR'dır; gerçek cihaz, fiyat, KDV, ödeme, PSP/fiscal testleri NOT RUN. Refs #201/#164.
+
+
+## POS-UX-016 | Kasa adet editöründe ürün değişimi temizliği (2026-11-29)
+
+- `QuantityEditor` içindeki taslak adet ve doğrulama uyarısı artık hem kanonik adet hem de barkod kimliği değişince temizlenir. Aynı React bileşeni başka üründe aynı adetle yeniden kullanılırsa önceki ürünün onaylanmamış girişi taşınmaz. Light/dark ve 1..999 davranışı için regresyon; refs #201/#164/#160. Exact-head iki CI kontrolü ve gerçek cihaz erişilebilirlik kabulü ayrı, fiyat/ödeme kapalı.
