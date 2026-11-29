@@ -12,3 +12,8 @@ Refs #201 basket quantity architecture; #164 market Kasa. Existing `CatalogBaske
 
 ## DURING / source checkpoint
 - Hardened `CatalogBasketQuantityActions` plus handler to skip dispatch if line.quantity >= 999, in addition to existing native disabled prop/state. No change to native testIDs/labels, styles, minus/removal or parent quantity state. Added direct stale-handler React TestRenderer Jest for light/dark, valid 998→999 and forbidden 999→1000, plus minus preserved. No local Node/Android run (GitHub is the verified CI authority). All exact-head workflows must complete SUCCESS before merge.
+
+## CI passed on old head; reconciliation after #237 (2026-11-29)
+- Former exact head 5d62044d4db8aa0b52801a27cae26638bc204e9a: JavaScript baseline #46281348709 completed SUCCESS and source contracts #46281348683 completed SUCCESS, but #237 merged before this PR so it was non-mergeable with shared append-only docs.
+- New main 40aa154fdff48eb73b29cded34956638b0643a9d contains #237's CatalogPanel scope-bound FOUND security. New two-parent merge commit keeps main as tree baseline and carries only the six POS-UX-017 paths. To avoid future #235 EOF append conflicts, POS-UX-017 status/plan headings were inserted **before** the existing POS-UX-018 sections, preserving all #237 lines rather than appending both at same EOF.
+- Old both-HEAD CI SUCCESS is STALE after a new commit. Require BOTH new exact-head workflow statuses completed SUCCESS and PR mergeable before squash merge. No Android scanner/TalkBack/200% font, staging, backend, money/PSP/fiscal changes.

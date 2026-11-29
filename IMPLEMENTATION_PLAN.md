@@ -334,3 +334,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-017 | Maksimum adet disabled handler koruması
 
 - [ ] Refs #201/#164: adet 999 iken disable edilmiş `+` eyleminin stale callback çağrısı 1000 dispatch etmesin. 998→999 geçerli, 999→1000 yasak; light/dark direct-handler Jest, mevcut sepet testleri, exact-head JS/source CI. Cihaz kabulü NOT RUN; fiyat/ödeme yok.
+
+
+## POS-UX-018 | Catalog FOUND sonucu scope sahibi doğrulaması
+
+- [ ] Kasa FOUND preview + taslağa ekleme sadece aynı doğrulanmış session/merchant/store/baseURL/terminal/barcode bağlamında izinli olsun. İki yetkili mağaza arasında in-flight async yanıt ve pure predicate Jest; mevcut tarama/regresyon testleri, exact-head CI zorunlu. Gerçek cihaz/scanner, fiyat/tax/ödeme/PSP/fiscal açılmaz. Refs #164/#157/#160.
