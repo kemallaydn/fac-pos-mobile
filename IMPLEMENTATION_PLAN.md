@@ -208,3 +208,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-REF-001 | Tek ortak terminal seçim listesi (2026-11-29)
 
 - [ ] [Teknik borç #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): zaten paylaşılan read-only eligibleTerminalUseCase üzerine `EligibleTerminalChoices` UI eklenerek Kasa/Fiyat Gör radio seçimleri ortaklaştırılıyor. [Kaynak/QA](docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md). Mevcut terminalIsEligible, session/store invalidation ve network/duplicate guards korunmalı; yeni Jest, PriceLookupPanel ve CatalogTerminalPicker regresyonları, exact-head TS/Jest/source CI şart. Ortak React state yönetimi ile gerçek terminal/hardware/UX kabulü ayrı iş ve NOT RUN.
+
+## POS-UX-009 | Handheld Kasa sabit durum dock'u (2026-11-29)
+
+- [ ] [Issue #206](https://github.com/kemallaydn/fac-pos-mobile/issues/206): telefon Kasa `operations` rotasında `ScrollView` dışında / alt nav üstünde, fiyatsız ve ödeme kapalı tek dock; authenticated `scoped` olmayan eski adetler maskelenir, `CashierWorkspace` direct/tablet default korunur. [Ayrıntı / gerçek cihaz kontrolü](docs/design/POS_UX_009_HANDHELD_STICKY_DOCK.md). New Jest + preexisting App/workspace/basket regression; exact-head JS/source CI şart, fiziksel 360–480dp keyboard-wedge, 200% font/TalkBack ve IME örtüşme testleri **NOT RUN**.
