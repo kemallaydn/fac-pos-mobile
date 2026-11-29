@@ -4,6 +4,7 @@ import {space, type PosPalette} from '../../design-system/posTheme';
 import PosActionButton from '../../design-system/components/PosActionButton';
 import type {CatalogDraftLine} from '../catalog/catalogDraftModel';
 import CashierOverview from './CashierOverview';
+import CashierIdentityDraftStatusHeader from './CashierIdentityDraftStatusHeader';
 
 export type CashierLayoutMode =
   | 'handheld' | 'stacked-tablet' | 'split-tablet' | 'wide-tablet';
@@ -79,37 +80,42 @@ export default function CashierWorkspace({
   });
 
   return (
-    <View testID="cashier-workspace" style={styles.workspace}>
-      {wide ? (
-        <View testID="cashier-shortcuts" style={styles.shortcuts}>
-          <Text style={styles.shortcutTitle}>Hızlı erişim</Text>
-          <PosActionButton
-            testID="cashier-price-lookup-shortcut"
-            palette={palette}
-            label="Fiyat Gör"
-            accessibilityLabel="Fiyat Gör ekranına geç"
-            accessibilityHint="Fiyat doğrulaması henüz bağlı değil; ürün kimliği sorgulanır"
-            onPress={onOpenPriceLookup}
-          />
-          <Text testID="cashier-categories-unavailable"
-            style={styles.shortcutNote}>
-            Kategoriler ve favoriler henüz bağlı değil.
-            Barkod sorgusu için yetkili mağaza ve terminal gerekir.
-          </Text>
+    <>
+      <CashierIdentityDraftStatusHeader
+        palette={palette} scoped={scoped} lines={lines}
+      />
+      <View testID="cashier-workspace" style={styles.workspace}>
+        {wide ? (
+          <View testID="cashier-shortcuts" style={styles.shortcuts}>
+            <Text style={styles.shortcutTitle}>Hızlı erişim</Text>
+            <PosActionButton
+              testID="cashier-price-lookup-shortcut"
+              palette={palette}
+              label="Fiyat Gör"
+              accessibilityLabel="Fiyat Gör ekranına geç"
+              accessibilityHint="Fiyat doğrulaması henüz bağlı değil; ürün kimliği sorgulanır"
+              onPress={onOpenPriceLookup}
+            />
+            <Text testID="cashier-categories-unavailable"
+              style={styles.shortcutNote}>
+              Kategoriler ve favoriler henüz bağlı değil.
+              Barkod sorgusu için yetkili mağaza ve terminal gerekir.
+            </Text>
+          </View>
+        ) : null}
+        <View testID="cashier-catalog-column" style={styles.catalog}>
+          {children}
         </View>
-      ) : null}
-      <View testID="cashier-catalog-column" style={styles.catalog}>
-        {children}
+        <View testID="cashier-summary-column" style={styles.summary}>
+          <CashierOverview
+            palette={palette}
+            tablet={tablet}
+            scoped={scoped}
+            lines={lines}
+            variant={inlineSummaryMode}
+          />
+        </View>
       </View>
-      <View testID="cashier-summary-column" style={styles.summary}>
-        <CashierOverview
-          palette={palette}
-          tablet={tablet}
-          scoped={scoped}
-          lines={lines}
-          variant={inlineSummaryMode}
-        />
-      </View>
-    </View>
+    </>
   );
 }
