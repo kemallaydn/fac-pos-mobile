@@ -183,6 +183,13 @@ export default function CatalogPanel({
   async function loadTerminals() {
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         loadingTerminals || busy || terminalLoader.current.isLoading()) return;
+    // Deliberate terminal-list refresh must not silently drop a nonempty
+    // unpriced barcode identity basket. Force explicit two-step local clear
+    // (or a separately authorized saved draft) before the terminal changes.
+    if (linesRef.current.length > 0) {
+      setNotice('Ürün listesi dolu. Terminal listesini yenilemeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
+      return;
+    }
     const version = ++requestVersion.current;
     activeLookup.current = null;
     setTerminals([]);
@@ -222,6 +229,10 @@ export default function CatalogPanel({
   function chooseTerminal(terminal: EligiblePosTerminal) {
     if (!sessionHasValidScope(session) || !verifiedStore ||
         !terminalIsEligible(terminal, terminals)) return;
+    if (terminalId !== terminal.id && linesRef.current.length > 0) {
+      setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
+      return;
+    }
     requestVersion.current++;
     activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
