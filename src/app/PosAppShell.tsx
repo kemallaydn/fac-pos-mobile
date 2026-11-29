@@ -342,7 +342,7 @@ export default function PosAppShell() {
                       viewportWidth={width}
                       tablet={tablet}
                       scoped={cashierScoped}
-                      showInlineOverview={tablet}
+                      inlineSummaryMode={tablet ? 'full' : 'recent-only'}
                       lines={basket.lines}
                       onOpenPriceLookup={() => setRoute('price-lookup')}>
                     {session && selectedStore ? (
