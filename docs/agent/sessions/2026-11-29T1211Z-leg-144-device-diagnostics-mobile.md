@@ -3,7 +3,7 @@
 | Field | Verified baseline |
 | --- | --- |
 | Agent | ChatGPT connected GitHub API |
-| State | STARTED |
+| State | IN_PROGRESS |
 | Started UTC | 2026-11-29T12:11:39.322Z |
 | Repo / branch | kemallaydn/fac-pos-mobile / feat/leg-144-readonly-device-diagnostics |
 | Mobile main | be3772e18bfff5b2b316f8c0e92bc48fef0dd6ee (compare with main IDENTICAL) |
@@ -29,3 +29,13 @@ Use semantic light/dark tokens, accessible text and stable testIDs. No new packa
 1. Add pure DeviceSupportPanel in features/device and wire only Settings into PosAppShell, keep existing connectivity/auth settings.
 2. Unit/Jest tests: actual Platform/viewport/scale, light/dark semantic tokens, no secrets/PII/unsupported statuses, App Settings route and no financial actions, invalid physical dimensions fail closed; add docs/status/checkpoint.
 3. Open `Refs #163` source-only PR, inspect changed files and exact-head JS/TypeScript/Jest/ESLint + source contracts. Squash ONLY both required green and mergeable, add final main SHA to PR; keep LEG-144 / device certification issue OPEN.
+
+## CHECKPOINT | 2026-11-29T12:13:30.754Z | IN_PROGRESS, code/test/docs committed before PR
+
+- Implemented only Settings `DeviceDiagnosticsPanel.tsx` plus pure `deviceDiagnosticsModel.ts`, using React Native `Platform.OS`/`Platform.Version` and `useWindowDimensions` (public OS, application dp width/height, font scale). Invalid platform version/dimensions/fontScale -> Bilinmiyor. No serial number, IP, MAC, token, merchant ID, auth/session, native vendor SDK, payment or network method added.
+- Existing `PosAppShell` Settings replaces the old static "Cihaz yetenekleri" card with new panel; same `ConnectivityPanel` continues to own manual HTTPS ping. New status rows explicitly say unverified scanner/printer/scale/payment terminal, never online/pairing/sale ready.
+- Tests `__tests__/DeviceDiagnosticsModel.test.ts` (valid Android/iOS/unknown OS, 200% text, malformed runtime, no secret fields), `DeviceDiagnosticsPanel.test.tsx` (light/dark, accessible warning, no interactive financial action), App route regression extended to require diagnostics only in Settings.
+- Source/reference docs `docs/design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md`; canonical ledger `docs/legacy-parity/FEATURE_MATRIX.md` marks LEG-144 **P** as source foundation only, no full parity; append-only PROJECT_STATUS and IMPLEMENTATION_PLAN entries. Latest pre-checkpoint docs commit `2c9ea9a160ab35de6141fedd8c31cd779dfe5e10`.
+- Legacy `Settings/Tablet/index.js` directly uses privileged native PAYCORE/PAX menu and Other Settings password modal; **none** copied or enabled.
+- Local Node/Jest/Android hardware, TalkBack, 200% font, vendor physical pairing, staging/PMS/PSP/fiscal **NOT RUN** from GitHub source API; source accepted only after **same exact PR HEAD** required JS/TypeScript/Jest/ESLint and source contracts both completed SUCCESS.
+- NEXT: (1) open `Refs #163` small PR and review diff, (2) inspect exact-head CI/fix failures, (3) merge only if both green and mergeable, post main SHA and leave #163 open for real device/admin/provider acceptance.
