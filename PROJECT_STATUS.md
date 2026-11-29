@@ -667,6 +667,11 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 - #201 zaten `CatalogBasketLine` ayrımını içeriyordu. Takip düzenlemesiyle +/-/Kaldır ve mevcut adet okunabilirliği salt sunum `CatalogBasketQuantityActions` içinde; `QuantityEditor` ve güvenli yetkili taslak akışı değişmiyor. Light/dark bağımsız Jest + mevcut entegrasyon testleri ve exact-head CI gerekli. #232 paralel PR'dır; gerçek cihaz, fiyat, KDV, ödeme, PSP/fiscal testleri NOT RUN. Refs #201/#164.
 
 
+## POS-UX-015 | Fiyat Gör doğrulanan ürün erişilebilir kimlik özeti (2026-11-29)
+
+- Fiyat Gör ekranında salt okunur doğrulanmış ürün kimliği (tam ürün adı, stok kodu, barkod ve fiyat/stok doğrulanmadı) native accessible View üzerinden tek açıklama olarak sunulur. Mevcut `price-lookup-found` testID, read-only GET, scope revoke ve fiyatsız `price-lookup-amount-unavailable` korunur. Light/dark Jest ve exact-head CI gerekli. Android TalkBack/200% font/scanner ve provider E2E NOT RUN; refs #160/#164.
+
+
 ## POS-UX-016 | Kasa adet editöründe ürün değişimi temizliği (2026-11-29)
 
 - `QuantityEditor` içindeki taslak adet ve doğrulama uyarısı artık hem kanonik adet hem de barkod kimliği değişince temizlenir. Aynı React bileşeni başka üründe aynı adetle yeniden kullanılırsa önceki ürünün onaylanmamış girişi taşınmaz. Light/dark ve 1..999 davranışı için regresyon; refs #201/#164/#160. Exact-head iki CI kontrolü ve gerçek cihaz erişilebilirlik kabulü ayrı, fiyat/ödeme kapalı.

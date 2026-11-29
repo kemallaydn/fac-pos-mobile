@@ -15,3 +15,9 @@ No backend, native/hardware/PSP/fiscal, real price, VAT, stock or sales activati
 
 ## DURING
 - Product-specific unsaved text and warnings must not carry to a reused `QuantityEditor` instance: scope the existing reset useEffect on `[quantity, barcode]` rather than quantity only. Added independent light/dark Jest switching to product B and C with same quantity, clearing both invalid warning and uncommitted 45, retaining explicit user apply only for new product. Existing callback/validation and testIDs unchanged. No direct device test; exact-head CI required.
+
+
+## Reconcile after #234 merge (2026-11-29)
+- Concurrent #234 passed exact-head JS and Source Contracts SUCCESS and squash merged onto mobile main at `98a863815d55d8463da44de723fa2f2ef1050a23`. Former POS-UX-016 branch `a3d8dfcf082835642904e382953c9848c2aec38c` had stale base and shared status/plan append-only conflict.
+- Prepared a two-parent merge commit with former POS-UX-016 branch and new main; tree based on new main, preserving Fiyat Gör TalkBack code/tests and #233 basket actions; applied only QuantityEditor scoped input source/test/design/session and POS-UX-016 append-only status/plan notes.
+- Prior #235 CI at former head is STALE for merge; both workflow checks must complete SUCCESS on exact current merge HEAD. Real Android TalkBack/200% font and scanner/provider tests NOT RUN.

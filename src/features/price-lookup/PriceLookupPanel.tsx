@@ -336,7 +336,11 @@ export default function PriceLookupPanel({
               accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
           ) : null}
           {shown ? (
-            <View testID="price-lookup-found" style={s.found}>
+            <View testID="price-lookup-found" style={s.found}
+              accessible={true} accessibilityRole="text"
+              accessibilityLabel={shown.description + ', stok kodu ' +
+                shown.stockCode + ', barkod ' + shown.barcode +
+                '. Fiyat ve stok doğrulanmadı.'}>
               <Text style={s.foundTitle}>{shown.description}</Text>
               <Text style={s.foundMeta}>{'Stok kodu: ' + shown.stockCode}</Text>
               <Text style={s.foundMeta}>{'Barkod: ' + shown.barcode}</Text>

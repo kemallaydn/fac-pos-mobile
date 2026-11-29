@@ -326,6 +326,11 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 - [ ] `CatalogBasketLine` +/-/Kaldır eylemlerini yeni `CatalogBasketQuantityActions` bileşenine taşı; testID, erişilebilir etiket, 56dp, 1/999 limitleri ve `onQuantity(barcode,quantity)` sözleşmesi aynı. Light/dark Jest, mevcut basket entegrasyon regresyonu ve iki exact-head CI kontrolü; cihaz testleri ayrı. Refs #201/#164. Finansal durum ekleme.
 
 
+## POS-UX-015 | Fiyat Gör kimlik özeti
+
+- [ ] Read-only Fiyat Gör FOUND ürününü tam adı/stok kodu/barkodu ile tek accessible View'de duyur; para/stok doğrulanmadı metnini dahil et. Light/dark Jest ve scope revoke regresyonu; exact-head JS/source CI, gerçek Android TalkBack/%200 font ayrı. Refs #160/#164. Para/PSP/fiscal/terminal SDK açma.
+
+
 ## POS-UX-016 | Kasa adet taslağı barkod kapsamı
 
 - [ ] Aynı mounted `QuantityEditor`, barkod değişip adet aynı kaldığında önceki ürünün taslak girişini ve hatasını göstermez; yeni ürün miktarıyla başlar. Light/dark Jest: hata, unsaved draft, identity switch, callback count; exact-head JS/source CI, gerçek Android ekran okuyucu ayrıca. Refs #201/#164/#160; finansal state yok.
