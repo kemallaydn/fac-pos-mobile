@@ -43,6 +43,11 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-operations')).toBe(true);
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
+  expect(screenExists('cashier-reachability-banner')).toBe(true);
+  expect(screenExists('cashier-reachability-status')).toBe(true);
+  const reachability = renderer.root.findAllByProps({testID: 'cashier-reachability-status'})
+    .find(item => typeof item.props.accessibilityLabel === 'string');
+  expect(reachability?.props.accessibilityLabel).toContain('Sunucu adresi ayarlanmadı');
   expect(screenExists('device-diagnostics-panel')).toBe(false);
   expect(screenExists('cashier-workspace')).toBe(true);
   // Phone recent-product history stays in the scroll region; only the
@@ -68,12 +73,14 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-price-lookup')).toBe(true);
   pressTab('nav-price-lookup');
   expect(screenExists('screen-price-lookup')).toBe(true);
+  expect(screenExists('cashier-reachability-banner')).toBe(false);
   expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('price-lookup-locked')).toBe(true);
   expect(screenExists('price-lookup-amount-unavailable')).toBe(true);
   expect(screenExists('price-lookup-found')).toBe(false);
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
+  expect(screenExists('cashier-reachability-banner')).toBe(false);
   expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('screen-operations')).toBe(false);
   expect(screenExists('connectivity-panel')).toBe(true);
