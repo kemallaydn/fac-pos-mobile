@@ -314,3 +314,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-013 | FOUND identity accessibility
 
 - [ ] Kasa manuel GET sonucunda ürün adı + stok kodu + barkodu bir accessible RN summary olarak okut, fiyat/stok doğrulanmadı bilgisini seslendir; ürünü ekle eylemini ayrı tut. Jest light/dark, scope revoke ve exact-head CI, ardından gerçek Android TalkBack/200% font doğrulaması. Refs #160/#164.
+
+
+## POS-UX-014 | Adet doğrulama uyarısı erişilebilirliği
+
+- [ ] Kasa QuantityEditor uyarısını ürün adına bağlayan screen-reader label; native error live-region korunsun, 1..999 validasyon ve buton davranışı değişmesin. Light/dark Jest, exact-head CI; fiziksel Android TalkBack ayrı. Refs #160/#201/#164.

@@ -9,3 +9,7 @@ Source observation: QuantityEditor shows a generic validation warning for out-of
 Change only warning's native Text accessibilityLabel to include product description and original message. Preserve warning visible text, IDs, input behavior and financial guards. Jest light/dark product-specific invalid quantity and warning-clearing coverage.
 
 Required: exact-head POS Mobile JS baseline + source contracts SUCCESS before merge; real Android TalkBack and 200% font NOT RUN. No payment, pricing, tax, provider, scanner or backend changes.
+
+## DURING / CI pending
+
+- Added native Text `accessibilityLabel` carrying item description and existing warning, `accessibilityRole=alert`, retains `accessibilityLiveRegion=polite` and visible warning/testID. Added light/dark Jest for invalid zero, matching full product name, clearing on correction and apply callback. No source finance/terminal/backend change. Local Node, device TalkBack NOT RUN; exact-head two CI checks required.

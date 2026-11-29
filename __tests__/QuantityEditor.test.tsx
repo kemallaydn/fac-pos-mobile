@@ -62,3 +62,35 @@ test('zero, empty, negative, decimal and oversized values cannot be committed', 
   expect(v.onQuantity).toHaveBeenCalledWith(999);
   act(() => v.renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: invalid quantity announces product context while preserving 1..999 bound',
+  scheme => {
+    const onQuantity = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <QuantityEditor palette={getPosPalette(scheme)} barcode={barcode}
+        description="Uzun Ürün Adı" quantity={7} onQuantity={onQuantity} />,
+    );});
+    const input = () => renderer.root.findByProps({testID: 'basket-qty-input-' + barcode});
+    const apply = () => renderer.root.findAllByProps({testID: 'basket-qty-apply-' + barcode})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const warnings = () => renderer.root.findAllByProps({testID: 'basket-qty-warning-' + barcode});
+    try {
+      act(() => {input().props.onChangeText('0'); apply().props.onPress();});
+      expect(warnings()).toHaveLength(1);
+      expect(warnings()[0].props.children).toBe('Adet 1 ile 999 arasında olmalı.');
+      expect(warnings()[0].props.accessibilityLabel)
+        .toBe('Uzun Ürün Adı: Adet 1 ile 999 arasında olmalı.');
+      expect(warnings()[0].props.accessibilityLiveRegion).toBe('polite');
+      expect(warnings()[0].props.accessibilityRole).toBe('alert');
+      expect(onQuantity).not.toHaveBeenCalled();
+      act(() => {input().props.onChangeText('12');});
+      expect(warnings()).toHaveLength(0);
+      act(() => {apply().props.onPress();});
+      expect(onQuantity).toHaveBeenCalledTimes(1);
+      expect(onQuantity).toHaveBeenCalledWith(12);
+    } finally {act(() => renderer.unmount());}
+  },
+);
