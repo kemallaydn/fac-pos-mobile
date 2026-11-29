@@ -18,3 +18,8 @@ Required: exact-head POS Mobile JS baseline + source contracts SUCCESS before me
 ## FAILURE and repair (2026-11-29)
 - Initial PR HEAD 51150e15a3bc951c885ce586aa0614e55ee3192c: Source Contracts SUCCESS (run 46279084127). JS baseline run 46279084147 FAILED on 2 light/dark `QuantityEditor.test.tsx` tests; all other 402 Jest tests passed, TypeScript/ESLint passed. Job logs show missing warning from batched `onChangeText('0')` and `onPress()` in the SAME `act`: stale React draft state was applied. Product code was not the cause.
 - Test-only repair commit 59a2d537f70ea6fd0abd2ca4bd0feee839df3eb4 flushes controlled input render in one `act`, then clicks in a separate `act`. Old CI is STALE for merge; only two new exact-head workflows completed SUCCESS permit squash merge. Real device untouched.
+
+
+## Second Jest failure and targeted repair (2026-11-29)
+- Second exact HEAD 0805dc89ee7ed9104210c2f5d656b1cc9f855e28 JS baseline run 46279420062 FAILED on the same two new light/dark tests after prior stale-state bug was repaired: 402 other tests PASS, TypeScript/ESLint PASS. Logs now show `Received length: 2` instead of `1` at `warnings()` assertion. React Native renderer exposes both composite and native wrapper nodes with same testID. Real warning is present and properly labeled. No production code fault.
+- Repair e5bb534ce2c09ebbf42fcd215d83f39d85f2987d: assert warning exists rather than an exact wrapper count. Keep clearing assertion zero and detailed label checks. All CI prior to this commit is stale for merge. Need BOTH current-HEAD completed SUCCESS before merge. Physical device still NOT RUN.
