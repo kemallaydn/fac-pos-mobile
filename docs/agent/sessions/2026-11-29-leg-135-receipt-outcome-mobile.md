@@ -35,3 +35,11 @@
 1. Commit this START checkpoint before code.
 2. Add pure model + component + Jest; no existing app runtime behavior changes.
 3. Open Refs #158 PR, verify both exact current PR HEAD Mobile JavaScript/TS/ESLint/Jest and source contracts workflows SUCCESS before merge; record PAUSE/END.
+
+## CHECKPOINT | 2026-11-29T13:14:34.110Z | IN_PROGRESS, before PR
+
+- Implemented `src/features/receipt/receiptOutcomeModel.ts` with typed future backend phase proof and fail-closed HOLD (null, local, any unknown/in-flight/partial, post-charge TMS/fiscal/receipt failure); isolated SUCCESS preview only all four CONFIRMED server-shaped fixture; failure preview only server-shaped independently REJECTED payment and all later stages NOT_STARTED. A source property string alone is not trust.
+- `src/features/receipt/ReceiptOutcomePreview.tsx`: shared `PosNotice`, accessible header/announce, light/dark, default HOLD, no interactive/share/print/QR/native/payment/clear; component NOT mounted in live AppShell.
+- `__tests__/Leg135ReceiptOutcomePreview.test.tsx` exercises above cases and no-action light/dark component. `docs/design/LEG_135_RECEIPT_OUTCOME_PREVIEW.md`, canonical matrix LEG-135 N→P **only isolated source**, append-only PROJECT_STATUS and IMPLEMENTATION_PLAN. Last code/docs commit `412358b174814783756272de6480229cd383086b`.
+- Local Node/TypeScript/Jest/Android NOT RUN from GitHub source connector. Current backend PR #171 CI in progress; unrelated mobile change, no API/schema/package changes.
+- NEXT open `Refs #158` PR; inspect exact current HEAD JavaScript/TS/ESLint/Jest and source contracts workflows. Squash only both SUCCESS and mergeable. Keep LEG #158 OPEN for signed backend staging, fiscal/device and design QA.
