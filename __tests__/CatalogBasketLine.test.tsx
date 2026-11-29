@@ -47,9 +47,11 @@ test.each(['light', 'dark'] as const)(
     }
     expect(layoutTokens.minTouchTarget).toBeGreaterThanOrEqual(56);
     expect(button('basket-minus-' + id)!.props.accessibilityLabel)
-      .toBe('Su 1 L adedi azalt');
+      .toBe('Su 1 L adedi azalt, mevcut adet 3');
     expect(button('basket-plus-' + id)!.props.accessibilityLabel)
-      .toBe('Su 1 L adedi artır');
+      .toBe('Su 1 L adedi artır, mevcut adet 3');
+    expect(button('basket-remove-' + id)!.props.accessibilityLabel)
+      .toBe('Su 1 L ürününü listeden kaldır');
     const json = JSON.stringify(renderer.toJSON());
     expect(json).toContain('Su 1 L');
     expect(json).toContain('SKU-12 · ' + id);
@@ -75,6 +77,8 @@ test('plus, minus and remove forward the exact barcode and quantity only', () =>
 test('maximum quantity 999 disables increasing but leaves removal available', () => {
   const {renderer, onQuantity, button} = mount(999);
   expect(button('basket-plus-' + id)!.props.disabled).toBe(true);
+  expect(button('basket-plus-' + id)!.props.accessibilityState)
+    .toEqual({disabled: true});
   expect(button('basket-minus-' + id)!.props.disabled).not.toBe(true);
   act(() => button('basket-remove-' + id)!.props.onPress());
   expect(onQuantity).toHaveBeenCalledWith(id, 0);
@@ -90,5 +94,15 @@ test('existing typed quantity editor still updates only its own barcode', () => 
   act(() => button('basket-qty-apply-' + id)!.props.onPress());
   expect(onQuantity).toHaveBeenCalledTimes(1);
   expect(onQuantity).toHaveBeenCalledWith(id, 12);
+  act(() => renderer.unmount());
+});
+
+
+test('last item decrement announces deletion without changing callback', () => {
+  const {renderer, onQuantity, button} = mount(1);
+  expect(button('basket-minus-' + id)!.props.accessibilityLabel)
+    .toBe('Su 1 L son adedi kaldır, ürünü listeden sil');
+  act(() => button('basket-minus-' + id)!.props.onPress());
+  expect(onQuantity).toHaveBeenCalledWith(id, 0);
   act(() => renderer.unmount());
 });

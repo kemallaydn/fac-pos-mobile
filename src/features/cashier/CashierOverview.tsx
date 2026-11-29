@@ -77,7 +77,11 @@ export default function CashierOverview({lines, palette, scoped, variant = 'full
           />
         ) : recent.map(line => (
           <View key={line.barcode} testID={'cashier-recent-' + line.barcode}
-            style={styles.recentItem}>
+            style={styles.recentItem}
+            accessible={true}
+            accessibilityRole="text"
+            accessibilityLabel={line.description + ', adet ' + line.quantity +
+              ', barkod ' + line.barcode + '. Fiyat doğrulanmadı.'}>
             <Text style={styles.recentName} numberOfLines={2}>
               {line.description}
             </Text>
