@@ -126,3 +126,19 @@ test.each([true, false])(
     act(() => renderer.unmount());
   },
 );
+
+
+test.each(['light', 'dark'] as const)('recent identity has complete TalkBack label in %s', theme => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const description = 'Uzun ürün açıklaması tam olarak okunmalı';
+  act(() => {renderer = ReactTestRenderer.create(
+    <CashierOverview tablet={true} scoped={true} palette={getPosPalette(theme)}
+      lines={[{barcode: '8690000000012', stockCode: 'X', description, quantity: 8}]} />,
+  );});
+  const item = renderer.root.findByProps({testID: 'cashier-recent-8690000000012'});
+  expect(item.props.accessible).toBe(true);
+  expect(item.props.accessibilityLabel).toBe(
+    description + ', adet 8, barkod 8690000000012. Fiyat doğrulanmadı.');
+  expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled).toBe(true);
+  act(() => renderer.unmount());
+});

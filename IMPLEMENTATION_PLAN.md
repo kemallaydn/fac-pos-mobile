@@ -289,3 +289,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## LEG-028 | Telefon/tablet Kasa satış değil geçici liste durum başlığı (2026-11-29)
 
 - [ ] [LEG-028 #92](https://github.com/kemallaydn/fac-pos-mobile/issues/92) frozen `SalesMainHeader.js`: legacy `SATIŞ` başlığı + dolu sepet satır badge; refund back `releaseRefund/clean*` source gözlemi etkin ödeme veya iade yetkisi değil. Modern Kasa `CashierIdentityDraftStatusHeader` tek başlık, `CashierWorkspace` altında mevcut `scoped` ve volatile barcode identity sepet; sunucu taslağı/satışı oluşturulmadı, kaydı bilinmiyor. `OTURUM GEREKLİ` / `BOŞ ÜRÜN LİSTESİ` / `GEÇİCİ ÜRÜN LİSTESİ` + sabit `Satış başlatılmadı · Ödeme kapalı`. `Leg028CashierDraftStatusHeader.test.tsx`: light/dark, scope false eski PII/sayım gösterilmez, nonempty/empty güncellenir, telefon/tablet birer header, mevcut para ve disabled payment duplike edilmez. [Kaynak ve kabul](docs/design/LEG_028_IDENTITY_DRAFT_STATUS_HEADER.md). LEG-028 N→P sadece kaynak UI; backend signed sale ID/payment/VOID/refund/fiscal/Android/staging/security NOT RUN; #92 açık. Merge yalnız PR current HEAD JS/TS/ESLint/Jest+Source Contracts SUCCESS olduğunda.
+
+
+## POS-UX-011 | Kasa sepet erişilebilirliği
+
+- [ ] #164 / #160: adet=1 silme, ürün bazlı kaldırma, 999 disabled durumu ve yetkili son ürünlerin TalkBack metni. Exact HEAD CI ardından kaynak PR; cihaz TalkBack/200% ekran görüntüsü ve sağlayıcı kabulü ayrı, NOT RUN. Para ve ödeme kapalı.

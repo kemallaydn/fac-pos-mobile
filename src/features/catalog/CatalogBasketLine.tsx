@@ -50,16 +50,22 @@ export default function CatalogBasketLine({line, palette, onQuantity}: Props) {
         <Pressable
           testID={'basket-minus-' + line.barcode}
           accessibilityRole="button"
-          accessibilityLabel={line.description + ' adedi azalt'}
+          accessibilityLabel={line.quantity === 1
+            ? line.description + ' son adedi kaldır, ürünü listeden sil'
+            : line.description + ' adedi azalt, mevcut adet ' + line.quantity}
           onPress={() => onQuantity(line.barcode, line.quantity - 1)}
           style={styles.action}>
           <Text style={styles.actionText}>−</Text>
         </Pressable>
-        <Text style={styles.actionText}>{line.quantity}</Text>
+        <Text style={styles.actionText}
+          accessibilityLabel={line.description + ', adet ' + line.quantity}>
+          {line.quantity}
+        </Text>
         <Pressable
           testID={'basket-plus-' + line.barcode}
           accessibilityRole="button"
-          accessibilityLabel={line.description + ' adedi artır'}
+          accessibilityLabel={line.description + ' adedi artır, mevcut adet ' + line.quantity}
+          accessibilityState={{disabled: line.quantity >= 999}}
           disabled={line.quantity >= 999}
           onPress={() => onQuantity(line.barcode, line.quantity + 1)}
           style={[styles.action, line.quantity >= 999 && styles.disabled]}>
@@ -68,6 +74,8 @@ export default function CatalogBasketLine({line, palette, onQuantity}: Props) {
         <Pressable
           testID={'basket-remove-' + line.barcode}
           accessibilityRole="button"
+          accessibilityLabel={line.description + ' ürününü listeden kaldır'}
+          accessibilityHint="Geçici ürün listesinden kaldırır; kayıtlı satışı veya ödemeyi iptal etmez"
           onPress={() => onQuantity(line.barcode, 0)}
           style={[styles.action, {paddingHorizontal: space.md}]}>
           <Text style={styles.actionText}>Kaldır</Text>
