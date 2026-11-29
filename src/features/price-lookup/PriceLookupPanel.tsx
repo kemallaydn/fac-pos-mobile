@@ -2,6 +2,11 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
+import ReadOnlyIdentityNetworkNotice from '../network/ReadOnlyIdentityNetworkNotice';
+import {
+  shouldOfferIdentityReadRetry, scopedIdentityRetryVisible,
+  type IdentityReadRetryScope,
+} from '../network/readOnlyIdentityRetryModel';
 import {
   createPosApiClient, PosApiFailure,
   type CatalogIdentityItem, type EligiblePosTerminal,
@@ -94,6 +99,7 @@ export default function PriceLookupPanel({
   const [barcode, setBarcode] = useState('');
   const [found, setFound] = useState<FoundIdentity | null>(null);
   const [notice, setNotice] = useState('');
+  const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -120,6 +126,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setNotice('');
+    setRetryScope(null);
     setBusy(false);
     setLoadingTerminals(false);
     return () => {versionRef.current++; loader.invalidate();};
@@ -151,6 +158,9 @@ export default function PriceLookupPanel({
     found.terminalId === terminalId && found.barcode === barcode &&
     sessionHasValidScope(session)
       ? found.item : null;
+  const showNetworkRetry = scopedIdentityRetryVisible({
+    retryScope, session, store, baseUrl, terminalId, barcode,
+  });
   const canLookup = !!selectedTerminal && !!session && !!store &&
     isPriceLookupBarcode(barcode) && !busy && !loadingTerminals &&
     activeLookup.current === null;
@@ -170,6 +180,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setNotice('');
+    setRetryScope(null);
     setLoadingTerminals(true);
     try {
       const response = await terminalLoader.current.load({
@@ -204,6 +215,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setRetryScope(null);
   }
 
   function editBarcode(value: string) {
@@ -213,6 +225,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setRetryScope(null);
   }
 
   async function lookup() {
@@ -229,6 +242,7 @@ export default function PriceLookupPanel({
     setBusy(true);
     setFound(null);
     setNotice('');
+    setRetryScope(null);
     try {
       const response = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
@@ -248,7 +262,13 @@ export default function PriceLookupPanel({
       }
       setNotice(outcome.message);
     } catch (error) {
-      if (isCurrent(version, session, store)) setNotice(describeFailure(error));
+      if (isCurrent(version, session, store)) {
+        setNotice(describeFailure(error));
+        setRetryScope(shouldOfferIdentityReadRetry(error) ? {
+          session, merchantId: store.merchantId, storeId: store.storeId,
+          baseUrl, terminalId: requestedTerminal, barcode: requestedBarcode,
+        } : null);
+      }
     } finally {
       if (activeLookup.current === version) activeLookup.current = null;
       if (isCurrent(version, session, store)) setBusy(false);
@@ -336,6 +356,11 @@ export default function PriceLookupPanel({
           {notice ? (
             <Text testID="price-lookup-notice"
               accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+          ) : null}
+          {showNetworkRetry ? (
+            <ReadOnlyIdentityNetworkNotice
+              palette={palette} testIDPrefix="price-lookup"
+              enabled={canLookup} onRetry={() => {void lookup();}}/>
           ) : null}
           {shown ? (
             <View testID="price-lookup-found" style={s.found}
