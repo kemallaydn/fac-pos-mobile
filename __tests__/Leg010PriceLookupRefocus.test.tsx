@@ -1,0 +1,180 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
+import {getPosPalette, layoutTokens} from '../src/design-system/posTheme';
+import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {
+  focusAuthorizedPriceLookupBarcode,
+} from '../src/features/price-lookup/priceLookupModel';
+import type {
+  PosSessionSnapshot, PosStoreSelection,
+} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+
+const userId = '14466b38-65f6-484d-9e27-11f7281b689d';
+const merchantId = '672d8a91-9e31-4454-9631-e870a994c4a1';
+const storeId = '155815e1-1979-4919-8eb0-a34de5c5d50f';
+const terminalId = 'ba7a16a6-419c-421e-a979-1a37f14ce0dc';
+const barcode = '0869000000001';
+const session: PosSessionSnapshot = {
+  accessToken: 'TEST_ONLY_NEVER_RENDER_TOKEN',
+  accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+  user: {id: userId, displayName: 'Kasiyer'},
+  context: {userId, merchants: [{
+    id: merchantId, name: 'Market', role: 'CASHIER',
+    stores: [{id: storeId, name: 'Merkez', code: 'M1'}],
+  }]},
+};
+const selectedStore: PosStoreSelection = {
+  merchantId, storeId,
+  merchantName: 'Untrusted local merchant label', storeName: 'Untrusted',
+};
+
+function mount(color: 'light' | 'dark' = 'light',
+  auth: PosSessionSnapshot | null = session,
+  store: PosStoreSelection | null = selectedStore) {
+  const eligibleTerminals = jest.fn().mockResolvedValue({
+    terminals: [{id: terminalId, code: 'POS-A'}],
+  });
+  const lookupCatalog = jest.fn().mockResolvedValue({
+    status: 'FOUND', item: {barcode, stockCode: 'SKU-01', description: 'Ürün'},
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals, lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const props = {
+    palette: getPosPalette(color),
+    baseUrl: 'https://pos.example.test',
+    session: auth,
+    selectedStore: store,
+  };
+  act(() => {
+    renderer = ReactTestRenderer.create(<PriceLookupPanel {...props} />);
+  });
+  const button = (testID: string) => renderer.root.findAllByProps({testID})
+    .find(node => typeof node.props.onPress === 'function');
+  return {renderer, props, button, eligibleTerminals, lookupCatalog};
+}
+
+test('local focus helper invokes only a supplied input for an authorized focus request', () => {
+  const focus = jest.fn();
+  const input = {focus};
+  expect(focusAuthorizedPriceLookupBarcode(false, input)).toBe(false);
+  expect(focusAuthorizedPriceLookupBarcode(true, null)).toBe(false);
+  expect(focusAuthorizedPriceLookupBarcode(true, undefined)).toBe(false);
+  expect(focus).not.toHaveBeenCalled();
+  expect(focusAuthorizedPriceLookupBarcode(true, input)).toBe(true);
+  expect(focus).toHaveBeenCalledTimes(1);
+});
+
+test.each(['light', 'dark'] as const)(
+  '%s: refocus requires a server-returned selected terminal but does not request a product',
+  async color => {
+    const a = mount(color);
+    try {
+      const refocus = () => a.button('price-lookup-barcode-refocus')!;
+      expect(refocus()).toBeDefined();
+      expect(refocus().props.accessibilityRole).toBe('button');
+      expect(refocus().props.accessibilityLabel).toBe('Barkod alanına odaklan');
+      expect(refocus().props.accessibilityHint).toContain('ödeme başlatmaz');
+      expect(refocus().props.style[0].minHeight).toBe(layoutTokens.minTouchTarget);
+      expect(refocus().props.disabled).toBe(true);
+      expect(refocus().props.accessibilityState).toEqual({disabled: true});
+      act(() => {refocus().props.onPress();});
+      expect(a.eligibleTerminals).not.toHaveBeenCalled();
+      expect(a.lookupCatalog).not.toHaveBeenCalled();
+
+      await act(async () => {
+        a.button('price-lookup-load-terminals')!.props.onPress();
+      });
+      expect(a.eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(refocus().props.disabled).toBe(true);
+      act(() => {
+        a.button('price-lookup-terminal-' + terminalId)!.props.onPress();
+      });
+      expect(refocus().props.disabled).toBe(false);
+      expect(refocus().props.accessibilityState).toEqual({disabled: false});
+
+      // Focus is local only: keyboard-wedge Enter remains a separate action.
+      act(() => {refocus().props.onPress();});
+      expect(a.eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(a.lookupCatalog).not.toHaveBeenCalled();
+      expect(a.renderer.root.findByProps({testID: 'price-lookup-barcode'})
+        .props.maxLength).toBe(64);
+      expect(JSON.stringify(a.renderer.toJSON()))
+        .not.toContain('TEST_ONLY_NEVER_RENDER_TOKEN');
+      expect(a.renderer.root.findAllByProps({
+        testID: 'price-lookup-amount-unavailable',
+      }).length).toBeGreaterThan(0);
+    } finally {
+      act(() => a.renderer.unmount());
+    }
+  },
+);
+
+test('while a barcode lookup is in flight manual focus and repeated Enter cannot start a second call', async () => {
+  const a = mount();
+  let settle!: (result: unknown) => void;
+  a.lookupCatalog.mockImplementationOnce(() => new Promise(resolve => {
+    settle = resolve;
+  }));
+  try {
+    await act(async () => {
+      a.button('price-lookup-load-terminals')!.props.onPress();
+    });
+    act(() => {
+      a.button('price-lookup-terminal-' + terminalId)!.props.onPress();
+      a.renderer.root.findByProps({testID: 'price-lookup-barcode'})
+        .props.onChangeText(barcode);
+    });
+    act(() => {
+      a.renderer.root.findByProps({testID: 'price-lookup-barcode'})
+        .props.onSubmitEditing();
+    });
+    expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(a.button('price-lookup-barcode-refocus')!.props.disabled).toBe(true);
+    act(() => {
+      a.button('price-lookup-barcode-refocus')!.props.onPress();
+      a.renderer.root.findByProps({testID: 'price-lookup-barcode'})
+        .props.onSubmitEditing();
+    });
+    expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      settle({status: 'FOUND', item: {
+        barcode, stockCode: 'SKU-01', description: 'Ürün',
+      }});
+    });
+    expect(a.button('price-lookup-barcode-refocus')!.props.disabled).toBe(false);
+    expect(a.renderer.root.findAllByProps({
+      testID: 'price-lookup-amount-unavailable',
+    }).length).toBeGreaterThan(0);
+  } finally {
+    act(() => a.renderer.unmount());
+  }
+});
+
+test.each([
+  ['signed out', null, selectedStore],
+  ['expired', {...session, accessTokenExpiresAt: '2000-01-01T00:00:00Z'}, selectedStore],
+  ['foreign store', session, {...selectedStore, storeId: 'foreign-store'}],
+] as const)('%s never exposes authorized manual refocus or a lookup request',
+  (_name, auth, store) => {
+    const a = mount('dark', auth as PosSessionSnapshot | null,
+      store as PosStoreSelection);
+    try {
+      expect(a.button('price-lookup-barcode-refocus')).toBeUndefined();
+      expect(a.renderer.root.findAllByProps({
+        testID: 'price-lookup-locked',
+      }).length).toBeGreaterThan(0);
+      expect(a.lookupCatalog).not.toHaveBeenCalled();
+      expect(a.eligibleTerminals).not.toHaveBeenCalled();
+    } finally {
+      act(() => a.renderer.unmount());
+    }
+  },
+);
