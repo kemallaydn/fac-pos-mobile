@@ -42,9 +42,11 @@ export default function CashierOverview({lines, palette, scoped, variant = 'full
       paddingTop: space.md},
     recentHeading: {color: palette.ink, fontWeight: '800', fontSize: 15},
     recentItem: {padding: space.sm, borderRadius: 10,
-      backgroundColor: palette.surfaceAlt, gap: space.xs},
-    recentName: {color: palette.ink, fontWeight: '700', fontSize: 14},
-    recentDetail: {color: palette.muted, fontSize: 12},
+      backgroundColor: palette.surfaceAlt, gap: space.xs, minWidth: 0},
+    recentName: {color: palette.ink, fontWeight: '700', fontSize: 14,
+      flexShrink: 1},
+    recentDetail: {color: palette.muted, fontSize: 12,
+      flexShrink: 1},
   });
   return (
     <View testID="cashier-overview" style={styles.panel} accessible={false}>
@@ -82,10 +84,10 @@ export default function CashierOverview({lines, palette, scoped, variant = 'full
             accessibilityRole="text"
             accessibilityLabel={line.description + ', adet ' + line.quantity +
               ', barkod ' + line.barcode + '. Fiyat doğrulanmadı.'}>
-            <Text style={styles.recentName} numberOfLines={2}>
+            <Text style={styles.recentName}>
               {line.description}
             </Text>
-            <Text style={styles.recentDetail} numberOfLines={2}>
+            <Text style={styles.recentDetail}>
               {'Adet: ' + line.quantity + ' · Barkod: ' + line.barcode}
             </Text>
           </View>

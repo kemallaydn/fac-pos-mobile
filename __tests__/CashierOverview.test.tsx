@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
+import {Text} from 'react-native';
 import CashierOverview from '../src/features/cashier/CashierOverview';
 import {getPosPalette} from '../src/design-system/posTheme';
 
@@ -142,3 +143,34 @@ test.each(['light', 'dark'] as const)('recent identity has complete TalkBack lab
   expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled).toBe(true);
   act(() => renderer.unmount());
 });
+
+
+test.each([['light', true, 'full'], ['dark', false, 'recent-only']] as const)(
+  '%s phone/tablet %s recent items allow unlimited visible text lines',
+  (theme, tablet, variant) => {
+    const description = 'Uzun ürün açıklaması küçük ekranda ve büyütülmüş yazıda kesilmemeli';
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => { renderer = ReactTestRenderer.create(
+      <CashierOverview tablet={tablet} scoped={true} variant={variant}
+        palette={getPosPalette(theme)}
+        lines={[{barcode: '8690000000012', stockCode: 'UZUN-KOD', description, quantity: 8}]} />,
+    ); });
+    const row = renderer.root.findByProps({testID: 'cashier-recent-8690000000012'});
+    const labels = row.findAllByType(Text);
+    expect(labels).toHaveLength(2);
+    expect(labels.every(label => label.props.numberOfLines === undefined)).toBe(true);
+    expect(labels[0].props.children).toBe(description);
+    expect(labels[1].props.children).toBe('Adet: 8 · Barkod: 8690000000012');
+    expect(row.props.accessibilityLabel).toContain(description);
+    expect(row.props.accessibilityLabel).toContain('Fiyat doğrulanmadı');
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).not.toContain('Ödeme onaylandı');
+    expect(json).not.toContain('₺');
+    if (variant === 'full') {
+      expect(renderer.root.findByProps({testID: 'cashier-payment-disabled'}).props.disabled).toBe(true);
+    } else {
+      expect(renderer.root.findAllByProps({testID: 'cashier-payment-disabled'})).toHaveLength(0);
+    }
+    act(() => renderer.unmount());
+  },
+);

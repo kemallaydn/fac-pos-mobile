@@ -12,3 +12,8 @@ CashierOverview currently renders authorized recent product description, barcode
 Frozen legacy #160 Settings/Tablet/index.js includes old settings/device actions, no verified modern accessibility or payment evidence. Never copy its native device actions.
 Local Node/Android not run via GitHub API; physical 200% font, TalkBack, tablet/phone and scanner QA NOT RUN. No price, stock, VAT, finance, provider, SDK, backend or fiscal change.
 NEXT: source and Jest regression, status+design notes, PR, exact HEAD JS/source-contract CI, merge only if both SUCCESS.
+
+## DURING / PAUSED_CI (2026-11-29)
+
+- Removed recent product visible two-line caps and allowed RN text wrapping. Added long-description light/dark, phone/tablet, price-closed and existing accessible-label Jest assertions. App business/financial code untouched. Updated status, plan, design note.
+- Local npm/Android and physical TalkBack/200% font NOT RUN. Exact PR HEAD two CI workflows required. Refs #160/#164 remain OPEN.

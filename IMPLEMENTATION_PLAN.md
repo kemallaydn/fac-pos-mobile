@@ -294,3 +294,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-011 | Kasa sepet erişilebilirliği
 
 - [ ] #164 / #160: adet=1 silme, ürün bazlı kaldırma, 999 disabled durumu ve yetkili son ürünlerin TalkBack metni. Exact HEAD CI ardından kaynak PR; cihaz TalkBack/200% ekran görüntüsü ve sağlayıcı kabulü ayrı, NOT RUN. Para ve ödeme kapalı.
+
+
+## POS-UX-012 | Kasa son ürünlerde metin büyütme
+
+- [ ] Refs #160/#164: son ürün adı ve barkodu telefon/tablet görüntüsünde `numberOfLines=2` ile kesilmesin; satır sarma ve full accessible label devam etsin. Jest + exact HEAD JS/source-contract CI, ardından fiziksel Android 200% font ve ekran görüntüsü ayrı kapı. Para/fiş/terminal/PSP açılmaz.
