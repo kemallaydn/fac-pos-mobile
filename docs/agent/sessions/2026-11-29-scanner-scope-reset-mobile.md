@@ -11,3 +11,6 @@ Scope: reset barcode input and basket search/sort only on existing baseUrl/sessi
 Source tests CI required exact PR HEAD: JS baseline and source contracts; local Android/TalkBack/keyboard wedge NOT RUN. No price/stock/VAT/payment/fiscal/native SDK/backend changes.
 
 NEXT: implement + test + doc, open PR, verify both workflows SUCCESS before squash merge.
+
+## DURING
+- CatalogPanel existing auth/store/baseURL invalidation also clears transient barcode and basket filter/sort; no parent basket clear, no API or financial change. Added Leg134ScannerRefocus light/dark logout/login regression, disabled lookup/refocus until new trusted terminal. Physical hardware and local Node NOT RUN. Exact-head both workflows required.

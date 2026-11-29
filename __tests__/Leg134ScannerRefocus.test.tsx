@@ -141,3 +141,49 @@ test('foreign store and expired session never display the barcode focus action',
   }
   expect(createPosApiClient).not.toHaveBeenCalled();
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: logout and scope restoration discard previous barcode and basket filter',
+  async scheme => {
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    const lookupCatalog = jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const {renderer, button, props} = render(session, selected, scheme);
+    try {
+      await act(async () => {button('catalog-terminal-load')!.props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText('8690000000012');
+        renderer.root.findByProps({testID: 'basket-search-input'})
+          .props.onChangeText('OLD-USER-FILTER');
+        button('basket-sort-quantity')!.props.onPress();
+      });
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.value)
+        .toBe('8690000000012');
+      expect(renderer.root.findByProps({testID: 'basket-search-input'}).props.value)
+        .toBe('OLD-USER-FILTER');
+      act(() => {renderer.update(<CatalogPanel {...props} session={null} selectedStore={null} />);});
+      expect(renderer.root.findAllByProps({testID: 'catalog-barcode-input'}))
+        .toHaveLength(0);
+      act(() => {renderer.update(<CatalogPanel {...props} />);});
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.value)
+        .toBe('');
+      expect(renderer.root.findByProps({testID: 'basket-search-input'}).props.value)
+        .toBe('');
+      expect(button('basket-sort-entered')!.props.accessibilityState)
+        .toEqual({selected: true});
+      expect(button('catalog-search-button')!.props.disabled).toBe(true);
+      expect(button('catalog-barcode-refocus')!.props.disabled).toBe(true);
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('OLD-USER-FILTER');
+    } finally {
+      act(() => renderer.unmount());
+    }
+  },
+);

@@ -171,6 +171,10 @@ export default function CatalogPanel({
     clearFingerprint.current = null;
     setConfirmClear(false);
     setTerminalId('');
+    // No previous operator/store barcode or basket filter may survive this scope.
+    setBarcode('');
+    setBasketSearch('');
+    setBasketSort('entered');
     setLoadedHistoryDraft(null);
     setTerminals([]);
     setTerminalsLoaded(false);
