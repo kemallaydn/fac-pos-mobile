@@ -12,13 +12,16 @@ type Props = Readonly<{
   palette: PosPalette;
   tablet: boolean;
   scoped: boolean;
+  /** Handheld scroll content keeps recent identities; bottom dock owns money status. */
+  variant?: 'full' | 'recent-only';
 }>;
 
 /**
  * Identity-only cashier overview. No quote, payment, fiscal or terminal status
  * can be derived from a barcode draft. No HTTP/SDK/journal hooks exist here.
  */
-export default function CashierOverview({lines, palette, scoped}: Props) {
+export default function CashierOverview({lines, palette, scoped, variant = 'full'}: Props) {
+  const recentOnly = variant === 'recent-only';
   const visibleLines = scoped ? lines : [];
   const totalQuantity = catalogDraftItemCount(visibleLines);
   const recent = recentCashierLines(visibleLines, scoped);
@@ -45,18 +48,22 @@ export default function CashierOverview({lines, palette, scoped}: Props) {
   });
   return (
     <View testID="cashier-overview" style={styles.panel} accessible={false}>
-      <Text style={styles.heading}>Kasa özeti</Text>
-      <Text testID="cashier-line-count" style={styles.count}>
-        Ürün satırı: {visibleLines.length}
-      </Text>
-      <Text testID="cashier-quantity-count" style={styles.count}>
-        Toplam adet: {totalQuantity}
-      </Text>
-      <Text style={styles.scope}>
-        {scoped
-          ? 'Ürün kimlikleri doğrulanabilir, fakat bu liste fiyatlı bir satış değildir.'
-          : 'Ürün eklemek için oturum aç ve yetkili mağazanı seç.'}
-      </Text>
+      {!recentOnly ? (
+        <>
+          <Text style={styles.heading}>Kasa özeti</Text>
+          <Text testID="cashier-line-count" style={styles.count}>
+            Ürün satırı: {visibleLines.length}
+          </Text>
+          <Text testID="cashier-quantity-count" style={styles.count}>
+            Toplam adet: {totalQuantity}
+          </Text>
+          <Text style={styles.scope}>
+            {scoped
+              ? 'Ürün kimlikleri doğrulanabilir, fakat bu liste fiyatlı bir satış değildir.'
+              : 'Ürün eklemek için oturum aç ve yetkili mağazanı seç.'}
+          </Text>
+        </>
+      ) : null}
       <View testID="cashier-recent-group" style={styles.recentGroup}>
         <Text style={styles.recentHeading}>Son ürünler · fiyatsız liste</Text>
         {recent.length === 0 ? (
@@ -85,20 +92,24 @@ export default function CashierOverview({lines, palette, scoped}: Props) {
           </Text>
         ) : null}
       </View>
-      <PosNotice
-        testID="cashier-amount-unavailable"
-        palette={palette}
-        tone="caution"
-        title="Ödenecek tutar: Kullanılamıyor"
-        message="Fiyat, KDV, stok ve terminal onayı henüz doğrulanmadı. Tahsilat kapalı."
-      />
-      <PosActionButton
-        testID="cashier-payment-disabled"
-        palette={palette}
-        label="Ödeme henüz kullanılamıyor"
-        accessibilityLabel="Ödeme yapılamaz, fiyat ve terminal doğrulaması bekleniyor"
-        disabled={true}
-      />
+      {!recentOnly ? (
+        <>
+          <PosNotice
+            testID="cashier-amount-unavailable"
+            palette={palette}
+            tone="caution"
+            title="Ödenecek tutar: Kullanılamıyor"
+            message="Fiyat, KDV, stok ve terminal onayı henüz doğrulanmadı. Tahsilat kapalı."
+          />
+          <PosActionButton
+            testID="cashier-payment-disabled"
+            palette={palette}
+            label="Ödeme henüz kullanılamıyor"
+            accessibilityLabel="Ödeme yapılamaz, fiyat ve terminal doğrulaması bekleniyor"
+            disabled={true}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
