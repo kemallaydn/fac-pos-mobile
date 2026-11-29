@@ -1,0 +1,11 @@
+# POS-UX-014 | Kasa quantity validation TalkBack context
+State: STARTED 2026-11-29 UTC
+Mobile main 3dbca2478bbedbcdb78125f029860fbe4f4bd260; backend main 952ca9c99d7b0dae546d489c5cece2ad83a05ad5
+Branch fix/pos-ux-014-quantity-warning-a11y; open PRs mobile/backend 0/0
+Refs mobile #160 accessibility, #201 quantity-control architecture, #164 market Kasa. Keep issues open.
+
+Source observation: QuantityEditor shows a generic validation warning for out-of-range or empty quantity. Although a live region is set, that warning has no item identity for TalkBack; users with multiple basket rows cannot identify its source. Existing numeric range 1..999 and callbacks are correct.
+
+Change only warning's native Text accessibilityLabel to include product description and original message. Preserve warning visible text, IDs, input behavior and financial guards. Jest light/dark product-specific invalid quantity and warning-clearing coverage.
+
+Required: exact-head POS Mobile JS baseline + source contracts SUCCESS before merge; real Android TalkBack and 200% font NOT RUN. No payment, pricing, tax, provider, scanner or backend changes.
