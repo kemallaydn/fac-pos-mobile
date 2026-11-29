@@ -21,3 +21,9 @@ No backend, native/hardware/PSP/fiscal, real price, VAT, stock or sales activati
 - Concurrent #234 passed exact-head JS and Source Contracts SUCCESS and squash merged onto mobile main at `98a863815d55d8463da44de723fa2f2ef1050a23`. Former POS-UX-016 branch `a3d8dfcf082835642904e382953c9848c2aec38c` had stale base and shared status/plan append-only conflict.
 - Prepared a two-parent merge commit with former POS-UX-016 branch and new main; tree based on new main, preserving Fiyat Gör TalkBack code/tests and #233 basket actions; applied only QuantityEditor scoped input source/test/design/session and POS-UX-016 append-only status/plan notes.
 - Prior #235 CI at former head is STALE for merge; both workflow checks must complete SUCCESS on exact current merge HEAD. Real Android TalkBack/200% font and scanner/provider tests NOT RUN.
+
+## CI passed on old head and reconciliation after #237 (2026-11-29)
+- Former exact head 0f628d6b2f79c474fe2cc5336b335481b0f2c30c: POS Mobile JavaScript baseline run 46281087405 completed SUCCESS (TypeScript, ESLint, Jest, HTTPS). Source contracts run 46281087431 was IN_PROGRESS on old SHA at reconciliation, not a passing result.
+- Parallel #237 POS-UX-018 passed both head CI and squash merged into mobile main 40aa154fdff48eb73b29cded34956638b0643a9d. The latest main CatalogPanel scope-bound FOUND verification, tests and append-only documentation must be retained.
+- New two-parent merge commit with parents former branch and 40aa154fdff48eb73b29cded34956638b0643a9d, base tree from current main plus ONLY POS-UX-016 QuantityEditor source/tests, design/session notes and append-only POS-UX-016 status/plan sections. Old JavaScript SUCCESS is STALE for the new head. Require TWO new exact-head completed SUCCESS workflows before merge.
+- Real Android TalkBack/200% font/scanner/staging not run; pricing, tax, money, PSP/fiscal disabled.
