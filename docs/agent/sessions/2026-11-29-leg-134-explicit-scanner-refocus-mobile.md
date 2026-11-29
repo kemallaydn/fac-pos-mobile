@@ -30,3 +30,12 @@
 ## NEXT
 
 - Commit this START session first, implement and run CI via PR; keep backend #171 separate.
+
+## CHECKPOINT | 2026-11-29T13:25:10.232Z | IN_PROGRESS, before PR
+
+- `catalogScannerFocusModel.ts`: new pure `canRequestCatalogBarcodeFocus` for live-session/verified-store/eligible terminal/idle (not busy or loading) decisions; existing quickScan auto-focus policy unchanged.
+- `CatalogPanel.tsx`: explicit source-only `catalog-barcode-refocus` 56dp accessible action, UUID-format selected terminal required; onPress only forwarded TextInput.focus() and cannot initiate catalog request, terminal operation, basket or payment. Hidden when no verifiedStore session.
+- `Leg134ScannerRefocus.test.tsx`: policy all unsafe variants, real mocked server terminal load/selection, light/dark, disabled before chosen terminal, no network on manual focus, logout/foreign store/expired fails closed. Existing scanner/terminal/IME tests remain.
+- `docs/design/LEG_134_SCANNER_REFOCUS.md`; canonical LEG-134 N→P **source only**, appended PROJECT_STATUS and IMPLEMENTATION_PLAN; latest feature/docs commit `dd3c5cd90d891fb328fb3cffc90d3f6c0709cdc8`.
+- Local JS/Android NOT RUN. Current backend #171 exact-head CI #46266193201 remained IN_PROGRESS at last check; independent, no cross-repo API change.
+- NEXT: open Refs #157 PR, require both current PR HEAD mobile baseline JavaScript/TypeScript/ESLint/Jest and source contracts completed SUCCESS and mergeable. Fix on same branch if failing; leave #157 OPEN for physical scanner/TalkBack/staging.
