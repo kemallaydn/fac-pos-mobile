@@ -640,3 +640,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-012 | Kasa son ürünlerde büyütülmüş metin görünürlüğü (2026-11-29)
 
 - Refs #160 / #164: #227 erişilebilir tam seslendirmeyi sağladı; görünen son ürün adı ve barkod/adet metninde kalan `numberOfLines=2` kaldırıldı. Kart metni küçülmek yerine satır sarabilir; mevcut yalnız yetkili ürün listesi, dört son ürün limiti ve kapalı ödeme korunur. Telefon/tablet, light/dark ve financial-disabled Jest regresyonları eklendi. Exact-head CI zorunlu; gerçek Android 200% font/TalkBack/screenshot NOT RUN. Kaynak: docs/design/POS_UX_012_CASHIER_LARGE_TEXT.md.
+
+
+## POS-MOB | Barkod girişinde oturum değişimi temizliği (2026-11-29)
+
+- Kasa `CatalogPanel` oturum/mağaza/baseURL invalidation sırasında eski barkod, sepet arama metni ve sıralamayı sıfırlar; parent basket verisini silmez. Refs #157/#78/#164; source tests added. Exact-head CI needed; physical scanner, TalkBack and Android NOT RUN. No backend/financial action.

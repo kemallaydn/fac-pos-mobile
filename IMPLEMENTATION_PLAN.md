@@ -299,3 +299,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-012 | Kasa son ürünlerde metin büyütme
 
 - [ ] Refs #160/#164: son ürün adı ve barkodu telefon/tablet görüntüsünde `numberOfLines=2` ile kesilmesin; satır sarma ve full accessible label devam etsin. Jest + exact HEAD JS/source-contract CI, ardından fiziksel Android 200% font ve ekran görüntüsü ayrı kapı. Para/fiş/terminal/PSP açılmaz.
+
+
+## POS-MOB | Scope transition barcode input hygiene
+
+- [ ] Source: catalog scanner text, basket search and sort reset on auth/store/URL scope change, no new payment/GET. Regression test for logout/relogin light/dark and refocus disabled until server terminal selection. Exact-head CI and separate real Android scanner acceptance required. Refs #157/#78/#164.
