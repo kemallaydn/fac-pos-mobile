@@ -690,3 +690,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-019 | Kasa/Fiyat Gör aynı mağaza nesnesi yenilenince tarama bağlamı korunur (2026-11-29)
 
 - Aynı güvenilir oturum/baseUrl ve aynı merchant/store ID'leriyle farklı `selectedStore` nesnesi yeniden gönderildiğinde, terminal, barkod, hızlı tarama ve Fiyat Gör'ün salt okunur FOUND sonucu artık gereksiz sıfırlanmaz. Gerçek mağaza ID/oturum/URL değişiminde tüm korumalı durumlar silinir. Light/dark iki ekran regresyonu, exact-head JS/source CI, gerçek Android/HID/TalkBack/200% yazı NOT RUN. Refs #157/#177/#164/#174; fiyat/ödeme kapalı.
+
+
+## POS-UX-020 | Kasa ve Fiyat Gör salt okunur sorgu bağlantı uyarısı (2026-11-29)
+
+- LEG-139 #161 kısmi kaynak teslimi: ağ/zaman aşımı kaynaklı **ürün kimliği GET** hatasında erişilebilir bağlantı bildirimi ve elle yeniden sorgulama. Kasa hızlı taramada bile yeniden deneme `lookup(false)` olarak yalnız kimliği gösterir, otomatik ekleme/satış/ödeme başlatmaz. Kimlik, oturum, merchant/store, baseUrl, terminal ve barkod kapsamı değişince eski uyarı gizlenir. Yeni light/dark Jest + saf hata/scope testleri ve exact-head CI gerekli; NetInfo cihaz çevrimiçi bilgisi sunucu/para kanıtı değildir. Gerçek ağ/hardware, PSP/fiscal ve staging kabulü NOT RUN. Refs #161/#157/#164/#174.

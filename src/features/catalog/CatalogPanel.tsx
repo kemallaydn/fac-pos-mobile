@@ -4,6 +4,11 @@ import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import CatalogBasketLine from './CatalogBasketLine';
 import BulkBarcodePanel from './BulkBarcodePanel';
 import CatalogBarcodeInput from './CatalogBarcodeInput';
+import ReadOnlyIdentityNetworkNotice from '../network/ReadOnlyIdentityNetworkNotice';
+import {
+  shouldOfferIdentityReadRetry, scopedIdentityRetryVisible,
+  type IdentityReadRetryScope,
+} from '../network/readOnlyIdentityRetryModel';
 import {
   currentCatalogFound, type ScopedCatalogFound,
 } from './catalogFoundScopeModel';
@@ -116,6 +121,7 @@ export default function CatalogPanel({
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
   const [found, setFound] = useState<ScopedCatalogFound | null>(null);
   const [notice, setNotice] = useState('');
+  const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -190,6 +196,7 @@ export default function CatalogPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setRetryScope(null);
   }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId]);
 
   async function loadTerminals() {
@@ -199,6 +206,7 @@ export default function CatalogPanel({
     // unpriced barcode identity basket. Force explicit two-step local clear
     // (or a separately authorized saved draft) before the terminal changes.
     if (linesRef.current.length > 0) {
+      setRetryScope(null);
       setNotice('Ürün listesi dolu. Terminal listesini yenilemeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
@@ -210,6 +218,7 @@ export default function CatalogPanel({
     setLoadedHistoryDraft(null);
     setFound(null);
     setNotice('');
+    setRetryScope(null);
     setLoadingTerminals(true);
     onClear();
     const stillCurrent = () => version === requestVersion.current &&
@@ -242,6 +251,7 @@ export default function CatalogPanel({
     if (!sessionHasValidScope(session) || !verifiedStore ||
         !terminalIsEligible(terminal, terminals)) return;
     if (terminalId !== terminal.id && linesRef.current.length > 0) {
+      setRetryScope(null);
       setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
@@ -253,6 +263,7 @@ export default function CatalogPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setRetryScope(null);
   }
 
   function editBarcode(value: string) {
@@ -262,6 +273,7 @@ export default function CatalogPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setRetryScope(null);
   }
 
   function toggleQuickScan() {
@@ -271,6 +283,7 @@ export default function CatalogPanel({
     setBusy(false);
     setFound(null);
     setNotice('');
+    setRetryScope(null);
   }
 
   async function lookup(autoAdd = false) {
@@ -291,6 +304,7 @@ export default function CatalogPanel({
     setBusy(true);
     setFound(null);
     setNotice('');
+    setRetryScope(null);
     try {
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
@@ -335,6 +349,10 @@ export default function CatalogPanel({
     } catch (error) {
       if (belongsToCurrentScope()) {
         setNotice(describeLookupError(error));
+        setRetryScope(shouldOfferIdentityReadRetry(error) ? {
+          session, merchantId: verifiedStore.merchantId,
+          storeId: verifiedStore.storeId, baseUrl, terminalId, barcode,
+        } : null);
       }
     } finally {
       if (activeLookup.current === currentRequest) activeLookup.current = null;
@@ -347,6 +365,9 @@ export default function CatalogPanel({
   const scopedLines = verifiedStore ? lines : [];
   const visibleLines = sortCatalogDraft(
     searchCatalogDraft(scopedLines, basketSearch), basketSort);
+  const showNetworkRetry = scopedIdentityRetryVisible({
+    retryScope, session, store: verifiedStore, baseUrl, terminalId, barcode,
+  });
   const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
@@ -452,6 +473,11 @@ export default function CatalogPanel({
               <Text style={s.warning} testID="catalog-notice"
                 accessibilityLiveRegion="polite">{notice}</Text>
             )}
+            {showNetworkRetry ? (
+              <ReadOnlyIdentityNetworkNotice
+                palette={palette} testIDPrefix="catalog" enabled={canLookup}
+                onRetry={() => {void lookup(false);}}/>
+            ) : null}
             {shownFound ? (
               <View testID="catalog-found-item" style={s.card}>
                 <View testID="catalog-found-summary" accessible={true}

@@ -349,3 +349,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-019 | Aynı mağaza seçim nesnesi yeniden oluşturulunca state koruma
 
 - [ ] `CatalogPanel` ve `PriceLookupPanel` scope invalidation effect dependency'sini seçili mağaza nesne referansı yerine merchantId/storeId ile sınırla. Kasa quick-scan focus effect de aynı kimlikleri izlesin. Light/dark Jest: eşdeğer yeni nesneyle terminal/barkod/FOUND korunur; farklı **yetkili** mağaza ID'siyle temizlenir. Exact-head CI ardından cihaz odağı/IME/200% yazı ayrı. Refs #157/#177/#164/#174; finansal authority yok.
+
+
+## POS-UX-020 | Ağ hatasında yalnız güvenli ürün kimliği sorgusu yeniden deneme
+
+- [ ] Kasa ve Fiyat Gör salt-okunur GET TIMEOUT/NETWORK_UNAVAILABLE hatalarında erişilebilir banner + 56dp manuel yeniden deneme düğmesi; AUTH/FORBIDDEN/UNKNOWN için yeniden deneme yok. Retry scope session/store/terminal/baseURL/barcode ile kilitli ve Kasa hızlı taramada `lookup(false)` (taslağa otomatik ekleme yok). Light/dark, çift tık, başarılı kurtarma ve logout Jest; exact-head JS + source CI. LEG-139 #161 cihaz NetInfo/offline banner ve staging kabulü ayrıca NOT RUN; fiyat/ödeme kapalı.

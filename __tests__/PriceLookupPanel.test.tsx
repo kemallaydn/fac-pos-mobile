@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
 import type {
   PosSessionSnapshot, PosStoreSelection,
 } from '../src/features/session/posSessionModel';
@@ -328,6 +328,51 @@ test.each(['light', 'dark'] as const)(
       expect(renderer.root.findAllByProps({testID: 'price-lookup-amount-unavailable'}).length)
         .toBeGreaterThan(0);
       expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: read-only Fiyat Gör TIMEOUT permits explicit GET retry without payment',
+  async scheme => {
+    lookupCatalog.mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+      .mockResolvedValueOnce({status: 'FOUND', item: {
+        barcode, stockCode: 'SKU-01', description: 'Deneme Ürün',
+      }});
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-network-notice'}).length)
+        .toBeGreaterThan(0);
+      const retry = button('price-lookup-network-retry')!;
+      expect(retry.props.disabled).toBe(false);
+      await act(async () => {retry.props.onPress(); retry.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-network-recovery'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}).length)
+        .toBeGreaterThan(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-amount-unavailable'}).length)
+        .toBeGreaterThan(0);
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('Ödeme onaylandı');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('TEST_TOKEN_NEVER_DISPLAY');
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+        session={null} selectedStore={null}/>);});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-network-recovery'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
     } finally {act(() => renderer.unmount());}
   },
 );

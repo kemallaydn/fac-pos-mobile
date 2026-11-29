@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
-import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot, PosStoreSelection} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
@@ -469,6 +469,71 @@ test.each(['light', 'dark'] as const)(
       expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}))
         .toHaveLength(0);
       expect(onAdd).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: quick-scan network failure allows only one explicit read-only retry, never auto-add',
+  async scheme => {
+    const scanned = '8690000000012';
+    const onAdd = jest.fn();
+    const lookupCatalog = jest.fn()
+      .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+      .mockResolvedValueOnce({status: 'FOUND', item: {
+        barcode: scanned, stockCode: 'SKU-12', description: 'Süt 1 L',
+      }});
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals: jest.fn().mockResolvedValue({
+        terminals: [{id: terminalId, code: 'POS-01'}],
+      }),
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const props = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, selectedStore, lines: [] as const,
+      onAdd, onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {button('catalog-quick-scan-toggle').props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText(scanned);
+      });
+      await act(async () => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onSubmitEditing();
+      });
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'catalog-network-notice'}).length)
+        .toBeGreaterThan(0);
+      const retry = button('catalog-network-retry');
+      expect(retry.props.disabled).toBe(false);
+      await act(async () => {retry.props.onPress(); retry.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'catalog-found-summary'}).length)
+        .toBeGreaterThan(0);
+      expect(renderer.root.findAllByProps({testID: 'catalog-network-recovery'}))
+        .toHaveLength(0);
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.value)
+        .toBe(scanned);
+      // Authentication revoke must hide even a previously visible retry/result.
+      act(() => {renderer.update(<CatalogPanel {...props}
+        session={null} selectedStore={null}/>);});
+      expect(renderer.root.findAllByProps({testID: 'catalog-network-recovery'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'catalog-found-summary'}))
+        .toHaveLength(0);
     } finally {act(() => renderer.unmount());}
   },
 );
