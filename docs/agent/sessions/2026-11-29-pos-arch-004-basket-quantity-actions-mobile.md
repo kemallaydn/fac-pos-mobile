@@ -11,3 +11,6 @@ Extract +/-/remove and current quantity presentation from CatalogBasketLine into
 
 ## Test and merge gate
 Only exact-head POS Mobile JavaScript baseline and source-contract workflow completed SUCCESS permit merge; physical Android scanner/TalkBack/200% type, device/provider E2E NOT RUN. Do not touch payment, pricing, VAT, stock or backend. Keep work isolated from #232 QuantityEditor and its tests.
+
+## DURING / CI gate
+- Extracted read-only quantity actions row with 56dp actions, labels, testIDs, 999 disabled guard and barcode-bound callbacks into `CatalogBasketQuantityActions.tsx`. `CatalogBasketLine` retains identity and typed `QuantityEditor`, and owns no additional state. New direct light/dark and boundary Jest; existing CatalogBasketLine Jest remains integration contract. PR #232 still independently CI-gated; production quantity logic, backend, tax/payment untouched. No local Node/Android/TalkBack checks; exact-head two GitHub workflows required before merge.

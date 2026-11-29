@@ -314,3 +314,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-013 | FOUND identity accessibility
 
 - [ ] Kasa manuel GET sonucunda ürün adı + stok kodu + barkodu bir accessible RN summary olarak okut, fiyat/stok doğrulanmadı bilgisini seslendir; ürünü ekle eylemini ayrı tut. Jest light/dark, scope revoke ve exact-head CI, ardından gerçek Android TalkBack/200% font doğrulaması. Refs #160/#164.
+
+
+## POS-ARCH-004 | Kasa adet eylemleri için stateless sunum sınırı
+
+- [ ] `CatalogBasketLine` +/-/Kaldır eylemlerini yeni `CatalogBasketQuantityActions` bileşenine taşı; testID, erişilebilir etiket, 56dp, 1/999 limitleri ve `onQuantity(barcode,quantity)` sözleşmesi aynı. Light/dark Jest, mevcut basket entegrasyon regresyonu ve iki exact-head CI kontrolü; cihaz testleri ayrı. Refs #201/#164. Finansal durum ekleme.

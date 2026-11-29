@@ -655,3 +655,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-013 | Kasa FOUND ürün kimliği TalkBack özeti (2026-11-29)
 
 - Market Kasa doğrulanan ürün için tek erişilebilir özet: tam ürün adı, stok kodu, barkod ve fiyat/stok henüz doğrulanmadı açıklaması. Taslağa ekleme düğmesi erişilebilir ayrı eylem olarak kaldı. Yetkisiz oturum eski kimlikleri gizler; light/dark Jest regresyonu eklendi. Refs #160/#164. Gerçek cihaz ve ödeme/PSP kabulü NOT RUN; exact-head CI şart.
+
+
+## POS-ARCH-004 | Kasa sepeti adet eylemlerinin bileşen sınırı (2026-11-29)
+
+- #201 zaten `CatalogBasketLine` ayrımını içeriyordu. Takip düzenlemesiyle +/-/Kaldır ve mevcut adet okunabilirliği salt sunum `CatalogBasketQuantityActions` içinde; `QuantityEditor` ve güvenli yetkili taslak akışı değişmiyor. Light/dark bağımsız Jest + mevcut entegrasyon testleri ve exact-head CI gerekli. #232 paralel PR'dır; gerçek cihaz, fiyat, KDV, ödeme, PSP/fiscal testleri NOT RUN. Refs #201/#164.
