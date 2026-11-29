@@ -32,6 +32,8 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   }
 
   expect(screenExists('screen-home')).toBe(true);
+  expect(renderer.root.findByProps({testID: 'screen-home-heading'})
+    .props.accessibilityRole).toBe('header');
   expect(screenExists('cashier-scope-strip')).toBe(true);
   expect(screenExists('cashier-scope-terminal')).toBe(true);
   expect(screenExists('cashier-scope-store')).toBe(false);
@@ -43,6 +45,8 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-operations')).toBe(true);
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
+  expect(renderer.root.findByProps({testID: 'screen-operations-heading'})
+    .props.accessibilityRole).toBe('header');
   expect(screenExists('cashier-reachability-banner')).toBe(true);
   expect(screenExists('cashier-reachability-status')).toBe(true);
   const reachability = renderer.root.findAllByProps({testID: 'cashier-reachability-status'})
@@ -73,6 +77,8 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-price-lookup')).toBe(true);
   pressTab('nav-price-lookup');
   expect(screenExists('screen-price-lookup')).toBe(true);
+  expect(renderer.root.findByProps({testID: 'price-lookup-heading'})
+    .props.accessibilityRole).toBe('header');
   expect(screenExists('cashier-reachability-banner')).toBe(false);
   expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('price-lookup-locked')).toBe(true);
@@ -80,6 +86,8 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('price-lookup-found')).toBe(false);
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
+  expect(renderer.root.findByProps({testID: 'screen-settings-heading'})
+    .props.accessibilityRole).toBe('header');
   expect(screenExists('cashier-reachability-banner')).toBe(false);
   expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('screen-operations')).toBe(false);
