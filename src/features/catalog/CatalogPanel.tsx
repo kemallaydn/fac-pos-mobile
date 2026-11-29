@@ -315,7 +315,7 @@ export default function CatalogPanel({
   const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
-  const canRefocusBarcode = canRequestCatalogBarcodeFocus({
+  const canRefocusBarcode = UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
     validScope: sessionHasValidScope(session),
     storeVerified: hasVerifiedStore,
     terminalId,
@@ -394,8 +394,7 @@ export default function CatalogPanel({
               accessibilityState={{disabled: !canRefocusBarcode}}
               disabled={!canRefocusBarcode}
               onPress={() => {
-                // Recheck current state even if an obsolete native event fires
-                // after logout or the terminal selection has been revoked.
+                // Local focus only; never performs a catalog/provider request.
                 if (canRefocusBarcode) barcodeInputRef.current?.focus();
               }}
               style={[s.action, s.secondary, !canRefocusBarcode && s.disabled]}>
