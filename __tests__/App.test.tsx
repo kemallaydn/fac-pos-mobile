@@ -44,7 +44,14 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
   expect(screenExists('cashier-workspace')).toBe(true);
+  // The phone dock is a sibling of the ScrollView, above the bottom nav.
+  // An inline second overview must never duplicate checkout or amount state.
+  expect(screenExists('cashier-handheld-dock')).toBe(true);
+  expect(screenExists('cashier-summary-column')).toBe(false);
   expect(screenExists('cashier-amount-unavailable')).toBe(true);
+  const cashierJson = JSON.stringify(renderer.toJSON());
+  expect(cashierJson.split('"testID":"cashier-amount-unavailable"').length - 1).toBe(1);
+  expect(cashierJson.split('"testID":"cashier-payment-disabled"').length - 1).toBe(1);
   const checkout = renderer.root.findAllByProps({testID: 'cashier-payment-disabled'})
     .find(item => item.props.accessibilityRole === 'button');
   expect(checkout?.props.disabled).toBe(true);
@@ -59,11 +66,13 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('nav-price-lookup')).toBe(true);
   pressTab('nav-price-lookup');
   expect(screenExists('screen-price-lookup')).toBe(true);
+  expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('price-lookup-locked')).toBe(true);
   expect(screenExists('price-lookup-amount-unavailable')).toBe(true);
   expect(screenExists('price-lookup-found')).toBe(false);
   pressTab('nav-settings');
   expect(screenExists('screen-settings')).toBe(true);
+  expect(screenExists('cashier-handheld-dock')).toBe(false);
   expect(screenExists('screen-operations')).toBe(false);
   expect(screenExists('connectivity-panel')).toBe(true);
   const pingButton = renderer.root.findAllByProps({testID: 'backend-ping-button'})
