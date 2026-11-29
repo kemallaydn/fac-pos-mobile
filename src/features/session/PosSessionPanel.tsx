@@ -116,7 +116,7 @@ export default function PosSessionPanel({
   // local identity basket. This does not intercept forced session expiry.
   useEffect(() => {
     setConfirmLogout(false);
-  }, [session?.accessToken, hasUnpricedBasket]);
+  }, [session, hasUnpricedBasket]);
 
   async function signIn() {
     if (inFlight.current) return;
