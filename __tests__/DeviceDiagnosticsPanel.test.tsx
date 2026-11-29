@@ -26,8 +26,11 @@ test.each(['light', 'dark'] as const)(
     expect(viewport).toContain('dp (uygulama alanı)');
     const font = String(root.findByProps({testID: 'device-diagnostics-font-scale'}).props.children);
     expect(font).toContain('Yazı ölçeği:');
-    const warning = root.findByProps({testID: 'device-diagnostics-unverified'});
-    expect(warning.props.accessibilityLabel).toMatch(/doğrulanmadı/);
+    // Test renderer has both the PosNotice composite and the actual native View.
+    // Assert the native accessible surface rather than its wrapper props.
+    const warning = root.findAllByProps({testID: 'device-diagnostics-unverified'})
+      .find(node => typeof node.props.accessibilityLabel === 'string');
+    expect(warning?.props.accessibilityLabel).toMatch(/doğrulanmadı/);
     const json = JSON.stringify(renderer.toJSON());
     expect(json).toContain('Barkod okuyucu');
     expect(json).toContain('fiş yazıcı');
