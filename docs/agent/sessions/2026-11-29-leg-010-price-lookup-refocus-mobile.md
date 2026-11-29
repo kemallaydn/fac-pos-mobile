@@ -31,3 +31,13 @@
 1. Persist this START before source changes.
 2. Implement narrowly and test, docs, PR refs #78.
 3. Recheck exact-head CI and merge only green, otherwise fix same branch.
+
+## DURING checkpoint | 2026-11-29T14:10:02.792Z | Source and tests ready for PR
+
+- `src/features/price-lookup/PriceLookupPanel.tsx` adds barcodeInputRef and min-56dp accessible `price-lookup-barcode-refocus` action after the existing TextInput. Its enable gate requires `scopeMatches` (authenticated current context/store/terminal list), selected terminal from eligible list, no busy lookup and no terminal load, and `activeLookup.current===null`. OnPress calls local-only `focusAuthorizedPriceLookupBarcode(canRefocus, ref.current)` without lookup, barcode change, basket, price, payment or native provider SDK.
+- `src/features/price-lookup/priceLookupModel.ts` adds tiny fail-closed focus helper: no effect if denied/missing input; returns true only after invoking the supplied input focus method. Existing identity-result classification/money unavailability untouched.
+- `__tests__/Leg010PriceLookupRefocus.test.tsx` light/dark after terminal selection/no terminal, a11y 56dp, helper fake focus, no API on button, in-flight duplicate Enter and disabled focus, signed-out/expired/foreign store absence, no token rendered. Existing PriceLookupPanel / catalog scanner tests remain unchanged.
+- `docs/design/LEG_010_PRICE_LOOKUP_SCANNER_REFOCUS.md` documents pinned legacy native scanner callback, 500ms keyboard key buffer, manual focus and new source-only intent. Canonical LEG-010 N→P **partial source UX only** in `docs/legacy-parity/FEATURE_MATRIX.md` plus append-only PROJECT_STATUS/IMPLEMENTATION_PLAN. Latest pre-PR source/doc commit `628ded5e7420ab1a28929245a902ba8f5735b095`.
+- Local Node/Jest/Android NOT RUN through connected GitHub source API. Hardware type1 vendor driver, fast HID wedge, IME/200% TalkBack/real Android and provider signed price/PSP/TMS/fiscal security NOT RUN. Keep LEG-010 #78 OPEN, source fixture cannot close the hardware gate.
+- Both repos previously had no open PR after Backend docs-only #173 SUCCESS 511/511 and MERGED main `952ca9c99d7b0dae546d489c5cece2ad83a05ad5`. No backend edits.
+- NEXT: open Mobile refs #78 PR; require BOTH exact current HEAD POS Mobile JavaScript baseline verification (TypeScript/ESLint/Jest/HTTPS) AND POS Mobile source contracts SUCCESS + conflict-free. If red inspect logs and repair same branch before any merge.
