@@ -4,7 +4,9 @@ import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import CatalogBasketLine from './CatalogBasketLine';
 import BulkBarcodePanel from './BulkBarcodePanel';
 import CatalogBarcodeInput from './CatalogBarcodeInput';
-import {shouldFocusCatalogBarcode} from './catalogScannerFocusModel';
+import {
+  canRequestCatalogBarcodeFocus, shouldFocusCatalogBarcode,
+} from './catalogScannerFocusModel';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -313,6 +315,14 @@ export default function CatalogPanel({
   const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
+  const canRefocusBarcode = UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
+    validScope: sessionHasValidScope(session),
+    storeVerified: hasVerifiedStore,
+    terminalId,
+    eligibleTerminals: terminals,
+    busy,
+    loadingTerminals,
+  });
 
   return (
     <View testID="catalog-panel">
@@ -376,6 +386,22 @@ export default function CatalogPanel({
               onChangeText={editBarcode}
               onSubmit={() => {void lookup(quickScan);}}
             />
+            <Pressable
+              testID="catalog-barcode-refocus"
+              accessibilityRole="button"
+              accessibilityLabel="Barkod alanına odaklan"
+              accessibilityHint="Yalnız seçilmiş yetkili terminal için barkod alanına döner; ürün sorgusu veya ödeme başlatmaz"
+              accessibilityState={{disabled: !canRefocusBarcode}}
+              disabled={!canRefocusBarcode}
+              onPress={() => {
+                // Local focus only; never performs a catalog/provider request.
+                if (canRefocusBarcode) barcodeInputRef.current?.focus();
+              }}
+              style={[s.action, s.secondary, !canRefocusBarcode && s.disabled]}>
+              <Text style={[s.actionText, s.secondaryText]}>
+                Barkod alanına odaklan
+              </Text>
+            </Pressable>
             <Pressable
               testID="catalog-search-button" accessibilityRole="button"
               accessibilityState={{disabled: !canLookup}}
