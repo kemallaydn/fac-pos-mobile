@@ -13,3 +13,8 @@ Required: exact-head POS Mobile JS baseline + source contracts SUCCESS before me
 ## DURING / CI pending
 
 - Added native Text `accessibilityLabel` carrying item description and existing warning, `accessibilityRole=alert`, retains `accessibilityLiveRegion=polite` and visible warning/testID. Added light/dark Jest for invalid zero, matching full product name, clearing on correction and apply callback. No source finance/terminal/backend change. Local Node, device TalkBack NOT RUN; exact-head two CI checks required.
+
+
+## FAILURE and repair (2026-11-29)
+- Initial PR HEAD 51150e15a3bc951c885ce586aa0614e55ee3192c: Source Contracts SUCCESS (run 46279084127). JS baseline run 46279084147 FAILED on 2 light/dark `QuantityEditor.test.tsx` tests; all other 402 Jest tests passed, TypeScript/ESLint passed. Job logs show missing warning from batched `onChangeText('0')` and `onPress()` in the SAME `act`: stale React draft state was applied. Product code was not the cause.
+- Test-only repair commit 59a2d537f70ea6fd0abd2ca4bd0feee839df3eb4 flushes controlled input render in one `act`, then clicks in a separate `act`. Old CI is STALE for merge; only two new exact-head workflows completed SUCCESS permit squash merge. Real device untouched.
