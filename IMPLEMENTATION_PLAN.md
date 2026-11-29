@@ -304,3 +304,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-MOB | Scope transition barcode input hygiene
 
 - [ ] Source: catalog scanner text, basket search and sort reset on auth/store/URL scope change, no new payment/GET. Regression test for logout/relogin light/dark and refocus disabled until server terminal selection. Exact-head CI and separate real Android scanner acceptance required. Refs #157/#78/#164.
+
+
+## POS-MOB | Rapid scan scope-reset fail-closed
+
+- [ ] Auth/store/baseURL transition quickScan OFF by default (no inherited auto-add), explicit toggle still works after eligible terminal reselected. Add dark/light Jest and exact PR HEAD JS/source-contract CI. Real HID/native scanner device checks NOT RUN. Refs #157, #78 and #164 remain open.

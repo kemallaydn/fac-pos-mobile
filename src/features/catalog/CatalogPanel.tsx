@@ -175,6 +175,8 @@ export default function CatalogPanel({
     setBarcode('');
     setBasketSearch('');
     setBasketSort('entered');
+    // Rapid auto-add is an operator preference, never inherited by a new scope.
+    setQuickScan(false);
     setLoadedHistoryDraft(null);
     setTerminals([]);
     setTerminalsLoaded(false);

@@ -645,3 +645,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-MOB | Barkod girişinde oturum değişimi temizliği (2026-11-29)
 
 - Kasa `CatalogPanel` oturum/mağaza/baseURL invalidation sırasında eski barkod, sepet arama metni ve sıralamayı sıfırlar; parent basket verisini silmez. Refs #157/#78/#164; source tests added. Exact-head CI needed; physical scanner, TalkBack and Android NOT RUN. No backend/financial action.
+
+
+## POS-MOB | Hızlı tarama varsayılanı oturum geçişinde (2026-11-29)
+
+- #229'dan sonra Kasa'da eski operatöre ait hızlı tarama (otomatik ürün ekleme) tercihi oturum/mağaza/API değiştiğinde açık kalabiliyordu. Existing invalidation effect artık `quickScan=false` ayarlar; sonraki yetkili operatör açıkça tekrar açmalıdır. Light/dark scope-reset Jest regresyonu eklendi. Refs #157/#78/#164; CI ve gerçek Android cihaz kabulü ayrı, finansal akış kapalı.
