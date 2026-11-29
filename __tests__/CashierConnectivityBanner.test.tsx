@@ -1,0 +1,182 @@
+import React from 'react';
+import {AppState, type AppStateStatus} from 'react-native';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import CashierConnectivityBanner from '../src/features/connectivity/CashierConnectivityBanner';
+import {
+  CASHIER_READONLY_PING_INTERVAL_MS,
+  describeCashierReachability,
+} from '../src/features/connectivity/cashierReachabilityModel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+
+const originalAppState = AppState.currentState;
+let listener: ((state: AppStateStatus) => void) | undefined;
+const unsubscribe = jest.fn();
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  AppState.currentState = 'active';
+  listener = undefined;
+  unsubscribe.mockClear();
+  jest.mocked(createPosApiClient).mockReset();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((event, handler) => {
+    if (event === 'change') listener = handler as (state: AppStateStatus) => void;
+    return {remove: unsubscribe};
+  });
+});
+
+afterEach(() => {
+  AppState.currentState = originalAppState;
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+async function mount(baseUrl: string, scheme: 'light' | 'dark' = 'light') {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CashierConnectivityBanner palette={getPosPalette(scheme)} baseUrl={baseUrl} />,
+    );
+  });
+  return renderer;
+}
+
+function notice(renderer: ReactTestRenderer.ReactTestRenderer) {
+  const node = renderer.root.findAllByProps({testID: 'cashier-reachability-status'})
+    .find(item => typeof item.props.accessibilityLabel === 'string');
+  expect(node).toBeDefined();
+  return node!;
+}
+
+function retry(renderer: ReactTestRenderer.ReactTestRenderer) {
+  const node = renderer.root.findAllByProps({testID: 'cashier-reachability-retry'})
+    .find(item => typeof item.props.onPress === 'function');
+  expect(node).toBeDefined();
+  return node!;
+}
+
+test.each(['light', 'dark'] as const)(
+  'unconfigured Kasa banner never calls network or claims payment readiness (%s)',
+  async scheme => {
+    const renderer = await mount('', scheme);
+    expect(createPosApiClient).not.toHaveBeenCalled();
+    expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu adresi ayarlanmadı');
+    expect(notice(renderer).props.accessibilityLiveRegion).toBe('polite');
+    expect(notice(renderer).props.style.backgroundColor)
+      .toBe(getPosPalette(scheme).cautionSoft);
+    expect(retry(renderer).props.disabled).toBe(true);
+    act(() => jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS * 3));
+    expect(createPosApiClient).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('Ödeme onaylandı');
+    act(() => renderer.unmount());
+  },
+);
+
+test('automatically checks only strict anonymous ping on Kasa mount and bounded intervals', async () => {
+  const ping = jest.fn().mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://pos.example.test');
+  expect(createPosApiClient).toHaveBeenCalledWith({
+    baseUrl: 'https://pos.example.test', timeoutMs: 6000,
+  });
+  expect(ping).toHaveBeenCalledTimes(1);
+  expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu sürecine erişildi');
+  expect(notice(renderer).props.accessibilityLabel).toContain('hazır olduğu anlamına gelmez');
+  expect(retry(renderer).props.accessibilityHint).toContain('Ödeme');
+  await act(async () => retry(renderer).props.onPress());
+  expect(ping).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS);
+  });
+  expect(ping).toHaveBeenCalledTimes(3);
+  expect(createPosApiClient).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(renderer.toJSON())).not.toContain('ödeme başarılı');
+  act(() => renderer.unmount());
+  act(() => jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS * 2));
+  expect(ping).toHaveBeenCalledTimes(3);
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+test('a failed ping warns and manual retry rechecks GET only without changing transaction state', async () => {
+  const ping = jest.fn()
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://pos.example.test');
+  expect(notice(renderer).props.accessibilityLabel).toContain('Sunucuya ulaşılamıyor');
+  expect(notice(renderer).props.accessibilityLabel).toContain('Sepet korunur');
+  expect(retry(renderer).props.disabled).toBe(false);
+  await act(async () => retry(renderer).props.onPress());
+  expect(ping).toHaveBeenCalledTimes(2);
+  expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+  act(() => renderer.unmount());
+});
+
+test('a background transition suppresses polling and stale responses, active resumes GET only', async () => {
+  let resolveFirst!: () => void;
+  const pending = new Promise<void>(resolve => {resolveFirst = resolve;});
+  const ping = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://pos.example.test');
+  expect(ping).toHaveBeenCalledTimes(1);
+  act(() => listener?.('background'));
+  expect(notice(renderer).props.accessibilityLabel).toContain('duraklatıldı');
+  expect(retry(renderer).props.disabled).toBe(true);
+  act(() => jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS * 3));
+  expect(ping).toHaveBeenCalledTimes(1);
+  await act(async () => resolveFirst());
+  expect(notice(renderer).props.accessibilityLabel).toContain('duraklatıldı');
+  await act(async () => listener?.('active'));
+  expect(ping).toHaveBeenCalledTimes(2);
+  expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu sürecine erişildi');
+  act(() => renderer.unmount());
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+test('changing configured host invalidates the older in-flight result', async () => {
+  let resolveOld!: () => void;
+  let resolveNew!: () => void;
+  const oldPing = new Promise<void>(resolve => {resolveOld = resolve;});
+  const newPing = new Promise<void>(resolve => {resolveNew = resolve;});
+  const ping = jest.fn().mockReturnValueOnce(oldPing).mockReturnValueOnce(newPing);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const palette = getPosPalette('light');
+  const renderer = await mount('https://old.example.test');
+  await act(async () => {
+    renderer.update(<CashierConnectivityBanner palette={palette} baseUrl="https://new.example.test" />);
+  });
+  expect(ping).toHaveBeenCalledTimes(2);
+  await act(async () => resolveOld());
+  expect(notice(renderer).props.accessibilityLabel).toContain('kontrol ediliyor');
+  await act(async () => resolveNew());
+  expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu sürecine erişildi');
+  expect(jest.mocked(createPosApiClient).mock.calls[1][0].baseUrl)
+    .toBe('https://new.example.test');
+  act(() => renderer.unmount());
+});
+
+test.each([
+  ['timeout', 'zaman aşımına'],
+  ['unreachable', 'ulaşılamıyor'],
+  ['invalid-url', 'geçersiz'],
+  ['unexpected', 'doğrulanamadı'],
+  ['paused', 'duraklatıldı'],
+] as const)('failure/unknown %s is always caution and never payment authorization', (state, phrase) => {
+  const result = describeCashierReachability(state);
+  expect(result.tone).toBe('caution');
+  expect((result.title + result.detail)).toContain(phrase);
+  expect(result.detail).not.toMatch(/ödemeyi tekrar gönder|ödeme onaylandı|satış başarılı/i);
+});

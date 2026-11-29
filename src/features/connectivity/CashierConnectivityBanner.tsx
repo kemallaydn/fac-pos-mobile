@@ -1,0 +1,129 @@
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import PosNotice from '../../design-system/components/PosNotice';
+import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
+import {classifyPingError} from './connectionStatus';
+import {
+  CASHIER_READONLY_PING_INTERVAL_MS,
+  describeCashierReachability,
+  type CashierReachabilityStage,
+} from './cashierReachabilityModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+}>;
+
+/**
+ * Only while Kasa is mounted and foregrounded, check the anonymous
+ * GET /api/v1/system/ping. It never retries a sale, payment or refund.
+ * A ping UP is NOT a terminal, login, price or transaction status.
+ */
+export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
+  const [stage, setStage] = useState<CashierReachabilityStage>('unconfigured');
+  const generation = useRef(0);
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  const notice = describeCashierReachability(stage);
+
+  const check = useCallback(async () => {
+    if (!baseUrl.trim() || !active.current || inFlight.current) return;
+    const current = ++generation.current;
+    inFlight.current = true;
+    setStage('checking');
+    try {
+      const client = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 6000});
+      await client.ping();
+      if (current === generation.current && active.current) {
+        setStage('process-reachable');
+      }
+    } catch (error: unknown) {
+      if (current === generation.current && active.current) {
+        setStage(classifyPingError(error));
+      }
+    } finally {
+      if (current === generation.current) {
+        inFlight.current = false;
+      }
+    }
+  }, [baseUrl]);
+
+  useEffect(() => {
+    active.current = AppState.currentState !== 'background' &&
+      AppState.currentState !== 'inactive';
+    if (!baseUrl.trim()) {
+      setStage('unconfigured');
+      return;
+    }
+    if (active.current) {
+      void check();
+    } else {
+      setStage('paused');
+    }
+
+    const poll = setInterval(() => {
+      if (active.current) void check();
+    }, CASHIER_READONLY_PING_INTERVAL_MS);
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'background' || next === 'inactive') {
+        active.current = false;
+        generation.current += 1; // Do not publish stale responses.
+        inFlight.current = false;
+        setStage('paused');
+      } else if (next === 'active' && !active.current) {
+        active.current = true;
+        void check();
+      }
+    });
+
+    return () => {
+      clearInterval(poll);
+      subscription.remove();
+      generation.current += 1;
+      inFlight.current = false;
+      active.current = false;
+    };
+  }, [baseUrl, check]);
+
+  const disabled = stage === 'unconfigured' ||
+    stage === 'paused' || stage === 'checking';
+  const styles = StyleSheet.create({
+    wrapper: {marginTop: space.lg, marginBottom: space.lg},
+    button: {
+      minHeight: layoutTokens.minTouchTarget,
+      paddingHorizontal: space.lg,
+      marginTop: space.sm,
+      borderRadius: 10,
+      backgroundColor: palette.surface,
+      borderColor: palette.border,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    buttonText: {fontSize: 15, fontWeight: '700', color: palette.ink},
+  });
+
+  return (
+    <View testID="cashier-reachability-banner" style={styles.wrapper}>
+      <PosNotice
+        testID="cashier-reachability-status"
+        palette={palette}
+        tone={notice.tone}
+        title={notice.title}
+        message={notice.detail}
+      />
+      <Pressable
+        testID="cashier-reachability-retry"
+        accessibilityRole="button"
+        accessibilityLabel="Yalnızca sunucu erişimini yeniden kontrol et"
+        accessibilityHint="Anonim GET ping yapar. Ödeme, iade veya satış tekrarlamaz."
+        accessibilityState={{disabled}}
+        disabled={disabled}
+        style={[styles.button, disabled && {opacity: 0.45}]}
+        onPress={() => {void check();}}>
+        <Text style={styles.buttonText}>Bağlantıyı yeniden kontrol et</Text>
+      </Pressable>
+    </View>
+  );
+}
