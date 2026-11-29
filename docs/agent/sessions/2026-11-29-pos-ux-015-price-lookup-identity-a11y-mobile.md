@@ -17,3 +17,9 @@ Both exact-head source contracts and JavaScript baseline must be completed SUCCE
 ## DURING / CI gate
 
 - Updated `PriceLookupPanel.tsx` FOUND identity View with `accessible`, role `text`, and accessible label containing entire product name, stock code, barcode and unverified price/stock. Original three visible Text children/testID untouched, no new action. Extended PriceLookupPanel Jest light/dark and logout scope revoke; no provider money or invoice. Both current-HEAD CI checks mandatory; Android TalkBack/200% font/scanner and staging NOT RUN.
+
+
+## Reconcile after #233 merge (2026-11-29)
+- Independent #233 passed both exact-head CI checks and squash merged onto mobile main at `2b3870bbdbb317375b356b45718df29d8edfd541`. The former POS-UX-015 branch head `cba1ee2377b302a0943d2c4e87e27161df12c900` had stale base and shared status/plan append conflicts.
+- Prepared merge commit with BOTH parents old #234 branch and current main. Git tree starts from current main and applies only Fiyat Gör source/test/design/session plus the POS-UX-015 append-only documentation sections. #233 quantity-actions refactor, tests and #232 QuantityEditor fix preserved.
+- Prior #234 CI on `cba1ee2377b302a0943d2c4e87e27161df12c900` STALE for squash; require BOTH exact merge HEAD CI completed SUCCESS. Physical TalkBack, 200% font, native scanner/provider NOT RUN.
