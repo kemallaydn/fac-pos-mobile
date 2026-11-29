@@ -32,3 +32,11 @@ Backend `docs/legacy-parity/FEATURE_MATRIX.md` LEG-145 is P following verified b
 1. Commit START record.
 2. Sync canonical matrix/status/plan on this branch; open docs-only PR.
 3. Verify both exact-head CI jobs and merge only green; keep #147 OPEN and leave a durable handoff.
+
+## DURING checkpoint | 2026-11-29T14:02:48.018Z | Docs-only source sync committed, PR ready
+
+- Canonical `docs/legacy-parity/FEATURE_MATRIX.md` LEG-145 N→P **backend test-only partial**. Preserved Mobile LEG-075 P separate HopiPay 11/13 conflict; do not equate legacy UI codes with approved provider APIs. Exact backend PR #172, tested HEAD, Java25/Maven/PostgreSQL16 511/511 SUCCESS and merge SHA linked.
+- Append-only Mobile PROJECT_STATUS.md and IMPLEMENTATION_PLAN.md document same source-only nuance and external blockers. No TypeScript/Java/native/HTTP/SDK/financial runtime code changed in this branch.
+- Pre-PR latest commit `c6995d48072eda81794c5a48f8c6209d55038e48`. Only 4 docs including this session note.
+- Tests locally NOT RUN, require exact-head two Mobile workflow SUCCESS and mergeability. Keep Backend LEG-145 #147 OPEN for signed provider, PSP/TMS/fiscal/physical/staging/security acceptance.
+- NEXT: open PR refs backend #147, check both current-head mobile CI, squash only after green and no conflicts. Any changes in backend/main or PR need revalidation.
