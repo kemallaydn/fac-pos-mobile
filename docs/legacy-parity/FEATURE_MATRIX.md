@@ -157,8 +157,13 @@
 | LEG-141 | OPER | B | N | İşlem başlatma tekillik ve aynı UUID koruması | [`src/network/TransactionService.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/network/TransactionService.js) | `transaction-atomicity` |
 | LEG-142 | OPER | M | P | Hızlı giriş performans ve tarayıcı odak ölçümü | [`src/screens/SalesMain/Small/index.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/SalesMain/Small/index.js) | `device-acceptance` |
 | LEG-143 | OPER | B | N | Ödeme/fiş/TMS izleme correlation-id modeli | [`src/network/Logging.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/network/Logging.js) | `provider-evidence` |
-| LEG-144 | OPER | M | N | Cihaz tanılama ve salt okunur destek ekranı | [`src/screens/Settings/Tablet/index.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Settings/Tablet/index.js) | `device-acceptance` |
+| LEG-144 | OPER | M | P | Cihaz tanılama ve salt okunur destek ekranı | [`src/screens/Settings/Tablet/index.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Settings/Tablet/index.js) | `device-acceptance` |
 | LEG-145 | OPER | B | N | Legacy ödeme türü ve tutar edge-case golden fixture seti | [`src/screens/Payment/utils.js`](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Payment/utils.js) | `characterization` |
+
+
+### LEG-144 partial-source checkpoint (2026-11-29)
+
+Read-only Settings `DeviceDiagnosticsPanel` now offers public OS/version/viewport/fontScale plus explicit **unverified** scanner, scale, printer and terminal statuses. `deviceDiagnosticsModel` rejects malformed public runtime data; there are no native module/vendor menu calls or financial actions. `__tests__/DeviceDiagnosticsModel.test.ts`, `DeviceDiagnosticsPanel.test.tsx` and App Settings routing cover source-only behavior, pending exact-head PR CI. The frozen old Tablet Settings had privileged Profilo/PAYCORE/PAX menu paths with an Other Settings password; those are **not** ported. State P means partial foundation **only**, not approved legacy parity. Device/password/RBAC/native vendor pairing, actual Android screenshots/TalkBack/200% font and fiscal/PSP provider acceptance are **NOT RUN / NOT ENABLED**. See [source and device matrix](../design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md) and [issue #163](https://github.com/kemallaydn/fac-pos-mobile/issues/163). This issue remains OPEN.
 
 ## Readiness scoring
 
