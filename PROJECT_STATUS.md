@@ -635,3 +635,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-011 | Kasa sepet erişilebilirliği (2026-11-29)
 
 - Refs issues #164/#160: adet=1 eksiltme gerçekte yerel satır kaldırdığı için erişilebilir adı bunu söylüyor; Kaldır ürünü adıyla söyler; 999 üst sınır devre dışı okunur. Doğrulanmış mağazada son ürünler açıklama/adet/barkod ile seslendirilir; yetkisiz durumda ürün gösterilmez. Jest regresyonları, exact-head TypeScript/ESLint/Jest/source contracts CI gerekli. Gerçek Android TalkBack/200%/scanner/staging NOT RUN. Ödeme/fiyat/fiş hâlâ kapalı. docs/design/POS_UX_011_CASHIER_ROW_A11Y.md.
+
+
+## POS-UX-012 | Kasa son ürünlerde büyütülmüş metin görünürlüğü (2026-11-29)
+
+- Refs #160 / #164: #227 erişilebilir tam seslendirmeyi sağladı; görünen son ürün adı ve barkod/adet metninde kalan `numberOfLines=2` kaldırıldı. Kart metni küçülmek yerine satır sarabilir; mevcut yalnız yetkili ürün listesi, dört son ürün limiti ve kapalı ödeme korunur. Telefon/tablet, light/dark ve financial-disabled Jest regresyonları eklendi. Exact-head CI zorunlu; gerçek Android 200% font/TalkBack/screenshot NOT RUN. Kaynak: docs/design/POS_UX_012_CASHIER_LARGE_TEXT.md.
