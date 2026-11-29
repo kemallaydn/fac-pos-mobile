@@ -32,3 +32,12 @@
 1. Commit this START checkpoint now.
 2. Add narrow guard + tests, docs/matrix and open Refs #90 PR.
 3. Fix red checks and only merge on both exact-head green; backend #172 CI independent.
+
+## DURING checkpoint | 2026-11-29T13:52:10.251Z | Code/test/docs committed before PR
+
+- `src/features/catalog/CatalogPanel.tsx` now fails closed before optional terminal GET or selected terminal switch when `linesRef.current.length > 0`: warning requests separately saved draft or existing double-confirm manual clear. It never calls `onClear`, terminal GET, or mutates `terminalId` on a blocked path. Empty basket authorization/eligibility/loader unchanged. Immediate auth/store-origin session resets outside this panel still run.
+- New `__tests__/Leg026GuardedTerminalBasketClear.test.tsx`: mocked authorized terminal list of 2, light/dark, nonempty GET blocked (no network/local clear), existing two-step clear/cancel, external basket reducer lines emptied then terminal GET/selection permitted, subsequent nonempty switch blocked, explicit clear then switch accepted, foreign/expired session fails closed. No financial behavior.
+- `docs/design/LEG_026_LOCAL_BASKET_CLEAR_GUARD.md` frozen `CancelButton.js` permission/payment/no/yes/audit/refund source characterization vs new NONFINANCIAL identity list. Canonical LEG-026 N→P partial source only; append-only PROJECT_STATUS/IMPLEMENTATION_PLAN. Latest pre-PR commit `b1cf3570b8f6a745ec43d503de1619d4257a8441`.
+- Local JavaScript/Android tests NOT RUN, both exact current PR HEAD mobile CI SUCCESS required. Actual vendor cancel/refund/release/security/PSP/TMS/fiscal acceptance NOT RUN, issue #90 must stay OPEN.
+- Backend independent LEG-145 PR #172 current head 570950cfa221f9e174ca3b0afdbe78d661bfda96, Verify #46268472420 queued behind `main` PostgreSQL run #46268123046 at last check; not safe to merge pending.
+- NEXT: open Refs #90 PR; inspect new exact-head JS/TS/ESLint/Jest/source CI and resolve any red; squash only completed SUCCESS and mergeable. Then backend LEG-145 CI if ready.
