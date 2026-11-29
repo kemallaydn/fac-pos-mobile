@@ -268,3 +268,53 @@ test('pending terminal list from former session never reappears after logout', a
     .toBeGreaterThan(0);
   act(() => renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: verified FOUND product has complete TalkBack summary, separate authorized add action',
+  async scheme => {
+    const barcode = '8690000000012';
+    const description = 'Uzun ürün adı TalkBack tarafından bütünüyle okunur';
+    const onAdd = jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals: jest.fn().mockResolvedValue({
+        terminals: [{id: terminalId, code: 'POS-01'}],
+      }),
+      lookupCatalog: jest.fn().mockResolvedValue({
+        status: 'FOUND', item: {barcode, stockCode: 'SKU-12', description},
+      }),
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const props = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, selectedStore, lines: [] as const,
+      onAdd, onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props} />);});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'}).props.onChangeText(barcode);
+      });
+      await act(async () => {button('catalog-search-button').props.onPress();});
+      const summary = renderer.root.findByProps({testID: 'catalog-found-summary'});
+      expect(summary.props.accessible).toBe(true);
+      expect(summary.props.accessibilityRole).toBe('text');
+      expect(summary.props.accessibilityLabel).toBe(
+        description + ', stok kodu SKU-12, barkod ' + barcode +
+        '. Fiyat ve stok doğrulanmadı.');
+      expect(button('catalog-add-button').props.accessibilityRole).toBe('button');
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('Ödeme onaylandı');
+      // Scope revoke hides the identity and the action without re-querying.
+      act(() => {renderer.update(<CatalogPanel {...props} session={null} selectedStore={null} />);});
+      expect(renderer.root.findAllByProps({testID: 'catalog-found-summary'})).toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'catalog-add-button'})).toHaveLength(0);
+      expect(onAdd).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
