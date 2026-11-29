@@ -685,3 +685,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-016 | Kasa adet editöründe ürün değişimi temizliği (2026-11-29)
 
 - `QuantityEditor` içindeki taslak adet ve doğrulama uyarısı artık hem kanonik adet hem de barkod kimliği değişince temizlenir. Aynı React bileşeni başka üründe aynı adetle yeniden kullanılırsa önceki ürünün onaylanmamış girişi taşınmaz. Light/dark ve 1..999 davranışı için regresyon; refs #201/#164/#160. Exact-head iki CI kontrolü ve gerçek cihaz erişilebilirlik kabulü ayrı, fiyat/ödeme kapalı.
+
+
+## POS-UX-019 | Kasa/Fiyat Gör aynı mağaza nesnesi yenilenince tarama bağlamı korunur (2026-11-29)
+
+- Aynı güvenilir oturum/baseUrl ve aynı merchant/store ID'leriyle farklı `selectedStore` nesnesi yeniden gönderildiğinde, terminal, barkod, hızlı tarama ve Fiyat Gör'ün salt okunur FOUND sonucu artık gereksiz sıfırlanmaz. Gerçek mağaza ID/oturum/URL değişiminde tüm korumalı durumlar silinir. Light/dark iki ekran regresyonu, exact-head JS/source CI, gerçek Android/HID/TalkBack/200% yazı NOT RUN. Refs #157/#177/#164/#174; fiyat/ödeme kapalı.

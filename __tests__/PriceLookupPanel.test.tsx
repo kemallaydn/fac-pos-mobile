@@ -267,3 +267,67 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gör survives same-ID selection rerender, revokes on actual store switch',
+  async scheme => {
+    const otherId = '605d70a8-8baf-4e74-a40a-bb12e2c8ad6e';
+    const twoStores: PosSessionSnapshot = {
+      ...session, context: {userId, merchants: [{
+        id: merchantId, name: 'Onaylı Market', role: 'CASHIER',
+        stores: [
+          {id: storeId, name: 'Merkez', code: 'STORE1'},
+          {id: otherId, name: 'Şube', code: 'STORE2'},
+        ],
+      }]},
+    };
+    const {renderer, button} = mount(twoStores, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .not.toHaveLength(0);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+        session={twoStores} selectedStore={{...selection,
+          merchantName: 'LOCAL LABEL', storeName: 'LOCAL LABEL'}}/>);});
+      expect(renderer.root.findByProps({testID: 'price-lookup-store'}).props.children)
+        .toBe('Onaylı Market / Merkez');
+      expect(renderer.root.findByProps({testID: 'price-lookup-barcode'}).props.value)
+        .toBe(barcode);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}).length)
+        .toBeGreaterThan(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}).length)
+        .toBeGreaterThan(0);
+      expect(button('price-lookup-search')!.props.disabled).toBe(false);
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('TEST_TOKEN_NEVER_DISPLAY');
+
+      // Different real store is a security boundary, even for same session.
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+        session={twoStores} selectedStore={{...selection, storeId: otherId}}/>);});
+      expect(renderer.root.findByProps({testID: 'price-lookup-store'}).props.children)
+        .toBe('Onaylı Market / Şube');
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
+      expect(renderer.root.findByProps({testID: 'price-lookup-barcode'}).props.value)
+        .toBe('');
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}))
+        .toHaveLength(0);
+      expect(button('price-lookup-search')!.props.disabled).toBe(true);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-amount-unavailable'}).length)
+        .toBeGreaterThan(0);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);

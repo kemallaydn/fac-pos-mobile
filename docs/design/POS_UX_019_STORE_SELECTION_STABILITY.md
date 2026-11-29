@@ -1,0 +1,9 @@
+# POS-UX-019 | Stable selected-store identity in Kasa and Fiyat Gör
+
+Refs #157 scanner-first focus, #177 shared terminal, #164 market Kasa, #174 independent Fiyat Gör. Source-only UX improvement, device acceptance OPEN.
+
+The screen's authorization boundary is the current session object, API base URL, and verified merchant/store IDs. React may re-create a `selectedStore` object with the same IDs and different *untrusted local display labels*. Previously both panels used the entire selection object in their reset effect dependency arrays. That incorrectly cleared terminal selection, barcode input, quick-scan settings, filter/sort and read-only FOUND whenever an equivalent object was re-created. Catalog's scanner focus effect also could re-focus a keyboard wedge on harmless object re-allocations.
+
+Both reset effects now track `selectedStore?.merchantId` and `selectedStore?.storeId`, while retaining the exact session reference and baseUrl dependencies. The scanner focus effect also tracks the primitive IDs. This is a narrowly scoped render lifecycle fix; `resolveVerifiedTerminalStore`, server-sourced labels, session validity, `currentCatalogFound` scope matching, stale async request invalidation and terminal eligibility are unchanged. A different **authorized** store ID still revokes all old terminal/scan/FOUND UI on the same session reference. No money/quote/price/stock/PSP/fiscal feature is activated.
+
+Light/dark Jest in both panels covers new object with same IDs (preserves state and avoids API replay) and different authorized store ID (clears). Current-head TypeScript, ESLint, Jest, HTTPS and Source Contracts must pass before merge. Physical Android scanner focus, hardware wedge/Enter, IME resizing, 200% font and TalkBack remain NOT RUN; no staged/provider tests performed.
