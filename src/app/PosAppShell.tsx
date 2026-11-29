@@ -17,7 +17,7 @@ import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel'
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
 import CashierWorkspace from '../features/cashier/CashierWorkspace';
-import CashierHandheldDock from '../features/cashier/CashierHandheldDock';
+import CashierKeyboardAwareDock from '../features/cashier/CashierKeyboardAwareDock';
 import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
@@ -435,7 +435,7 @@ export default function PosAppShell() {
               </View>
             </ScrollView>
             {route === 'operations' && !tablet ? (
-              <CashierHandheldDock
+              <CashierKeyboardAwareDock
                 palette={palette}
                 scoped={cashierScoped}
                 lines={basket.lines}

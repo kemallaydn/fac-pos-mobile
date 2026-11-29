@@ -547,3 +547,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 
 - [LEG-137 issue #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160), market epic #164 kapsamında `__tests__/PosPaletteContrast.test.ts`, mevcut `posTheme` tokenları için açık/koyu temada ink/muted/accent/caution ve normal body/primary button yazısı dahil 20 renk çifti üzerinde sRGB göreli parlaklık ve **>=4.5:1** metin kontrastı assert ediyor. Uygulama palet renkleri değiştirilmedi, yeni bağımlılık yok.
 - [AA kaynak kapsamı ve fiziksel kabul eksikleri](docs/design/POS_DS_006_PALETTE_AA_CONTRAST.md). Exact-head JS/Jest/TypeScript ve source CI bu kayıt sırasında **henüz doğrulanmadı**, yerel Android/200% font/TalkBack/gerçek ekran, tam WCAG veya provider/ödeme kabulü NOT RUN. LEG-137 #160 ve #164 tamamlandı sayılmaz.
+
+## POS-UX-010 | Kasa telefon dock'u yazılım klavyesinde alan açıyor (2026-11-29, source PR)
+
+- [Issue #209](https://github.com/kemallaydn/fac-pos-mobile/issues/209): Telefon Kasa sabit `CashierHandheldDock` artık `CashierKeyboardAwareDock` ile sarılıyor. RN Keyboard `keyboardDidShow` görünürken dock geçici gizleniyor, `keyboardDidHide` sonrası tek eski basket/scoped durumu aynen geri geliyor; rota değişince dinleyiciler temizleniyor. `CatalogPanel` barkod giriş, recent-only son ürün listesi ve tablet değişmedi; tutar kullanılamıyor, ödeme devre dışı.
+- [Kaynak, test ve gerçek cihaz kabul sınırları](docs/design/POS_UX_010_KEYBOARD_AWARE_DOCK.md); `__tests__/CashierKeyboardAwareDock.test.tsx` events/cleanup/store masking/payment guard. Exact-head GitHub CI henüz doğrulanmadı; fiziksel Android 360/480dp, barkod scanner wedge/IME, TalkBack, font 200%, PMS/PSP/fiscal **NOT RUN**. Parent #164, LEG-131 #154 ve LEG-134 #157 açık.

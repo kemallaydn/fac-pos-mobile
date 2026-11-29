@@ -216,3 +216,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-DS-006 | Semantic palette 4.5:1 kontrast kaynak kapısı (2026-11-29)
 
 - [ ] [LEG-137 #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160) için P0 kaynak test dilimi: `PosPaletteContrast.test.ts` ile mevcut 20 light/dark foreground/background pairing AA normal-text eşiğinde otomatik korunur. [Sınır ve ekran/device test gereksinimi](docs/design/POS_DS_006_PALETTE_AA_CONTRAST.md). Exact-head JS/source CI şart, gerçek 200% Android / TalkBack / ekran görüntüsü ve vendor/provider onayı ayrı, ödeme kapalı.
+
+## POS-UX-010 | Telefon Kasa keyboard/IME kaynak güvenliği (2026-11-29)
+
+- [ ] [Issue #209](https://github.com/kemallaydn/fac-pos-mobile/issues/209): `CashierKeyboardAwareDock`, sadece handheld Kasa `route=operations`, native keyboardDidShow/hide olayında dock gizle/göster, unmount'ta listener cleanup; tek güvenilir basket/scoped maskeleme ve disabled ödeme korunsun. [QA açıklaması](docs/design/POS_UX_010_KEYBOARD_AWARE_DOCK.md). Jest event/cleanup + eski App/undo testi, exact-head JS/source CI şart; gerçek cihaz scanner/IME/200% font/TalkBack testleri NOT RUN. #154/#157/#164 tamamlanmadı.
