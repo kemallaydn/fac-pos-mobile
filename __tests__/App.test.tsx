@@ -44,10 +44,11 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   pressTab('nav-operations');
   expect(screenExists('screen-operations')).toBe(true);
   expect(screenExists('cashier-workspace')).toBe(true);
-  // The phone dock is a sibling of the ScrollView, above the bottom nav.
-  // An inline second overview must never duplicate checkout or amount state.
+  // Phone recent-product history stays in the scroll region; only the
+  // unavailable amount and disabled checkout live once in the pinned dock.
   expect(screenExists('cashier-handheld-dock')).toBe(true);
-  expect(screenExists('cashier-summary-column')).toBe(false);
+  expect(screenExists('cashier-summary-column')).toBe(true);
+  expect(screenExists('cashier-recent-group')).toBe(true);
   expect(screenExists('cashier-amount-unavailable')).toBe(true);
   const cashierJson = JSON.stringify(renderer.toJSON());
   expect(cashierJson.split('"testID":"cashier-amount-unavailable"').length - 1).toBe(1);
