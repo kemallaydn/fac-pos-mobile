@@ -37,11 +37,12 @@ const lookupCatalog = jest.fn();
 function mount(
   auth: PosSessionSnapshot | null = session,
   store: PosStoreSelection | null = selection,
+  scheme: 'light' | 'dark' = 'light',
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   act(() => {
     renderer = ReactTestRenderer.create(
-      <PriceLookupPanel palette={palette} baseUrl="https://pos.example.test"
+      <PriceLookupPanel palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
         session={auth} selectedStore={store}/>,
     );
   });
@@ -228,3 +229,41 @@ test('slow eligible terminal result cannot populate Fiyat Gor after sign out', a
   expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'})).toHaveLength(0);
   act(() => renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: FOUND identity is one accessible, explicitly price-unverified summary',
+  async scheme => {
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      const found = renderer.root.findByProps({testID: 'price-lookup-found'});
+      expect(found.props.accessible).toBe(true);
+      expect(found.props.accessibilityRole).toBe('text');
+      expect(found.props.accessibilityLabel).toBe(
+        'Deneme Ürün, stok kodu SKU-01, barkod ' + barcode +
+        '. Fiyat ve stok doğrulanmadı.');
+      expect(renderer.root.findByProps({testID: 'price-lookup-amount-unavailable'}))
+        .toBeDefined();
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('TEST_TOKEN_NEVER_DISPLAY');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('Ödeme onaylandı');
+      // A scope revoke removes the entire product summary, not just visible text.
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+        session={null} selectedStore={null}/>);});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({
+        accessibilityLabel: 'Deneme Ürün, stok kodu SKU-01, barkod ' + barcode +
+          '. Fiyat ve stok doğrulanmadı.',
+      })).toHaveLength(0);
+    } finally {act(() => renderer.unmount());}
+  },
+);

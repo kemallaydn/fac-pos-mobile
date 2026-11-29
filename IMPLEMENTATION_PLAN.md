@@ -324,3 +324,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-ARCH-004 | Kasa adet eylemleri için stateless sunum sınırı
 
 - [ ] `CatalogBasketLine` +/-/Kaldır eylemlerini yeni `CatalogBasketQuantityActions` bileşenine taşı; testID, erişilebilir etiket, 56dp, 1/999 limitleri ve `onQuantity(barcode,quantity)` sözleşmesi aynı. Light/dark Jest, mevcut basket entegrasyon regresyonu ve iki exact-head CI kontrolü; cihaz testleri ayrı. Refs #201/#164. Finansal durum ekleme.
+
+
+## POS-UX-015 | Fiyat Gör kimlik özeti
+
+- [ ] Read-only Fiyat Gör FOUND ürününü tam adı/stok kodu/barkodu ile tek accessible View'de duyur; para/stok doğrulanmadı metnini dahil et. Light/dark Jest ve scope revoke regresyonu; exact-head JS/source CI, gerçek Android TalkBack/%200 font ayrı. Refs #160/#164. Para/PSP/fiscal/terminal SDK açma.
