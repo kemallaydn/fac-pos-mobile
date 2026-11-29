@@ -1,0 +1,40 @@
+# LEG-139 | Kasa network-loss warning and safe read-only recheck
+
+**Scope:** Partial source foundation for [LEG-139 issue #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161); the LEG item stays OPEN until staging E2E, physical device and cross-screen acceptance evidence exists.
+
+## Frozen legacy characterization (OBSERVED)
+
+Read-only `kemallaydn/mobile-sales-new@6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Home/Small/index.js`:
+
+- `componentDidMount` subscribes to `NetInfo.addEventListener(this._handleConnectivityChange)`.
+- Callback assigns `state.isConnected` to local `connectionStatus`; Home footer displays online/offline using `Status`; `componentWillUnmount` unsubscribes.
+- This is **transport link state**, not a verified backend, authenticated merchant/store, product inventory, payment authorization or provider outcome.
+- The same legacy screen includes `ProfiloModule.TestConnection` and unrelated catalog preload; these are **not** copied. No safe idempotency/reconciliation or payment retry semantics are established by that UI.
+
+## New source-only behavior (PROPOSED until verified by CI)
+
+`src/features/connectivity/CashierConnectivityBanner.tsx` is mounted only while the new app is on the **Kasa** route (phone and tablet). The current RN app has no installed NetInfo dependency; this thin slice therefore reports **backend-process reachability**, not Wi-Fi or mobile-radio connectivity.
+
+- With no configured HTTPS base URL, it explains that access is unverified and does not send requests.
+- With a configured URL, only the existing strict `createPosApiClient({baseUrl, timeoutMs: 6000}).ping()` anonymous `GET /api/v1/system/ping` is sent on Kasa entry, at most once per **30 seconds** while Kasa is visible/foreground, and on a deliberate retry tap.
+- `AppState` background/inactive suspends probes and invalidates pending responses; foreground causes one GET recheck. Kasa exit and URL changes remove observer/timer and invalidate stale responses. No native NetInfo, new package, persisted hostname, logged token, bearer, merchant/store/terminal or PSP call.
+- Statuses include unconfigured, checking, reachable-process-only, HTTPS invalid, timeout, unreachable, unexpected and paused. No failure is interpreted as a declined payment and no success as payment-ready.
+- The status uses shared `PosNotice`, light/dark semantic colors, accessible polite announcements and a minimum 56dp button. The only action retries a **read-only ping**, not a payment, sale, refund or durable outbox mutation.
+- Existing `ConnectivityPanel` in Settings remains a separate **manual-only** check. Basket reducer, active scope, recovery indicator, product identity and disabled amount/checkout stay unchanged.
+- A failed ping may appear **up to 30 seconds plus 6 seconds timeout** after a real link outage; this is not an immediate NetInfo offline event. Network returns are not terminal/provider readiness. Avoid claiming full LEG-139 parity based on this slice.
+
+## Code and test evidence
+
+| Verification | Source assertion |
+| --- | --- |
+| No base URL => caution, no HTTP, retry disabled | `CashierConnectivityBanner.test.tsx` |
+| On Kasa entry, manual retry, interval => anonymous HTTPS ping only | `CashierConnectivityBanner.test.tsx` |
+| Network failure => caution, safe read-only retry, no financial state | `CashierConnectivityBanner.test.tsx` |
+| Background stops GET, discards late success; foreground rechecks | `CashierConnectivityBanner.test.tsx` |
+| URL change cannot admit previous host result; unmount clears timers | `CashierConnectivityBanner.test.tsx` |
+| Light/dark and failure state messaging; no paid/success claim | `CashierConnectivityBanner.test.tsx` |
+| Kasa-only app routing, old checkout disabled, settings ping unchanged | `App.test.tsx` and existing suites |
+
+**CI gate:** both required mobile **exact PR HEAD** JavaScript/TypeScript/Jest/ESLint and source-contract workflows must complete SUCCESS and the PR must be mergeable before a squash. Local Node, Android emulator, APK and production/staging connectivity are **NOT RUN** from GitHub source API.
+
+**Real acceptance still OPEN:** Android 360/480/768/1100/1280dp, 200% font and TalkBack, app background/return, Wi-Fi unplug and captive portal, TLS failure vs actual link failure, 30-second probe load, terminal hardware and staging backend, account/store changes, production security review. No real money movement or pending UNKNOWN/HOLD outbox replay is enabled. LEG-139 remains `P` source-only, never `done`.
