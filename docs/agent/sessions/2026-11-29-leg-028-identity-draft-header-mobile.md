@@ -29,3 +29,12 @@
 1. Commit this START session before code.
 2. Add header component/wiring/tests, source note + matrix/docs, PR.
 3. Inspect exact-head CI and fix any failures, squash only green; keep LEG-028 OPEN.
+
+## DURING checkpoint | 2026-11-29T14:16:10.260Z | Source/test/docs ready for exact-head Mobile CI
+
+- Added `src/features/cashier/CashierIdentityDraftStatusHeader.tsx`: pure status `SCOPE_REQUIRED` overrides any nonempty previously held basket, `EMPTY`, `LOCAL_ONLY` with local-only permanence caveat. All state copy says `Satış başlatılmadı · Ödeme kapalı`. It does NOT expose local product identifiers, names, totals, fake backend transaction UUID or provider status.
+- `src/features/cashier/CashierWorkspace.tsx`: mounts exactly one header above existing tablet/phone responsive columns via fragment. Existing `cashier-workspace` container, `CashierOverview`, phone external `CashierHandheldDock` and disabled payment unchanged, no second amount or count.
+- Added `__tests__/Leg028CashierDraftStatusHeader.test.tsx`: scope/empty/volatile classification, light/dark, unscoped old basket privacy, empty/filled/expired scope transitions and shared phone/tablet render without duplicate disabled financial affordance.
+- Added `docs/design/LEG_028_IDENTITY_DRAFT_STATUS_HEADER.md` with pinned old `SalesMainHeader.js` refund release behavior marked unapproved; canonical 145-row `docs/legacy-parity/FEATURE_MATRIX.md` LEG-028 N→P partial source UI, append-only PROJECT_STATUS.md and IMPLEMENTATION_PLAN.md. Session itself is eighth changed file. Most recent pre-PR commit `38f888ec6e0f97adfed19d3be7bec9fac80703eb`.
+- JavaScript/Android tests locally NOT RUN through GitHub source-only tool; must require both exact-current-head `POS Mobile JavaScript baseline verification` and `POS Mobile source contracts` success + mergeable. No backend/provider/PSP/TMS/fiscal/API/SQL/SDK/financial changes. Keep mobile issue #92 OPEN for real authoritative backend sale ID/actor/refund and physical/staging/security.
+- NEXT: create Refs #92 PR, inspect JS/TS/ESLint/Jest + source contracts on exact current HEAD. Fix any red test on same branch; squash only after both green.
