@@ -384,3 +384,91 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: equivalent store selection rerender retains Kasa scanner context; a new store resets it',
+  async scheme => {
+    const anotherStoreId = '85cda18d-9142-40f2-89f7-87494f969a60';
+    const twoStores: PosSessionSnapshot = {
+      ...session, context: {userId, merchants: [{
+        id: merchantId, name: 'Market', role: 'CASHIER',
+        stores: [
+          {id: storeId, name: 'Merkez', code: 'MERKEZ'},
+          {id: anotherStoreId, name: 'Şube', code: 'SUBE'},
+        ],
+      }]},
+    };
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onAdd = jest.fn();
+    const props = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session: twoStores, selectedStore,
+      lines: [] as const, onAdd, onBatchAdd: jest.fn(),
+      onQuantity: jest.fn(), onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const scanned = '8690000000012';
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {button('catalog-quick-scan-toggle').props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText(scanned);
+        renderer.root.findByProps({testID: 'basket-search-input'})
+          .props.onChangeText('süt');
+        button('basket-sort-name').props.onPress();
+      });
+      expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked)
+        .toBe(true);
+      expect(button('catalog-search-button').props.disabled).toBe(false);
+
+      // A new object with the same trusted IDs must NOT destroy active input.
+      act(() => {renderer.update(<CatalogPanel {...props}
+        selectedStore={{...selectedStore,
+          merchantName: 'LOCAL LABEL', storeName: 'LOCAL LABEL'}}/>);});
+      expect(renderer.root.findByProps({testID: 'catalog-verified-store-label'})
+        .props.children).toBe('Market / Merkez');
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'})
+        .props.value).toBe(scanned);
+      expect(renderer.root.findByProps({testID: 'basket-search-input'})
+        .props.value).toBe('süt');
+      expect(button('basket-sort-name').props.accessibilityState.selected)
+        .toBe(true);
+      expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked)
+        .toBe(true);
+      expect(button('catalog-search-button').props.disabled).toBe(false);
+      expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}).length)
+        .toBeGreaterThan(0);
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(onAdd).not.toHaveBeenCalled();
+
+      // A genuinely different *authorized* store with same session must reset.
+      act(() => {renderer.update(<CatalogPanel {...props}
+        selectedStore={{...selectedStore, storeId: anotherStoreId}}/>);});
+      expect(renderer.root.findByProps({testID: 'catalog-verified-store-label'})
+        .props.children).toBe('Market / Şube');
+      expect(renderer.root.findByProps({testID: 'catalog-barcode-input'})
+        .props.value).toBe('');
+      expect(renderer.root.findByProps({testID: 'basket-search-input'})
+        .props.value).toBe('');
+      expect(button('basket-sort-entered').props.accessibilityState.selected)
+        .toBe(true);
+      expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked)
+        .toBe(false);
+      expect(button('catalog-search-button').props.disabled).toBe(true);
+      expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}))
+        .toHaveLength(0);
+      expect(onAdd).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);

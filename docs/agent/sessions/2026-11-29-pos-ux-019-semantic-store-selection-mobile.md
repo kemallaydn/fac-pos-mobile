@@ -15,3 +15,6 @@ Use primitive selection ID dependencies for scope invalidation in both screens, 
 ## Gates
 
 No backend, native SDK, price, stock, tax, PSP/fiscal, payments or hardware changes. Require both exact-head POS Mobile JS baseline and Source Contracts workflows completed SUCCESS and mergeable PR before squash. Native Android scanner/IME, TalkBack/200% font, provider staging E2E NOT RUN. Update status/plan/design note and session DURING; source-only completion is not device acceptance.
+
+## DURING / source checkpoint
+- CatalogPanel scope reset + quick-scan focus now depend on selectedStore merchantId/storeId primitives instead of selectedStore object reference. PriceLookupPanel scope reset same. Session reference and baseURL remain explicit dependencies and trust boundaries. Added two new React TestRenderer tests parameterized for light/dark; Kasa exercises authorized terminal, quickScan, barcode, search/sort state, same IDs re-render (preserve), then different *authorized* store (reset). Fiyat Gör exercises terminal + read-only FOUND, same IDs preserve, other authorized store revoke. Verified display names remain from server context, token never shown, money unavailable. No local Node, Android or hardware test; exact-head CI pending.

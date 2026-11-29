@@ -103,6 +103,8 @@ export default function PriceLookupPanel({
   const currentContext = useRef({session, store, baseUrl});
   currentContext.current = {session, store, baseUrl};
 
+  // Selection labels/reference changes are not scope changes. New session,
+  // base URL or merchant/store IDs must still revoke pending requests and UI.
   // Old async requests cannot populate a new store/session or a remounted UI.
   useEffect(() => {
     // Capture the ref object for cleanup; its mutable counter must be
@@ -121,7 +123,7 @@ export default function PriceLookupPanel({
     setBusy(false);
     setLoadingTerminals(false);
     return () => {versionRef.current++; loader.invalidate();};
-  }, [session, selectedStore, baseUrl]);
+  }, [session, selectedStore?.merchantId, selectedStore?.storeId, baseUrl]);
 
   function isCurrent(
     version: number, requestedSession: PosSessionSnapshot, requestedStore: PosStoreSelection,

@@ -158,7 +158,8 @@ export default function CatalogPanel({
     })) {
       barcodeInputRef.current?.focus();
     }
-  }, [quickScan, terminalId, terminals, session, selectedStore, hasVerifiedStore]);
+  }, [quickScan, terminalId, terminals, session,
+    selectedStore?.merchantId, selectedStore?.storeId, hasVerifiedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
   useEffect(() => {
@@ -166,6 +167,8 @@ export default function CatalogPanel({
     setConfirmClear(false);
   }, [lines]);
 
+  // Scope identity is the server-authorized merchant/store IDs, not a newly
+  // allocated UI selection object. A real session/URL/store change still resets.
   // Invalidate outstanding terminal/barcode requests when authentication scope changes.
   useEffect(() => {
     requestVersion.current++;
@@ -187,7 +190,7 @@ export default function CatalogPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
-  }, [baseUrl, session, selectedStore]);
+  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId]);
 
   async function loadTerminals() {
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
