@@ -34,3 +34,12 @@
 1. Commit this START file before code.
 2. Add dormant typed evidence, Jest tests and docs, open PR refs #115.
 3. Review exact HEAD CI and merge only on green; then check Backend #172/test-on-head and sync LEG-145 only after confirmed backend merge.
+
+## DURING checkpoint | 2026-11-29T13:59:30.453Z | Source changes ready for review and exact-head CI
+
+- Dormant `src/features/legacy/legacyHopiPayCodeEvidence.ts`: immutable pinned source inventory `paymentTypes=13,checkInputModal=11,addPayment=13,handleHopiPaymentDefault=13`, plus distinct Hopi points 10. `inspectLegacyHopiPayCode` is fail-closed: 11/13 `CONFLICT_BLOCKED`, other safe integers `OTHER_UNVERIFIED_CODE`, NaN/string/fractional/negative/unknown `INVALID_CODE`; **all** flags `paymentAllowed:false,providerApproved:false`. Not wired into any active screen/provider/API.
+- New `__tests__/Leg075HopiPayCodeConflict.test.ts`: pinned SHA/source exact path and code assertion, conflicting dispatch/map/reducer, 11 and 13 both quarantined, distinct points/unknown, string coercion and NaN fail closed. Source-only evidence, not live payment or provider approval.
+- `docs/design/LEG_075_HOPIPAY_CODE_CONFLICT.md`: direct legacy source lines and external blockers. Canonical 145-row `docs/legacy-parity/FEATURE_MATRIX.md` LEG-075 N->P **source characterization only**; append-only mobile PROJECT_STATUS and IMPLEMENTATION_PLAN.
+- Latest pre-PR commit `46c6750880abb1671ad1dfb58ff948c3b3ef3e98`; no live payment, SDK, token, native, financial HTTP, fiscal, outbox, database, UI route or feature flag changes. Local Node/Android/PSP tests NOT RUN via connector.
+- Backend parallel LEG-145 #172 exact HEAD 570950cfa221f9e174ca3b0afdbe78d661bfda96, Verify run 46268472420 IN_PROGRESS at PostgreSQL integration test, not eligible for merge. Source proof will be synced to Mobile canonical LEG-145 only after independently green backend #172 MERGED.
+- NEXT: open Mobile PR refs #115, inspect both exact-current-head Mobile CI workflows, fix red or squash only if both SUCCESS and PR mergeable. Keep issue #115 OPEN until signed/provider/physical/security accepted.
