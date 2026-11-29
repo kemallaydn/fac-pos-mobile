@@ -319,3 +319,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-014 | Adet doğrulama uyarısı erişilebilirliği
 
 - [ ] Kasa QuantityEditor uyarısını ürün adına bağlayan screen-reader label; native error live-region korunsun, 1..999 validasyon ve buton davranışı değişmesin. Light/dark Jest, exact-head CI; fiziksel Android TalkBack ayrı. Refs #160/#201/#164.
+
+
+## POS-ARCH-004 | Kasa adet eylemleri için stateless sunum sınırı
+
+- [ ] `CatalogBasketLine` +/-/Kaldır eylemlerini yeni `CatalogBasketQuantityActions` bileşenine taşı; testID, erişilebilir etiket, 56dp, 1/999 limitleri ve `onQuantity(barcode,quantity)` sözleşmesi aynı. Light/dark Jest, mevcut basket entegrasyon regresyonu ve iki exact-head CI kontrolü; cihaz testleri ayrı. Refs #201/#164. Finansal durum ekleme.
