@@ -670,3 +670,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-015 | Fiyat Gör doğrulanan ürün erişilebilir kimlik özeti (2026-11-29)
 
 - Fiyat Gör ekranında salt okunur doğrulanmış ürün kimliği (tam ürün adı, stok kodu, barkod ve fiyat/stok doğrulanmadı) native accessible View üzerinden tek açıklama olarak sunulur. Mevcut `price-lookup-found` testID, read-only GET, scope revoke ve fiyatsız `price-lookup-amount-unavailable` korunur. Light/dark Jest ve exact-head CI gerekli. Android TalkBack/200% font/scanner ve provider E2E NOT RUN; refs #160/#164.
+
+
+## POS-UX-018 | Kasa FOUND ürünü oturum ve mağaza kapsamına bağlı (2026-11-29)
+
+- Kasa read-only FOUND kimliği yalnız dönen ürün adı/barkodundan değil, origin server oturumu, yetkili mağaza, baseUrl, terminal ve istenen barkoddan türeyen scoped result üzerinden görünür ve taslağa eklenebilir. Scope geçişindeki eski gecikmiş yanıt eski ürünün yeni mağazada gösterilmesini/eklenmesini önler; light/dark mağaza değişimi Jest, saf scope modeli testleri. Refs #164/#157/#160. Exact-head JS/source CI; Android/TalkBack/scanner fiziksel kabul NOT RUN; ödeme kapalı.

@@ -318,3 +318,69 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: delayed Catalog FOUND from the previous authorized store cannot leak after store switch',
+  async scheme => {
+    const otherStoreId = 'bd47d7e1-a1ec-4f37-9cf0-7b5b7935c999';
+    const bothStores: PosSessionSnapshot = {
+      ...session,
+      context: {userId, merchants: [{
+        id: merchantId, name: 'Market', role: 'CASHIER',
+        stores: [
+          {id: storeId, name: 'Merkez', code: 'MERKEZ'},
+          {id: otherStoreId, name: 'Şube', code: 'SUBE'},
+        ],
+      }]},
+    };
+    let settle!: (value: {
+      status: 'FOUND'; item: {barcode: string; stockCode: string; description: string};
+    }) => void;
+    const lookupCatalog = jest.fn().mockImplementation(() =>
+      new Promise(resolve => {settle = resolve;}));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals: jest.fn().mockResolvedValue({
+        terminals: [{id: terminalId, code: 'POS-01'}],
+      }),
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onAdd = jest.fn();
+    const common = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session: bothStores, lines: [] as const,
+      onAdd, onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel {...common} selectedStore={selectedStore}/>);
+    });
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const scanned = '0869000000001';
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText(scanned);
+      });
+      act(() => {button('catalog-search-button').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      // Both stores are authorized, but old store A identity must not become B's.
+      act(() => {renderer.update(<CatalogPanel {...common}
+        selectedStore={{...selectedStore, storeId: otherStoreId}}/>);});
+      await act(async () => {settle({status: 'FOUND', item: {
+        barcode: scanned, stockCode: 'OLD', description: 'STORE A ONLY',
+      }});});
+      expect(renderer.root.findAllByProps({testID: 'catalog-found-summary'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'catalog-add-button'}))
+        .toHaveLength(0);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('STORE A ONLY');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('jwt-test');
+    } finally {act(() => renderer.unmount());}
+  },
+);

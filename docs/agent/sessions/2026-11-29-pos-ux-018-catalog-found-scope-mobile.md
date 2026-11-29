@@ -13,3 +13,6 @@ Store FOUND as identity+original authorization context, derive view-only shownFo
 ## Gates
 
 No backend, native scanner, provider, payment/PSP/fiscal, prices or taxes. Exact-head JavaScript baseline and Source Contracts workflows BOTH completed SUCCESS + mergeable PR before merge. Real Android scanner, TalkBack, 200% font and staging/provider E2E NOT RUN. Reconcile shared docs after #235/#236 merges; former-head CI becomes stale.
+
+## DURING / Source checkpoint
+- Added pure `currentCatalogFound` fail-closed predicate with session/store/baseUrl/terminal/barcode and item barcode equality; `CatalogPanel` FOUND cache now carries originating read-only GET scope, only `shownFound` is rendered/can be added to draft, and network completion also checks currentScope synchronously. New pure Jest covers alternate valid store, rotated session, baseURL, terminal, barcode, expired auth, mismatched item; new light/dark CatalogTerminalPicker regression resolves old-store lookup after switching to another authorized store and rejects stale identity/add. No UI cash amount or new API. CI exact HEAD needed; physical Android/scanner/TalkBack NOT RUN.
