@@ -12,6 +12,7 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {getPosPalette, layoutTokens, space, type PosPalette} from '../design-system/posTheme';
 import ConnectivityPanel from '../features/connectivity/ConnectivityPanel';
+import CashierConnectivityBanner from '../features/connectivity/CashierConnectivityBanner';
 import DeviceDiagnosticsPanel from '../features/device/DeviceDiagnosticsPanel';
 import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
@@ -338,6 +339,7 @@ export default function PosAppShell() {
                       Barkod doğrula, ürün kimliklerini sepete al. Fiyatlı satış ve tahsilat
                       yalnızca onaylı sunucu ve cihaz sözleşmeleriyle açılacak.
                     </Text>
+                    <CashierConnectivityBanner palette={palette} baseUrl={baseUrl} />
                     <CashierWorkspace
                       palette={palette}
                       viewportWidth={width}
