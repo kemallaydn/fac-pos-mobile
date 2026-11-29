@@ -433,8 +433,14 @@ export default function CatalogPanel({
             )}
             {found && sessionHasValidScope(session) && verifiedStore ? (
               <View testID="catalog-found-item" style={s.card}>
-                <Text style={s.lineTitle}>{found.description}</Text>
-                <Text style={s.hint}>{found.stockCode + ' · ' + found.barcode}</Text>
+                <View testID="catalog-found-summary" accessible={true}
+                  accessibilityRole="text"
+                  accessibilityLabel={found.description + ', stok kodu ' +
+                    found.stockCode + ', barkod ' + found.barcode +
+                    '. Fiyat ve stok doğrulanmadı.'}>
+                  <Text style={s.lineTitle}>{found.description}</Text>
+                  <Text style={s.hint}>{found.stockCode + ' · ' + found.barcode}</Text>
+                </View>
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {

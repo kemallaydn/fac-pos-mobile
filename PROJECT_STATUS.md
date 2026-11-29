@@ -650,3 +650,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-MOB | Hızlı tarama varsayılanı oturum geçişinde (2026-11-29)
 
 - #229'dan sonra Kasa'da eski operatöre ait hızlı tarama (otomatik ürün ekleme) tercihi oturum/mağaza/API değiştiğinde açık kalabiliyordu. Existing invalidation effect artık `quickScan=false` ayarlar; sonraki yetkili operatör açıkça tekrar açmalıdır. Light/dark scope-reset Jest regresyonu eklendi. Refs #157/#78/#164; CI ve gerçek Android cihaz kabulü ayrı, finansal akış kapalı.
+
+
+## POS-UX-013 | Kasa FOUND ürün kimliği TalkBack özeti (2026-11-29)
+
+- Market Kasa doğrulanan ürün için tek erişilebilir özet: tam ürün adı, stok kodu, barkod ve fiyat/stok henüz doğrulanmadı açıklaması. Taslağa ekleme düğmesi erişilebilir ayrı eylem olarak kaldı. Yetkisiz oturum eski kimlikleri gizler; light/dark Jest regresyonu eklendi. Refs #160/#164. Gerçek cihaz ve ödeme/PSP kabulü NOT RUN; exact-head CI şart.

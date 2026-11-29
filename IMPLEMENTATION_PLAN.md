@@ -309,3 +309,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-MOB | Rapid scan scope-reset fail-closed
 
 - [ ] Auth/store/baseURL transition quickScan OFF by default (no inherited auto-add), explicit toggle still works after eligible terminal reselected. Add dark/light Jest and exact PR HEAD JS/source-contract CI. Real HID/native scanner device checks NOT RUN. Refs #157, #78 and #164 remain open.
+
+
+## POS-UX-013 | FOUND identity accessibility
+
+- [ ] Kasa manuel GET sonucunda ürün adı + stok kodu + barkodu bir accessible RN summary olarak okut, fiyat/stok doğrulanmadı bilgisini seslendir; ürünü ekle eylemini ayrı tut. Jest light/dark, scope revoke ve exact-head CI, ardından gerçek Android TalkBack/200% font doğrulaması. Refs #160/#164.
