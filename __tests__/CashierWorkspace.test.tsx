@@ -130,7 +130,7 @@ test('authorized but unpriced basket shows identities only, without payment', ()
   act(() => renderer.unmount());
 });
 
-test('AppShell may suppress inline phone summary without duplicating basket or enabling checkout', () => {
+test('AppShell phone keeps recent products inline but moves only payment status into pinned dock', () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   act(() => {
     renderer = ReactTestRenderer.create(
@@ -140,7 +140,7 @@ test('AppShell may suppress inline phone summary without duplicating basket or e
         palette={getPosPalette('light')}
         scoped={false}
         lines={sampleLines}
-        showInlineOverview={false}
+        inlineSummaryMode="recent-only"
         onOpenPriceLookup={jest.fn()}>
         <View testID="catalog-stub"/>
       </CashierWorkspace>,
@@ -149,7 +149,11 @@ test('AppShell may suppress inline phone summary without duplicating basket or e
   const json = JSON.stringify(renderer.toJSON());
   expect(json.split('"testID":"catalog-stub"').length - 1).toBe(1);
   expect(json.split('"testID":"cashier-catalog-column"').length - 1).toBe(1);
-  expect(json.split('"testID":"cashier-summary-column"').length - 1).toBe(0);
+  expect(json.split('"testID":"cashier-summary-column"').length - 1).toBe(1);
+  expect(json.split('"testID":"cashier-recent-group"').length - 1).toBe(1);
   expect(json.split('"testID":"cashier-payment-disabled"').length - 1).toBe(0);
+  expect(json.split('"testID":"cashier-amount-unavailable"').length - 1).toBe(0);
+  expect(json.split('"testID":"cashier-line-count"').length - 1).toBe(0);
+  expect(json).not.toContain('8690000000012');
   act(() => renderer.unmount());
 });
