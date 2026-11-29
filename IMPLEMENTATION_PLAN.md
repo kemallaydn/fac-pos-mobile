@@ -220,3 +220,7 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-010 | Telefon Kasa keyboard/IME kaynak güvenliği (2026-11-29)
 
 - [ ] [Issue #209](https://github.com/kemallaydn/fac-pos-mobile/issues/209): `CashierKeyboardAwareDock`, sadece handheld Kasa `route=operations`, native keyboardDidShow/hide olayında dock gizle/göster, unmount'ta listener cleanup; tek güvenilir basket/scoped maskeleme ve disabled ödeme korunsun. [QA açıklaması](docs/design/POS_UX_010_KEYBOARD_AWARE_DOCK.md). Jest event/cleanup + eski App/undo testi, exact-head JS/source CI şart; gerçek cihaz scanner/IME/200% font/TalkBack testleri NOT RUN. #154/#157/#164 tamamlanmadı.
+
+## LEG-144 | Güvenli salt okunur cihaz desteği (2026-11-29)
+
+- [ ] [LEG-144 #163](https://github.com/kemallaydn/fac-pos-mobile/issues/163): legacy Tablet Settings karakterizasyonu: yönetici şifresi ve PAYCORE/PAX/Profilo native menülerini körlemesine çağırma. Yeni `DeviceDiagnosticsPanel` ve saf `deviceDiagnosticsModel` yalnız gerçekten ölçülen public OS/viewport/fontScale gösterir; scanner/printer/scale/terminal bilinçli `doğrulanmadı`. Kaynak testleri + mevcut App regression, exact-head JS/TypeScript/Jest/source contract CI; [gerçek cihaz kabul listesi](docs/design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md). Matris **P** kaynak temeli; fiziksel Android, erişilebilirlik, yönetici RBAC ve provider/fiscal kapıları **NOT RUN**.
