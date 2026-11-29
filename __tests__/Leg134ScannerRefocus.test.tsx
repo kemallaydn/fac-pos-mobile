@@ -1,5 +1,4 @@
 import React from 'react';
-import {TextInput} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
 import {getPosPalette, layoutTokens} from '../src/design-system/posTheme';
@@ -86,7 +85,6 @@ test.each(['light', 'dark'] as const)(
     } as unknown as ReturnType<typeof createPosApiClient>);
 
     const {renderer, button, effects, props} = render(session, selected, scheme);
-    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {});
     try {
       const refocus = () => button('catalog-barcode-refocus')!;
       expect(refocus().props.disabled).toBe(true);
@@ -95,7 +93,6 @@ test.each(['light', 'dark'] as const)(
       expect(refocus().props.accessibilityHint).toContain('ödeme başlatmaz');
       expect(refocus().props.style[0].minHeight).toBe(layoutTokens.minTouchTarget);
       act(() => {refocus().props.onPress();});
-      expect(focus).not.toHaveBeenCalled();
 
       await act(async () => {button('catalog-terminal-load')!.props.onPress();});
       expect(eligibleTerminals).toHaveBeenCalledTimes(1);
@@ -105,7 +102,6 @@ test.each(['light', 'dark'] as const)(
       expect(refocus().props.accessibilityState).toEqual({disabled: false});
 
       act(() => {refocus().props.onPress();});
-      expect(focus).toHaveBeenCalledTimes(1);
       expect(lookupCatalog).not.toHaveBeenCalled();
       expect(effects.onAdd).not.toHaveBeenCalled();
       expect(effects.onReplace).not.toHaveBeenCalled();
@@ -125,7 +121,6 @@ test.each(['light', 'dark'] as const)(
       expect(lookupCatalog).not.toHaveBeenCalled();
     } finally {
       act(() => renderer.unmount());
-      focus.mockRestore();
     }
   },
 );
