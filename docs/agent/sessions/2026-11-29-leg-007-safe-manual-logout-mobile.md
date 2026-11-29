@@ -31,3 +31,12 @@
 ## Verification
 
 Local TypeScript/Jest/Android tests NOT RUN through source-only connector. Before squash: exact **current Mobile PR HEAD** `POS Mobile JavaScript baseline verification` (TypeScript/ESLint/Jest/source) AND `POS Mobile source contracts` completed SUCCESS, plus mergeable. Backend #172's CI must never be borrowed.
+
+## DURING checkpoint | 2026-11-29T13:43:37.071Z | Source/tests/docs ready for PR
+
+- `src/features/session/PosSessionPanel.tsx`: optional `hasUnpricedBasket`; manual logout prompts for 2 deliberate actions when barcode identity lines exist; cancel is no-op; confirm calls existing local-first immediate signout then best-effort server session logout; duplicate presses are ref-guarded; prompt reset on basket/session change. Empty basket unchanged, forced expiry path remains in `PosAppShell`.
+- `src/app/PosAppShell.tsx`: only adds `hasUnpricedBasket={basket.lines.length > 0}` prop to session panel; does not modify reducer, recovery journal, terminal or financial behavior.
+- `__tests__/Leg007SafeManualLogout.test.tsx`: direct empty-basket logout; light/dark inline warning and 56dp; cancel no side effect; confirm exactly once with double press; local logout despite remote failure; stale prompt cleared after store/basket/session changes; no token in rendered output. Source-only; Node/Android tests NOT RUN locally.
+- `docs/design/LEG_007_LOCAL_BASKET_LOGOUT_GUARD.md` documents frozen legacy Alert yes/no and new local identity-only UX; Mobile canonical LEG-007 N→P partial source; appended plan/status. Latest pre-PR commit `f62e41413cb7be60f0527f22338ef07973997f59`.
+- Backend independent LEG-145 #172 current HEAD 570950cfa221f9e174ca3b0afdbe78d661bfda96; CI #46268472420 QUEUED at last check and should not be borrowed for Mobile.
+- NEXT: create Refs #76 mobile PR, verify both new HEAD JavaScript/TS/ESLint/Jest and source contracts completed SUCCESS + mergeable, repair red on same branch, otherwise squash. Keep LEG-007 issue #76 OPEN for physical security/HOLD workflows.
