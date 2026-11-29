@@ -2,7 +2,6 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import App from '../App';
 import PosNavigationMenu from '../src/app/navigation/PosNavigationMenu';
-import {visiblePosRoutes} from '../src/app/navigation/posNavigationPolicy';
 import {getPosPalette, layoutTokens} from '../src/design-system/posTheme';
 import {createPosApiClient, type PosMerchantRole} from '../src/infrastructure/http/PosApiClient';
 
