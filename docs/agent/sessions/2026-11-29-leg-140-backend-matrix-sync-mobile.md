@@ -23,3 +23,11 @@ Backend LEG-140 source-only PR #170 has merged, but the **canonical mobile** `do
 1. Commit this unique session record before other docs.
 2. Update only canonical matrix, status and plan; ensure matrix row is exact.
 3. Create docs-only PR linking full backend issue URL; verify both exact-head mobile CI workflows SUCCESS and mergeability; squash if green. Never claim real device, provider, PSP/TMS/fiscal validation.
+
+## CHECKPOINT | 2026-11-29T13:05:07.651Z | IN_PROGRESS before PR
+
+- Matrix LEG-140 N→P ONLY as verified in-JVM backend source foundation after backend #170 merge and exact-head 503/503 PASS.
+- Append-only mobile PROJECT_STATUS and IMPLEMENTATION_PLAN link exact backend commit/run and explicitly retain financial/provider/staging/security blockers.
+- This is **docs-only**. No mobile .ts, .tsx, native Android, API or feature flag files changed. Current pre-PR commit `f545b7b7776629eca5fc66adbb0dbe1e441a1271`.
+- Local JS, Android, provider and hardware tests NOT RUN; before mobile squash require exact current mobile PR HEAD JavaScript/TS/ESLint/Jest plus source contracts completed SUCCESS, mergeable PR.
+- Linked backend LEG issue #144 remains OPEN. NEXT open mobile docs PR, validate and squash only green.
