@@ -1,3 +1,47 @@
+# FAC POS | NEWEST VERIFIED KASA DEVELOPMENT HANDOFF
+
+**POS-INT-011 snapshot, 2026-11-29T12:01:47.160Z UTC.** This verified checkpoint is the first page to read after root AGENTS/AI_HANDOFF. The historical POS-INT-010 and older records below are **outdated snapshots, retained for context**. None of these dates imply live current CI or physical product acceptance.
+
+## Mandatory agent start/resume order
+
+1. [AGENTS.md](AGENTS.md) → [AI_HANDOFF.md](AI_HANDOFF.md) → this [SESSION_STATE.md](SESSION_STATE.md) → [session protocol](docs/agent/SESSION_PROTOCOL.md).
+2. Read latest committed [agent session](docs/agent/sessions/2026-11-29-pos-int-011-source-checkpoint-mobile.md), recent PR comments and linked issues; inspect current PROJECT_STATUS, IMPLEMENTATION_PLAN, source and frozen legacy reference for your chosen task.
+3. **Always re-fetch** both repos' live main refs, open PRs, PR HEAD SHA, same-head GitHub Actions and device/provider evidence before coding/merging. Dated docs/memory and one green run on a different SHA cannot authorize a merge. At START/DURING/END persist agent session and PR/issue handoffs.
+
+## Verified repository state at this snapshot
+
+| Field | Evidence |
+| --- | --- |
+| Mobile main | `5bb16af2d0a0d202f37d533492a49176ed585c30`, exact GitHub compare to main **identical** |
+| Backend main | `12497075e0dc86341c944021bdd1f64444a725fb`, exact GitHub compare to main **identical** |
+| Open PRs | **0 mobile / 0 backend** before this POS-INT-011 docs branch PR |
+| Current handoff issue | [#211](https://github.com/kemallaydn/fac-pos-mobile/issues/211) documentation only |
+| Backend changes in this Kasa UI batch | **None**; no provider price/stock/VAT, real quote, PSP/fiscal or payment flag enabled |
+
+## Three new source milestones merged on tested exact PR HEAD
+
+| Mobile PR and actual source | Exact PR head, both required Actions checks | Final main squash SHA |
+| --- | --- | --- |
+| [#207](https://github.com/kemallaydn/fac-pos-mobile/pull/207) POS-UX-009: phone Kasa pinned **unpriced, disabled** summary; scrollable recent identities and undo preserved | `9c3aa8de6fcc0650823561faef00de6c8b1c64bb`; JS `46239313013` **SUCCESS**, source contracts `46239313030` **SUCCESS** | `9332ef55abde0c44008c5a38aa53b76bb4ceef72` |
+| [#208](https://github.com/kemallaydn/fac-pos-mobile/pull/208) POS-DS-006: 20 actual light/dark theme WCAG AA normal-text contrast pairs at ≥4.5:1 | `603856c3d71381f62abcbc2d23c0e1579c3f55fe`; JS `46259623642` **SUCCESS**, source contracts `46259623639` **SUCCESS** | `83dce12d43e3d61ee98d3e8489676a6c2eff0fed` |
+| [#210](https://github.com/kemallaydn/fac-pos-mobile/pull/210) POS-UX-010: hide phone Kasa pinned status during native software keyboard show; restore on hide, cleanup subscriptions | `c0765c325dc7e0331db709cae40759a8b58f8e23`; JS `46259900449` **SUCCESS**, source contracts `46259900643` **SUCCESS** | `5bb16af2d0a0d202f37d533492a49176ed585c30` |
+
+Prior #200/#202/#203 shared components, scanner #198 and historical status milestones remain committed and described below. **PR #207's original bad Jest head was repaired**: old unscoped/scrollable product feedback is not removed; only the pinned count/unavailable-money status lives outside the scroll. PR #208 was safely reconciled after #207 and both checks re-run on the new head; #210 was based on their merged main.
+
+## What remains NOT validated or authorized
+
+- [Market Kasa epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164), [phone UX LEG-131 #154](https://github.com/kemallaydn/fac-pos-mobile/issues/154), [scanner-first LEG-134 #157](https://github.com/kemallaydn/fac-pos-mobile/issues/157), [legacy scanner Enter LEG-010 #78](https://github.com/kemallaydn/fac-pos-mobile/issues/78), [theme and accessibility LEG-137 #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160), [terminal trust #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177), [phone IME issue #209](https://github.com/kemallaydn/fac-pos-mobile/issues/209): **OPEN** for their separate full acceptance.
+- **NOT RUN on real hardware:** 360/480/768/1100/1280dp screenshots, Android keyboard show/hide and IME resize/overlay, scanner wedge/no-focus/Enter, 80-line basket performance, 200% font, TalkBack and physical contrast. A 4.5:1 token test does not certify entire rendered Android UI.
+- **NOT ENABLED / NOT APPROVED:** actual PMS price, stock/weight/VAT/campaign rules, signed sale quote and expiry, paired certified terminal, PSP/TMS financial command, fiscal/printer receipt and provider staging E2E. A catalog draft contains identities only; displayed payable amount stays unavailable and payment disabled. Never auto-retry UNKNOWN/HOLD money.
+
+## Next three safe agent actions
+
+1. Inspect **live** PR queue and exact-head workflow results before creating another independent issue-driven source PR. Use one issue per bounded feature, record START/IN_PROGRESS/PAUSED_CI/COMPLETED and link source/test/CI.
+2. Collect **real supported Android test evidence** from operator for scanner focus, software keyboard events, 200% font/TalkBack, phone/tablet screenshot and run matrix; mark each gate PASS/FAIL/NOT RUN without inventing certification.
+3. Continue the 145-row LEG inventory via approved provider contracts and small independent PRs; keep backend as sole financial authority and all money flows fail-closed until verified.
+
+---
+
 # FAC POS | CURRENT VERIFIED AGENT HANDOFF
 
 **As of 2026-11-28T22:26:49.014Z (UTC), POS-INT-010 snapshot.** This top section supersedes older, dated snapshots below. It is **not a live dashboard**: verify GitHub PR/main/CI again before making changes or merging.
