@@ -4,6 +4,7 @@ import {space, type PosPalette} from '../../design-system/posTheme';
 import PosActionButton from '../../design-system/components/PosActionButton';
 import type {CatalogDraftLine} from '../catalog/catalogDraftModel';
 import CashierOverview from './CashierOverview';
+import CashierIdentityDraftStatusHeader from './CashierIdentityDraftStatusHeader';
 
 export type CashierLayoutMode =
   | 'handheld' | 'stacked-tablet' | 'split-tablet' | 'wide-tablet';
@@ -79,7 +80,11 @@ export default function CashierWorkspace({
   });
 
   return (
-    <View testID="cashier-workspace" style={styles.workspace}>
+    <>
+      <CashierIdentityDraftStatusHeader
+        palette={palette} scoped={scoped} lines={lines}
+      />
+      <View testID="cashier-workspace" style={styles.workspace}>
       {wide ? (
         <View testID="cashier-shortcuts" style={styles.shortcuts}>
           <Text style={styles.shortcutTitle}>Hızlı erişim</Text>
@@ -110,6 +115,7 @@ export default function CashierWorkspace({
           variant={inlineSummaryMode}
         />
       </View>
-    </View>
+      </View>
+    </>
   );
 }
