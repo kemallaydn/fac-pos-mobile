@@ -89,6 +89,8 @@ export default function QuantityEditor({
       </View>
       {!!warning && (
         <Text testID={'basket-qty-warning-' + barcode}
+          accessibilityRole="alert"
+          accessibilityLabel={description + ': ' + warning}
           accessibilityLiveRegion="polite" style={s.warning}>{warning}</Text>
       )}
     </View>

@@ -655,3 +655,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-013 | Kasa FOUND ürün kimliği TalkBack özeti (2026-11-29)
 
 - Market Kasa doğrulanan ürün için tek erişilebilir özet: tam ürün adı, stok kodu, barkod ve fiyat/stok henüz doğrulanmadı açıklaması. Taslağa ekleme düğmesi erişilebilir ayrı eylem olarak kaldı. Yetkisiz oturum eski kimlikleri gizler; light/dark Jest regresyonu eklendi. Refs #160/#164. Gerçek cihaz ve ödeme/PSP kabulü NOT RUN; exact-head CI şart.
+
+
+## POS-UX-014 | Kasa adet uyarısı ürün kimliğiyle seslendiriliyor (2026-11-29)
+
+- `QuantityEditor` 1..999 geçersiz adet uyarısı görsel metni değişmeden, TalkBack erişilebilir etiketinde tam ürün adıyla birlikte okunur; geçerli düzeltmede uyarı temizlenir. Light/dark Jest ve finansal olmayan davranış korunur. Refs #160/#201/#164. Exact-head CI beklenir, fiziksel Android TalkBack NOT RUN.
