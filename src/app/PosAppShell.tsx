@@ -265,6 +265,7 @@ export default function PosAppShell() {
                       baseUrl={baseUrl}
                       session={session}
                       selectedStore={selectedStore}
+                      hasUnpricedBasket={basket.lines.length > 0}
                       onAuthenticated={result => {
                         sessionRef.current = result;
                         setSession(result);
