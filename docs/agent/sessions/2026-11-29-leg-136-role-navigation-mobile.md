@@ -32,3 +32,12 @@ Frozen legacy Home/Tablet builds menu from `total.settings.menu` and `menuSettin
 1. Implement pure route policy and wire shared menu/shell with minimal behavior change.
 2. Commit tests and docs, open Refs #159 PR.
 3. Review diff, verify exact PR HEAD both workflows SUCCESS and mergeability; repair failures if needed, squash only green. Session needs END or PAUSE checkpoint.
+
+## CHECKPOINT | 2026-11-29T12:49:16.834Z | IN_PROGRESS, before PR
+
+- Source committed: `src/app/navigation/posNavigationPolicy.ts` (in-memory verified context, role and store checks; signed-out onboarding preview), `PosNavigationMenu.tsx` optional restricted tabs and `PosAppShell.tsx` active-route guard plus lifecycle route resets. No backend, native SDK, money, remote routes or local persistence changes.
+- Source/Jest tests committed: `__tests__/PosNavigationPolicy.test.ts` and `__tests__/PosNavigationRole.test.tsx`. Existing App tests intentionally kept with signed-out tab previews; existing payment disabled remain unchanged.
+- Docs: `docs/design/LEG_136_ROLE_SCOPED_NAVIGATION.md`; matrix N→P source only; append-only PROJECT_STATUS and IMPLEMENTATION_PLAN.
+- Pre-PR source commit `947a1d11c5033f42602a0e1b68a9a68cb07c273c`.
+- Local Jest/TypeScript/Android NOT RUN (GitHub source API). Exact-head JavaScript (TS/ESLint/Jest) and source contracts CI required; no device/staging/audited RBAC evidence.
+- NEXT: open `Refs #159` PR, inspect changed files, repair if CI fails, squash only exact-head both SUCCESS. Keep #159 OPEN.
