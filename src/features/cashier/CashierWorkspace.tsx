@@ -28,6 +28,8 @@ type Props = Readonly<{
   tablet: boolean;
   scoped: boolean;
   lines: readonly CatalogDraftLine[];
+  /** When phone has a pinned status dock, keep only recent products inline. */
+  inlineSummaryMode?: 'full' | 'recent-only';
   onOpenPriceLookup(): void;
   children: ReactNode;
 }>;
@@ -39,7 +41,7 @@ type Props = Readonly<{
  */
 export default function CashierWorkspace({
   palette, viewportWidth, tablet, scoped, lines,
-  onOpenPriceLookup, children,
+  inlineSummaryMode = 'full', onOpenPriceLookup, children,
 }: Props) {
   const mode = getCashierLayoutMode(viewportWidth, tablet);
   const wide = mode === 'wide-tablet';
@@ -105,6 +107,7 @@ export default function CashierWorkspace({
           tablet={tablet}
           scoped={scoped}
           lines={lines}
+          variant={inlineSummaryMode}
         />
       </View>
     </View>

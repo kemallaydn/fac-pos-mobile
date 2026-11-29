@@ -17,6 +17,7 @@ import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel'
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
 import CashierWorkspace from '../features/cashier/CashierWorkspace';
+import CashierHandheldDock from '../features/cashier/CashierHandheldDock';
 import {
   basketHistoryReducer, initialBasketHistory,
 } from '../features/catalog/basketHistoryModel';
@@ -163,6 +164,7 @@ export default function PosAppShell() {
   const [basket, dispatchBasket] = useReducer(basketHistoryReducer, initialBasketHistory);
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionRef = useRef<PosSessionSnapshot | null>(null);
+  const cashierScoped = describeCashierScope(session, selectedStore).status === 'STORE_SELECTED';
 
   usePosSessionExpiry(session, expired => {
     // Ignore an obsolete timer from a previous login/logout generation.
@@ -339,7 +341,8 @@ export default function PosAppShell() {
                       palette={palette}
                       viewportWidth={width}
                       tablet={tablet}
-                      scoped={describeCashierScope(session, selectedStore).status === 'STORE_SELECTED'}
+                      scoped={cashierScoped}
+                      inlineSummaryMode={tablet ? 'full' : 'recent-only'}
                       lines={basket.lines}
                       onOpenPriceLookup={() => setRoute('price-lookup')}>
                     {session && selectedStore ? (
@@ -431,6 +434,13 @@ export default function PosAppShell() {
                 </Text>
               </View>
             </ScrollView>
+            {route === 'operations' && !tablet ? (
+              <CashierHandheldDock
+                palette={palette}
+                scoped={cashierScoped}
+                lines={basket.lines}
+              />
+            ) : null}
             {!tablet ? (
               <PosNavigationMenu
                 route={route}
