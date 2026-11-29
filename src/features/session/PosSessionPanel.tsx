@@ -20,6 +20,8 @@ type Props = Readonly<{
   baseUrl: string;
   session: PosSessionSnapshot | null;
   selectedStore: PosStoreSelection | null;
+  /** Unpriced, volatile barcode identity lines only; NOT financial activity proof. */
+  hasUnpricedBasket?: boolean;
   onAuthenticated(session: PosSessionSnapshot): void;
   onLocalLogout(): void;
   onSelect(store: PosStoreSelection): void;
@@ -76,6 +78,10 @@ function stylesFor(p: PosPalette) {
     storeName: {color: p.ink, fontWeight: '700', fontSize: 16},
     feedback: {marginTop: space.md, color: p.caution, lineHeight: 21},
     highlighted: {color: p.accent, fontWeight: '700', marginTop: space.md},
+    logoutWarning: {borderWidth: 1, borderColor: p.caution, borderRadius: 12,
+      backgroundColor: p.cautionSoft, padding: space.lg, marginTop: space.lg},
+    warningTitle: {color: p.caution, fontWeight: '800', fontSize: 16},
+    warningText: {color: p.ink, fontSize: 14, lineHeight: 22, marginTop: space.sm},
   });
 }
 
@@ -85,13 +91,15 @@ function stylesFor(p: PosPalette) {
  * automatic retries. Store choices are read-only data, NOT terminal admission.
  */
 export default function PosSessionPanel({
-  palette, baseUrl, session, selectedStore,
+  palette, baseUrl, session, selectedStore, hasUnpricedBasket = false,
   onAuthenticated, onLocalLogout, onSelect,
 }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const signingOut = useRef(false);
   const generation = useRef(0);
   // State updates need not be synchronous. This ref prevents double-submit
   // before React renders the disabled button.
@@ -103,6 +111,12 @@ export default function PosSessionPanel({
   useEffect(() => () => {
     generation.current += 1;
   }, []);
+
+  // A stale confirmation never survives a changed session or an emptied
+  // local identity basket. This does not intercept forced session expiry.
+  useEffect(() => {
+    setConfirmLogout(false);
+  }, [session, hasUnpricedBasket]);
 
   async function signIn() {
     if (inFlight.current) return;
@@ -160,10 +174,14 @@ export default function PosSessionPanel({
   }
 
   async function signOut() {
-    if (!session) return;
+    if (!session || signingOut.current) return;
+    signingOut.current = true;
+    setConfirmLogout(false);
     ++generation.current;
     setPassword('');
     setNotice('Yerel oturum kapatıldı; sunucu çıkışı doğrulanıyor.');
+    // Dispose of the local access token and volatile identity basket BEFORE
+    // awaiting a remote revoke; losing network access never retains a token.
     onLocalLogout();
     try {
       await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -171,7 +189,18 @@ export default function PosSessionPanel({
       setNotice('Sunucu oturumu da iptal edildi.');
     } catch {
       setNotice('Yerel oturum kapatıldı; sunucudaki iptal doğrulanamadı. Oturum süresini bekle veya yöneticiye bildir.');
+    } finally {
+      signingOut.current = false;
     }
+  }
+
+  function requestManualLogout() {
+    if (!session || signingOut.current) return;
+    if (hasUnpricedBasket) {
+      setConfirmLogout(true);
+      return;
+    }
+    void signOut();
   }
 
   if (session) {
@@ -230,10 +259,45 @@ export default function PosSessionPanel({
         <Pressable
           testID="pos-logout-button"
           accessibilityRole="button"
-          onPress={() => {void signOut();}}
+          onPress={requestManualLogout}
           style={[s.button, s.mutedButton]}>
           <Text style={[s.buttonText, s.mutedButtonText]}>Oturumu kapat</Text>
         </Pressable>
+        {confirmLogout && hasUnpricedBasket ? (
+          <View
+            testID="logout-basket-confirmation"
+            accessibilityLiveRegion="polite"
+            style={s.logoutWarning}>
+            <Text style={s.warningTitle}>
+              Kaydedilmemiş barkod sepeti temizlenecek
+            </Text>
+            <Text style={s.warningText}>
+              Bu cihazdaki geçici ürün kimlikleri oturum kapanınca silinir.
+              Bu uyarı ödeme/HOLD durumunu doğrulamaz; kurtarma kayıtlarını
+              temizlemez veya yeniden tahsilat başlatmaz.
+            </Text>
+            <Pressable
+              testID="logout-basket-cancel"
+              accessibilityRole="button"
+              accessibilityLabel="Çıkışı iptal et"
+              onPress={() => setConfirmLogout(false)}
+              style={[s.button, s.mutedButton]}>
+              <Text style={[s.buttonText, s.mutedButtonText]}>
+                Çıkışı iptal et
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="logout-basket-confirm"
+              accessibilityRole="button"
+              accessibilityLabel="Sepeti temizleyip çık"
+              onPress={() => {void signOut();}}
+              style={[s.button, s.mutedButton]}>
+              <Text style={[s.buttonText, s.mutedButtonText]}>
+                Sepeti temizleyip çık
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {!!notice && <Text style={s.feedback}>{notice}</Text>}
       </View>
     );
