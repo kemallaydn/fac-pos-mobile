@@ -334,3 +334,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-018 | Catalog FOUND sonucu scope sahibi doğrulaması
 
 - [ ] Kasa FOUND preview + taslağa ekleme sadece aynı doğrulanmış session/merchant/store/baseURL/terminal/barcode bağlamında izinli olsun. İki yetkili mağaza arasında in-flight async yanıt ve pure predicate Jest; mevcut tarama/regresyon testleri, exact-head CI zorunlu. Gerçek cihaz/scanner, fiyat/tax/ödeme/PSP/fiscal açılmaz. Refs #164/#157/#160.
+
+
+## POS-UX-016 | Kasa adet taslağı barkod kapsamı
+
+- [ ] Aynı mounted `QuantityEditor`, barkod değişip adet aynı kaldığında önceki ürünün taslak girişini ve hatasını göstermez; yeni ürün miktarıyla başlar. Light/dark Jest: hata, unsaved draft, identity switch, callback count; exact-head JS/source CI, gerçek Android ekran okuyucu ayrıca. Refs #201/#164/#160; finansal state yok.

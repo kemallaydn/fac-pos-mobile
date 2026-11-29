@@ -98,3 +98,54 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: switching product barcode at the same quantity clears former draft and warning',
+  scheme => {
+    const other = '0869000000002';
+    const last = '0869000000003';
+    const onQuantity = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const view = (id: string, description: string) => (
+      <QuantityEditor palette={getPosPalette(scheme)} barcode={id}
+        description={description} quantity={7} onQuantity={onQuantity}/>
+    );
+    act(() => {renderer = ReactTestRenderer.create(view(barcode, 'İlk Ürün'));});
+    const input = (id: string) => renderer.root.findByProps({
+      testID: 'basket-qty-input-' + id,
+    });
+    const apply = (id: string) => renderer.root.findAllByProps({
+      testID: 'basket-qty-apply-' + id,
+    }).find(node => node.props.accessibilityRole === 'button')!;
+    const warning = (id: string) => renderer.root.findAllByProps({
+      testID: 'basket-qty-warning-' + id,
+    });
+    try {
+      act(() => {input(barcode).props.onChangeText('0');});
+      act(() => {apply(barcode).props.onPress();});
+      expect(warning(barcode).length).toBeGreaterThan(0);
+      expect(onQuantity).not.toHaveBeenCalled();
+
+      // Host reuses one mounted editor for a different identity, same count.
+      act(() => {renderer.update(view(other, 'İkinci Ürün'));});
+      expect(input(other).props.value).toBe('7');
+      expect(input(other).props.accessibilityLabel).toBe('İkinci Ürün adet gir');
+      expect(warning(other)).toHaveLength(0);
+      expect(warning(barcode)).toHaveLength(0);
+      act(() => {apply(other).props.onPress();});
+      expect(onQuantity).not.toHaveBeenCalled();
+
+      act(() => {input(other).props.onChangeText('45');});
+      expect(input(other).props.value).toBe('45');
+      act(() => {renderer.update(view(last, 'Üçüncü Ürün'));});
+      expect(input(last).props.value).toBe('7');
+      expect(warning(last)).toHaveLength(0);
+      expect(onQuantity).not.toHaveBeenCalled();
+      act(() => {input(last).props.onChangeText('12');});
+      act(() => {apply(last).props.onPress();});
+      expect(onQuantity).toHaveBeenCalledTimes(1);
+      expect(onQuantity).toHaveBeenCalledWith(12);
+    } finally {act(() => renderer.unmount());}
+  },
+);

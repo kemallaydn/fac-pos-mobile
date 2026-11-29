@@ -675,3 +675,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-018 | Kasa FOUND ürünü oturum ve mağaza kapsamına bağlı (2026-11-29)
 
 - Kasa read-only FOUND kimliği yalnız dönen ürün adı/barkodundan değil, origin server oturumu, yetkili mağaza, baseUrl, terminal ve istenen barkoddan türeyen scoped result üzerinden görünür ve taslağa eklenebilir. Scope geçişindeki eski gecikmiş yanıt eski ürünün yeni mağazada gösterilmesini/eklenmesini önler; light/dark mağaza değişimi Jest, saf scope modeli testleri. Refs #164/#157/#160. Exact-head JS/source CI; Android/TalkBack/scanner fiziksel kabul NOT RUN; ödeme kapalı.
+
+
+## POS-UX-016 | Kasa adet editöründe ürün değişimi temizliği (2026-11-29)
+
+- `QuantityEditor` içindeki taslak adet ve doğrulama uyarısı artık hem kanonik adet hem de barkod kimliği değişince temizlenir. Aynı React bileşeni başka üründe aynı adetle yeniden kullanılırsa önceki ürünün onaylanmamış girişi taşınmaz. Light/dark ve 1..999 davranışı için regresyon; refs #201/#164/#160. Exact-head iki CI kontrolü ve gerçek cihaz erişilebilirlik kabulü ayrı, fiyat/ödeme kapalı.
