@@ -30,3 +30,11 @@ The backend delivered **only** internal, default-OFF `SaleIdempotencyService.res
 1. Commit this START before touching other files.
 2. Sync matrix/status/plan, checkpoint and create docs-only PR.
 3. Recheck exact HEAD CI, merge only successful, leave bounded handoff.
+
+## DURING checkpoint | 2026-11-29T13:35:07.227Z | Docs committed, pending PR
+
+- Canonical `docs/legacy-parity/FEATURE_MATRIX.md` LEG-141 N→P, **only** backend source proof. Links backend merged PR #171, tested exact HEAD, Java25/Postgres16 CI 506/506 PASS and explicit remain-open backend issue #145. No claim full financial/provider/device parity.
+- Append-only Mobile `PROJECT_STATUS.md` and `IMPLEMENTATION_PLAN.md` reference same source and emphasize no runtime mobile changes, no provider/PSP/TMS/fiscal or actual Android UUID crash/handover acceptance.
+- Only 4 docs including this session; no TypeScript/Java/native code or API DTO/flag. Pre-PR commit `c8a3ba10d982c4cac9694255581f56d3ca85453c`. Node/Jest/Android local tests NOT RUN, require exact-head JS+source CI.
+- Parallel backend test-only LEG-145 #172 HEAD 1819d2d0d6c799458ae015e4ce2fa264dffb556d and Backend Verify #46268097261 were IN_PROGRESS at last check; independent, do not conflate CI gates.
+- NEXT: create mobile docs PR; wait exact HEAD both CI successes and mergeable before squash; preserve backend #145 OPEN.
