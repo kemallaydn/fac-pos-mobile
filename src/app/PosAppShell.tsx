@@ -56,6 +56,9 @@ function stylesFor(p: PosPalette, tablet: boolean) {
       borderRightColor: p.border,
     },
     sidebarNav: {marginTop: space.xxl},
+    // Allow the full tablet menu to remain reachable on a short display
+    // when Android font scaling expands every row and accessible hint.
+    sidebarScroll: {flexShrink: 1, minHeight: 0},
     body: {flex: 1, minWidth: 0},
     topbar: {
       minHeight: 80,
@@ -155,7 +158,7 @@ function stylesFor(p: PosPalette, tablet: boolean) {
 }
 
 export default function PosAppShell() {
-  const {width} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
   const tablet = getPosViewport(width) === 'tablet';
   const scheme = useColorScheme();
   const palette = getPosPalette(scheme);
@@ -207,15 +210,20 @@ export default function PosAppShell() {
             <View style={s.sidebar}>
               <Text style={s.logo}>FAC POS</Text>
               <Text style={s.eyebrow}>MOBİL TERMİNAL</Text>
-              <View style={s.sidebarNav}>
+              <ScrollView
+                testID="tablet-navigation-scroll"
+                style={s.sidebarScroll}
+                contentContainerStyle={s.sidebarNav}
+                showsVerticalScrollIndicator={true}>
                 <PosNavigationMenu
                   route={activeRoute}
                   tablet={tablet}
+                  fontScale={fontScale}
                   palette={palette}
                   onSelectRoute={selectRoute}
                   visibleRoutes={availableRoutes}
                 />
-              </View>
+              </ScrollView>
             </View>
           ) : null}
           <View style={s.body}>
@@ -235,7 +243,7 @@ export default function PosAppShell() {
                 <SaleRecoveryIndicator palette={palette}/>
                 {activeRoute === 'home' ? (
                   <View testID="screen-home">
-                    <Text style={s.title}>Başlangıç</Text>
+                    <Text style={s.title} accessibilityRole="header" testID="screen-home-heading">Başlangıç</Text>
                     <Text style={s.subtitle}>
                       Yeni FAC POS uygulamasının hazırlık ekranı. Gerçek satış veya ödeme yapılamaz.
                     </Text>
@@ -325,7 +333,7 @@ export default function PosAppShell() {
                         merchantId={selectedStore.merchantId} storeId={selectedStore.storeId}
                       />
                     ) : null}
-                    <Text style={s.sectionTitle}>Kurulum durumu</Text>
+                    <Text style={s.sectionTitle} accessibilityRole="header">Kurulum durumu</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama kabuğu</Text>
                       <Text style={s.cardDetail}>
@@ -348,7 +356,7 @@ export default function PosAppShell() {
                   </View>
                 ) : activeRoute === 'operations' ? (
                   <View testID="screen-operations">
-                    <Text style={s.title}>Kasa</Text>
+                    <Text style={s.title} accessibilityRole="header" testID="screen-operations-heading">Kasa</Text>
                     <Text style={s.subtitle}>
                       Barkod doğrula, ürün kimliklerini sepete al. Fiyatlı satış ve tahsilat
                       yalnızca onaylı sunucu ve cihaz sözleşmeleriyle açılacak.
@@ -390,7 +398,7 @@ export default function PosAppShell() {
                       onReplace={items => dispatchBasket({type: 'restore', lines: items})}
                     />
                     </CashierWorkspace>
-                    <Text style={s.sectionTitle}>Diğer planlanan işlemler</Text>
+                    <Text style={s.sectionTitle} accessibilityRole="header">Diğer planlanan işlemler</Text>
                     {PLANNED_OPERATIONS.map(item => (
                       <View key={item.title} style={s.card}>
                         <Text style={s.cardTitle}>{item.title}</Text>
@@ -415,11 +423,11 @@ export default function PosAppShell() {
                   </View>
                 ) : (
                   <View testID="screen-settings">
-                    <Text style={s.title}>Ayarlar</Text>
+                    <Text style={s.title} accessibilityRole="header" testID="screen-settings-heading">Ayarlar</Text>
                     <Text style={s.subtitle}>
                       Mevcut sürümün teknik durumu. Üretim veya ödeme yapılandırması içermez.
                     </Text>
-                    <Text style={s.sectionTitle}>Sistem bilgisi</Text>
+                    <Text style={s.sectionTitle} accessibilityRole="header">Sistem bilgisi</Text>
                     <View style={s.card}>
                       <Text style={s.cardTitle}>Uygulama</Text>
                       <Text style={s.cardDetail}>FAC POS Mobile · React Native CLI · TypeScript</Text>
@@ -457,6 +465,7 @@ export default function PosAppShell() {
               <PosNavigationMenu
                 route={activeRoute}
                 tablet={tablet}
+                fontScale={fontScale}
                 palette={palette}
                 onSelectRoute={selectRoute}
                 visibleRoutes={availableRoutes}
