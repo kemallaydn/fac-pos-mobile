@@ -85,36 +85,36 @@ export default function CashierWorkspace({
         palette={palette} scoped={scoped} lines={lines}
       />
       <View testID="cashier-workspace" style={styles.workspace}>
-      {wide ? (
-        <View testID="cashier-shortcuts" style={styles.shortcuts}>
-          <Text style={styles.shortcutTitle}>Hızlı erişim</Text>
-          <PosActionButton
-            testID="cashier-price-lookup-shortcut"
-            palette={palette}
-            label="Fiyat Gör"
-            accessibilityLabel="Fiyat Gör ekranına geç"
-            accessibilityHint="Fiyat doğrulaması henüz bağlı değil; ürün kimliği sorgulanır"
-            onPress={onOpenPriceLookup}
-          />
-          <Text testID="cashier-categories-unavailable"
-            style={styles.shortcutNote}>
-            Kategoriler ve favoriler henüz bağlı değil.
-            Barkod sorgusu için yetkili mağaza ve terminal gerekir.
-          </Text>
+        {wide ? (
+          <View testID="cashier-shortcuts" style={styles.shortcuts}>
+            <Text style={styles.shortcutTitle}>Hızlı erişim</Text>
+            <PosActionButton
+              testID="cashier-price-lookup-shortcut"
+              palette={palette}
+              label="Fiyat Gör"
+              accessibilityLabel="Fiyat Gör ekranına geç"
+              accessibilityHint="Fiyat doğrulaması henüz bağlı değil; ürün kimliği sorgulanır"
+              onPress={onOpenPriceLookup}
+            />
+            <Text testID="cashier-categories-unavailable"
+              style={styles.shortcutNote}>
+              Kategoriler ve favoriler henüz bağlı değil.
+              Barkod sorgusu için yetkili mağaza ve terminal gerekir.
+            </Text>
+          </View>
+        ) : null}
+        <View testID="cashier-catalog-column" style={styles.catalog}>
+          {children}
         </View>
-      ) : null}
-      <View testID="cashier-catalog-column" style={styles.catalog}>
-        {children}
-      </View>
-      <View testID="cashier-summary-column" style={styles.summary}>
-        <CashierOverview
-          palette={palette}
-          tablet={tablet}
-          scoped={scoped}
-          lines={lines}
-          variant={inlineSummaryMode}
-        />
-      </View>
+        <View testID="cashier-summary-column" style={styles.summary}>
+          <CashierOverview
+            palette={palette}
+            tablet={tablet}
+            scoped={scoped}
+            lines={lines}
+            variant={inlineSummaryMode}
+          />
+        </View>
       </View>
     </>
   );
