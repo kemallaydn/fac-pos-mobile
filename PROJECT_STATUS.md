@@ -1,3 +1,9 @@
+## POS-UX-043 | Same-scope taslak onaylari yalniz guncel intent'i tuketebilir (2026-11-30)
+
+- Issue #283: OwnDraftHistoryPanel history satir olaylari guncel liste nesnesine, silme ve ilk geri yukleme onaylari guncel confirm intent nesnesine, onizleme uygulama callback'i guncel preview nesnesine baglandi. Ayni oturumda ayni taslak tekrar secilse bile eski native callback DELETE, GET veya sepet restore baslatamaz.
+- Jest: OwnDraftHistoryPanel.test.tsx light/dark ayni scope eski silme ve geri yukleme confirm, yenilenen liste row callback'i, eski preview-apply ile yeni preview'nin korunmasi; guncel onay ve yukleme davranisi devam ediyor. Yerel Jest/TS/ESLint NOT RUN; exact-head source-and-types ve contracts GitHub CI sonucu ayri dogrulanacak.
+- Backend, fiyat/stok/KDV, PSP, odeme, native SDK degismedi. Android/scanner/TalkBack/200% font/staging/provider NOT RUN. Session: docs/agent/sessions/2026-11-30-pos-ux-043-current-confirmation-intents-mobile.md
+
 ## POS-UX-042 | Eski taslak gecmisi hata ve iptal olaylari yeni oturumu bozamaz (2026-11-30)
 
 - Issue #281: OwnDraftHistoryPanel list/delete/restore/preview apply catch/finally yalniz son generation ile degil, canli session/backend URL/store/terminal scope ile onaylanir. Eski preview-cancel canli scope ve preview nesne kimligi dogrulamadan degisiklik yapmaz.
