@@ -242,3 +242,47 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: retained batch input and verify callbacks never use a prior JWT or origin',
+  async scheme => {
+    const lookupCatalog = jest.fn().mockResolvedValue({
+      status: 'FOUND', item: apple,
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onBatchAdd = jest.fn();
+    const props = {
+      palette: getPosPalette(scheme), store, terminalId,
+      lines: [] as readonly CatalogDraftLine[], onBatchAdd,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <BulkBarcodePanel {...props} session={session}
+        baseUrl="https://old.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-batch-input'});
+    try {
+      act(() => {input().props.onChangeText(apple.barcode);});
+      const staleEdit = input().props.onChangeText;
+      const staleVerify = button('catalog-batch-verify').props.onPress;
+      act(() => {renderer.update(<BulkBarcodePanel {...props}
+        session={{...session, accessToken: 'NEW_JWT'}}
+        baseUrl="https://new.example.test"/>);});
+      await act(async () => {staleEdit(milk.barcode); staleVerify();});
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(input().props.value).toBe(apple.barcode);
+      act(() => {input().props.onChangeText(apple.barcode);});
+      await act(async () => {button('catalog-batch-verify').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: 'NEW_JWT', merchantId, storeId, terminalId, barcode: apple.barcode,
+      });
+      expect(onBatchAdd).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
