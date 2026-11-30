@@ -92,7 +92,8 @@ export default function PriceLookupPanel({
   const s = stylesFor(palette);
   const store = resolveVerifiedTerminalStore(session, selectedStore);
   const {
-    isCurrent: inTerminalEpoch, terminals: visibleTerminals,
+    isCurrent: inTerminalEpoch, isListCurrent: currentTerminalList,
+    terminals: visibleTerminals,
     hasLoaded: scopeMatches, clear: clearTerminalCandidates,
     accept: acceptTerminalCandidates, canSelect: canSelectTerminal,
   } = useEligibleTerminalState({
@@ -217,8 +218,9 @@ export default function PriceLookupPanel({
   }
 
   function editBarcode(value: string) {
-    if (!inTerminalEpoch() || !scopeMatches || !selectedTerminal ||
-        !canSelectTerminal(selectedTerminal)) return;
+    // Accept scanner input in the same React batch as a valid selection,
+    // but never let a retained old list callback edit a refreshed scope.
+    if (!inTerminalEpoch() || !currentTerminalList()) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
