@@ -165,13 +165,18 @@ export default function PosSessionPanel({
     setPendingStoreSwitch(intent);
   }
 
-  function cancelStoreSwitch() {
+  function cancelStoreSwitch(expectedIntent: StoreSwitchIntent) {
+    // An old native press must not dismiss a newer store choice.
+    if (pendingStoreSwitchRef.current !== expectedIntent) return;
     pendingStoreSwitchRef.current = null;
     setPendingStoreSwitch(null);
   }
 
-  function confirmStoreSwitch() {
-    const intent = pendingStoreSwitchRef.current;
+  function confirmStoreSwitch(expectedIntent: StoreSwitchIntent) {
+    // Bind destructive confirmation to the exact rendered request, not the
+    // most recent ref value (which may point to another store).
+    if (pendingStoreSwitchRef.current !== expectedIntent) return;
+    const intent = expectedIntent;
     pendingStoreSwitchRef.current = null;
     setPendingStoreSwitch(null);
     if (!intent || !session || intent.session !== session ||
@@ -342,14 +347,14 @@ export default function PosSessionPanel({
             <Pressable testID="store-switch-basket-cancel"
               accessibilityRole="button"
               accessibilityLabel="Mağaza değişimini iptal et"
-              onPress={cancelStoreSwitch}
+              onPress={() => cancelStoreSwitch(pendingStoreSwitch!)}
               style={[s.button, s.mutedButton]}>
               <Text style={[s.buttonText, s.mutedButtonText]}>Vazgeç</Text>
             </Pressable>
             <Pressable testID="store-switch-basket-confirm"
               accessibilityRole="button"
               accessibilityLabel="Sepeti temizleyip mağaza değiştir"
-              onPress={confirmStoreSwitch}
+              onPress={() => confirmStoreSwitch(pendingStoreSwitch!)}
               style={[s.button, s.mutedButton]}>
               <Text style={[s.buttonText, s.mutedButtonText]}>
                 Sepeti temizle ve mağazayı değiştir
