@@ -49,6 +49,9 @@ export default function IdentityDraftPanel({
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
   const pending = useRef(false);
+  // Fence old native events before they can issue HTTP with a prior JWT.
+  const latestScope = useRef({session, baseUrl, store, terminalId});
+  latestScope.current = {session, baseUrl, store, terminalId};
   const restoreFingerprint = useRef<string | null>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -108,7 +111,12 @@ export default function IdentityDraftPanel({
     disabled: {opacity: 0.45},
   });
 
-  const current = () => sessionHasValidScope(session) &&
+  const current = () => latestScope.current.session === session &&
+    latestScope.current.baseUrl === baseUrl &&
+    latestScope.current.terminalId === terminalId &&
+    latestScope.current.store.merchantId === store.merchantId &&
+    latestScope.current.store.storeId === store.storeId &&
+    sessionHasValidScope(session) &&
     session.context.merchants.some(m =>
       m.id === store.merchantId && m.stores.some(row => row.id === store.storeId));
   const scope = () => ({
