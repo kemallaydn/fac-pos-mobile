@@ -1,4 +1,4 @@
-import {describePublicDeviceMetrics} from '../src/features/device/deviceDiagnosticsModel';
+import {buildPublicDeviceSupportSummary, describePublicDeviceMetrics} from '../src/features/device/deviceDiagnosticsModel';
 
 test.each([
   ['android 200 percent font', 'android', 35, 390, 844, 2, 'Android · sürüm 35', '390 × 844 dp (uygulama alanı)', '200%'],
@@ -38,4 +38,33 @@ test('the display model has no payment, pairing, vendor SDK or credential fields
     os: 'android', osVersion: 35, width: 390, height: 844, fontScale: 1,
   });
   expect(Object.keys(info).sort()).toEqual(['fontScale', 'platform', 'viewport']);
+});
+
+test('opt-in support note contains only public sanitized runtime fields', () => {
+  const note = buildPublicDeviceSupportSummary({
+    os: 'android', osVersion: 35, width: 390, height: 844, fontScale: 2,
+  });
+  expect(note).toBe([
+    'FAC POS · Cihaz tanılama özeti (salt okunur)',
+    'İşletim sistemi: Android · sürüm 35',
+    'Ekran alanı: 390 × 844 dp (uygulama alanı)',
+    'Yazı ölçeği: 200%',
+    'Barkod okuyucu: fiziksel olarak doğrulanmadı',
+    'Fiş yazıcı ve tartı: fiziksel olarak doğrulanmadı',
+    'Ödeme terminali: doğrulanmadı; tahsilat kapalı',
+    'Bu özet cihaz bağlantısı, oturum veya ödeme onayı değildir.',
+  ].join('\n'));
+  expect(note).not.toMatch(/merchantId|storeId|JWT|seri numarası|kart numarası/i);
+});
+
+test('malicious OS version and invalid dimensions are withheld from support payload', () => {
+  const note = buildPublicDeviceSupportSummary({
+    os: 'SECRET_TOKEN', osVersion: 'https://secret.host/path?token=JWT_ABC',
+    width: Number.NaN, height: Number.POSITIVE_INFINITY, fontScale: -2,
+  });
+  expect(note).toContain('Diğer platform · sürüm Bilinmiyor');
+  expect(note).toContain('Bilinmiyor × Bilinmiyor dp');
+  expect(note).toContain('Yazı ölçeği: Bilinmiyor');
+  expect(note).toContain('Ödeme terminali: doğrulanmadı');
+  expect(note).not.toMatch(/SECRET_TOKEN|secret\.host|JWT_ABC|token=|https:\/\//i);
 });

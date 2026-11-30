@@ -1,3 +1,10 @@
+## POS-UX-045 | Explicit sanitized support summary in Settings (2026-11-30)
+
+- [POS-UX-045 issue #289](https://github.com/kemallaydn/fac-pos-mobile/issues/289) / partial LEG-144 #163: `DeviceDiagnosticsPanel` now offers an opt-in OS share sheet for a strict sanitized **public runtime-only** support note: OS/version, window dp and fontScale, with physical scanner/printer/scale/bank terminal NOT VERIFIED, financial operations OFF. No session/JWT, URL/IP, store, device serial, payment journal or provider data; no background upload or native vendor command.
+- `buildPublicDeviceSupportSummary` derives from the existing strict `describePublicDeviceMetrics` sanitizer. Accessible >=56dp share control blocks rapid double requests and callbacks retained after unmount; dismissed share does not imply delivered and native failures show only a generic error. Earlier legacy Settings PAYCORE/PAX privileged menus and password-gated Other Settings are NOT ported.
+- Pure model and light/dark component Jest regressions added under `__tests__/DeviceDiagnosticsModel.test.ts` / `__tests__/DeviceDiagnosticsPanel.test.tsx`. Exact-head GitHub TypeScript/ESLint/Jest and Source Contracts MUST complete SUCCESS before merging; local test NOT RUN at this note. No backend/price/stock/tax/payment/PSP/native SDK changes. Android OS Share sheet, scanner, printer, TalkBack/200% font, real hardware and staging/provider NOT RUN. Keep LEG-144 #163 OPEN.
+- Design/evidence: `docs/design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md`; agent checkpoint: `docs/agent/sessions/2026-11-30-pos-ux-045-device-support-share-mobile.md`.
+
 ## POS-CI-001 | macOS JS CI disk-only recovery (2026-11-30)
 
 - POS-CI-001 issue #287: JS workflow retains strict >=4 GiB free disk requirement, prints available KiB, and only when below threshold may clean npm's verified default disposable `$HOME/.npm/_cacache` through `npm cache clean --force`. A custom npm cache or symlink does not get cleaned. No other project workspace, Gradle, Android/Xcode SDK, runner installation, credentials, signing keys or financial/provider data is deleted. If still below 4 GiB, CI fails explicitly with available KiB.
