@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform} from 'react-native';
+import {Platform, Share} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import DeviceDiagnosticsPanel from '../src/features/device/DeviceDiagnosticsPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -37,9 +37,91 @@ test.each(['light', 'dark'] as const)(
     expect(json).toContain('tahsilat kapalı');
     expect(json).not.toContain('ödeme başarılı');
     expect(json).not.toContain('terminal eşleşti');
-    expect(root.findAllByProps({accessibilityRole: 'button'})).toHaveLength(0);
+    const shareAction = root.findAllByProps({testID: 'device-diagnostics-share'})
+      .find(node => typeof node.props.onPress === 'function');
+    expect(shareAction?.props.accessibilityLabel).toBe('Tanılama özetini paylaş');
+    expect(shareAction?.props.accessibilityState).toEqual({disabled: false});
+    expect(shareAction?.props.style[0].minHeight).toBeGreaterThanOrEqual(56);
+    expect(root.findAllByProps({accessibilityRole: 'button'}).length).toBeGreaterThan(0);
     expect(json).not.toContain('SECRET_TOKEN');
     expect(json).not.toContain('merchantId');
     act(() => renderer.unmount());
   },
 );
+
+
+afterEach(() => {jest.restoreAllMocks();});
+
+test.each(['light', 'dark'] as const)(
+  '%s: support summary is shared only after explicit press and contains no identifiers',
+  async scheme => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.dismissedAction,
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <DeviceDiagnosticsPanel palette={getPosPalette(scheme)}/>,
+    );});
+    const button = renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      expect(share).not.toHaveBeenCalled();
+      await act(async () => {button.props.onPress();});
+      expect(share).toHaveBeenCalledTimes(1);
+      const payload = share.mock.calls[0][0];
+      expect(payload.message).toContain('FAC POS · Cihaz tanılama özeti');
+      expect(payload.message).toContain('İşletim sistemi:');
+      expect(payload.message).toContain('Ekran alanı:');
+      expect(payload.message).toContain('Yazı ölçeği:');
+      expect(payload.message).toContain('doğrulanmadı');
+      expect(payload.message).toContain('tahsilat kapalı');
+      expect(JSON.stringify(payload)).not.toMatch(
+        /secret|token|bearer|merchantId|storeId|deviceId|serialNumber|https:\/\//i,
+      );
+      expect(renderer.root.findAllByProps({testID: 'device-diagnostics-share-error'}))
+        .toHaveLength(0); // Dismissed share is never reported as successful.
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('support share prevents concurrent dialogs and retained callbacks after unmount', async () => {
+  let finish!: () => void;
+  const share = jest.spyOn(Share, 'share').mockImplementation(() =>
+    new Promise(resolve => {finish = () => resolve({action: Share.dismissedAction});}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(
+    <DeviceDiagnosticsPanel palette={getPosPalette('light')}/>,
+  );});
+  const button = () => renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+    .find(node => typeof node.props.onPress === 'function')!;
+  const oldHandler = button().props.onPress;
+  act(() => {oldHandler(); oldHandler();});
+  expect(share).toHaveBeenCalledTimes(1);
+  expect(button().props.disabled).toBe(true);
+  await act(async () => {finish();});
+  expect(button().props.disabled).toBe(false);
+  act(() => renderer.unmount());
+  await act(async () => {oldHandler();});
+  expect(share).toHaveBeenCalledTimes(1);
+});
+
+test('share-sheet exception is not printed or presented to the operator', async () => {
+  const share = jest.spyOn(Share, 'share').mockRejectedValue(
+    new Error('SECRET_NATIVE_PATH_OR_TOKEN'),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(
+    <DeviceDiagnosticsPanel palette={getPosPalette('dark')}/>,
+  );});
+  try {
+    await act(async () => {
+      renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+        .find(node => typeof node.props.onPress === 'function')!.props.onPress();
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+    const warning = renderer.root.findAllByProps({testID: 'device-diagnostics-share-error'})
+      .find(node => typeof node.props.accessibilityLabel === 'string');
+    expect(warning?.props.accessibilityLabel).toContain('Paylaşım açılamadı');
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('SECRET_NATIVE_PATH');
+  } finally {act(() => renderer.unmount());}
+});
