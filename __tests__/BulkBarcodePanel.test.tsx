@@ -291,3 +291,71 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old preview cancellation and rejected verification cannot affect replacement scope',
+  async scheme => {
+    let rejectOld!: (error: Error) => void;
+    const pendingOld = new Promise<never>((_resolve, reject) => {
+      rejectOld = reject;
+    });
+    const lookupCatalog = jest.fn()
+      .mockImplementationOnce(() => pendingOld)
+      .mockResolvedValue({status: 'FOUND', item: apple});
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const appStateListener = jest.spyOn(AppState, 'addEventListener')
+      .mockImplementation(() => ({
+        remove: jest.fn(),
+      } as ReturnType<typeof AppState.addEventListener>));
+    const props = {
+      palette: getPosPalette(scheme), store, terminalId,
+      lines: [] as readonly CatalogDraftLine[], onBatchAdd: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <BulkBarcodePanel {...props} session={session}
+        baseUrl="https://old-pos.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-batch-input'});
+    try {
+      act(() => {input().props.onChangeText(apple.barcode);});
+      let oldRequest!: Promise<void>;
+      act(() => {
+        oldRequest = button('catalog-batch-verify').props.onPress();
+      });
+      act(() => {renderer.update(<BulkBarcodePanel {...props}
+        session={{...session, accessToken: 'NEW_JWT'}}
+        baseUrl="https://new-pos.example.test"/>);});
+      await act(async () => {rejectOld(new Error('old request failed')); await oldRequest;});
+      expect(renderer.root.findAllByProps({testID: 'catalog-batch-notice'}))
+        .toHaveLength(0);
+      act(() => {input().props.onChangeText(apple.barcode);});
+      await act(async () => {button('catalog-batch-verify').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      const oldCancel = button('catalog-batch-cancel').props.onPress;
+      act(() => {renderer.update(<BulkBarcodePanel {...props}
+        session={{...session, accessToken: 'FINAL_JWT'}}
+        baseUrl="https://final-pos.example.test"/>);});
+      act(() => {oldCancel();});
+      expect(renderer.root.findAllByProps({testID: 'catalog-batch-notice'}))
+        .toHaveLength(0);
+      act(() => {input().props.onChangeText(apple.barcode);});
+      await act(async () => {button('catalog-batch-verify').props.onPress();});
+      act(() => {button('catalog-batch-cancel').props.onPress();});
+      expect(renderer.root.findAllByProps({testID: 'catalog-batch-preview'}))
+        .toHaveLength(0);
+      expect(renderer.root.findByProps({
+        testID: 'catalog-batch-notice',
+      }).props.children).toContain('iptal');
+      expect(props.onBatchAdd).not.toHaveBeenCalled();
+    } finally {
+      act(() => renderer.unmount());
+      appStateListener.mockRestore();
+    }
+  },
+);
