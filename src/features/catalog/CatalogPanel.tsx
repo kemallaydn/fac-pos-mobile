@@ -150,6 +150,7 @@ export default function CatalogPanel({
   });
   const {
     isCurrent: inCurrentTerminalSelection,
+    isInputCurrent: inCurrentTerminalInput,
     invalidate: invalidateTerminalSelection,
   } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
   const hasVerifiedStore = verifiedStore !== null;
@@ -220,8 +221,9 @@ export default function CatalogPanel({
 
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.
-  const inCurrentTerminalScope = () =>
-    inTerminalEpoch() && inCurrentTerminalSelection() &&
+  const inCurrentTerminalScope = (allowInitialInput = false) =>
+    inTerminalEpoch() &&
+    (allowInitialInput ? inCurrentTerminalInput() : inCurrentTerminalSelection()) &&
     !!session && !!verifiedStore &&
     sessionHasValidScope(session) &&
     currentScope.current.session === session &&
@@ -290,7 +292,7 @@ export default function CatalogPanel({
       setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
-    invalidateTerminalSelection();
+    invalidateTerminalSelection(true);
     requestVersion.current++;
     activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
@@ -303,8 +305,9 @@ export default function CatalogPanel({
   }
 
   function editBarcode(value: string) {
-    // Ignore native events retained from a previous authenticated scope.
-    if (!inCurrentTerminalScope()) return;
+    // The first selected-terminal barcode event may share the native batch.
+    // Old nonempty-terminal callbacks are never bridged.
+    if (!inCurrentTerminalScope(true)) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
