@@ -11,3 +11,10 @@
 - Planned paths: `src/features/catalog/OwnDraftHistoryPanel.tsx`, `__tests__/OwnDraftHistoryPanel.test.tsx`, `PROJECT_STATUS.md`, this checkpoint.
 - No backend/PSP/payment/native SDK changes; no real price/stock/VAT authority. Local Jest/TS/ESLint and Android/scanner/TalkBack/font/staging/provider NOT RUN at START.
 - NEXT: implement targeted guards, tests, PR and exact-head CI verification.
+
+## CHECKPOINT (2026-11-30T12:15:59.685Z) | IN_PROGRESS
+
+- Code committed: `e8b15bada86eb1e3f4decabc2a46188fc0f5d40d` in `src/features/catalog/OwnDraftHistoryPanel.tsx`. Exact current history/list and confirmation/preview reference gates added; current valid double-confirmation unchanged.
+- Tests committed: `c48e037d4b074e28fefab30f5f56b53291a42d80` in `__tests__/OwnDraftHistoryPanel.test.tsx`; two new light/dark parameterized tests cover stale same-scope delete, restore, row and preview-apply with fresh handler regressions.
+- Status docs commit: `7adf8834d955d67fb4ccba3f42454a65ef0d6065`. Local runtime tests NOT RUN; PR CI pending. No device/backend/provider/financial changes.
+- NEXT: open PR, verify exact-head JS/TS/ESLint/Jest and source-contract workflows; if failure repair, if SUCCESS and mergeable squash.
