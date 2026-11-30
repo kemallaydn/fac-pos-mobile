@@ -205,3 +205,37 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old basket cancellation cannot interfere with the next operator',
+  color => {
+    const f = fixture(color);
+    try {
+      f.press('basket-clear');
+      const oldCancel = f.button('basket-clear-cancel')!.props.onPress;
+      act(() => {
+        f.renderer.update(<CatalogPanel {...f.props}
+          session={{...authorizedSession, accessToken: 'REPLACEMENT_JWT'}}
+          baseUrl="https://next-pos.example.test" />);
+      });
+      act(() => {oldCancel();});
+      expect(f.onClear).not.toHaveBeenCalled();
+      expect(f.button('basket-clear-cancel')).toBeUndefined();
+      // A newly created confirmation still belongs to the new operator.
+      const currentClear = () => {
+        const button = f.button('basket-clear');
+        expect(button).toBeDefined();
+        act(() => button!.props.onPress());
+      };
+      currentClear();
+      expect(f.button('basket-clear-cancel')).toBeDefined();
+      act(() => f.button('basket-clear-cancel')!.props.onPress());
+      expect(f.button('basket-clear-cancel')).toBeUndefined();
+      expect(f.onClear).not.toHaveBeenCalled();
+      currentClear();
+      currentClear();
+      expect(f.onClear).toHaveBeenCalledTimes(1);
+    } finally {act(() => f.renderer.unmount());}
+  },
+);
