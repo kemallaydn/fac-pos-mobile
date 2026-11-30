@@ -12,3 +12,11 @@
 1. Add exact error/recovery regressions for each screen.
 2. Update architecture/status and durable checkpoint.
 3. Open PR and inspect exact HEAD CI; merge only on green.
+
+## IN_PROGRESS
+- Catalog 6 cases (light/dark x UNAUTHORIZED/FORBIDDEN/TIMEOUT) committed at `88a1cf60b989056a241995eb3b8984bf58d29c7a`.
+- PriceLookup 6 cases committed at `1b40a157fcef422e495a66b259ea80925fcf40a9`.
+- PROJECT_STATUS `6ae2eb3b63ff17d0fe972e6b3971926e5417999e`, terminal architecture note `d656caa2b88cd6fdedfddd4da2023f0944bd8cb3`.
+- New regressions require terminal list failures to keep choices/search blocked and prevent catalog calls; only explicit server-eligible list retry may restore read-only barcode GET. No app implementation changes.
+- Local tests NOT RUN. Current PR-head exact CI needs inspection before merge.
+- Parent #177 remains OPEN with physical device/provider/staging blocker. No financial capability enabled.
