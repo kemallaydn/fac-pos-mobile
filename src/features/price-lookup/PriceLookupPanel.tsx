@@ -18,6 +18,7 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
+import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 import {
   decidePriceLookup, focusAuthorizedPriceLookupBarcode, isPriceLookupBarcode,
@@ -92,6 +93,7 @@ export default function PriceLookupPanel({
   const s = stylesFor(palette);
   const store = resolveVerifiedTerminalStore(session, selectedStore);
   const {
+    scope: terminalViewScope,
     isCurrent: inTerminalEpoch, isListCurrent: currentTerminalList,
     terminals: visibleTerminals,
     hasLoaded: scopeMatches, clear: clearTerminalCandidates,
@@ -102,6 +104,11 @@ export default function PriceLookupPanel({
     storeId: store?.storeId ?? null,
   });
   const [terminalId, setTerminalId] = useState('');
+  const {
+    isCurrent: inCurrentTerminalSelection,
+    isInputCurrent: inCurrentTerminalInput,
+    invalidate: invalidateTerminalSelection,
+  } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
   const [barcode, setBarcode] = useState('');
   const [found, setFound] = useState<FoundIdentity | null>(null);
   const [notice, setNotice] = useState('');
@@ -173,9 +180,11 @@ export default function PriceLookupPanel({
 
   async function loadTerminals() {
     if (!session || !store || !sessionHasValidScope(session) ||
-        !inTerminalEpoch() || loadingTerminals || busy ||
+        !inTerminalEpoch() || !inCurrentTerminalSelection() ||
+        loadingTerminals || busy ||
         terminalLoader.current.isLoading()) return;
     const version = ++requestVersion.current;
+    invalidateTerminalSelection();
     activeLookup.current = null;
     clearTerminalCandidates();
     setTerminalId('');
@@ -206,7 +215,9 @@ export default function PriceLookupPanel({
 
   function chooseTerminal(selected: EligiblePosTerminal) {
     if (!session || !store || !scopeMatches ||
-        !canSelectTerminal(selected) || terminalLoader.current.isLoading()) return;
+        !inCurrentTerminalSelection() || !canSelectTerminal(selected) ||
+        terminalLoader.current.isLoading()) return;
+    invalidateTerminalSelection(true);
     requestVersion.current++;
     activeLookup.current = null;
     setTerminalId(selected.id);
@@ -220,7 +231,8 @@ export default function PriceLookupPanel({
   function editBarcode(value: string) {
     // Accept scanner input in the same React batch as a valid selection,
     // but never let a retained old list callback edit a refreshed scope.
-    if (!inTerminalEpoch() || !currentTerminalList()) return;
+    if (!inTerminalEpoch() || !inCurrentTerminalInput() ||
+        !currentTerminalList()) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -235,7 +247,8 @@ export default function PriceLookupPanel({
     // React paints the busy state. The live ref, not a captured boolean, is
     // the authoritative in-flight duplicate-request guard.
     if (!session || !store || !selectedTerminal || !canLookup ||
-        !inTerminalEpoch() || !canSelectTerminal(selectedTerminal) ||
+        !inTerminalEpoch() || !inCurrentTerminalSelection() ||
+        !canSelectTerminal(selectedTerminal) ||
         activeLookup.current !== null || busy || loadingTerminals ||
         !sessionHasValidScope(session)) return;
     const requestedBarcode = barcode;
@@ -338,7 +351,7 @@ export default function PriceLookupPanel({
             disabled={!canRefocus}
             onPress={() => {
               focusAuthorizedPriceLookupBarcode(
-                inTerminalEpoch() && canRefocus &&
+                inTerminalEpoch() && inCurrentTerminalSelection() && canRefocus &&
                   !!selectedTerminal && canSelectTerminal(selectedTerminal),
                 barcodeInputRef.current);
             }}

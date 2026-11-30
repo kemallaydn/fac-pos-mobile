@@ -856,3 +856,77 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Catalog stale T1 native search and selection stay inert after T1-T2-T1',
+  async scheme => {
+    const t2 = 'ce58c51b-b75b-437c-8f2c-8e4ad4b2f325';
+    const code = '8690000000012';
+    const read = jest.fn().mockResolvedValue({status: 'NOT_FOUND'});
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}, {id: t2, code: 'POS-02'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog: read,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onClear = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
+        onQuantity={jest.fn()} onClear={onClear} onReplace={jest.fn()}/>,
+    );});
+    const press = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
+    try {
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      const preChoiceEdit = input().props.onChangeText;
+      act(() => {
+        press('catalog-terminal-choice-' + terminalId).props.onPress();
+        preChoiceEdit(code);
+      });
+      expect(input().props.value).toBe(code);
+      act(() => {preChoiceEdit('9999999999999');});
+      expect(input().props.value).toBe(code);
+      const staleEnter = input().props.onSubmitEditing;
+      const staleSearch = press('catalog-search-button').props.onPress;
+      const staleEdit = input().props.onChangeText;
+      const stalePickT2 = press('catalog-terminal-choice-' + t2).props.onPress;
+
+      // The same authorized session, store, list and T1 ID recur.
+      // Old native callbacks must not survive the intermediate T2 choice.
+      act(() => {press('catalog-terminal-choice-' + t2).props.onPress();});
+      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {input().props.onChangeText(code);});
+      await act(async () => {
+        staleEnter();
+        staleSearch();
+        staleEdit('9999999999999');
+        stalePickT2();
+      });
+      expect(read).not.toHaveBeenCalled();
+      expect(input().props.value).toBe(code);
+      expect(press('catalog-search-button').props.disabled).toBe(false);
+
+      await act(async () => {press('catalog-search-button').props.onPress();});
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenLastCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId, barcode: code,
+      });
+      act(() => {press('catalog-terminal-choice-' + t2).props.onPress();});
+      act(() => {input().props.onChangeText(code);});
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId: t2, barcode: code,
+      });
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);

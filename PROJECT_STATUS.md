@@ -1,3 +1,12 @@
+## POS-UX-051 | Same-origin terminal selection native-event fence (2026-11-30)
+
+- [Issue #304](https://github.com/kemallaydn/fac-pos-mobile/issues/304), partial [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): Kasa and Fiyat Gör share `useTerminalSelectionEpoch`, which binds a native handler to the current unique terminal selection intent, not only the current session/origin/store or eligible terminal list. T1→T2→T1 reuse of the same ID cannot revive old Enter, search, radio or barcode-edit handlers.
+- Selecting a terminal and manually refreshing eligible terminals revoke prior handlers synchronously before React's next paint. New current handlers preserve read-only identity GET under the selected server-returned terminal ID. No new SDK, payment, pricing, stock or fiscal authorization.
+- `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx` add light/dark repeated-T1 regressions that check old handlers are inert before network and current T1/T2 queries still work. Existing scanner Enter and source contracts remain required.
+- A narrowly scoped input-only bridge preserves barcode characters dispatched in the same React batch as the **first** authorized terminal selection (blank → T1); it expires on the next render and never bridges retained Enter/search/radio events. Previous selections T1→T2→T1 remain revoked.
+- Source tests are NOT RUN locally at authoring. Exact PR HEAD JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS are mandatory before merge. Real Android, scanner/keyboard timing, TalkBack/200% font, provider/staging/physical pairing NOT RUN; parent #177 remains OPEN.
+- Session: `docs/agent/sessions/2026-11-30-pos-ux-051-terminal-selection-epoch-mobile.md`.
+
 ## POS-UX-050 | Retained basket quantity callback A-B-A scope fence (2026-11-30)
 
 - [Issue #300](https://github.com/kemallaydn/fac-pos-mobile/issues/300): `CatalogPanel` row quantity actions now require the current unique `useTerminalScopeIdentity` epoch in addition to existing same-row-object, session, HTTPS URL, authenticated store and session validity checks. An old retained native plus/minus/remove/quantity-apply callback from scope A cannot update a reentered A after A→B→A even if the exact session, URL, store and basket-line references are reused. New authorized callbacks retain normal behavior.
