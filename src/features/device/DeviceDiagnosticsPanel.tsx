@@ -40,7 +40,7 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
       // only after explicit user action; payload has no token/merchant/device ID.
       await Share.share({message: latestSummary.current});
       // A dismissed share sheet is NOT reported as a successful delivery.
-    } catch (_error: unknown) {
+    } catch {
       // Native errors are not printed: paths/identifiers may be embedded.
       if (mounted.current) setShareFailed(true);
     } finally {
