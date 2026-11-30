@@ -3,6 +3,7 @@ import ReactTestRenderer, {act} from 'react-test-renderer';
 import PosSessionPanel from '../src/features/session/PosSessionPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
@@ -35,7 +36,7 @@ const context = {userId, merchants: []};
 
 function harness(color: 'light' | 'dark' = 'light') {
   const authenticated = jest.fn();
-  const render = (baseUrl: string, session: null = null) =>
+  const render = (baseUrl: string, session: PosSessionSnapshot | null = null) =>
     <PosSessionPanel palette={getPosPalette(color)} baseUrl={baseUrl}
       session={session} selectedStore={null} hasUnpricedBasket={false}
       onAuthenticated={authenticated} onSelect={jest.fn()}
@@ -202,4 +203,145 @@ test('old password response after unmount is never admitted and its issued JWT i
   expect(h.authenticated).not.toHaveBeenCalled();
   expect(contextApi).not.toHaveBeenCalled();
   expect(logout).toHaveBeenCalledWith('OLD_A_TOKEN');
+});
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old input callbacks cannot inject email or password into a changed HTTPS origin',
+  async color => {
+    const passwordLogin = jest.fn().mockResolvedValue(credentials('B_TOKEN'));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      passwordLogin, context: jest.fn().mockResolvedValue(context), logout: jest.fn(),
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const h = harness(color);
+    try {
+      h.type('original@example.test', 'OLD_A_SECRET');
+      const oldEmail = h.input('pos-login-email').props.onChangeText;
+      const oldPassword = h.input('pos-login-password').props.onChangeText;
+      act(() => {h.renderer.update(h.render(B));});
+      expect(h.input('pos-login-password').props.value).toBe('');
+      act(() => {
+        oldEmail('attacker@example.test');
+        oldPassword('STALE_A_SECRET');
+      });
+      expect(h.input('pos-login-email').props.value).toBe('original@example.test');
+      expect(h.input('pos-login-password').props.value).toBe('');
+      expect(h.submit().props.disabled).toBe(true);
+      h.type('operator-b@example.test', 'NEW_B_SECRET');
+      await act(async () => {h.submit().props.onPress();});
+      expect(passwordLogin).toHaveBeenCalledTimes(1);
+      expect(passwordLogin).toHaveBeenCalledWith(
+        'operator-b@example.test', 'NEW_B_SECRET',
+      );
+      expect(h.authenticated).toHaveBeenCalledTimes(1);
+    } finally {act(() => h.renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: old A-native input is denied after A-B-A, while new A input works',
+  async color => {
+    const passwordLogin = jest.fn().mockResolvedValue(credentials('NEW_A_TOKEN'));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      passwordLogin, context: jest.fn().mockResolvedValue(context), logout: jest.fn(),
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const h = harness(color);
+    try {
+      const staleEmail = h.input('pos-login-email').props.onChangeText;
+      const stalePassword = h.input('pos-login-password').props.onChangeText;
+      act(() => {h.renderer.update(h.render(B));});
+      act(() => {h.renderer.update(h.render(A));});
+      act(() => {
+        staleEmail('old-a@example.test');
+        stalePassword('OLD_A_SECRET');
+      });
+      expect(h.input('pos-login-email').props.value).toBe('');
+      expect(h.input('pos-login-password').props.value).toBe('');
+      h.type('current-a@example.test', 'CURRENT_A_SECRET');
+      await act(async () => {h.submit().props.onPress();});
+      expect(passwordLogin).toHaveBeenCalledTimes(1);
+      expect(passwordLogin).toHaveBeenCalledWith(
+        'current-a@example.test', 'CURRENT_A_SECRET',
+      );
+    } finally {act(() => h.renderer.unmount());}
+  },
+);
+
+test.each(['email', 'password'] as const)(
+  'same native batch %s change revokes previously retained submit before React commit',
+  async edited => {
+    const passwordLogin = jest.fn().mockResolvedValue(credentials('CURRENT_TOKEN'));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      passwordLogin, context: jest.fn().mockResolvedValue(context), logout: jest.fn(),
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const h = harness();
+    try {
+      h.type('old@example.test', 'OLD_SECRET');
+      const staleSubmit = h.submit().props.onPress;
+      act(() => {
+        const id = edited === 'email' ? 'pos-login-email' : 'pos-login-password';
+        const value = edited === 'email' ? 'new@example.test' : 'NEW_SECRET';
+        h.input(id).props.onChangeText(value);
+        staleSubmit(); // Native events may share one React update batch.
+      });
+      expect(passwordLogin).not.toHaveBeenCalled();
+      await act(async () => {h.submit().props.onPress();});
+      expect(passwordLogin).toHaveBeenCalledTimes(1);
+      expect(passwordLogin).toHaveBeenCalledWith(
+        edited === 'email' ? 'new@example.test' : 'old@example.test',
+        edited === 'password' ? 'NEW_SECRET' : 'OLD_SECRET',
+      );
+      expect(h.authenticated).toHaveBeenCalledTimes(1);
+    } finally {act(() => h.renderer.unmount());}
+  },
+);
+
+test('old native inputs cannot affect a replacement authenticated cashier or later login form', () => {
+  const h = harness();
+  try {
+    h.type('original@example.test', 'ORIGINAL_PASS');
+    const oldEmail = h.input('pos-login-email').props.onChangeText;
+    const oldPassword = h.input('pos-login-password').props.onChangeText;
+    const authenticated: PosSessionSnapshot = {
+      accessToken: 'UNIT_TEST_NEW_CASHIER_TOKEN',
+      accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+      user: {id: userId, displayName: 'Current cashier'},
+      context,
+    };
+    act(() => {h.renderer.update(h.render(A, authenticated));});
+    act(() => {
+      oldEmail('old-event@example.test');
+      oldPassword('OLD_EVENT_SECRET');
+    });
+    act(() => {h.renderer.update(h.render(A, null));});
+    expect(h.input('pos-login-email').props.value).toBe('original@example.test');
+    expect(h.input('pos-login-password').props.value).toBe('');
+    expect(h.submit().props.disabled).toBe(true);
+  } finally {act(() => h.renderer.unmount());}
+});
+
+test('editing login inputs is rejected while login is pending and after unmount', async () => {
+  const pending = deferred<ReturnType<typeof credentials>>();
+  const passwordLogin = jest.fn().mockReturnValue(pending.promise);
+  const contextApi = jest.fn().mockResolvedValue(context);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    passwordLogin, context: contextApi, logout: jest.fn(),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const h = harness();
+  h.type('original@example.test', 'ORIGINAL_PASS');
+  const emailInput = h.input('pos-login-email').props.onChangeText;
+  const passInput = h.input('pos-login-password').props.onChangeText;
+  act(() => {h.submit().props.onPress();});
+  act(() => {emailInput('attacker@example.test'); passInput('REPLACED_PASS');});
+  expect(h.input('pos-login-email').props.value).toBe('original@example.test');
+  expect(h.input('pos-login-password').props.value).toBe('');
+  await act(async () => {pending.resolve(credentials('CURRENT_TOKEN'));});
+  expect(passwordLogin).toHaveBeenCalledTimes(1);
+  expect(passwordLogin).toHaveBeenCalledWith('original@example.test', 'ORIGINAL_PASS');
+  expect(contextApi).toHaveBeenCalledWith('CURRENT_TOKEN');
+  expect(h.authenticated).toHaveBeenCalledTimes(1);
+  act(() => {h.renderer.unmount();});
+  expect(() => {emailInput('post-unmount@example.test'); passInput('POST_UNMOUNT');})
+    .not.toThrow();
+  expect(passwordLogin).toHaveBeenCalledTimes(1);
 });
