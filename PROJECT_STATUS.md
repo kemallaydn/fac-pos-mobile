@@ -1,3 +1,9 @@
+## POS-UX-034 | Eski FOUND ekle callback'i yeni oturuma ürün ekleyemez (2026-11-30)
+
+- [Issue #265](https://github.com/kemallaydn/fac-pos-mobile/issues/265): `CatalogPanel` FOUND ürün ekleme callback'i en güncel session/backend URL/merchant/store kapsamını doğrulamadan `onAdd` veya `setNotice` yapamaz. Eski native onPress önceki kasiyerin ürününü yeni sepete taşıyamaz.
+- `__tests__/CatalogTerminalPicker.test.tsx`: açık/koyu modda eski FOUND onPress yeni oturumda no-op, güncel geçerli terminal ve doğrulanmış FOUND yeni oturumda bir kez eklenir. Local Node/TS/ESLint/Jest NOT RUN, exact-head JS+contracts SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-034-stale-found-add-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-033 | Eski sepet temizleme/arama/sıralama olayları yeni oturumu değiştiremez (2026-11-30)
 
 - [Issue #263](https://github.com/kemallaydn/fac-pos-mobile/issues/263): `CatalogPanel` sepet temizleme onay akışı, arama ve sıralama olayları artık güncel doğrulanmış session/URL/merchant/store scope kontrolünü eylemin girişinde yapıyor. Eski native callback, yeni kasiyerin listesine müdahale edemez.

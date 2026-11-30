@@ -721,3 +721,53 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s: stale FOUND add callback cannot place previous identity in replacement scope',
+  async scheme => {
+    const barcode = '8690000000012';
+    const onAdd = jest.fn();
+    const lookupCatalog = jest.fn().mockResolvedValue({
+      status: 'FOUND', item: {barcode, stockCode: 'SKU-12', description: 'Ürün'},
+    });
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const shared = {
+      palette: getPosPalette(scheme), selectedStore, lines: [] as const,
+      onAdd, onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...shared}
+      session={session} baseUrl="https://old.example.test"/>);});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const scan = async () => {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {renderer.root.findByProps({testID: 'catalog-barcode-input'})
+        .props.onChangeText(barcode);});
+      await act(async () => {button('catalog-search-button').props.onPress();});
+    };
+    try {
+      await scan();
+      const staleAdd = button('catalog-add-button').props.onPress;
+      act(() => {renderer.update(<CatalogPanel {...shared}
+        session={{...session, accessToken: 'NEW_AUTH_TOKEN'}}
+        baseUrl="https://new.example.test"/>);});
+      act(() => {staleAdd();});
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'catalog-notice'})).toHaveLength(0);
+      await scan();
+      act(() => {button('catalog-add-button').props.onPress();});
+      expect(onAdd).toHaveBeenCalledTimes(1);
+      expect(onAdd).toHaveBeenCalledWith({
+        barcode, stockCode: 'SKU-12', description: 'Ürün',
+      });
+    } finally {act(() => renderer.unmount());}
+  },
+);
