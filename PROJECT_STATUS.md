@@ -1,3 +1,9 @@
+## POS-REF-001 | Terminal list denied/timeout fail-closed regression (2026-12-01)
+
+- Partial source-only coverage for open [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): Added 12 light/dark Jest cases across `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx`. Simulated read-only eligible-list client UNAUTHORIZED / FORBIDDEN / TIMEOUT errors must keep the terminal list empty, search disabled, no product GET and no basket mutation. Only a fresh explicit authorized list reload permits subsequent identity-only lookup.
+- These are mock client-boundary tests, NOT independent HTTP-provider, hardware, device-link or physical scanner acceptance. No backend, authorized pricing/stock/VAT, payment, PSP/fiscal, SDK or release changes. Source tests locally NOT RUN; exact current PR-head JS TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS still mandatory.
+- Real Android phone/tablet, scanner/keyboard timing, TalkBack/200%-font and approved staging/provider/physical binding NOT RUN. Parent #177 stays OPEN. Session: `docs/agent/sessions/2026-12-01-pos-ref-001-terminal-error-recovery-mobile.md`.
+
 ## POS-UX-051 | Same-origin terminal selection native-event fence (2026-11-30)
 
 - [Issue #304](https://github.com/kemallaydn/fac-pos-mobile/issues/304), partial [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): Kasa and Fiyat Gör share `useTerminalSelectionEpoch`, which binds a native handler to the current unique terminal selection intent, not only the current session/origin/store or eligible terminal list. T1→T2→T1 reuse of the same ID cannot revive old Enter, search, radio or barcode-edit handlers.
