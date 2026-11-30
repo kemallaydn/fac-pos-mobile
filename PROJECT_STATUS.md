@@ -1,3 +1,9 @@
+## POS-UX-037 | Eski taslak geçmişi callback'leri önceki JWT ile istek gönderemez (2026-11-30)
+
+- [Issue #271](https://github.com/kemallaydn/fac-pos-mobile/issues/271): `OwnDraftHistoryPanel.current()` güncel render session, backend URL, doğrulanmış merchant/store ve terminal kapsamı ile eşleşmeyen eski native callback'i ilk aşamada reddeder. Eski listeleme veya kalıcı silme olayları önceki bearer token ile HTTP başlatamaz.
+- `__tests__/OwnDraftHistoryPanel.test.tsx`: açık/koyu modda eski listeleme, DELETE onay ve satır seçimi callback'leri oturum/origin değişiminden sonra ağ isteği veya state mutasyonu yapmaz; yeni güncel listeleme yeni JWT ile çalışır. Yerel Jest/TS/ESLint NOT RUN; exact-head JS+contracts SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-037-stale-history-requests-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-036 | Eski taslak/toplu barkod callback'leri yeni Kasa sepetini değiştiremez (2026-11-30)
 
 - [Issue #269](https://github.com/kemallaydn/fac-pos-mobile/issues/269): `CatalogPanel`, çocuk bileşenlerden gelen `onRestore`, `onDeleted`, `onReplace` ve `onBatchAdd` çağrılarını güncel session/URL/verified merchant/store ve seçilmiş yetkili terminal eşleşmesiyle doğrular. Eski native callback yeni kasiyerin sepetine yazamaz.

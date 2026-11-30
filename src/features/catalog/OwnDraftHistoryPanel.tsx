@@ -48,6 +48,9 @@ export default function OwnDraftHistoryPanel({
   } | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
+  // Render-time identity fence. Effects may run after a retained native press.
+  const latestScope = useRef({session, baseUrl, store, terminalId});
+  latestScope.current = {session, baseUrl, store, terminalId};
   const linesRef = useRef(lines);
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
@@ -104,7 +107,12 @@ export default function OwnDraftHistoryPanel({
     warning: {color: palette.caution, marginTop: space.sm, lineHeight: 21},
   });
 
-  const current = () => sessionHasValidScope(session) &&
+  const current = () => latestScope.current.session === session &&
+    latestScope.current.baseUrl === baseUrl &&
+    latestScope.current.terminalId === terminalId &&
+    latestScope.current.store.merchantId === store.merchantId &&
+    latestScope.current.store.storeId === store.storeId &&
+    sessionHasValidScope(session) &&
     session.context.merchants.some(merchant =>
       merchant.id === store.merchantId &&
       merchant.stores.some(selected => selected.id === store.storeId));

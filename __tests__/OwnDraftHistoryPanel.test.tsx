@@ -403,3 +403,49 @@ test('older page replaces metadata only, clears previous confirmation and never 
   expect(view.button('draft-history-row-'+first[0].draftId)).toBeDefined();
   act(()=>view.renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old history/delete handlers cannot request with stale bearer after scope change',
+  async scheme => {
+    const ownIdentityDraftHistory = jest.fn().mockResolvedValue({drafts: [summary]});
+    const deleteIdentityDraft = jest.fn().mockResolvedValue(undefined);
+    const getIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory, deleteIdentityDraft, getIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onDeleted = jest.fn();
+    const currentProps = {
+      palette: getPosPalette(scheme), store, terminalId,
+      lines: [line], onRestore: jest.fn(), onDeleted,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <OwnDraftHistoryPanel {...currentProps}
+        session={session} baseUrl="https://previous.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      const staleLoad = button('draft-history-load').props.onPress;
+      await act(async () => {staleLoad();});
+      act(() => {button('draft-history-delete-' + draftId).props.onPress();});
+      const staleDelete = button('draft-history-delete-confirm').props.onPress;
+      const staleRow = button('draft-history-row-' + draftId).props.onPress;
+      ownIdentityDraftHistory.mockClear();
+      act(() => {renderer.update(<OwnDraftHistoryPanel {...currentProps}
+        session={{...session, accessToken: 'REPLACEMENT_JWT'}}
+        baseUrl="https://next.example.test"/>);});
+      await act(async () => {staleLoad(); staleDelete(); staleRow();});
+      expect(ownIdentityDraftHistory).not.toHaveBeenCalled();
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      expect(getIdentityDraft).not.toHaveBeenCalled();
+      expect(onDeleted).not.toHaveBeenCalled();
+      await act(async () => {button('draft-history-load').props.onPress();});
+      expect(ownIdentityDraftHistory).toHaveBeenCalledWith({
+        accessToken: 'REPLACEMENT_JWT', merchantId, storeId, terminalId, limit: 10,
+      });
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
