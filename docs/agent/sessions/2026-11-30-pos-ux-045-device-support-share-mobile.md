@@ -14,3 +14,11 @@
 1. Add sanitizer-backed static export and explicit disabled/busy-safe share control.
 2. Light/dark/pure confidentiality tests, documentation; open narrow PR.
 3. Verify exact-head CI and squash only if both required workflows SUCCESS; keep LEG-144 issue #163 open for real device acceptance.
+
+## CHECKPOINT (2026-11-30T12:46:25.332Z) | IN_PROGRESS
+
+- Sanitized public summary builder: commit `542e8618c90c4affcb10643ca1d16c21862fe989`, `deviceDiagnosticsModel.ts`; ensures no identity/device/payment fields.
+- Panel: commit `9d7110ccd0af56802cf2a00179a7273f0c651556`; React Native OS `Share.share` on explicit press, accessible min56dp, single-flight/no-op after unmount, latest metrics, error without raw native exception.
+- Jest: `dc1daf7c997211a70ef078ae920074fce85fd80d`, `dff7862337a5e581ff48a41d61d9a53f81bda7b7`; model exact/hostile values plus light/dark user action, cancellation, double press, retained stale onPress and native-error warning. Source spec updated `7c21dabc00b949245ad1abb4aac4dc14e8e6acd4`, status updated `28e230e58a4c672c5855c0a76877753cff3e3c3e`.
+- Local TS/ESLint/Jest NOT RUN, exact-head CI pending. Backend, PSP, TMS, money, fiscal, device SDK and legacy privileged menus unchanged. Physical Android share sheet, TalkBack, screenshot, scanner, real provider NOT RUN.
+- NEXT: PR with issue #289 + LEG-144 #163 references; exact-head CI, repair any failures, squash merge only with JS and Source Contracts completed SUCCESS, then verify main push checks.
