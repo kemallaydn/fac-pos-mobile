@@ -47,6 +47,8 @@ export default function OwnDraftHistoryPanel({
     comparison: DraftRestorePreview;
   } | null>(null);
   const generation = useRef(0);
+  const listVersion = useRef(0);
+  const renderedListVersion = listVersion.current;
   const previewRef = useRef(preview);
   previewRef.current = preview;
   // Exact render identities reject native callbacks retained after a newer
@@ -164,6 +166,9 @@ export default function OwnDraftHistoryPanel({
         ...(last ? {beforeUpdatedAt: last.updatedAt, beforeDraftId: last.draftId} : {}),
       });
       if (token !== generation.current || !current()) return;
+      // Bump even if a test cache/provider returns the exact same array.
+      // Old native row handlers must belong to this specific list load.
+      listVersion.current++;
       setHistory(result.drafts);
       setPageNumber(nextPage);
       if (!result.drafts.length) setNotice(older
@@ -180,8 +185,9 @@ export default function OwnDraftHistoryPanel({
   }
 
   function choose(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || historyRef.current !== history ||
-        !history?.includes(row)) return;
+    if (!current() || pending.current ||
+        listVersion.current !== renderedListVersion ||
+        historyRef.current !== history || !history?.includes(row)) return;
     setDeleteConfirm(null);
     setPreview(null);
     setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
@@ -190,8 +196,9 @@ export default function OwnDraftHistoryPanel({
 
   /** Two separate taps bind deletion to the selected server ID and version. */
   function askDelete(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || historyRef.current !== history ||
-        !history?.includes(row)) return;
+    if (!current() || pending.current ||
+        listVersion.current !== renderedListVersion ||
+        historyRef.current !== history || !history?.includes(row)) return;
     setConfirmed(null);
     setPreview(null);
     // New object even for the same row: every delete prompt is a distinct intent.
