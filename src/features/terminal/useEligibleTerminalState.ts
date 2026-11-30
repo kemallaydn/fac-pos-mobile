@@ -5,6 +5,8 @@ import {
   useTerminalScopeIdentity, type TerminalViewScope,
 } from './useTerminalScopeIdentity';
 
+const EMPTY_TERMINALS: readonly EligiblePosTerminal[] = Object.freeze([]);
+
 type CandidateSnapshot = Readonly<{
   scope: TerminalViewScope;
   terminals: readonly EligiblePosTerminal[];
@@ -26,7 +28,7 @@ export function useEligibleTerminalState(input: TerminalViewScope) {
   const hasLoaded = isCurrent() && snapshot !== null &&
     latest.current === snapshot && snapshot.scope === scope;
   const terminals: readonly EligiblePosTerminal[] =
-    hasLoaded && snapshot ? snapshot.terminals : [];
+    hasLoaded && snapshot ? snapshot.terminals : EMPTY_TERMINALS;
 
   function clear(): void {
     if (!isCurrent()) return;
