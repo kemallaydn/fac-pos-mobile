@@ -154,7 +154,11 @@ export default function PosSessionPanel({
     if (logoutRequestRef.current) signingOut.current = false;
   }
   const loginScope = loginScopeRef.current;
+  // A password from origin A must never be reused after A -> B -> A,
+  // even in the render before a scope-change effect clears the field.
+  const passwordScopeRef = useRef<LoginScope | null>(null);
   // Retained native submit closures must never reuse previously typed secrets.
+  // Input handlers also update this synchronously before React re-renders.
   const latestCredentials = useRef({email, password});
   latestCredentials.current = {email, password};
   const mounted = useRef(true);
@@ -163,7 +167,9 @@ export default function PosSessionPanel({
   const inFlight = useRef(false);
   const s = stylesFor(palette);
   const valid = sessionHasValidScope(session);
-  const canSignIn = !busy && !!baseUrl.trim() && !!email.trim() && !!password;
+  const canSignIn = !busy && loginScope.session === null &&
+    passwordScopeRef.current === loginScope &&
+    !!baseUrl.trim() && !!email.trim() && !!password;
 
   useEffect(() => {
     // A new origin or session cancels the old login immediately. Keep the
@@ -171,7 +177,9 @@ export default function PosSessionPanel({
     generation.current += 1;
     inFlight.current = false;
     setBusy(false);
+    passwordScopeRef.current = null;
     if (!signingOut.current) {
+      latestCredentials.current = {...latestCredentials.current, password: ''};
       setPassword('');
       setNotice('');
     }
@@ -274,9 +282,27 @@ export default function PosSessionPanel({
         session.context, pendingStoreSwitch.merchantId, pendingStoreSwitch.storeId)
       : null;
 
+  function changeEmail(value: string) {
+    if (!mounted.current || loginScopeRef.current !== loginScope ||
+        loginScope.session !== null || inFlight.current) return;
+    // Revoke retained submit handlers in the *same native event batch*,
+    // not only when React eventually re-renders the changed field.
+    latestCredentials.current = {...latestCredentials.current, email: value};
+    setEmail(value);
+  }
+
+  function changePassword(value: string) {
+    if (!mounted.current || loginScopeRef.current !== loginScope ||
+        loginScope.session !== null || inFlight.current) return;
+    passwordScopeRef.current = loginScope;
+    latestCredentials.current = {...latestCredentials.current, password: value};
+    setPassword(value);
+  }
+
   async function signIn() {
     if (!mounted.current || loginScopeRef.current !== loginScope ||
         loginScope.session !== null || inFlight.current ||
+        passwordScopeRef.current !== loginScope ||
         !baseUrl.trim() || !email.trim() || !password ||
         latestCredentials.current.email !== email ||
         latestCredentials.current.password !== password) return;
@@ -582,7 +608,7 @@ export default function PosSessionPanel({
         testID="pos-login-email"
         accessibilityLabel="POS kullanıcı e-posta adresi"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={changeEmail}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -597,7 +623,7 @@ export default function PosSessionPanel({
         testID="pos-login-password"
         accessibilityLabel="POS kullanıcı şifresi"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={changePassword}
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
