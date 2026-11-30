@@ -1,3 +1,9 @@
+## POS-UX-035 | Eski sepet vazgeç ve barkod odak callback'leri yeni oturuma dokunmaz (2026-11-30)
+
+- [Issue #267](https://github.com/kemallaydn/fac-pos-mobile/issues/267): `CatalogPanel` sepet temizleme iptal ve barkod alanına yeniden odaklanma eylemleri güncel session/URL/merchant/store eşleşmesi olmadan state veya odak değiştiremez.
+- `__tests__/Leg026GuardedTerminalBasketClear.test.tsx`: açık/koyu modda eski iptal callback'i yeni oturumda etkisiz; yeni operatörün iki aşamalı onayı ve iptali korunur. Yerel Jest/TypeScript/ESLint NOT RUN; exact-head JS ve contracts SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-035-stale-basket-cancel-focus-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-034 | Eski FOUND ekle callback'i yeni oturuma ürün ekleyemez (2026-11-30)
 
 - [Issue #265](https://github.com/kemallaydn/fac-pos-mobile/issues/265): `CatalogPanel` FOUND ürün ekleme callback'i en güncel session/backend URL/merchant/store kapsamını doğrulamadan `onAdd` veya `setNotice` yapamaz. Eski native onPress önceki kasiyerin ürününü yeni sepete taşıyamaz.
