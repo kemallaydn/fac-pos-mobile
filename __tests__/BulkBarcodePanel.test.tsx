@@ -210,6 +210,12 @@ test.each(['light', 'dark'] as const)(
       lookupCatalog,
     } as unknown as ReturnType<typeof createPosApiClient>);
     const onBatchAdd=jest.fn();
+    // RN's default Jest AppState mock may return undefined. The tested
+    // component needs a real subscription-shaped cleanup contract.
+    const appStateListener=jest.spyOn(AppState,'addEventListener')
+      .mockImplementation(() => ({
+        remove: jest.fn(),
+      } as ReturnType<typeof AppState.addEventListener>));
     const view=mount(onBatchAdd,[],scheme);
     try {
       view.edit(apple.barcode);
@@ -230,6 +236,9 @@ test.each(['light', 'dark'] as const)(
       await act(async()=>{view.button('catalog-batch-apply').props.onPress();});
       expect(onBatchAdd).toHaveBeenCalledTimes(1);
       expect(onBatchAdd).toHaveBeenCalledWith([milk]);
-    } finally {act(()=>view.renderer.unmount());}
+    } finally {
+      act(()=>view.renderer.unmount());
+      appStateListener.mockRestore();
+    }
   },
 );
