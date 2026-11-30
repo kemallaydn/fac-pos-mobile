@@ -9,3 +9,10 @@
 - Planned: `src/features/catalog/IdentityDraftPanel.tsx`, `__tests__/IdentityDraftPanel.test.tsx`, `PROJECT_STATUS.md`, this record.
 - Local checkout/uncommitted work not available via GitHub connector. Local Jest/TypeScript/ESLint, actual Android/scanner/TalkBack/200% font/staging/provider NOT RUN at START.
 - NEXT: implement unique restore intent, regression tests, status and session update; open PR; verify exact-head CI before squash merge.
+
+## CHECKPOINT (2026-11-30T12:24:32.486Z) | IN_PROGRESS
+
+- Source commit `762b15f2b97efc218389d401b26cab6d9b23bc3b`: new `RestoreIntent` and synchronous `restoreIntentRef` gate, reset on scope/lines/adoption/delete/save, same one-tap empty basket API path.
+- Jest commit `784c45ed129933fc169653e0a9db4e01109616a5`: light/dark same-basket reopened, repeated first handler, changed-to-empty old confirmation and new-current success.
+- Status documentation commit `355dedccc44c9a6fdea2c9528523dd1ecf4f64c4`. Local Jest/TS/ESLint NOT RUN, exact PR HEAD CI not yet available. Backend/PSP/payment/native untouched; physical device/staging NOT RUN.
+- NEXT: open PR for issue #285; verify exact-head CI, repair failures, merge only once both required workflows finish SUCCESS.
