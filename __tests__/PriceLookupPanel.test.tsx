@@ -494,3 +494,53 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","terminal yetkisi doğrulanamadı"],["light","TIMEOUT","Sunucuya erişilemiyor"],["dark","UNAUTHORIZED","Oturum geçersiz"],["dark","FORBIDDEN","terminal yetkisi doğrulanamadı"],["dark","TIMEOUT","Sunucuya erişilemiyor"]] as const)(
+  '%s: Fiyat Gor terminal list %s fails closed and explicit retry recovers',
+  async (scheme, failure, notice) => {
+    eligibleTerminals
+      .mockRejectedValueOnce(new PosApiFailure(failure))
+      .mockResolvedValue({terminals: [{id: terminalId, code: 'POS-01'}]});
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {
+        button('price-lookup-load-terminals')!.props.onPress();
+      });
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(eligibleTerminals).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+      });
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}))
+        .toHaveLength(0);
+      expect(button('price-lookup-search')?.props.disabled).toBe(true);
+      expect(renderer.root.findByProps({testID: 'price-lookup-barcode'})
+        .props.editable).toBe(false);
+      expect(renderer.root.findByProps({testID: 'price-lookup-notice'})
+        .props.children).toContain(notice);
+      expect(lookupCatalog).not.toHaveBeenCalled();
+
+      await act(async () => {
+        button('price-lookup-load-terminals')!.props.onPress();
+      });
+      expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+      act(() => {
+        button('price-lookup-terminal-' + terminalId)!.props.onPress();
+      });
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      expect(button('price-lookup-search')?.props.disabled).toBe(false);
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId, terminalId, barcode,
+      });
+      expect(renderer.root.findByProps({testID: 'price-lookup-found'}))
+        .toBeDefined();
+      expect(renderer.root.findByProps({testID: 'price-lookup-amount-unavailable'}))
+        .toBeDefined();
+    } finally {act(() => renderer.unmount());}
+  },
+);
