@@ -155,3 +155,54 @@ test('foreign or expired session cannot trigger terminal reload or see the curre
     act(() => f.renderer.unmount());
   }
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old basket clear/search/sort actions cannot affect a new session or origin',
+  color => {
+    const f = fixture(color);
+    try {
+      // Capture the old native callbacks, including an already-confirmable
+      // clear action, then replace the operator before any old event fires.
+      f.press('basket-clear');
+      const staleClear = f.button('basket-clear')!.props.onPress;
+      const staleSearch = f.renderer.root.findByProps({
+        testID: 'basket-search-input',
+      }).props.onChangeText;
+      const staleSort = f.button('basket-sort-name')!.props.onPress;
+      act(() => {
+        f.renderer.update(<CatalogPanel {...f.props}
+          session={{...authorizedSession, accessToken: 'NEW_SESSION_TOKEN'}}
+          baseUrl="https://next-pos.example.test"/>,
+        );
+      });
+      f.onClear.mockClear();
+      act(() => {
+        staleClear();
+        staleSearch('ITEM-20');
+        staleSort();
+      });
+      expect(f.onClear).not.toHaveBeenCalled();
+      expect(f.renderer.root.findAllByProps({
+        testID: 'basket-clear-warning',
+      })).toHaveLength(0);
+      expect(f.renderer.root.findByProps({
+        testID: 'basket-search-input',
+      }).props.value).toBe('');
+      expect(f.button('basket-sort-name')!.props.accessibilityState.selected)
+        .toBe(false);
+
+      // Only the new active render may begin and confirm a fresh clear intent.
+      f.press('basket-clear');
+      expect(f.onClear).not.toHaveBeenCalled();
+      expect(f.button('basket-clear-warning')).toBeUndefined();
+      expect(f.renderer.root.findAllByProps({
+        testID: 'basket-clear-warning',
+      }).length).toBeGreaterThan(0);
+      f.press('basket-clear');
+      expect(f.onClear).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => f.renderer.unmount());
+    }
+  },
+);
