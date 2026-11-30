@@ -46,3 +46,9 @@ This is an incremental view-only step toward #177, not completion of its shared 
 - The initial blank→terminal choice may share a React Native event batch with the first barcode text event. The epoch guard permits **only** that text event before the next render, then retires the exception. HTTP search/Enter and radio selection are never bridged; once T1 was selected, T1→T2→T1 old handlers remain inert.
 - The light/dark React tests in `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx` cover revoked T1 Enter/search/radio and current T1/T2 read-only requests. TypeScript/ESLint/Jest/HTTPS + Source Contracts exact-HEAD workflow results are separate proof gates.
 - This is a source-only event-scope improvement, NOT proof of physical terminal possession, scanner hardware, provider staging, payment, price/stock/KDV, SDK, fiscal/receipt, 200% font/TalkBack or Android device acceptance. Parent #177 remains OPEN.
+
+## POS-REF-001 | Negative list response coverage (2026-12-01)
+
+- Light/dark React tests on both Kasa and Fiyat Gör now exercise `UNAUTHORIZED`, `FORBIDDEN` and `TIMEOUT` from the injected `eligibleTerminals` client port. Each failure shows a scoped operator notice and leaves the eligible list empty, barcode search disabled, no catalog identity GET and no add action.
+- On an explicit next list-load action returning server-eligible identifiers, the same authorized session can select the returned terminal and run a read-only identity lookup. There is no locally typed terminal bypass, automatic payment/checkout/retry or implied physical terminal possession.
+- These are simulated client-port failures, not signed provider HTTP/staging proof. Existing timeout and error handling code is unchanged; additional tests ensure Kasa/Fiyat Gör parity. Full terminal hardware/SDK, approved staging, real scanner, TalkBack/200%-font, price/stock/KDV, receipt/PSP/fiscal acceptance NOT RUN. Parent #177 remains OPEN.
