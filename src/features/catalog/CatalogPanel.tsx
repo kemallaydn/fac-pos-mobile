@@ -128,7 +128,9 @@ export default function CatalogPanel({
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const clearFingerprint = useRef<string | null>(null);
+  // A clear confirmation is a unique intent, not just a basket fingerprint.
+  const [clearIntent, setClearIntent] = useState<{fingerprint: string} | null>(null);
+  const clearIntentRef = useRef<{fingerprint: string} | null>(null);
   const requestVersion = useRef(0);
   const activeLookup = useRef<number | null>(null);
   const terminalLoader = useRef(createEligibleTerminalLoader());
@@ -173,7 +175,8 @@ export default function CatalogPanel({
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
   useEffect(() => {
-    clearFingerprint.current = null;
+    clearIntentRef.current = null;
+    setClearIntent(null);
     setConfirmClear(false);
   }, [lines]);
 
@@ -184,7 +187,8 @@ export default function CatalogPanel({
     requestVersion.current++;
     terminalLoader.current.invalidate();
     activeLookup.current = null;
-    clearFingerprint.current = null;
+    clearIntentRef.current = null;
+    setClearIntent(null);
     setConfirmClear(false);
     setTerminalId('');
     // No previous operator/store barcode or basket filter may survive this scope.
@@ -584,14 +588,25 @@ export default function CatalogPanel({
             <Pressable testID="basket-clear" accessibilityRole="button"
               onPress={() => {
                 const fingerprint = JSON.stringify(scopedLines);
-                if (!confirmClear || clearFingerprint.current !== fingerprint) {
-                  clearFingerprint.current = fingerprint;
+                if (!confirmClear || !clearIntent ||
+                    clearIntent.fingerprint !== fingerprint) {
+                  const intent = {fingerprint};
+                  clearIntentRef.current = intent;
+                  setClearIntent(intent);
                   setConfirmClear(true);
-                } else {
-                  clearFingerprint.current = null;
-                  setConfirmClear(false);
-                  onClear();
+                  return;
                 }
+                // Stale onPress must not clear a new intent with the same lines.
+                if (clearIntentRef.current !== clearIntent ||
+                    fingerprint !== JSON.stringify(linesRef.current) ||
+                    currentScope.current.session !== session ||
+                    currentScope.current.merchantId !== verifiedStore?.merchantId ||
+                    currentScope.current.storeId !== verifiedStore?.storeId ||
+                    !sessionHasValidScope(session)) return;
+                clearIntentRef.current = null;
+                setClearIntent(null);
+                setConfirmClear(false);
+                onClear();
               }}
               style={[s.action, s.secondary]}>
               <Text style={[s.actionText, s.secondaryText]}>
@@ -606,7 +621,9 @@ export default function CatalogPanel({
                 </Text>
                 <Pressable testID="basket-clear-cancel" accessibilityRole="button"
                   onPress={() => {
-                    clearFingerprint.current = null;
+                    if (!clearIntent || clearIntentRef.current !== clearIntent) return;
+                    clearIntentRef.current = null;
+                    setClearIntent(null);
                     setConfirmClear(false);
                   }}
                   style={[s.action, s.secondary]}>
