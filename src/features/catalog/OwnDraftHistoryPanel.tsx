@@ -49,6 +49,14 @@ export default function OwnDraftHistoryPanel({
   const generation = useRef(0);
   const previewRef = useRef(preview);
   previewRef.current = preview;
+  // Exact render identities reject native callbacks retained after a newer
+  // list or confirmation replaces the old one in the SAME auth scope.
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const confirmedRef = useRef(confirmed);
+  confirmedRef.current = confirmed;
+  const deleteConfirmRef = useRef(deleteConfirm);
+  deleteConfirmRef.current = deleteConfirm;
   const pending = useRef(false);
   // Render-time identity fence. Effects may run after a retained native press.
   const latestScope = useRef({session, baseUrl, store, terminalId});
@@ -172,8 +180,8 @@ export default function OwnDraftHistoryPanel({
   }
 
   function choose(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || !history?.some(h =>
-      h.draftId === row.draftId && h.version === row.version)) return;
+    if (!current() || pending.current || historyRef.current !== history ||
+        !history?.includes(row)) return;
     setDeleteConfirm(null);
     setPreview(null);
     setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
@@ -182,8 +190,8 @@ export default function OwnDraftHistoryPanel({
 
   /** Two separate taps bind deletion to the selected server ID and version. */
   function askDelete(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || !history?.some(h =>
-      h.draftId === row.draftId && h.version === row.version)) return;
+    if (!current() || pending.current || historyRef.current !== history ||
+        !history?.includes(row)) return;
     setConfirmed(null);
     setPreview(null);
     setDeleteConfirm(row);
@@ -191,8 +199,9 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function deleteSelected() {
-    if (pending.current || !current() || !deleteConfirm || !history?.some(h =>
-      h.draftId === deleteConfirm.draftId && h.version === deleteConfirm.version)) return;
+    if (pending.current || !current() || !deleteConfirm ||
+        deleteConfirmRef.current !== deleteConfirm ||
+        historyRef.current !== history || !history?.includes(deleteConfirm)) return;
     const row = deleteConfirm;
     const token = ++generation.current;
     pending.current = true;
@@ -226,7 +235,9 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function restoreSelected() {
-    if (pending.current || !current() || !confirmed) return;
+    if (pending.current || !current() || !confirmed ||
+        confirmedRef.current !== confirmed ||
+        historyRef.current !== history || !history?.includes(confirmed.row)) return;
     const {row, fingerprint} = confirmed;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
       setConfirmed(null);
@@ -266,7 +277,7 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function applyRestorePreview() {
-    if (!preview || !current() || pending.current) return;
+    if (!preview || !current() || pending.current || previewRef.current !== preview) return;
     const {row, snapshot, fingerprint} = preview;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
       setPreview(null);
