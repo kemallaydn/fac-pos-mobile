@@ -9,3 +9,9 @@
 - Planned files: `src/features/connectivity/ConnectivityPanel.tsx`, `__tests__/ConnectivityStalePingCallbacks.test.tsx`, `docs/design/POS_UX_046_SETTINGS_PING_SCOPE.md`, `PROJECT_STATUS.md`, this session.
 - Local TypeScript/ESLint/Jest, real Android/scanner/TalkBack/200% font/staging/provider NOT RUN at START. Exact-head source JS and Source Contracts CI required before squash merge.
 - NEXT: implement fail-closed scope and tests; open PR; inspect head-specific CI, repair failures and merge only with two SUCCESS workflows.
+
+## CHECKPOINT (2026-11-30T12:58:07.121Z) | IN_PROGRESS
+- Settings code `src/features/connectivity/ConnectivityPanel.tsx` commit `12dfcef18b8b780c1492c43a7a3f186f49466411`; unique URL/lock scope object + status binding, mount and generation guard, duplicate synchronous single-flight.
+- New Jest `__tests__/ConnectivityStalePingCallbacks.test.tsx` commit `a0d5feac85b9e3ec8364b5149832eae7a865bfbe` tests 2 themes for origin A->B->A, stale in-flight results, lock input, plus double-tap/unmount and input edit.
+- Design `docs/design/POS_UX_046_SETTINGS_PING_SCOPE.md` commit `4e1385935f9f63d8a47fbf072eca09acc33e4f33`, status commit `1424c4aa4497f1c7b0f8822f895d0c4f72ba87de`.
+- Local CI and Android/device NOT RUN. NEXT: open PR #291 issue, confirm exact-head JS/TS/ESLint/Jest + source contracts, merge only two finished SUCCESS. No finance/provider activation.
