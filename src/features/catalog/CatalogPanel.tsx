@@ -207,8 +207,17 @@ export default function CatalogPanel({
     setRetryScope(null);
   }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId]);
 
+  // Render-time scope gate: a previously mounted native handler must never
+  // clear a newer operator's basket or change a newly selected terminal.
+  const inCurrentTerminalScope = () => !!session && !!verifiedStore &&
+    sessionHasValidScope(session) &&
+    currentScope.current.session === session &&
+    currentScope.current.baseUrl === baseUrl &&
+    currentScope.current.merchantId === verifiedStore.merchantId &&
+    currentScope.current.storeId === verifiedStore.storeId;
+
   async function loadTerminals() {
-    if (!session || !verifiedStore || !sessionHasValidScope(session) ||
+    if (!session || !verifiedStore || !inCurrentTerminalScope() ||
         loadingTerminals || busy || terminalLoader.current.isLoading()) return;
     // Deliberate terminal-list refresh must not silently drop a nonempty
     // unpriced barcode identity basket. Force explicit two-step local clear
@@ -256,7 +265,7 @@ export default function CatalogPanel({
   }
 
   function chooseTerminal(terminal: EligiblePosTerminal) {
-    if (!sessionHasValidScope(session) || !verifiedStore ||
+    if (!session || !verifiedStore || !inCurrentTerminalScope() ||
         !terminalIsEligible(terminal, terminals)) return;
     if (terminalId !== terminal.id && linesRef.current.length > 0) {
       setRetryScope(null);
