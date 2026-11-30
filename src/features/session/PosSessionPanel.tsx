@@ -15,6 +15,8 @@ import {
   type PosStoreSelection,
 } from './posSessionModel';
 
+type LoginScope = Readonly<{baseUrl: string; session: PosSessionSnapshot | null}>;
+
 /** A destructive store choice belongs to one verified session and origin. */
 type StoreSwitchIntent = Readonly<{
   session: PosSessionSnapshot;
@@ -128,6 +130,17 @@ export default function PosSessionPanel({
     storeId: selectedStore?.storeId ?? null,
   };
   const generation = useRef(0);
+  // Source-of-truth for a login intent, even when the URL goes A -> B -> A.
+  const loginScopeRef = useRef<LoginScope>({baseUrl, session});
+  if (loginScopeRef.current.baseUrl !== baseUrl ||
+      loginScopeRef.current.session !== session) {
+    loginScopeRef.current = {baseUrl, session};
+  }
+  const loginScope = loginScopeRef.current;
+  // Retained native submit closures must never reuse previously typed secrets.
+  const latestCredentials = useRef({email, password});
+  latestCredentials.current = {email, password};
+  const mounted = useRef(true);
   // State updates need not be synchronous. This ref prevents double-submit
   // before React renders the disabled button.
   const inFlight = useRef(false);
@@ -135,9 +148,26 @@ export default function PosSessionPanel({
   const valid = sessionHasValidScope(session);
   const canSignIn = !busy && !!baseUrl.trim() && !!email.trim() && !!password;
 
-  useEffect(() => () => {
+  useEffect(() => {
+    // A new origin or session cancels the old login immediately. Keep the
+    // local-first remote-logout warning while a logout is still pending.
     generation.current += 1;
-    logoutIntentRef.current = null;
+    inFlight.current = false;
+    setBusy(false);
+    if (!signingOut.current) {
+      setPassword('');
+      setNotice('');
+    }
+  }, [loginScope]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      generation.current += 1;
+      inFlight.current = false;
+      logoutIntentRef.current = null;
+    };
   }, []);
 
   // A stale confirmation never survives a changed session or an emptied
@@ -226,9 +256,16 @@ export default function PosSessionPanel({
       : null;
 
   async function signIn() {
-    if (inFlight.current) return;
+    if (!mounted.current || loginScopeRef.current !== loginScope ||
+        loginScope.session !== null || inFlight.current ||
+        !baseUrl.trim() || !email.trim() || !password ||
+        latestCredentials.current.email !== email ||
+        latestCredentials.current.password !== password) return;
     inFlight.current = true;
     const request = ++generation.current;
+    const isCurrent = () => mounted.current &&
+      loginScopeRef.current === loginScope &&
+      loginScope.session === null && request === generation.current;
     const enteredPassword = password;
     setPassword('');
     setBusy(true);
@@ -238,15 +275,21 @@ export default function PosSessionPanel({
     try {
       api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
       received = await api.passwordLogin(email.trim(), enteredPassword);
+      if (!isCurrent()) {
+        // Never query an old origin's context or admit its issued JWT.
+        // Only its original API client may attempt best-effort revocation.
+        void api.logout(received.accessToken).catch(() => undefined);
+        return;
+      }
       // Even a valid JWT does not assign an arbitrary tenant. Validate the
       // exact current user's scoped context before showing store choices.
       const context: CurrentPosContext = await api.context(received.accessToken);
-      if (context.userId.toLowerCase() !== received.user.id.toLowerCase()) {
-        throw new PosApiFailure('INVALID_RESPONSE');
-      }
-      if (request !== generation.current) {
+      if (!isCurrent()) {
         void api.logout(received.accessToken).catch(() => undefined);
         return;
+      }
+      if (context.userId.toLowerCase() !== received.user.id.toLowerCase()) {
+        throw new PosApiFailure('INVALID_RESPONSE');
       }
       const accepted: PosSessionSnapshot = {
         accessToken: received.accessToken,
@@ -259,7 +302,7 @@ export default function PosSessionPanel({
       if (!sessionHasValidScope(accepted)) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
-      onAuthenticated(accepted);
+      if (isCurrent()) onAuthenticated(accepted);
     } catch (error) {
       // A password may have been correct before a later context failure.
       // Revoke that just-issued session instead of silently retaining it.
@@ -270,13 +313,16 @@ export default function PosSessionPanel({
           // Local token is discarded regardless; server revocation unconfirmed.
         }
       }
-      if (request === generation.current) {
+      if (isCurrent()) {
         setPassword('');
         setNotice(describeSignInFailure(error));
       }
     } finally {
-      inFlight.current = false;
-      if (request === generation.current) setBusy(false);
+      // An obsolete response cannot release the next origin's request fence.
+      if (isCurrent()) {
+        inFlight.current = false;
+        setBusy(false);
+      }
     }
   }
 
