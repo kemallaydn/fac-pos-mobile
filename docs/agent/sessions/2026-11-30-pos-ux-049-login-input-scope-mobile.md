@@ -11,3 +11,9 @@
 ## NEXT
 - Implement precise guard and extend existing source login Jest with A→B→A, stale inputs, same-batch edit/submit, current login preservation.
 - PR, exact-head JS and Source Contracts SUCCESS mandatory before squash merge; independently inspect main CI after merge.
+## CHECKPOINT (2026-11-30T13:57:19.063Z) | IN_PROGRESS
+- Production UI source `src/features/session/PosSessionPanel.tsx` commit `22fae201216eeb97169161cda9694c91a01538c1`: guard both TextInput handlers with current scope/mount/login status, sync latest credentials, require current-scope password before sign-in.
+- Existing Jest suite `__tests__/PosLoginOriginScope.test.tsx` extended in commit `55a05e778a401bbadba9cca30f6bd5580c788bf8`: 8 new test cases across light/dark origin switch, A-B-A, same-batch email/password changes, different cashier, pending login and unmount.
+- Design `docs/design/POS_UX_049_LOGIN_INPUT_SCOPE.md` commit `3a4df173fa728f757ca3071754793e3264e20dd6`; status updated `c7f784e65ab4c6b6be95dc9409fda385205430ab`.
+- Local checkout / local TS/ESLint/Jest NOT RUN; exact-head CI pending. Real Android/scanner/TalkBack/200% font/staging/provider/hardware NOT RUN. No financial or native backend permission granted.
+- NEXT: open PR and inspect both exact-head JS and Source Contracts, repair failures; merge only both SUCCESS and conflict-free, then independently verify main push.
