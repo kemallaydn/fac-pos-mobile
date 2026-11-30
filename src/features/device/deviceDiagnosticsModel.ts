@@ -41,3 +41,23 @@ export function describePublicDeviceMetrics({
     fontScale: validFont ? Math.round(fontScale * 100) + '%' : 'Bilinmiyor',
   };
 }
+
+
+/**
+ * LEG-144: opt-in *public* support note. This formatter deliberately receives
+ * only OS/viewport/font scale, not a session, device ID, network URL or journal.
+ * It never asserts physical pairing, provider readiness or payment success.
+ */
+export function buildPublicDeviceSupportSummary(metrics: PublicDeviceMetrics): string {
+  const safe = describePublicDeviceMetrics(metrics);
+  return [
+    'FAC POS · Cihaz tanılama özeti (salt okunur)',
+    'İşletim sistemi: ' + safe.platform,
+    'Ekran alanı: ' + safe.viewport,
+    'Yazı ölçeği: ' + safe.fontScale,
+    'Barkod okuyucu: fiziksel olarak doğrulanmadı',
+    'Fiş yazıcı ve tartı: fiziksel olarak doğrulanmadı',
+    'Ödeme terminali: doğrulanmadı; tahsilat kapalı',
+    'Bu özet cihaz bağlantısı, oturum veya ödeme onayı değildir.',
+  ].join('\n');
+}
