@@ -320,20 +320,18 @@ test.each([
     const button = (id: string) => renderer.root.findAllByProps({testID: id})
       .find(node => typeof node.props.onPress === 'function')!;
     try {
-      act(() => {
-        if (operation === 'restore') {
-          button('identity-draft-restore').props.onPress();
-        }
-        button(operation === 'save'
-          ? 'identity-draft-save' : 'identity-draft-restore').props.onPress();
-      });
+      if (operation === 'restore') {
+        act(() => {button('identity-draft-restore').props.onPress();});
+      }
+      act(() => {button(operation === 'save'
+        ? 'identity-draft-save' : 'identity-draft-restore').props.onPress();});
       expect(operation === 'save'
         ? saveIdentityDraft : recentIdentityDraft).toHaveBeenCalledTimes(1);
       act(() => {renderer.update(<IdentityDraftPanel {...shared}
         session={{...session, accessToken: 'NEW_OPERATOR_JWT'}}
         baseUrl="https://new.example.test"/>);});
       await act(async () => {button('identity-draft-save').props.onPress();});
-      const newRequest = saveIdentityDraft.mock.calls.at(-1)?.[0];
+      const newRequest = saveIdentityDraft.mock.calls[saveIdentityDraft.mock.calls.length - 1]?.[0];
       expect(newRequest).toEqual({
         accessToken: 'NEW_OPERATOR_JWT', merchantId, storeId, terminalId,
         lines: [item],
