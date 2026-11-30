@@ -149,3 +149,38 @@ test('cashier can undo last scanned product and removed line, but not a terminal
   expect(undo()).toBeUndefined();
   act(() => renderer.unmount());
 });
+
+
+test('reselecting the same authorized store keeps the basket and undo history', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const press = (id: string) => {
+    const action = renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    expect(action).toBeDefined();
+    act(() => {action.props.onPress();});
+  };
+  try {
+    press('fake-login');
+    press('fake-select-store');
+    press('nav-operations');
+    press('fake-add');
+    expect(renderer.root.findByProps({testID: 'fake-line-count'}).props.children)
+      .toBe('1');
+    const undo = () => renderer.root.findAllByProps({testID: 'basket-undo-last'})
+      .find(node => typeof node.props.onPress === 'function');
+    expect(undo()!.props.disabled).toBe(false);
+
+    press('nav-home');
+    // The fake session panel deliberately calls the same ID again. Even a
+    // stale/recreated host callback must not erase local unsaved identity lines.
+    press('fake-select-store');
+    press('nav-operations');
+    expect(renderer.root.findByProps({testID: 'fake-line-count'}).props.children)
+      .toBe('1');
+    expect(undo()!.props.disabled).toBe(false);
+    press('basket-undo-last');
+    expect(renderer.root.findByProps({testID: 'fake-line-count'}).props.children)
+      .toBe('0');
+  } finally {act(() => renderer.unmount());}
+});

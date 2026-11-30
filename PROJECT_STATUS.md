@@ -695,3 +695,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-020 | Kasa ve Fiyat Gör salt okunur sorgu bağlantı uyarısı (2026-11-29)
 
 - LEG-139 #161 kısmi kaynak teslimi: ağ/zaman aşımı kaynaklı **ürün kimliği GET** hatasında erişilebilir bağlantı bildirimi ve elle yeniden sorgulama. Kasa hızlı taramada bile yeniden deneme `lookup(false)` olarak yalnız kimliği gösterir, otomatik ekleme/satış/ödeme başlatmaz. Kimlik, oturum, merchant/store, baseUrl, terminal ve barkod kapsamı değişince eski uyarı gizlenir. Yeni light/dark Jest + saf hata/scope testleri ve exact-head CI gerekli; NetInfo cihaz çevrimiçi bilgisi sunucu/para kanıtı değildir. Gerçek ağ/hardware, PSP/fiscal ve staging kabulü NOT RUN. Refs #161/#157/#164/#174.
+
+
+## POS-UX-021 | Mağaza seçiminde geçici sepeti koruma (2026-11-30)
+
+- Başlangıç ekranındaki aynı merchant/store ID'yi tekrar seçmek artık Kasa'nın kaydedilmemiş barkod listesini veya undo geçmişini temizlemez: hem PosSessionPanel radyo eylemi hem PosAppShell callback'i idempotent. Farklı yetkili mağazaya geçerken boş olmayan geçici sepet için erişilebilir vazgeç/onay ekranı gerekir; onay güncel session, kaynak/ hedef mağaza ID'leri ve sepeti doğrular, eski/çift onay ikinci seçim oluşturamaz. Seçili hedef mağaza etiketleri doğrulanmış sunucu bağlamından gelir. Light/dark ve kabuk regresyonları, exact-head CI şart. Refs #164/#90, Android/TalkBack/200% font ve staging NOT RUN; finansal davranış değişmedi.

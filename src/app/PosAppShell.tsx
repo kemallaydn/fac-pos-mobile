@@ -283,8 +283,12 @@ export default function PosAppShell() {
                         setSessionNotice('');
                       }}
                       onSelect={store => {
+                        // A repeated checked radio choice cannot erase the local draft.
+                        if (selectedStore?.merchantId === store.merchantId &&
+                            selectedStore?.storeId === store.storeId) return;
                         setSelectedStore(store);
                         setRoute('home');
+                        // Keep the original forced reset for a real scope switch.
                         dispatchBasket({type: 'reset'});
                       }}
                     />

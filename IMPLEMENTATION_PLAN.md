@@ -354,3 +354,8 @@ Review PR for each task; update PROJECT_STATUS.md with evidence every time. Coor
 ## POS-UX-020 | Ağ hatasında yalnız güvenli ürün kimliği sorgusu yeniden deneme
 
 - [ ] Kasa ve Fiyat Gör salt-okunur GET TIMEOUT/NETWORK_UNAVAILABLE hatalarında erişilebilir banner + 56dp manuel yeniden deneme düğmesi; AUTH/FORBIDDEN/UNKNOWN için yeniden deneme yok. Retry scope session/store/terminal/baseURL/barcode ile kilitli ve Kasa hızlı taramada `lookup(false)` (taslağa otomatik ekleme yok). Light/dark, çift tık, başarılı kurtarma ve logout Jest; exact-head JS + source CI. LEG-139 #161 cihaz NetInfo/offline banner ve staging kabulü ayrıca NOT RUN; fiyat/ödeme kapalı.
+
+
+## POS-UX-021 | Mağaza seçimi için taslak kaybını önleyen onay
+
+- [ ] Aynı yetkili mağaza tekrar seçildiğinde identity basket + undo korunacak. Farklı mağazaya geçişte kaydedilmemiş ürün varsa kullanıcıya sunucu doğrulamalı hedef isimle erişilebilir uyarı, vazgeç/onay eylemi; stale/double onay reddi. Onaylı gerçek değişimde eski volatile basket sıfırlaması, logout ve session expiry temizliği devam eder. Light/dark panel ve shell integration Jest, exact-head JS/source CI. Gerçek Android scanner/TalkBack/%200 font ayrı. Refs #164/#90; fiyat, stok, ödeme/HOLD/PSP/fiscal değişmez.
