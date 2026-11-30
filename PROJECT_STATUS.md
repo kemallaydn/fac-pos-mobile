@@ -1,3 +1,9 @@
+## POS-UX-033 | Eski sepet temizleme/arama/sıralama olayları yeni oturumu değiştiremez (2026-11-30)
+
+- [Issue #263](https://github.com/kemallaydn/fac-pos-mobile/issues/263): `CatalogPanel` sepet temizleme onay akışı, arama ve sıralama olayları artık güncel doğrulanmış session/URL/merchant/store scope kontrolünü eylemin girişinde yapıyor. Eski native callback, yeni kasiyerin listesine müdahale edemez.
+- `__tests__/Leg026GuardedTerminalBasketClear.test.tsx`: açık/koyu modda eski onay callback'i, arama ve sıralama olayları yeni session/origin'de etkisiz; geçerli yeni ekranda iki aşamalı temizleme korunur. Yerel Jest/TypeScript/ESLint NOT RUN; exact PR HEAD source-and-types + contracts CI SUCCESS olmadan merge yok. Session: `docs/agent/sessions/2026-11-30-pos-ux-033-stale-basket-controls-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-032 | Eski barkod edit ve hızlı tarama callback'i yeni oturumu değiştiremez (2026-11-30)
 
 - [Issue #261](https://github.com/kemallaydn/fac-pos-mobile/issues/261): `CatalogPanel.editBarcode` ve `toggleQuickScan` eylemleri en güncel doğrulanmış session/backend URL/merchant/store kapsamını kontrol etmeden state değiştiremez.
