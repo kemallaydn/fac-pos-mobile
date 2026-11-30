@@ -1,3 +1,9 @@
+## POS-UX-028 | Eski doğrudan çıkış callback'i yeni scope'u kapatamaz (2026-11-30)
+
+- [Issue #253](https://github.com/kemallaydn/fac-pos-mobile/issues/253): `PosSessionPanel` doğrudan logout düğmesi artık oturum nesnesi, backend URL'si ve seçilmiş merchant/store kapsamının *son render* ile aynı olmasını zorunlu tutuyor. Eski native button callback'i yenilenmiş oturumu, mağazayı veya sunucu kapsamını kapatamaz.
+- `__tests__/Leg007SafeManualLogout.test.tsx`: açık/koyu temada stale doğrudan logout ve yeni session, mağaza, origin guard; güncel sepetsiz çıkış ve local-first token disposal regresyonları korunur. Exact PR HEAD JS/Jest/TS/ESLint ve Source Contracts CI bekleniyor; local test NOT RUN. Session: `docs/agent/sessions/2026-11-30-pos-ux-028-stale-direct-logout-mobile.md`.
+- Backend, PSP, gerçek ödeme, KDV, fiyat/stok, native SDK değiştirilmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-027 | Toplu barkod onayı önizleme isteğine bağlı (2026-11-30)
 
 - [Issue #251](https://github.com/kemallaydn/fac-pos-mobile/issues/251): `BulkBarcodePanel` toplu ekleme onayı/iptali artık tam olarak kullanıcının gördüğü tekil preview nesnesine bağlı. İptal veya yeniden doğrulama sonrası eski callback yeni önizlemeyi onaylayamaz/kapatamaz. Ön plan/dışına geçiş, session/store/terminal/URL veya sepet değişiminde guard sıfırlanır.
