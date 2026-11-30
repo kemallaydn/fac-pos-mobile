@@ -1,3 +1,9 @@
+## POS-UX-038 | Eski taslak kaydet/geri yükle native callback'i eski JWT ile HTTP başlatamaz (2026-11-30)
+
+- [Issue #273](https://github.com/kemallaydn/fac-pos-mobile/issues/273): `IdentityDraftPanel.current()` güncel render session/URL/merchant/store/terminal scope ile eski closure kapsamını karşılaştırır; eski kaydet, farklı kaydet ve geri yükle butonları önceki access token ile POST/GET gönderemez.
+- `__tests__/IdentityDraftPanel.test.tsx`: açık/koyu modda eski butonlar oturum/origin değişiminden sonra inert; yeni güncel buton yeni JWT ile kaydeder. Yerel Jest/TS/ESLint NOT RUN, exact-head JS+contracts SUCCESS olmadan merge yok. Session `docs/agent/sessions/2026-11-30-pos-ux-038-stale-draft-save-restore-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-037 | Eski taslak geçmişi callback'leri önceki JWT ile istek gönderemez (2026-11-30)
 
 - [Issue #271](https://github.com/kemallaydn/fac-pos-mobile/issues/271): `OwnDraftHistoryPanel.current()` güncel render session, backend URL, doğrulanmış merchant/store ve terminal kapsamı ile eşleşmeyen eski native callback'i ilk aşamada reddeder. Eski listeleme veya kalıcı silme olayları önceki bearer token ile HTTP başlatamaz.

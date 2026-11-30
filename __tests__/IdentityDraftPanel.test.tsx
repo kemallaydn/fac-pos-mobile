@@ -240,3 +240,49 @@ test('deleted active server draft clears its ID, leaving local products for a ne
     .toContain('1');
   act(()=>view.renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: retained old save and restore buttons cannot send earlier JWT after scope switch',
+  async color => {
+    const saveIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    const recentIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      saveIdentityDraft, recentIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onReplace = jest.fn();
+    const shared = {
+      palette: getPosPalette(color), store, terminalId,
+      lines: [item], onReplace,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <IdentityDraftPanel {...shared} session={session}
+        baseUrl="https://old-pos.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      const staleSave = button('identity-draft-save').props.onPress;
+      const staleSeparate = button('identity-draft-save-as').props.onPress;
+      const staleRestore = button('identity-draft-restore').props.onPress;
+      act(() => {renderer.update(<IdentityDraftPanel {...shared}
+        session={{...session, accessToken: 'NEXT_SESSION_JWT'}}
+        baseUrl="https://next-pos.example.test"/>);});
+      await act(async () => {
+        staleSave();
+        staleSeparate();
+        staleRestore();
+      });
+      expect(saveIdentityDraft).not.toHaveBeenCalled();
+      expect(recentIdentityDraft).not.toHaveBeenCalled();
+      expect(onReplace).not.toHaveBeenCalled();
+      await act(async () => {button('identity-draft-save').props.onPress();});
+      expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(saveIdentityDraft).toHaveBeenCalledWith({
+        accessToken: 'NEXT_SESSION_JWT', merchantId, storeId, terminalId,
+        lines: [item],
+      });
+    } finally {act(() => renderer.unmount());}
+  },
+);
