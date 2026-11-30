@@ -108,6 +108,9 @@ export default function PosSessionPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // Each warning is single-use, even if a new warning shows the same basket.
+  const [logoutIntent, setLogoutIntent] = useState<{session: PosSessionSnapshot} | null>(null);
+  const logoutIntentRef = useRef<{session: PosSessionSnapshot} | null>(null);
   const [pendingStoreSwitch, setPendingStoreSwitch] = useState<StoreSwitchIntent | null>(null);
   // Consume the intent synchronously so duplicate press events do nothing.
   const pendingStoreSwitchRef = useRef<StoreSwitchIntent | null>(null);
@@ -122,13 +125,16 @@ export default function PosSessionPanel({
 
   useEffect(() => () => {
     generation.current += 1;
+    logoutIntentRef.current = null;
   }, []);
 
   // A stale confirmation never survives a changed session or an emptied
   // local identity basket. This does not intercept forced session expiry.
   useEffect(() => {
+    logoutIntentRef.current = null;
+    setLogoutIntent(null);
     setConfirmLogout(false);
-  }, [session, hasUnpricedBasket]);
+  }, [session, hasUnpricedBasket, selectedStore?.merchantId, selectedStore?.storeId]);
 
   // Invalidate destructive confirmation on a real session/store or basket change.
   // Harmless reallocation of the same selectedStore IDs does not revoke it.
@@ -265,6 +271,8 @@ export default function PosSessionPanel({
   async function signOut() {
     if (!session || signingOut.current) return;
     signingOut.current = true;
+    logoutIntentRef.current = null;
+    setLogoutIntent(null);
     setConfirmLogout(false);
     ++generation.current;
     setPassword('');
@@ -286,9 +294,28 @@ export default function PosSessionPanel({
   function requestManualLogout() {
     if (!session || signingOut.current) return;
     if (hasUnpricedBasket) {
+      const intent = {session};
+      logoutIntentRef.current = intent;
+      setLogoutIntent(intent);
       setConfirmLogout(true);
       return;
     }
+    void signOut();
+  }
+
+  function cancelManualLogout(expected: {session: PosSessionSnapshot}) {
+    if (logoutIntentRef.current !== expected) return;
+    logoutIntentRef.current = null;
+    setLogoutIntent(null);
+    setConfirmLogout(false);
+  }
+
+  function confirmManualLogout(expected: {session: PosSessionSnapshot}) {
+    if (logoutIntentRef.current !== expected || expected.session !== session ||
+        !hasUnpricedBasket || signingOut.current) return;
+    logoutIntentRef.current = null;
+    setLogoutIntent(null);
+    setConfirmLogout(false);
     void signOut();
   }
 
@@ -375,7 +402,9 @@ export default function PosSessionPanel({
           style={[s.button, s.mutedButton]}>
           <Text style={[s.buttonText, s.mutedButtonText]}>Oturumu kapat</Text>
         </Pressable>
-        {confirmLogout && hasUnpricedBasket ? (
+        {confirmLogout && logoutIntent &&
+          logoutIntentRef.current === logoutIntent &&
+          logoutIntent.session === session && hasUnpricedBasket ? (
           <View
             testID="logout-basket-confirmation"
             accessibilityLiveRegion="polite"
@@ -392,7 +421,7 @@ export default function PosSessionPanel({
               testID="logout-basket-cancel"
               accessibilityRole="button"
               accessibilityLabel="Çıkışı iptal et"
-              onPress={() => setConfirmLogout(false)}
+              onPress={() => cancelManualLogout(logoutIntent)}
               style={[s.button, s.mutedButton]}>
               <Text style={[s.buttonText, s.mutedButtonText]}>
                 Çıkışı iptal et
@@ -402,7 +431,7 @@ export default function PosSessionPanel({
               testID="logout-basket-confirm"
               accessibilityRole="button"
               accessibilityLabel="Sepeti temizleyip çık"
-              onPress={() => {void signOut();}}
+              onPress={() => confirmManualLogout(logoutIntent)}
               style={[s.button, s.mutedButton]}>
               <Text style={[s.buttonText, s.mutedButtonText]}>
                 Sepeti temizleyip çık

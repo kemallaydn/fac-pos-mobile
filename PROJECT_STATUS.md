@@ -1,3 +1,9 @@
+## POS-UX-026 | Eski logout onayı yeni istekte kullanılamaz (2026-11-30)
+
+- [Issue #249](https://github.com/kemallaydn/fac-pos-mobile/issues/249): `PosSessionPanel` manuel logout uyarısı benzersiz, tek kullanımlık session intent ile korundu. Eski confirm/cancel callback'i iptal edilip yeniden açılmış çıkışı etkileyemez; session/store/basket değişimi uyarıyı iptal eder. Sepetsiz anında çıkış, local-first token discard ve remote logout tek-istek koruması değişmedi.
+- `__tests__/Leg007SafeManualLogout.test.tsx`: açık/koyu temada cancel/reopen, double-confirm, stale session/store callback regresyonları. Local Jest/TypeScript/ESLint NOT RUN; exact-head GitHub JS ve contracts kontrolü gerekli. Session: `docs/agent/sessions/2026-11-30-pos-ux-026-stale-logout-confirm-mobile.md`.
+- Gerçek Android, fiziksel scanner, TalkBack, %200 font ve staging/provider kabulü NOT RUN; backend, fiyat/stok/KDV, ödeme, PSP/fiscal ve native SDK değiştirilmedi.
+
 ## POS-UX-025 | Eski Kasa adet callback'lerini satır sürümüne bağla (2026-11-30)
 
 - [Issue #247](https://github.com/kemallaydn/fac-pos-mobile/issues/247): `CatalogPanel` satırlarından geçen `onQuantity` artık eski render'ın ürününü güncel sepet satırı yerine kullanamaz. Aynı barkod değişmiş adetle güncellenir veya silinip yeniden eklenirse eski +/−/Kaldır/adet düzenleyici callback'i no-op; session/store/URL bağlamı da doğrulanır.
