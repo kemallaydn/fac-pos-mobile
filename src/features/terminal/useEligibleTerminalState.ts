@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import type {EligiblePosTerminal} from '../../infrastructure/http/PosApiClient';
 import {terminalIsEligible} from './terminalScopeModel';
 import {
@@ -30,25 +30,25 @@ export function useEligibleTerminalState(input: TerminalViewScope) {
   const terminals: readonly EligiblePosTerminal[] =
     hasLoaded && snapshot ? snapshot.terminals : EMPTY_TERMINALS;
 
-  function clear(): void {
+  const clear = useCallback((): void => {
     if (!isCurrent()) return;
     // Revoke retained onPress handlers synchronously, before React re-renders.
     latest.current = null;
     setSnapshot(null);
-  }
+  }, [isCurrent]);
 
-  function accept(items: readonly EligiblePosTerminal[]): boolean {
+  const accept = useCallback((items: readonly EligiblePosTerminal[]): boolean => {
     if (!isCurrent()) return false;
     const next: CandidateSnapshot = {scope, terminals: items};
     latest.current = next;
     setSnapshot(next);
     return true;
-  }
+  }, [isCurrent, scope]);
 
-  function canSelect(candidate: EligiblePosTerminal): boolean {
+  const canSelect = useCallback((candidate: EligiblePosTerminal): boolean => {
     return isCurrent() && snapshot !== null && latest.current === snapshot &&
       snapshot.scope === scope && terminalIsEligible(candidate, snapshot.terminals);
-  }
+  }, [isCurrent, snapshot, scope]);
 
   return {scope, isCurrent, terminals, hasLoaded, clear, accept, canSelect};
 }
