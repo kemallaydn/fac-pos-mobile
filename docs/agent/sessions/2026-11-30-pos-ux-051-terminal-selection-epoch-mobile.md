@@ -21,3 +21,10 @@
 - Architecture note 46f8bfae72be899446af41e395c9dcca5c4b9f57; PROJECT_STATUS 9c7788180a5a8eb2d06ce6abd23da7a25c7ab9f0.
 - No backend/SDK/payment changes, native/device/staging NOT RUN. Local JS, TypeScript, ESLint, Jest NOT RUN; exact PR HEAD CI pending.
 - NEXT: open PR, read both exact-head workflows, repair failure without bypass, squash only if green and mergeable.
+
+## CI repair checkpoint (2026-11-30)
+- Original PR #305 head b681201e814582a8eb15047739bfb5e6981a3387: JavaScript run #46483301468 FAILED in Jest (544/545, 66/67 suites); Source Contracts had not yet finished at that check. TypeScript and ESLint SUCCESS.
+- Failing baseline `Leg010PriceLookupRefocus`: first terminal choice and first barcode onChangeText in one React batch expected one read-only GET but the new choice fence rejected the legal text event. Do not weaken this regression.
+- Repair: shared guard has one input-only bridge from unselected terminal to first terminal in the SAME React render batch. It cannot authorize stale Enter/search/radio; new render clears bridge, T1->T2->T1 still revokes.
+- Commits: hook 9a3f194456f741b7fbd00a2e91b75ec8325e075d, PriceLookup 9a2f5818239562775286bdd033e72ce93b6241bd, Catalog 601311aceda2c3212aa0f1d0f4d97e7ae1bfce3c; same-batch + stale tests Catalog 3a66d4f45438a49105b197372fc0488db507084f and PriceLookup a5273bac7f85232f24de9625c173b60bcb915ae5.
+- Updated PROJECT_STATUS and architecture to document the narrowly scoped exception; full exact-head CI must be repeated. Backend and financial flags unchanged. Physical scanner/Android/provider NOT RUN.
