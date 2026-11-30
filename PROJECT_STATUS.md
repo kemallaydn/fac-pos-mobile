@@ -1,3 +1,9 @@
+## POS-UX-050 | Retained basket quantity callback A-B-A scope fence (2026-11-30)
+
+- [Issue #300](https://github.com/kemallaydn/fac-pos-mobile/issues/300): `CatalogPanel` row quantity actions now require the current unique `useTerminalScopeIdentity` epoch in addition to existing same-row-object, session, HTTPS URL, authenticated store and session validity checks. An old retained native plus/minus/remove/quantity-apply callback from scope A cannot update a reentered A after A→B→A even if the exact session, URL, store and basket-line references are reused. New authorized callbacks retain normal behavior.
+- `__tests__/CatalogStaleQuantityCallbacks.test.tsx` extends light/dark same-object A-B-A regression; historical store/line replacement tests remain. Related shared scope #299 is merged; larger [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) remains OPEN.
+- TypeScript, ESLint, Jest and HTTPS + source contracts require exact PR head CI SUCCESS before merge. No local tests at authoring. No backend, pricing/stock/tax, payment, PSP/TMS/fiscal, SDK/device capability. Android phone/tablet, physical scanner, TalkBack/200%-font, provider/staging NOT RUN.
+
 ## POS-REF-001 | Shared terminal candidate state with A-B-A epoch fencing (2026-11-30)
 
 - [Parent #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) **PARTIAL/OPEN**: Kasa + Fiyat Gör already share injected read-only `createEligibleTerminalLoader` and accessible `EligibleTerminalChoices`; added `useTerminalScopeIdentity` and `useEligibleTerminalState` to share the React candidate list provenance and deny stale native terminal events after HTTPS A→B→A, session/verified store changes, refresh or unmount.
