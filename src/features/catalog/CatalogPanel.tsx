@@ -211,7 +211,7 @@ export default function CatalogPanel({
     setBusy(false);
     setNotice('');
     setRetryScope(null);
-  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId]);
+  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates]);
 
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.
