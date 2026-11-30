@@ -1,3 +1,9 @@
+## POS-UX-040 | Eski toplu barkod hata/iptal olayları yeni oturumu değiştiremez (2026-11-30)
+
+- [Issue #277](https://github.com/kemallaydn/fac-pos-mobile/issues/277): `BulkBarcodePanel` prepare/apply hata ve finally yolları, preview iptal callback'i güncel render session/URL/merchant/store/terminal kapsamını doğrulamadan yeni oturumun notice/busy/preview durumuna dokunmaz.
+- `__tests__/BulkBarcodePanel.test.tsx`: açık/koyu temada eski doğrulama hatasının ve eski iptal callback'inin yeni operatöre etkisi yok, yeni doğrulama ve iptal normal çalışır. Yerel Jest/TS/ESLint NOT RUN; exact HEAD source-and-types + contracts SUCCESS olmadan merge yok. Session `docs/agent/sessions/2026-11-30-pos-ux-040-stale-batch-error-cancel-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-039 | Eski toplu barkod callback'leri önceki JWT ile sorgu yapamaz (2026-11-30)
 
 - [Issue #275](https://github.com/kemallaydn/fac-pos-mobile/issues/275): `BulkBarcodePanel.authorized()` güncel render session/backend URL/merchant/store/terminal kapsamını kontrol eder; `edit` ve `prepare` dahil eski native callback'ler önceki JWT ile HTTP başlatamaz veya yeni operatörün barkod girişini değiştiremez.
