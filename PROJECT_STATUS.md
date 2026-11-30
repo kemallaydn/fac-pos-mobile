@@ -1,3 +1,9 @@
+## POS-UX-039 | Eski toplu barkod callback'leri önceki JWT ile sorgu yapamaz (2026-11-30)
+
+- [Issue #275](https://github.com/kemallaydn/fac-pos-mobile/issues/275): `BulkBarcodePanel.authorized()` güncel render session/backend URL/merchant/store/terminal kapsamını kontrol eder; `edit` ve `prepare` dahil eski native callback'ler önceki JWT ile HTTP başlatamaz veya yeni operatörün barkod girişini değiştiremez.
+- `__tests__/BulkBarcodePanel.test.tsx`: açık/koyu modda eski toplu barkod giriş/verify olayları scope değişiminden sonra etkisiz, yeni güncel barkod sorgusu yeni JWT ile gerçekleşir. Yerel Jest/TS/ESLint NOT RUN; exact-head JS ve contracts SUCCESS merge koşulu. Session `docs/agent/sessions/2026-11-30-pos-ux-039-stale-bulk-barcode-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-038 | Eski taslak kaydet/geri yükle native callback'i eski JWT ile HTTP başlatamaz (2026-11-30)
 
 - [Issue #273](https://github.com/kemallaydn/fac-pos-mobile/issues/273): `IdentityDraftPanel.current()` güncel render session/URL/merchant/store/terminal scope ile eski closure kapsamını karşılaştırır; eski kaydet, farklı kaydet ve geri yükle butonları önceki access token ile POST/GET gönderemez.
