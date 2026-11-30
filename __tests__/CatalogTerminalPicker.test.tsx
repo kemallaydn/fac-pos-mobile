@@ -884,8 +884,14 @@ test.each(['light', 'dark'] as const)(
     const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
     try {
       await act(async () => {press('catalog-terminal-load').props.onPress();});
-      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
-      act(() => {input().props.onChangeText(code);});
+      const preChoiceEdit = input().props.onChangeText;
+      act(() => {
+        press('catalog-terminal-choice-' + terminalId).props.onPress();
+        preChoiceEdit(code);
+      });
+      expect(input().props.value).toBe(code);
+      act(() => {preChoiceEdit('9999999999999');});
+      expect(input().props.value).toBe(code);
       const staleEnter = input().props.onSubmitEditing;
       const staleSearch = press('catalog-search-button').props.onPress;
       const staleEdit = input().props.onChangeText;
