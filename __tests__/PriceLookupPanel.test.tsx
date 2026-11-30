@@ -376,3 +376,63 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gör ignores prior origin terminal choices and load after A-B-A',
+  async scheme => {
+    const {renderer, button} = mount(session, selection, scheme);
+    const render = (baseUrl: string) =>
+      <PriceLookupPanel palette={getPosPalette(scheme)}
+        baseUrl={baseUrl} session={session} selectedStore={selection}/>;
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      const staleChoice = button('price-lookup-terminal-' + terminalId)!.props.onPress;
+      const staleLoad = button('price-lookup-load-terminals')!.props.onPress;
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      act(() => {renderer.update(render('https://b-pos.test'));});
+      act(() => {renderer.update(render('https://pos.example.test'));});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}))
+        .toHaveLength(0);
+      await act(async () => {staleChoice(); staleLoad();});
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(button('price-lookup-search')?.props.disabled).toBe(true);
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      expect(button('price-lookup-search')?.props.disabled).toBe(false);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gör rejects old terminal radio callback during and after refreshed list',
+  async scheme => {
+    let finish!: (value: {terminals: {id: string; code: string}[]}) => void;
+    eligibleTerminals
+      .mockResolvedValueOnce({terminals: [{id: terminalId, code: 'POS-01'}]})
+      .mockImplementationOnce(() => new Promise(resolve => {finish = resolve;}));
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      const staleChoice = button('price-lookup-terminal-' + terminalId)!.props.onPress;
+      act(() => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {staleChoice();});
+      expect(button('price-lookup-search')?.props.disabled).toBe(true);
+      await act(async () => {finish({terminals: [{id: terminalId, code: 'POS-01'}]});});
+      act(() => {staleChoice();});
+      expect(button('price-lookup-search')?.props.disabled).toBe(true);
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      expect(button('price-lookup-search')?.props.disabled).toBe(false);
+      expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+    } finally {act(() => renderer.unmount());}
+  },
+);
