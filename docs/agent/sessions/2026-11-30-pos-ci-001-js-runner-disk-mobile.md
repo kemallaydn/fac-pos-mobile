@@ -8,3 +8,9 @@
 - Planned: `.github/workflows/pos-mobile-javascript-verify.yml`, `scripts/ci-js-disk-preflight.sh` and isolated shell tests, `PROJECT_STATUS.md`, this session.
 - Local tests NOT RUN at START. Android native, physical POS/scanner/TalkBack/200% font/staging/provider NOT RUN.
 - NEXT: commit safe preflight + fake-command shell tests; use exact PR-head CI to confirm/reject cleanup; merge only if both required workflows green.
+
+## CHECKPOINT (2026-11-30T12:34:00.376Z) | IN_PROGRESS
+- Created `scripts/ci-js-disk-preflight.sh` (`f837f206e07a2d73dc82ecc1b18b4a8c06ac9077`): bounded default npm cache cleanup conditional on strict initial <4GiB; verify cache path + non-symlink; remeasure and fail if below original threshold.
+- Added isolated fake df/npm four-case tests (`c18c2587ca836cb2b59be7cc90575c4562a0dc69`), wired into JS preflight (commit `521db672959bf8f27902ff56134854689a0d8892`). Status docs commit `5b15279480e57eff13faf3b5622ecbff8faa89ad`.
+- No native/backend/finance/payment/SDK or physical device changes. Real runner cleanup not claimed until exact PR-head logs. Local tests NOT RUN; CI pending.
+- NEXT: open PR and inspect exact-head CI; if cleanup insufficient, capture available/cached KiB, stop without merge; do not wipe unrelated data.
