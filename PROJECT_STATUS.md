@@ -1,3 +1,9 @@
+## POS-UX-044 | Son taslak geri yukleme onayi tekil intent'e bagli (2026-11-30)
+
+- Issue #285: IdentityDraftPanel son taslagi geri yukle iki adimli onayi yalniz sepet JSON fingerprint'iyle degil, benzersiz current restoreIntent nesnesiyle dogrular. Eski ikinci-tap callback'i guncel onayi ve ayni icerikle yeniden acilmis sepeti tuketemez; eski nonempty-sepet callback'i bos sepet tek-tap geri yuklemeye donusemez. Synchronous ilk-tap ref lock cift basmayi engeller.
+- Jest: IdentityDraftPanel.test.tsx light/dark yeniden acilan ayni sepet, stale confirm/first-tap ve nonempty->empty sepet regresyonu. Mevcut tek-tap bos sepet, surum ve son kayit/geri yukleme davranisi korunur. Yerel test NOT RUN; exact-head JavaScript (TypeScript, ESLint, Jest, HTTP) + Source Contracts CI SUCCESS olunca merge degerlendirilir.
+- Yalniz fiyatsiz taslak; backend, gercek fiyat/stok/KDV, PSP, odeme, native SDK degismedi. Android/scanner/TalkBack/200% font/staging/provider NOT RUN. Session: docs/agent/sessions/2026-11-30-pos-ux-044-restore-intent-identity-mobile.md
+
 ## POS-UX-043 | Same-scope taslak onaylari yalniz guncel intent'i tuketebilir (2026-11-30)
 
 - Issue #283: OwnDraftHistoryPanel history satir olaylari guncel liste nesnesine, silme ve ilk geri yukleme onaylari guncel confirm intent nesnesine, onizleme uygulama callback'i guncel preview nesnesine baglandi. Ayni oturumda ayni taslak tekrar secilse bile eski native callback DELETE, GET veya sepet restore baslatamaz.
