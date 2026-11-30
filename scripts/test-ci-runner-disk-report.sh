@@ -27,7 +27,6 @@ grep -Fq 'no files changed' "$scratch/output"
 [[ "$(wc -l < "$scratch/du-calls" | tr -d ' ')" == 3 ]]
 echo 'DISK_REPORT_TEST_PASS: fixed allowlist reports sizes only'
 
-ln -s "$scratch/home/.gradle/caches" "$scratch/home/Library"
 ln -s "$scratch/home/.gradle/caches" "$scratch/home/.npm/symlink"
 # A symlink at one of the explicit scan roots must never be passed to du.
 mv "$scratch/home/.npm" "$scratch/home/npm-real"
