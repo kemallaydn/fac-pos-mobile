@@ -1,3 +1,9 @@
+## POS-UX-024 | Sepet temizleme onayını tekil isteğe bağla (2026-11-30)
+
+- [Issue #245](https://github.com/kemallaydn/fac-pos-mobile/issues/245): `CatalogPanel` içinde yalnız JSON sepet fingerprint'i ile yapılan iki aşamalı silme doğrulaması, benzersiz ref ve React state intent nesnesiyle güçlendirildi. Önceki iptal/onay callback'i aynı ürünlerle yeniden açılan isteği tüketemez; mevcut sepet ve oturum/mağaza yetkisi silme anında tekrar doğrulanır.
+- `__tests__/BasketSafety.test.tsx` açık/koyu stale cancel, reopen/confirm, çift dokunma ve değişen sepet regresyonları eklendi. Local test NOT RUN; exact-head GitHub JS/Jest/TypeScript/ESLint ve source contracts CI bekleniyor. Agent kayıt: `docs/agent/sessions/2026-11-30-pos-ux-024-basket-clear-intent-mobile.md`.
+- Backend, gerçek fiyat/stok/vergi, ödeme, PSP/fiscal, native SDK değişmedi. Android, fiziksel scanner, TalkBack, 200% font ve staging gerçek kabul NOT RUN. LEG issue'ları açık kalır.
+
 ## POS-UX-023 | Kasa FOUND eklemesi tek kullanımlık (2026-11-30)
 
 - [Issue #243](https://github.com/kemallaydn/fac-pos-mobile/issues/243): manual `catalog-add-button` artık eşzamanlı ref ile mevcut `ScopedCatalogFound` kimliğini yalnız bir kez tüketir. Eski ekleme callback'i yeni FOUND sonucu üzerinde işlem yapamaz; başarısız `onAdd` durumunda aynı ürün yeniden denenebilir.

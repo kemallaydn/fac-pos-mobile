@@ -98,3 +98,69 @@ test('in-flight restore never overwrites newly scanned or edited local products'
   expect(JSON.stringify(notice.props.children)).toContain('geri yükleme iptal edildi');
   act(() => renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old basket clear/cancel events cannot affect a reopened identical confirmation',
+  scheme => {
+    const onClear = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const props = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, selectedStore: store, lines: [line],
+      onClear, onAdd: jest.fn(), onBatchAdd: jest.fn(),
+      onQuantity: jest.fn(), onReplace: jest.fn(),
+    };
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      // Initial double press before a React commit is only an intent request.
+      const initialPress = button('basket-clear').props.onPress;
+      act(() => {initialPress(); initialPress();});
+      expect(onClear).not.toHaveBeenCalled();
+      const staleConfirm = button('basket-clear').props.onPress;
+      const staleCancel = button('basket-clear-cancel').props.onPress;
+      act(() => {button('basket-clear-cancel').props.onPress();});
+      expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'}))
+        .toHaveLength(0);
+
+      act(() => {button('basket-clear').props.onPress();});
+      expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'}).length)
+        .toBeGreaterThan(0);
+      // Old callbacks were created for a prior intent with identical lines.
+      act(() => {staleConfirm(); staleCancel();});
+      expect(onClear).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'}).length)
+        .toBeGreaterThan(0);
+
+      const currentConfirm = button('basket-clear').props.onPress;
+      act(() => {currentConfirm(); currentConfirm();});
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'}))
+        .toHaveLength(0);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('old clear confirmation cannot clear after the basket changes', () => {
+  const onClear = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const props = {
+    palette, baseUrl: 'https://pos.example.test',
+    session, selectedStore: store, lines: [line],
+    onClear, onAdd: jest.fn(), onBatchAdd: jest.fn(),
+    onQuantity: jest.fn(), onReplace: jest.fn(),
+  };
+  act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!;
+  try {
+    act(() => {button('basket-clear').props.onPress();});
+    const staleConfirm = button('basket-clear').props.onPress;
+    act(() => {renderer.update(<CatalogPanel {...props} lines={[changed]}/>);});
+    act(() => {staleConfirm();});
+    expect(onClear).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'})).toHaveLength(0);
+  } finally {act(() => renderer.unmount());}
+});
