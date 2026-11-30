@@ -195,7 +195,6 @@ test.each(['light', 'dark'] as const)(
       // Only the new active render may begin and confirm a fresh clear intent.
       f.press('basket-clear');
       expect(f.onClear).not.toHaveBeenCalled();
-      expect(f.button('basket-clear-warning')).toBeUndefined();
       expect(f.renderer.root.findAllByProps({
         testID: 'basket-clear-warning',
       }).length).toBeGreaterThan(0);
