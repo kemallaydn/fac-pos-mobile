@@ -16,6 +16,15 @@ import {
 } from './posSessionModel';
 
 type LoginScope = Readonly<{baseUrl: string; session: PosSessionSnapshot | null}>;
+type LogoutRequest = Readonly<{
+  session: PosSessionSnapshot;
+  baseUrl: string;
+  merchantId: string | null;
+  storeId: string | null;
+  originScope: LoginScope;
+  originEpoch: number;
+  loginAttemptVersion: number;
+}>;
 
 /** A destructive store choice belongs to one verified session and origin. */
 type StoreSwitchIntent = Readonly<{
@@ -117,6 +126,9 @@ export default function PosSessionPanel({
   // Consume the intent synchronously so duplicate press events do nothing.
   const pendingStoreSwitchRef = useRef<StoreSwitchIntent | null>(null);
   const signingOut = useRef(false);
+  const logoutRequestRef = useRef<LogoutRequest | null>(null);
+  // This also changes while the session prop stays null and a new login starts.
+  const loginAttemptVersion = useRef(0);
   // A delayed native press from a previous render cannot sign out a newer
   // session (or an unchanged session after its authorized store changed).
   const currentLogoutScope = useRef({
@@ -132,9 +144,14 @@ export default function PosSessionPanel({
   const generation = useRef(0);
   // Source-of-truth for a login intent, even when the URL goes A -> B -> A.
   const loginScopeRef = useRef<LoginScope>({baseUrl, session});
+  const loginScopeEpoch = useRef(0);
   if (loginScopeRef.current.baseUrl !== baseUrl ||
       loginScopeRef.current.session !== session) {
     loginScopeRef.current = {baseUrl, session};
+    loginScopeEpoch.current += 1;
+    // Local logout already removed the old token. Do not let its pending
+    // server revoke prevent a replacement session from signing out.
+    if (logoutRequestRef.current) signingOut.current = false;
   }
   const loginScope = loginScopeRef.current;
   // Retained native submit closures must never reuse previously typed secrets.
@@ -167,6 +184,8 @@ export default function PosSessionPanel({
       generation.current += 1;
       inFlight.current = false;
       logoutIntentRef.current = null;
+      logoutRequestRef.current = null;
+      signingOut.current = false;
     };
   }, []);
 
@@ -261,6 +280,7 @@ export default function PosSessionPanel({
         !baseUrl.trim() || !email.trim() || !password ||
         latestCredentials.current.email !== email ||
         latestCredentials.current.password !== password) return;
+    loginAttemptVersion.current += 1;
     inFlight.current = true;
     const request = ++generation.current;
     const isCurrent = () => mounted.current &&
@@ -327,11 +347,40 @@ export default function PosSessionPanel({
   }
 
   async function signOut() {
-    if (!session || signingOut.current ||
+    if (!mounted.current || !session || signingOut.current ||
         currentLogoutScope.current.session !== session ||
         currentLogoutScope.current.baseUrl !== baseUrl ||
         currentLogoutScope.current.merchantId !== (selectedStore?.merchantId ?? null) ||
         currentLogoutScope.current.storeId !== (selectedStore?.storeId ?? null)) return;
+    const request: LogoutRequest = {
+      session, baseUrl,
+      merchantId: selectedStore?.merchantId ?? null,
+      storeId: selectedStore?.storeId ?? null,
+      originScope: loginScope,
+      originEpoch: loginScopeEpoch.current,
+      loginAttemptVersion: loginAttemptVersion.current,
+    };
+    const mayShowRemoteResult = () => {
+      const current = currentLogoutScope.current;
+      // An isolated test may keep the original session prop. Production
+      // advances exactly once to the local-logout null scope. A replacement
+      // cashier, other origin, A-B-A, or a new login attempt must fail closed.
+      const originalStillShown =
+        loginScopeRef.current === request.originScope &&
+        loginScopeEpoch.current === request.originEpoch &&
+        current.session === request.session &&
+        current.merchantId === request.merchantId &&
+        current.storeId === request.storeId;
+      const localLogoutShown =
+        loginScopeEpoch.current === request.originEpoch + 1 &&
+        loginScopeRef.current.session === null &&
+        current.session === null;
+      return mounted.current && logoutRequestRef.current === request &&
+        current.baseUrl === request.baseUrl &&
+        loginAttemptVersion.current === request.loginAttemptVersion &&
+        (originalStillShown || localLogoutShown);
+    };
+    logoutRequestRef.current = request;
     signingOut.current = true;
     logoutIntentRef.current = null;
     setLogoutIntent(null);
@@ -340,16 +389,22 @@ export default function PosSessionPanel({
     setPassword('');
     setNotice('Yerel oturum kapatıldı; sunucu çıkışı doğrulanıyor.');
     // Dispose of the local access token and volatile identity basket BEFORE
-    // awaiting a remote revoke; losing network access never retains a token.
+    // awaiting remote revoke. The original origin and token are captured.
     onLocalLogout();
     try {
       await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .logout(session.accessToken);
-      setNotice('Sunucu oturumu da iptal edildi.');
+      if (mayShowRemoteResult()) setNotice('Sunucu oturumu da iptal edildi.');
     } catch {
-      setNotice('Yerel oturum kapatıldı; sunucudaki iptal doğrulanamadı. Oturum süresini bekle veya yöneticiye bildir.');
+      if (mayShowRemoteResult()) {
+        setNotice('Yerel oturum kapatıldı; sunucudaki iptal doğrulanamadı. Oturum süresini bekle veya yöneticiye bildir.');
+      }
     } finally {
-      signingOut.current = false;
+      // An old request must not release the newer cashier's logout gate.
+      if (logoutRequestRef.current === request) {
+        logoutRequestRef.current = null;
+        signingOut.current = false;
+      }
     }
   }
 
