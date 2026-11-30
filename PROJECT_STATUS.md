@@ -1,3 +1,9 @@
+## POS-UX-025 | Eski Kasa adet callback'lerini satır sürümüne bağla (2026-11-30)
+
+- [Issue #247](https://github.com/kemallaydn/fac-pos-mobile/issues/247): `CatalogPanel` satırlarından geçen `onQuantity` artık eski render'ın ürününü güncel sepet satırı yerine kullanamaz. Aynı barkod değişmiş adetle güncellenir veya silinip yeniden eklenirse eski +/−/Kaldır/adet düzenleyici callback'i no-op; session/store/URL bağlamı da doğrulanır.
+- `__tests__/CatalogStaleQuantityCallbacks.test.tsx` açık/koyu ve stale satır/yeniden ekleme/scope regresyonları eklendi. Local Jest/TS/ESLint NOT RUN; exact PR HEAD JavaScript ve source contracts CI bekleniyor. Agent: `docs/agent/sessions/2026-11-30-pos-ux-025-stale-basket-quantity-mobile.md`.
+- Sadece kimlik bazlı geçici sepet; backend, fiyat/stok/KDV, ödeme/PSP/fiscal, native SDK değişmedi. Android, fiziksel scanner, TalkBack, %200 font, provider/staging NOT RUN.
+
 ## POS-UX-024 | Sepet temizleme onayını tekil isteğe bağla (2026-11-30)
 
 - [Issue #245](https://github.com/kemallaydn/fac-pos-mobile/issues/245): `CatalogPanel` içinde yalnız JSON sepet fingerprint'i ile yapılan iki aşamalı silme doğrulaması, benzersiz ref ve React state intent nesnesiyle güçlendirildi. Önceki iptal/onay callback'i aynı ürünlerle yeniden açılan isteği tüketemez; mevcut sepet ve oturum/mağaza yetkisi silme anında tekrar doğrulanır.
