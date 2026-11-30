@@ -436,3 +436,55 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gor stale T1 native Enter/search/radio fail after T1-T2-T1',
+  async scheme => {
+    const t2 = '45ea1613-1eb4-4c97-88ab-f52b80699e4f';
+    eligibleTerminals.mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}, {id: t2, code: 'POS-02'}],
+    });
+    lookupCatalog.mockResolvedValue({status: 'NOT_FOUND'});
+    const {renderer, button} = mount(session, selection, scheme);
+    const input = () => renderer.root.findByProps({testID: 'price-lookup-barcode'});
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      const staleEnter = input().props.onSubmitEditing;
+      const staleSearch = button('price-lookup-search')!.props.onPress;
+      const staleEdit = input().props.onChangeText;
+      const stalePickT2 = button('price-lookup-terminal-' + t2)!.props.onPress;
+
+      act(() => {button('price-lookup-terminal-' + t2)!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      await act(async () => {
+        staleEnter();
+        staleSearch();
+        staleEdit('9999999999999');
+        stalePickT2();
+      });
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(input().props.value).toBe(barcode);
+      expect(button('price-lookup-search')?.props.disabled).toBe(false);
+
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenLastCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId, barcode,
+      });
+      act(() => {button('price-lookup-terminal-' + t2)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      expect(lookupCatalog).toHaveBeenLastCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId: t2, barcode,
+      });
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
