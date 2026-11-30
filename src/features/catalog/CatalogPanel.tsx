@@ -619,6 +619,7 @@ export default function CatalogPanel({
               // quantity, a removed/re-added identity, or another store scope.
               const current = linesRef.current.find(item => item.barcode === barcode);
               if (barcode !== line.barcode || current !== line ||
+                  !inTerminalEpoch() ||
                   !sessionHasValidScope(session) || !verifiedStore ||
                   currentScope.current.session !== session ||
                   currentScope.current.baseUrl !== baseUrl ||
