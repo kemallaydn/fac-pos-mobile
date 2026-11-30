@@ -1,3 +1,9 @@
+## POS-UX-023 | Kasa FOUND eklemesi tek kullanımlık (2026-11-30)
+
+- [Issue #243](https://github.com/kemallaydn/fac-pos-mobile/issues/243): manual `catalog-add-button` artık eşzamanlı ref ile mevcut `ScopedCatalogFound` kimliğini yalnız bir kez tüketir. Eski ekleme callback'i yeni FOUND sonucu üzerinde işlem yapamaz; başarısız `onAdd` durumunda aynı ürün yeniden denenebilir.
+- Yeni `__tests__/CatalogManualAddSingleUse.test.tsx`: açık/koyu tema, aynı render'da çift basma, eski handler, farklı barkod için yeni doğrulama, başarısız ekleme tekrar denemesi. Local test **NOT RUN**; exact PR HEAD JavaScript/Jest/TypeScript/ESLint ve Source Contracts **PENDING**. Agent session: `docs/agent/sessions/2026-11-30-pos-ux-023-single-use-catalog-add-mobile.md`.
+- Sadece kimlik bazlı geçici sepet; gerçek Android, barkod cihazı, TalkBack, 200% font, staging/provider **NOT RUN**. Fiyat/stok/KDV/ödeme/fiscal/PSP/native SDK değişmedi; LEG kabul işleri açık.
+
 ## POS-UX-022 | Eski mağaza değiştirme onayı yeni isteği tüketemez (2026-11-30)
 
 - [Issue #241](https://github.com/kemallaydn/fac-pos-mobile/issues/241), source-only follow-up to merged #240. `PosSessionPanel` store confirmation and cancel handlers are now bound to their **rendered, unique** `StoreSwitchIntent` reference; old native callbacks cannot silently authorize or dismiss a replacement target (including a canceled-and-reopened same target). Current intent remains single-use, verified against live session, origin IDs and unpriced basket.
