@@ -55,39 +55,73 @@ export function getPingNoticeTone(stage: ConnectionStage): PosNoticeTone {
     : 'neutral';
 }
 
+type PingScope = Readonly<{baseUrl: string; locked: boolean}>;
+type PingStatus = Readonly<{scope: PingScope; stage: ConnectionStage}>;
+
 /** No address or token persisted. Read-only ping is initiated only by touch. */
 export default function ConnectivityPanel({
   palette, baseUrl, onBaseUrlChange, locked,
 }: Props) {
-  const [stage, setStage] = useState<ConnectionStage>('idle');
+  // Same URL after A -> B -> A is still a *different* operator action.
+  // Native controls may retain closures across external URL/lock changes.
+  const scopeRef = useRef<PingScope>({baseUrl, locked});
+  if (scopeRef.current.baseUrl !== baseUrl || scopeRef.current.locked !== locked) {
+    scopeRef.current = {baseUrl, locked};
+  }
+  const scope = scopeRef.current;
+  const [status, setStatus] = useState<PingStatus>(() => ({scope, stage: 'idle'}));
   const generation = useRef(0);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  // Never show the old origin's status before the scope-reset effect runs.
+  const stage = status.scope === scope ? status.stage : 'idle';
   const s = makeStyles(palette);
   const message = describeConnectionStage(stage);
   const disabled = !baseUrl.trim() || stage === 'checking';
 
-  // A late response must not update the screen after unmount.
-  useEffect(() => () => {
+  useEffect(() => {
     generation.current += 1;
+    inFlight.current = false;
+    setStatus({scope, stage: 'idle'});
+  }, [scope]);
+
+  // A late response or retained native event must not act after unmount.
+  useEffect(() => () => {
+    mounted.current = false;
+    generation.current += 1;
+    inFlight.current = false;
   }, []);
 
   function changeBaseUrl(value: string) {
+    if (!mounted.current || scopeRef.current !== scope || scope.locked) return;
     generation.current += 1;
-    if (!locked) onBaseUrlChange(value);
-    setStage('idle');
+    inFlight.current = false;
+    setStatus({scope, stage: 'idle'});
+    onBaseUrlChange(value);
   }
 
   async function check() {
+    if (!mounted.current || scopeRef.current !== scope ||
+        !baseUrl.trim() || inFlight.current) return;
     const current = ++generation.current;
-    setStage('checking');
+    inFlight.current = true; // Sync fence for retained double-tap handlers.
+    setStatus({scope, stage: 'checking'});
     try {
       const api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 6000});
       await api.ping();
-      if (current === generation.current) {
-        setStage('process-reachable');
+      if (mounted.current && scopeRef.current === scope &&
+          current === generation.current) {
+        setStatus({scope, stage: 'process-reachable'});
       }
     } catch (error: unknown) {
-      if (current === generation.current) {
-        setStage(classifyPingError(error));
+      if (mounted.current && scopeRef.current === scope &&
+          current === generation.current) {
+        setStatus({scope, stage: classifyPingError(error)});
+      }
+    } finally {
+      // An older result must never release a *new* origin's in-flight fence.
+      if (scopeRef.current === scope && current === generation.current) {
+        inFlight.current = false;
       }
     }
   }
