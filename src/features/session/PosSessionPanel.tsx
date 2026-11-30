@@ -115,6 +115,18 @@ export default function PosSessionPanel({
   // Consume the intent synchronously so duplicate press events do nothing.
   const pendingStoreSwitchRef = useRef<StoreSwitchIntent | null>(null);
   const signingOut = useRef(false);
+  // A delayed native press from a previous render cannot sign out a newer
+  // session (or an unchanged session after its authorized store changed).
+  const currentLogoutScope = useRef({
+    session, baseUrl,
+    merchantId: selectedStore?.merchantId ?? null,
+    storeId: selectedStore?.storeId ?? null,
+  });
+  currentLogoutScope.current = {
+    session, baseUrl,
+    merchantId: selectedStore?.merchantId ?? null,
+    storeId: selectedStore?.storeId ?? null,
+  };
   const generation = useRef(0);
   // State updates need not be synchronous. This ref prevents double-submit
   // before React renders the disabled button.
@@ -269,7 +281,11 @@ export default function PosSessionPanel({
   }
 
   async function signOut() {
-    if (!session || signingOut.current) return;
+    if (!session || signingOut.current ||
+        currentLogoutScope.current.session !== session ||
+        currentLogoutScope.current.baseUrl !== baseUrl ||
+        currentLogoutScope.current.merchantId !== (selectedStore?.merchantId ?? null) ||
+        currentLogoutScope.current.storeId !== (selectedStore?.storeId ?? null)) return;
     signingOut.current = true;
     logoutIntentRef.current = null;
     setLogoutIntent(null);
@@ -292,7 +308,11 @@ export default function PosSessionPanel({
   }
 
   function requestManualLogout() {
-    if (!session || signingOut.current) return;
+    if (!session || signingOut.current ||
+        currentLogoutScope.current.session !== session ||
+        currentLogoutScope.current.baseUrl !== baseUrl ||
+        currentLogoutScope.current.merchantId !== (selectedStore?.merchantId ?? null) ||
+        currentLogoutScope.current.storeId !== (selectedStore?.storeId ?? null)) return;
     if (hasUnpricedBasket) {
       const intent = {session};
       logoutIntentRef.current = intent;
