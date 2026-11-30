@@ -14,3 +14,9 @@
 - Added isolated fake df/npm four-case tests (`c18c2587ca836cb2b59be7cc90575c4562a0dc69`), wired into JS preflight (commit `521db672959bf8f27902ff56134854689a0d8892`). Status docs commit `5b15279480e57eff13faf3b5622ecbff8faa89ad`.
 - No native/backend/finance/payment/SDK or physical device changes. Real runner cleanup not claimed until exact PR-head logs. Local tests NOT RUN; CI pending.
 - NEXT: open PR and inspect exact-head CI; if cleanup insufficient, capture available/cached KiB, stop without merge; do not wipe unrelated data.
+
+## CHECKPOINT (2026-11-30T12:36:07.128Z) | IN_PROGRESS
+- Initial PR #288 head `f2813a868839e9d7f059789e3beb31d818d0a14e` JS run [46419899617](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46419899617) verified fake disk/cache **4/4 PASS**. Real Mac runner free disk: 2697544 KiB before, default disposable npm cache 1345644 KiB, 4053632 KiB after `npm cache clean --force`; **140672 KiB short of 4GiB**, preflight **FAILED as designed**. No TS/ESLint/Jest on that head.
+- Bounded follow-up source commit `fb3e7cc54c2b32708382c39edd960131216b269a`: if below threshold after npm cache cleanup, inspect only verified default `$HOME/.npm/_npx` temporary installs (not symlink/custom path); remove only if measured size can cover remaining shortfall; remeasure and fail if still under 4GiB. No Android/Gradle/Xcode/other runner/developer workspace cleanup.
+- Tests commit `80d61349ca3d15bad8d0cb4b91ba7cb57366d34e`: extends fake df/npm test to **seven** cases (npx sufficient, symlink refusal, custom cache refusal). These new cases NOT YET RUN on CI; do not claim PASS.
+- NEXT: rerun on exact latest PR head, inspect npx cache size, pass/fail, both required workflow outcomes. If not enough disk, preserve failing guard and leave PR open, operator intervention required.
