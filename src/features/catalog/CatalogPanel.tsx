@@ -298,7 +298,11 @@ export default function CatalogPanel({
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         !UUID.test(terminalId) || !terminals.some(t => t.id === terminalId) ||
         !BARCODE.test(barcode) || busy || loadingTerminals ||
-        activeLookup.current !== null) return;
+        activeLookup.current !== null ||
+        currentScope.current.session !== session ||
+        currentScope.current.baseUrl !== baseUrl ||
+        currentScope.current.merchantId !== verifiedStore.merchantId ||
+        currentScope.current.storeId !== verifiedStore.storeId) return;
     const currentRequest = ++requestVersion.current;
     // Guard delayed replies against a new render before effect cleanup.
     const belongsToCurrentScope = () => {
