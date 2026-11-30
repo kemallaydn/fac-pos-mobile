@@ -57,6 +57,19 @@ export default function IdentityDraftPanel({
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
   useEffect(() => {
+    // Scope changed: an earlier request may never resolve. Do not carry its
+    // pending lock or server-acknowledged draft into a replacement operator.
+    generation.current++;
+    pending.current = false;
+    restoreFingerprint.current = null;
+    setBusy(false);
+    setConfirmOverwrite(false);
+    setSaved(null);
+    setAcknowledgedLines(null);
+    setNotice('');
+  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
+      session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
+  useEffect(() => {
     // A changed cart invalidates an earlier overwrite confirmation.
     restoreFingerprint.current = null;
     setConfirmOverwrite(false);
