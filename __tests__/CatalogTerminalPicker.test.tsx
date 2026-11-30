@@ -930,3 +930,59 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","terminal yetkisi doğrulanamadı"],["light","TIMEOUT","Sunucuya ulaşılamadı"],["dark","UNAUTHORIZED","Oturum geçersiz"],["dark","FORBIDDEN","terminal yetkisi doğrulanamadı"],["dark","TIMEOUT","Sunucuya ulaşılamadı"]] as const)(
+  '%s: Kasa terminal list %s fails closed and deliberate retry recovers',
+  async (scheme, failure, notice) => {
+    const getTerminals = jest.fn()
+      .mockRejectedValueOnce(new PosApiFailure(failure))
+      .mockResolvedValue({terminals: [{id: terminalId, code: 'POS-01'}]});
+    const lookupCatalog = jest.fn().mockResolvedValue({status: 'NOT_FOUND'});
+    const onAdd = jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals: getTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test"
+        session={session} selectedStore={selectedStore} lines={[]}
+        onAdd={onAdd} onBatchAdd={jest.fn()} onQuantity={jest.fn()}
+        onClear={jest.fn()} onReplace={jest.fn()}/>,
+    );});
+    const press = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(n => typeof n.props.onPress === 'function')!;
+    try {
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      expect(getTerminals).toHaveBeenCalledTimes(1);
+      expect(getTerminals).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+      });
+      expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}))
+        .toHaveLength(0);
+      expect(press('catalog-search-button').props.disabled).toBe(true);
+      expect(renderer.root.findByProps({testID: 'catalog-notice'})
+        .props.children).toContain(notice);
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(onAdd).not.toHaveBeenCalled();
+
+      // Recovery must be a new explicit load, never a fabricated terminal.
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      expect(getTerminals).toHaveBeenCalledTimes(2);
+      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText('8690000000012');
+      });
+      expect(press('catalog-search-button').props.disabled).toBe(false);
+      await act(async () => {press('catalog-search-button').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId, terminalId,
+        barcode: '8690000000012',
+      });
+      expect(onAdd).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
