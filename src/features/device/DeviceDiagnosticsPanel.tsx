@@ -1,8 +1,8 @@
-import React from 'react';
-import {Platform, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
-import {space, type PosPalette} from '../../design-system/posTheme';
+import React, {useEffect, useRef, useState} from 'react';
+import {Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
-import {describePublicDeviceMetrics} from './deviceDiagnosticsModel';
+import {buildPublicDeviceSupportSummary, describePublicDeviceMetrics} from './deviceDiagnosticsModel';
 
 type Props = Readonly<{palette: PosPalette}>;
 
@@ -13,13 +13,41 @@ type Props = Readonly<{palette: PosPalette}>;
  */
 export default function DeviceDiagnosticsPanel({palette}: Props) {
   const {width, height, fontScale} = useWindowDimensions();
-  const details = describePublicDeviceMetrics({
+  const runtimeMetrics = {
     os: Platform.OS,
     osVersion: Platform.Version,
     width,
     height,
     fontScale,
-  });
+  };
+  const details = describePublicDeviceMetrics(runtimeMetrics);
+  const latestSummary = useRef('');
+  latestSummary.current = buildPublicDeviceSupportSummary(runtimeMetrics);
+  const sharing = useRef(false);
+  const mounted = useRef(true);
+  const [busy, setBusy] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  useEffect(() => () => {mounted.current = false;}, []);
+
+  async function shareSummary() {
+    // Native share-sheet callbacks may be retained after unmount or re-render.
+    if (!mounted.current || sharing.current) return;
+    sharing.current = true; // Synchronous double-tap gate before React re-render.
+    setBusy(true);
+    setShareFailed(false);
+    try {
+      // No network/clipboard or automatic collection. OS share sheet opens
+      // only after explicit user action; payload has no token/merchant/device ID.
+      await Share.share({message: latestSummary.current});
+      // A dismissed share sheet is NOT reported as a successful delivery.
+    } catch (_error: unknown) {
+      // Native errors are not printed: paths/identifiers may be embedded.
+      if (mounted.current) setShareFailed(true);
+    } finally {
+      sharing.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
   const styles = StyleSheet.create({
     root: {
       borderWidth: 1,
@@ -33,6 +61,18 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
     heading: {color: palette.ink, fontWeight: '800', fontSize: 17},
     item: {color: palette.ink, fontSize: 14, lineHeight: 22},
     muted: {color: palette.muted, fontSize: 13, lineHeight: 20},
+    shareButton: {
+      minHeight: layoutTokens.minTouchTarget,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: palette.border,
+      backgroundColor: palette.surfaceAlt,
+      paddingHorizontal: space.md,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    shareButtonText: {color: palette.ink, fontSize: 15, fontWeight: '700'},
+    disabled: {opacity: 0.45},
   });
   return (
     <View testID="device-diagnostics-panel" style={styles.root}>
@@ -73,6 +113,28 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
         Bu bölüm kimlik, cihaz seri numarası, IP, token veya mağaza bilgisi toplamaz.
         Test veya cihaz komutu başlatmaz.
       </Text>
+      <Pressable
+        testID="device-diagnostics-share"
+        accessibilityRole="button"
+        accessibilityLabel="Tanılama özetini paylaş"
+        accessibilityHint="Yalnızca işletim sistemi, uygulama ekran alanı ve yazı ölçeğini işletim sisteminin paylaşım menüsünde sunar"
+        disabled={busy}
+        accessibilityState={{disabled: busy}}
+        onPress={() => {void shareSummary();}}
+        style={[styles.shareButton, busy && styles.disabled]}>
+        <Text style={styles.shareButtonText}>
+          {busy ? 'Paylaşım menüsü açılıyor…' : 'Tanılama özetini paylaş'}
+        </Text>
+      </Pressable>
+      {shareFailed ? (
+        <PosNotice
+          palette={palette}
+          tone="caution"
+          testID="device-diagnostics-share-error"
+          title="Paylaşım açılamadı"
+          message="Tanılama özetini paylaşma işlemi tamamlanamadı. İstersen yeniden deneyebilirsin."
+        />
+      ) : null}
     </View>
   );
 }
