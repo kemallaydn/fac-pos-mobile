@@ -194,14 +194,16 @@ export default function OwnDraftHistoryPanel({
         !history?.includes(row)) return;
     setConfirmed(null);
     setPreview(null);
-    setDeleteConfirm(row);
+    // New object even for the same row: every delete prompt is a distinct intent.
+    setDeleteConfirm({...row});
     setNotice('Bu kayıtlı taslak kalıcı olarak silinecek. Sepet korunacak. Onayla.');
   }
 
   async function deleteSelected() {
     if (pending.current || !current() || !deleteConfirm ||
         deleteConfirmRef.current !== deleteConfirm ||
-        historyRef.current !== history || !history?.includes(deleteConfirm)) return;
+        historyRef.current !== history || !history?.some(row =>
+          row.draftId === deleteConfirm.draftId && row.version === deleteConfirm.version)) return;
     const row = deleteConfirm;
     const token = ++generation.current;
     pending.current = true;
