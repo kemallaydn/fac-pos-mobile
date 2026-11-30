@@ -47,6 +47,8 @@ export default function OwnDraftHistoryPanel({
     comparison: DraftRestorePreview;
   } | null>(null);
   const generation = useRef(0);
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
   const pending = useRef(false);
   // Render-time identity fence. Effects may run after a retained native press.
   const latestScope = useRef({session, baseUrl, store, terminalId});
@@ -160,9 +162,9 @@ export default function OwnDraftHistoryPanel({
         ? 'Daha eski taslak bulunamadı. İlk sayfayı yeniden açabilirsin.'
         : 'Bu terminalde kayıtlı taslak bulunamadı.');
     } catch (error) {
-      if (token === generation.current) setNotice(message(error));
+      if (token === generation.current && current()) setNotice(message(error));
     } finally {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -206,7 +208,7 @@ export default function OwnDraftHistoryPanel({
       setNotice('Taslak silindi. Güncel liste için yeniden listele. Sepet korundu.');
       onDeleted?.(row.draftId);
     } catch (error) {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         // Lost DELETE response is ambiguous. Never automatically retry or
         // claim the server deleted anything; force a new history read.
         setHistory(null);
@@ -216,7 +218,7 @@ export default function OwnDraftHistoryPanel({
           : message(error));
       }
     } finally {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -254,9 +256,9 @@ export default function OwnDraftHistoryPanel({
       setPreview({row, snapshot: restored, fingerprint, comparison});
       setNotice('Önizlemeyi kontrol et; hiçbir ürün henüz değiştirilmedi.');
     } catch (error) {
-      if (token === generation.current) setNotice(message(error));
+      if (token === generation.current && current()) setNotice(message(error));
     } finally {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -294,11 +296,11 @@ export default function OwnDraftHistoryPanel({
       onRestore(refreshed);
       setNotice('Önizleme onaylandı. Fiyatsız taslak geri yüklendi; satış yapılmadı.');
     } catch (error) {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         setNotice(message(error) + ' Önizleme iptal edildi, sepet korundu.');
       }
     } finally {
-      if (token === generation.current) {
+      if (token === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -409,7 +411,11 @@ export default function OwnDraftHistoryPanel({
           </Pressable>
           <Pressable testID="draft-history-preview-cancel"
             accessibilityRole="button" disabled={busy}
-            onPress={() => {setPreview(null); setNotice('Geri yükleme iptal edildi. Sepet korundu.');}}
+            onPress={() => {
+              if (!current() || previewRef.current !== preview) return;
+              setPreview(null);
+              setNotice('Geri yükleme iptal edildi. Sepet korundu.');
+            }}
             style={styles.button}>
             <Text style={styles.buttonText}>Vazgeç, sepeti koru</Text>
           </Pressable>

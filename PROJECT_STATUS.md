@@ -1,3 +1,9 @@
+## POS-UX-042 | Eski taslak gecmisi hata ve iptal olaylari yeni oturumu bozamaz (2026-11-30)
+
+- Issue #281: OwnDraftHistoryPanel list/delete/restore/preview apply catch/finally yalniz son generation ile degil, canli session/backend URL/store/terminal scope ile onaylanir. Eski preview-cancel canli scope ve preview nesne kimligi dogrulamadan degisiklik yapmaz.
+- Test: OwnDraftHistoryPanel.test.tsx light/dark stale rejected request + stale preview cancel; yeni JWT ile guncel taslak tarihi korunur. Yerel test NOT RUN; exact-head JS/contracts SUCCESS merge kosulu.
+- Backend/PSP/payment/native unchanged. Android/scanner/TalkBack/200% font/staging/provider NOT RUN. Session: docs/agent/sessions/2026-11-30-pos-ux-042-history-errors-preview-cancel-mobile.md
+
 ## POS-UX-041 | Eski taslak hata yaniti yeni oturumu bozmaz (2026-11-30)
 
 - Issue #279: IdentityDraftPanel save/restore catch ve finally yollari guncel session/origin/store/terminal dogrulamasi olmadan state degistirmez. Kapsam degisiminde eski pending/saved/acknowledged durumlari temizlenir.

@@ -449,3 +449,63 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: previous history failure and preview cancel cannot alter replacement session',
+  async scheme => {
+    let rejectOld!: (error: Error) => void;
+    const firstRequest = new Promise<never>((_resolve, reject) => {
+      rejectOld = reject;
+    });
+    const ownIdentityDraftHistory = jest.fn()
+      .mockImplementationOnce(() => firstRequest)
+      .mockResolvedValue({drafts: [summary]});
+    const getIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory, getIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const shared = {
+      palette: getPosPalette(scheme), store, terminalId,
+      lines: [line], onRestore: jest.fn(), onDeleted: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <OwnDraftHistoryPanel {...shared}
+        session={session} baseUrl="https://before.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      act(() => {button('draft-history-load').props.onPress();});
+      act(() => {renderer.update(<OwnDraftHistoryPanel {...shared}
+        session={{...session, accessToken: 'NEXT_HISTORY_JWT'}}
+        baseUrl="https://after.example.test"/>);});
+      await act(async () => {button('draft-history-load').props.onPress();});
+      expect(ownIdentityDraftHistory).toHaveBeenLastCalledWith({
+        accessToken: 'NEXT_HISTORY_JWT', merchantId, storeId, terminalId, limit: 10,
+      });
+      expect(button('draft-history-row-' + draftId)).toBeDefined();
+      await act(async () => {rejectOld(new Error('old lookup failed'));});
+      expect(renderer.root.findAllByProps({testID: 'draft-history-notice'}))
+        .toHaveLength(0);
+      expect(button('draft-history-row-' + draftId)).toBeDefined();
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      await act(async () => {button('draft-history-confirm').props.onPress();});
+      const oldCancel = button('draft-history-preview-cancel').props.onPress;
+      act(() => {renderer.update(<OwnDraftHistoryPanel {...shared}
+        session={{...session, accessToken: 'FINAL_HISTORY_JWT'}}
+        baseUrl="https://final.example.test"/>);});
+      await act(async () => {button('draft-history-load').props.onPress();});
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      await act(async () => {button('draft-history-confirm').props.onPress();});
+      act(() => {oldCancel();});
+      expect(renderer.root.findAllByProps({testID: 'draft-history-restore-preview'}).length)
+        .toBeGreaterThan(0);
+      act(() => {button('draft-history-preview-cancel').props.onPress();});
+      expect(renderer.root.findAllByProps({testID: 'draft-history-restore-preview'}))
+        .toHaveLength(0);
+      expect(shared.onRestore).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
