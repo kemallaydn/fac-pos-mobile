@@ -141,9 +141,9 @@ export default function CatalogPanel({
   // The view derives the selected scope from the current server-returned context.
   const verifiedStore = resolveVerifiedTerminalStore(session, selectedStore);
   const hasVerifiedStore = verifiedStore !== null;
-  const currentScope = useRef({session, baseUrl,
+  const currentScope = useRef({session, baseUrl, terminalId,
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId});
-  currentScope.current = {session, baseUrl,
+  currentScope.current = {session, baseUrl, terminalId,
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId};
   latestFoundRef.current = found;
   const s = stylesFor(palette);
@@ -215,6 +215,9 @@ export default function CatalogPanel({
     currentScope.current.baseUrl === baseUrl &&
     currentScope.current.merchantId === verifiedStore.merchantId &&
     currentScope.current.storeId === verifiedStore.storeId;
+  const inCurrentChildBasketScope = () => inCurrentTerminalScope() &&
+    currentScope.current.terminalId === terminalId &&
+    !!terminalId && terminals.some(t => t.id === terminalId);
 
   async function loadTerminals() {
     if (!session || !verifiedStore || !inCurrentTerminalScope() ||
@@ -685,7 +688,9 @@ export default function CatalogPanel({
           store={verifiedStore}
           terminalId={terminalId}
           lines={lines}
-          onReplace={onReplace}
+          onReplace={items => {
+            if (inCurrentChildBasketScope()) onReplace(items);
+          }}
           adoptedDraft={loadedHistoryDraft}
           deletedDraftId={deletedSavedDraftId}
         />
@@ -694,7 +699,9 @@ export default function CatalogPanel({
             ':' + verifiedStore.storeId + ':' + terminalId}
           palette={palette} baseUrl={baseUrl} session={session}
           store={verifiedStore} terminalId={terminalId}
-          lines={lines} onBatchAdd={onBatchAdd}
+          lines={lines} onBatchAdd={items => {
+            if (inCurrentChildBasketScope()) onBatchAdd(items);
+          }}
         />
         <OwnDraftHistoryPanel
           key={'history:' + session.user.id + ':' + verifiedStore.merchantId + ':' +
@@ -706,11 +713,13 @@ export default function CatalogPanel({
           terminalId={terminalId}
           lines={lines}
           onDeleted={draftId => {
+            if (!inCurrentChildBasketScope()) return;
             setDeletedSavedDraftId(draftId);
             setLoadedHistoryDraft(previous =>
               previous?.draftId === draftId ? null : previous);
           }}
           onRestore={snapshot => {
+            if (!inCurrentChildBasketScope()) return;
             onReplace(snapshot.items.map(item => ({
               barcode: item.barcode, stockCode: item.stockCode,
               description: item.description, quantity: item.quantity,
