@@ -29,10 +29,9 @@ import {
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../session/posSessionModel';
-import {
-  resolveVerifiedTerminalStore, terminalIsEligible,
-} from '../terminal/terminalScopeModel';
+import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
+import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,9 +112,7 @@ export default function CatalogPanel({
   const [terminalId, setTerminalId] = useState('');
   const [loadedHistoryDraft, setLoadedHistoryDraft] = useState<IdentityDraftSnapshot | null>(null);
   const [deletedSavedDraftId, setDeletedSavedDraftId] = useState<string | null>(null);
-  const [terminals, setTerminals] = useState<readonly EligiblePosTerminal[]>([]);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
-  const [terminalsLoaded, setTerminalsLoaded] = useState(false);
   const [barcode, setBarcode] = useState('');
   const [basketSearch, setBasketSearch] = useState('');
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
@@ -140,6 +137,16 @@ export default function CatalogPanel({
   // Never trust locally editable store names or IDs as catalog authorization.
   // The view derives the selected scope from the current server-returned context.
   const verifiedStore = resolveVerifiedTerminalStore(session, selectedStore);
+  const {
+    scope: terminalViewScope, isCurrent: inTerminalEpoch,
+    terminals: visibleTerminals, hasLoaded: terminalListLoaded,
+    clear: clearTerminalCandidates, accept: acceptTerminalCandidates,
+    canSelect: canSelectTerminal,
+  } = useEligibleTerminalState({
+    session, baseUrl,
+    merchantId: verifiedStore?.merchantId ?? null,
+    storeId: verifiedStore?.storeId ?? null,
+  });
   const hasVerifiedStore = verifiedStore !== null;
   const currentScope = useRef({session, baseUrl, terminalId,
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId});
@@ -166,11 +173,11 @@ export default function CatalogPanel({
       validScope: sessionHasValidScope(session),
       storeVerified: hasVerifiedStore,
       terminalId,
-      eligibleTerminals: terminals,
+      eligibleTerminals: visibleTerminals,
     })) {
       barcodeInputRef.current?.focus();
     }
-  }, [quickScan, terminalId, terminals, session,
+  }, [quickScan, terminalId, visibleTerminals, terminalViewScope, session,
     selectedStore?.merchantId, selectedStore?.storeId, hasVerifiedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
@@ -198,18 +205,18 @@ export default function CatalogPanel({
     // Rapid auto-add is an operator preference, never inherited by a new scope.
     setQuickScan(false);
     setLoadedHistoryDraft(null);
-    setTerminals([]);
-    setTerminalsLoaded(false);
+    clearTerminalCandidates();
     setLoadingTerminals(false);
     setFound(null);
     setBusy(false);
     setNotice('');
     setRetryScope(null);
-  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId]);
+  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates]);
 
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.
-  const inCurrentTerminalScope = () => !!session && !!verifiedStore &&
+  const inCurrentTerminalScope = () => inTerminalEpoch() &&
+    !!session && !!verifiedStore &&
     sessionHasValidScope(session) &&
     currentScope.current.session === session &&
     currentScope.current.baseUrl === baseUrl &&
@@ -217,7 +224,8 @@ export default function CatalogPanel({
     currentScope.current.storeId === verifiedStore.storeId;
   const inCurrentChildBasketScope = () => inCurrentTerminalScope() &&
     currentScope.current.terminalId === terminalId &&
-    !!terminalId && terminals.some(t => t.id === terminalId);
+    !!terminalId && visibleTerminals.some(t =>
+      t.id === terminalId && canSelectTerminal(t));
 
   async function loadTerminals() {
     if (!session || !verifiedStore || !inCurrentTerminalScope() ||
@@ -232,8 +240,7 @@ export default function CatalogPanel({
     }
     const version = ++requestVersion.current;
     activeLookup.current = null;
-    setTerminals([]);
-    setTerminalsLoaded(false);
+    clearTerminalCandidates();
     setTerminalId('');
     setLoadedHistoryDraft(null);
     setFound(null);
@@ -241,7 +248,8 @@ export default function CatalogPanel({
     setRetryScope(null);
     setLoadingTerminals(true);
     onClear();
-    const stillCurrent = () => version === requestVersion.current &&
+    const stillCurrent = () => inTerminalEpoch() &&
+      version === requestVersion.current &&
       currentScope.current.session === session &&
       currentScope.current.baseUrl === baseUrl &&
       currentScope.current.merchantId === verifiedStore.merchantId &&
@@ -255,8 +263,7 @@ export default function CatalogPanel({
         }).eligibleTerminals(query),
       });
       if (result.kind !== 'LOADED' || !stillCurrent()) return;
-      setTerminals(result.terminals);
-      setTerminalsLoaded(true);
+      if (!acceptTerminalCandidates(result.terminals)) return;
       if (result.terminals.length === 0) {
         setNotice('Bu mağazada güveni doğrulanmış etkin terminal bulunamadı.');
       }
@@ -269,7 +276,7 @@ export default function CatalogPanel({
 
   function chooseTerminal(terminal: EligiblePosTerminal) {
     if (!session || !verifiedStore || !inCurrentTerminalScope() ||
-        !terminalIsEligible(terminal, terminals)) return;
+        !canSelectTerminal(terminal) || terminalLoader.current.isLoading()) return;
     if (terminalId !== terminal.id && linesRef.current.length > 0) {
       setRetryScope(null);
       setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
@@ -312,9 +319,10 @@ export default function CatalogPanel({
 
   async function lookup(autoAdd = false) {
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
-        !UUID.test(terminalId) || !terminals.some(t => t.id === terminalId) ||
+        !UUID.test(terminalId) || !visibleTerminals.some(t =>
+          t.id === terminalId && canSelectTerminal(t)) ||
         !BARCODE.test(barcode) || busy || loadingTerminals ||
-        activeLookup.current !== null ||
+        activeLookup.current !== null || !inCurrentTerminalScope() ||
         currentScope.current.session !== session ||
         currentScope.current.baseUrl !== baseUrl ||
         currentScope.current.merchantId !== verifiedStore.merchantId ||
@@ -323,7 +331,7 @@ export default function CatalogPanel({
     // Guard delayed replies against a new render before effect cleanup.
     const belongsToCurrentScope = () => {
       const current = currentScope.current;
-      return currentRequest === requestVersion.current &&
+      return inTerminalEpoch() && currentRequest === requestVersion.current &&
         current.session === session && current.baseUrl === baseUrl &&
         current.merchantId === verifiedStore.merchantId &&
         current.storeId === verifiedStore.storeId;
@@ -393,23 +401,25 @@ export default function CatalogPanel({
   const scopedLines = verifiedStore ? lines : [];
   const visibleLines = sortCatalogDraft(
     searchCatalogDraft(scopedLines, basketSearch), basketSort);
-  const showNetworkRetry = scopedIdentityRetryVisible({
+  const showNetworkRetry = inTerminalEpoch() && scopedIdentityRetryVisible({
     retryScope, session, store: verifiedStore, baseUrl, terminalId, barcode,
   });
   const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
-    UUID.test(terminalId) && terminals.some(t => t.id === terminalId) &&
+    UUID.test(terminalId) && visibleTerminals.some(t =>
+      t.id === terminalId && canSelectTerminal(t)) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
   const canRefocusBarcode = UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
     validScope: sessionHasValidScope(session),
     storeVerified: hasVerifiedStore,
     terminalId,
-    eligibleTerminals: terminals,
+    eligibleTerminals: visibleTerminals,
     busy,
     loadingTerminals,
   });
-  const shownFound = currentCatalogFound({
-    found, session, store: verifiedStore, baseUrl, terminalId, barcode,
-  });
+  const shownFound = terminalListLoaded &&
+    inTerminalEpoch() ? currentCatalogFound({
+      found, session, store: verifiedStore, baseUrl, terminalId, barcode,
+    }) : null;
 
   return (
     <View testID="catalog-panel">
@@ -439,13 +449,13 @@ export default function CatalogPanel({
                 {loadingTerminals ? 'Terminaller yükleniyor…' : 'Yetkili terminalleri getir'}
               </Text>
             </Pressable>
-            {terminalsLoaded && terminals.length > 0 ? (
+            {terminalListLoaded && visibleTerminals.length > 0 ? (
               <EligibleTerminalChoices
                 variant="catalog"
                 palette={palette}
                 containerTestID="catalog-terminal-choices"
                 choiceTestIDPrefix="catalog-terminal-choice-"
-                terminals={terminals}
+                terminals={visibleTerminals}
                 selectedTerminalId={terminalId}
                 onSelect={chooseTerminal}
               />
@@ -482,7 +492,7 @@ export default function CatalogPanel({
               disabled={!canRefocusBarcode}
               onPress={() => {
                 // Local focus only; never performs a catalog/provider request.
-                if (inCurrentTerminalScope() && canRefocusBarcode) {
+                if (inCurrentChildBasketScope() && canRefocusBarcode) {
                   barcodeInputRef.current?.focus();
                 }
               }}
@@ -677,7 +687,8 @@ export default function CatalogPanel({
         ) : <Text style={s.hint}>Henüz ürün eklenmedi.</Text>}
       </View>
       {session && verifiedStore && sessionHasValidScope(session) &&
-       UUID.test(terminalId) && terminals.some(t => t.id === terminalId) ? (
+       UUID.test(terminalId) && visibleTerminals.some(t =>
+         t.id === terminalId && canSelectTerminal(t)) ? (
         <>
         <IdentityDraftPanel
           key={session.user.id + ':' + verifiedStore.merchantId + ':' +

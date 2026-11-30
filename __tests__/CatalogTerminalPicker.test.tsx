@@ -771,3 +771,88 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old Catalog terminal controls cannot revive a list after HTTPS A-B-A',
+  async scheme => {
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onClear = jest.fn();
+    const palette = getPosPalette(scheme);
+    const render = (baseUrl: string) =>
+      <CatalogPanel palette={palette} baseUrl={baseUrl}
+        session={session} selectedStore={selectedStore} lines={[]}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
+        onQuantity={jest.fn()} onClear={onClear} onReplace={jest.fn()}/>;
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(render('https://a-pos.test'));});
+    const press = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      const oldChoice = press('catalog-terminal-choice-' + terminalId).props.onPress;
+      const oldLoad = press('catalog-terminal-load').props.onPress;
+      const clearCount = onClear.mock.calls.length;
+      act(() => {renderer.update(render('https://b-pos.test'));});
+      act(() => {renderer.update(render('https://a-pos.test'));});
+      expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}))
+        .toHaveLength(0);
+      await act(async () => {oldChoice(); oldLoad();});
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(onClear).toHaveBeenCalledTimes(clearCount);
+      expect(press('catalog-search-button').props.disabled).toBe(true);
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'catalog-barcode-input'})
+          .props.onChangeText('8690000000012');
+      });
+      expect(press('catalog-search-button').props.disabled).toBe(false);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: Catalog refuses old candidate onPress during and after terminal-list refresh',
+  async scheme => {
+    let finish!: (value: {terminals: {id: string; code: string}[]}) => void;
+    const eligibleTerminals = jest.fn()
+      .mockResolvedValueOnce({terminals: [{id: terminalId, code: 'POS-01'}]})
+      .mockImplementationOnce(() => new Promise(resolve => {finish = resolve;}));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onClear = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(scheme)}
+        baseUrl="https://a-pos.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={jest.fn()} onBatchAdd={jest.fn()}
+        onQuantity={jest.fn()} onClear={onClear} onReplace={jest.fn()}/>,
+    );});
+    const press = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      const staleChoice = press('catalog-terminal-choice-' + terminalId).props.onPress;
+      act(() => {press('catalog-terminal-load').props.onPress();});
+      const afterRefreshClear = onClear.mock.calls.length;
+      act(() => {staleChoice();});
+      expect(onClear).toHaveBeenCalledTimes(afterRefreshClear);
+      expect(press('catalog-search-button').props.disabled).toBe(true);
+      await act(async () => {finish({terminals: [{id: terminalId, code: 'POS-01'}]});});
+      act(() => {staleChoice();});
+      expect(onClear).toHaveBeenCalledTimes(afterRefreshClear);
+      expect(press('catalog-search-button').props.disabled).toBe(true);
+      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
+      expect(onClear).toHaveBeenCalledTimes(afterRefreshClear + 1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
