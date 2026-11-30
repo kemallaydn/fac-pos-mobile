@@ -11,3 +11,10 @@
 1. Add read-only usage reporter and mocked non-mutating boundary tests, wire into JS preflight.
 2. Open bounded PR, inspect printed measurements, report operator-safe maintenance targets.
 3. Keep #301 pending until its own exact-head JS and Source Contracts succeed.
+
+## IN_PROGRESS checkpoint
+- Read-only reporter: `scripts/ci-runner-disk-report.sh` commit `151f07424c34910b5bc34fbfe12f400acef54dd6`.
+- Mock boundary test: `scripts/test-ci-runner-disk-report.sh` commit `ecd13434996656ef215c0821c41747db76da9528`.
+- Workflow report before strict preflight: commit `19a39518f83d694956d515aaf5dd0b1784ed9423`.
+- PROJECT_STATUS update commit `f03afab52d609d0581bf6162a6bdcbbb3eb5a8ce`.
+- Local Mac runner shell tests NOT RUN; GitHub PR validation pending. Diagnostic itself never frees disk or declares #301 source gate PASS.
