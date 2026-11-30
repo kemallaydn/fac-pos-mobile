@@ -667,3 +667,57 @@ test('old terminal-selection callback cannot clear new operator basket',async()=
     })).toHaveLength(0);
   } finally {act(()=>renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old barcode input and quick-scan switch cannot modify replacement session',
+  async scheme => {
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const props = {
+      palette: getPosPalette(scheme),
+      selectedStore, lines: [] as const,
+      onAdd: jest.fn(), onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel {...props} session={session}
+        baseUrl="https://old-pos.example.test"/>,
+    );});
+    const findButton = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {findButton('catalog-terminal-load').props.onPress();});
+      act(() => {findButton('catalog-terminal-choice-' + terminalId).props.onPress();});
+      const staleEdit = renderer.root.findByProps({
+        testID: 'catalog-barcode-input',
+      }).props.onChangeText;
+      const staleToggle = findButton('catalog-quick-scan-toggle').props.onPress;
+      act(() => {renderer.update(<CatalogPanel {...props}
+        session={{...session, accessToken: 'next-jwt'}}
+        baseUrl="https://new-pos.example.test"/>);});
+      act(() => {staleEdit('8690000000012'); staleToggle();});
+      expect(renderer.root.findByProps({
+        testID: 'catalog-barcode-input',
+      }).props.value).toBe('');
+      expect(findButton('catalog-quick-scan-toggle')
+        .props.accessibilityState.checked).toBe(false);
+      await act(async () => {findButton('catalog-terminal-load').props.onPress();});
+      act(() => {findButton('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {renderer.root.findByProps({
+        testID: 'catalog-barcode-input',
+      }).props.onChangeText('8690000000012');});
+      act(() => {findButton('catalog-quick-scan-toggle').props.onPress();});
+      expect(renderer.root.findByProps({
+        testID: 'catalog-barcode-input',
+      }).props.value).toBe('8690000000012');
+      expect(findButton('catalog-quick-scan-toggle')
+        .props.accessibilityState.checked).toBe(true);
+    } finally {act(() => renderer.unmount());}
+  },
+);
