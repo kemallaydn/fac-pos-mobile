@@ -575,7 +575,18 @@ export default function CatalogPanel({
             key={line.barcode}
             palette={palette}
             line={line}
-            onQuantity={onQuantity}
+            onQuantity={(barcode, quantity) => {
+              // A native event from an old row must not overwrite a newer
+              // quantity, a removed/re-added identity, or another store scope.
+              const current = linesRef.current.find(item => item.barcode === barcode);
+              if (barcode !== line.barcode || current !== line ||
+                  !sessionHasValidScope(session) || !verifiedStore ||
+                  currentScope.current.session !== session ||
+                  currentScope.current.baseUrl !== baseUrl ||
+                  currentScope.current.merchantId !== verifiedStore.merchantId ||
+                  currentScope.current.storeId !== verifiedStore.storeId) return;
+              onQuantity(barcode, quantity);
+            }}
           />
         ))}
         {scopedLines.length > 0 && visibleLines.length === 0 ? (
