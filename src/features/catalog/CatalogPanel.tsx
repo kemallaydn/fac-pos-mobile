@@ -552,7 +552,9 @@ export default function CatalogPanel({
           accessibilityLabel="Listedeki ürünleri ara"
           style={s.input}
           value={basketSearch}
-          onChangeText={setBasketSearch}
+          onChangeText={value => {
+            if (inCurrentTerminalScope()) setBasketSearch(value);
+          }}
           placeholder="Ad, barkod veya stok kodu ara"
           placeholderTextColor={palette.muted}
           autoCapitalize="none"
@@ -571,7 +573,9 @@ export default function CatalogPanel({
               accessibilityRole="radio"
               accessibilityLabel={'Ürünleri sırala: ' + label}
               accessibilityState={{selected: basketSort === mode}}
-              onPress={() => setBasketSort(mode)}
+              onPress={() => {
+                if (inCurrentTerminalScope()) setBasketSort(mode);
+              }}
               style={[s.qtyButton, {paddingHorizontal: space.md, marginTop: space.sm},
                 basketSort === mode && {borderColor: palette.accent, borderWidth: 2}]}>
               <Text style={s.secondaryText}>{label}</Text>
@@ -615,6 +619,7 @@ export default function CatalogPanel({
           <>
             <Pressable testID="basket-clear" accessibilityRole="button"
               onPress={() => {
+                if (!inCurrentTerminalScope()) return;
                 const fingerprint = JSON.stringify(scopedLines);
                 if (!confirmClear || !clearIntent ||
                     clearIntent.fingerprint !== fingerprint) {
