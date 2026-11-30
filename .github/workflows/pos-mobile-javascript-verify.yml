@@ -89,8 +89,12 @@ jobs:
           set -euo pipefail
           node --version
           npm --version
-          FREE_KB="$(df -Pk . | awk 'NR==2 {print $4}')"
-          test "$FREE_KB" -ge 4194304 || { echo '::error::At least 4 GiB free disk required for npm ci'; exit 1; }
+          # Fast, isolated regression checks and conservative scoped cleanup.
+          # This never weakens the original >=4 GiB npm install gate.
+          bash -n scripts/ci-js-disk-preflight.sh
+          bash -n scripts/test-ci-js-disk-preflight.sh
+          bash scripts/test-ci-js-disk-preflight.sh
+          bash scripts/ci-js-disk-preflight.sh
           node --experimental-strip-types --test tests/*.test.mjs
       - name: Install JavaScript dependencies without native scripts
         shell: bash
