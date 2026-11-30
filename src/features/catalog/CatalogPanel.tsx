@@ -120,6 +120,9 @@ export default function CatalogPanel({
   const [basketSearch, setBasketSearch] = useState('');
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
   const [found, setFound] = useState<ScopedCatalogFound | null>(null);
+  // A stale rendered add action must not consume a newer FOUND identity.
+  const latestFoundRef = useRef<ScopedCatalogFound | null>(null);
+  const consumedFoundRef = useRef<ScopedCatalogFound | null>(null);
   const [notice, setNotice] = useState('');
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,6 +143,7 @@ export default function CatalogPanel({
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId});
   currentScope.current = {session, baseUrl,
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId};
+  latestFoundRef.current = found;
   const s = stylesFor(palette);
 
   useEffect(() => {
@@ -491,18 +495,24 @@ export default function CatalogPanel({
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
-                    if (!sessionHasValidScope(session) || !verifiedStore ||
+                    if (!found || latestFoundRef.current !== found ||
+                        consumedFoundRef.current === found ||
+                        !sessionHasValidScope(session) || !verifiedStore ||
                         shownFound.barcode !== barcode ||
                         !canAddCatalogItem(linesRef.current, shownFound)) {
                       setNotice('Liste sınırına ulaşıldı veya ürün kimliği değişti.');
                       return;
                     }
                     try {
+                      // Consume before invoking the host so two native presses
+                      // in one render cannot add the same FOUND identity twice.
+                      consumedFoundRef.current = found;
                       onAdd(shownFound);
                       setFound(null);
                       setBarcode('');
                       setNotice('Ürün kimliği listeye eklendi. Satış ve ödeme kapalı.');
                     } catch {
+                      consumedFoundRef.current = null;
                       setNotice('Ürün kimliği listeye eklenemedi. Adet veya kayıt sınırını kontrol et.');
                     }
                   }}
