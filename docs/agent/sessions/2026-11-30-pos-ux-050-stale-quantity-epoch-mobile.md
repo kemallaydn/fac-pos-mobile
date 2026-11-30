@@ -13,3 +13,9 @@
 1. Implement guard and regression, record source changes.
 2. Open PR, inspect exact-head both required CI outcomes, squash only if PASS.
 3. Preserve broad #177 and hardware/provider acceptance as OPEN.
+
+## IN_PROGRESS checkpoint
+- Code guard `src/features/catalog/CatalogPanel.tsx` commit `1aafb9f90b650d193293436c0c4267234faa03f1`.
+- Light/dark A-B-A regression `__tests__/CatalogStaleQuantityCallbacks.test.tsx` commit `2c5ce5221b4a524916a3ed0f1cff9fab3a239c1b`.
+- PROJECT_STATUS notes commit `ae51f85a97b4634e439df4aa11cd1d1cb19e24b3`.
+- Local test NOT RUN; branch CI to be triggered by PR. No backend/device/payment change.
