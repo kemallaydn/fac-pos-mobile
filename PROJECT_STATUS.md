@@ -1,3 +1,9 @@
+## POS-UX-032 | Eski barkod edit ve hızlı tarama callback'i yeni oturumu değiştiremez (2026-11-30)
+
+- [Issue #261](https://github.com/kemallaydn/fac-pos-mobile/issues/261): `CatalogPanel.editBarcode` ve `toggleQuickScan` eylemleri en güncel doğrulanmış session/backend URL/merchant/store kapsamını kontrol etmeden state değiştiremez.
+- `__tests__/CatalogTerminalPicker.test.tsx`: açık/koyu temada eski input ve switch callback'leri yeni oturumda etkisiz, güncel yetkili barkod girişi ve hızlı mod çalışmaya devam eder. Local Node/Jest/TS/ESLint NOT RUN, GitHub exact-head JS ve Source Contracts SUCCESS olmadan merge yok. Oturum: `docs/agent/sessions/2026-11-30-pos-ux-032-stale-barcode-input-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi; gerçek Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-030 | Eski terminal yükle/seç olayları yeni Kasa scope'unu değiştiremez (2026-11-30)
 
 - [Issue #257](https://github.com/kemallaydn/fac-pos-mobile/issues/257): `CatalogPanel` terminal yükle ve seç işlemleri canlı ref'teki `session`, backend URL, merchant ve store kimliği ile eski render değerlerinin tam eşleşmesini zorunlu kılıyor. Eski native event yeni operatörün sepetini temizleyemez, terminal durumunu değiştiremez veya eski oturumla terminal GET tetikleyemez.
