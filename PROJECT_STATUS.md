@@ -1,3 +1,9 @@
+## POS-UX-036 | Eski taslak/toplu barkod callback'leri yeni Kasa sepetini değiştiremez (2026-11-30)
+
+- [Issue #269](https://github.com/kemallaydn/fac-pos-mobile/issues/269): `CatalogPanel`, çocuk bileşenlerden gelen `onRestore`, `onDeleted`, `onReplace` ve `onBatchAdd` çağrılarını güncel session/URL/verified merchant/store ve seçilmiş yetkili terminal eşleşmesiyle doğrular. Eski native callback yeni kasiyerin sepetine yazamaz.
+- `__tests__/CatalogStaleChildBasketCallbacks.test.tsx`: açık/koyu modda eski taslak, geçmiş ve toplu barkod eylemleri oturum ve sunucu değiştikten sonra etkisiz; yeni yetkili terminal ile güncel eylemler çalışır. Yerel Jest/TS/ESLint NOT RUN; exact-head JS ve contracts SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-036-stale-child-basket-callbacks-mobile.md`.
+- Backend/PSP/ödeme/fiyat/stok/KDV/native SDK değişmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-035 | Eski sepet vazgeç ve barkod odak callback'leri yeni oturuma dokunmaz (2026-11-30)
 
 - [Issue #267](https://github.com/kemallaydn/fac-pos-mobile/issues/267): `CatalogPanel` sepet temizleme iptal ve barkod alanına yeniden odaklanma eylemleri güncel session/URL/merchant/store eşleşmesi olmadan state veya odak değiştiremez.
