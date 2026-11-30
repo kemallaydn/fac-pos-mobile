@@ -184,11 +184,11 @@ export default function BulkBarcodePanel({
       setPreview(nextPreview);
       setNotice('Bütün barkodlar doğrulandı. Sepet henüz değişmedi.');
     } catch {
-      if (ticket === generation.current) {
+      if (ticket === generation.current && authorized()) {
         setNotice('Toplu doğrulama tamamlanamadı. Hiçbir ürün eklenmedi.');
       }
     } finally {
-      if (ticket === generation.current) {
+      if (ticket === generation.current && authorized()) {
         pending.current = false;
         setBusy(false);
       }
@@ -218,7 +218,7 @@ export default function BulkBarcodePanel({
       if (ticket !== generation.current || !authorized() ||
           approved.fingerprint !== JSON.stringify(linesRef.current) ||
           JSON.stringify(verified) !== JSON.stringify(approved.identities)) {
-        if (ticket === generation.current) {
+        if (ticket === generation.current && authorized()) {
           setNotice('Sepet veya ürün kimliği değişti. Hiçbir ürün eklenmedi.');
         }
         return;
@@ -234,11 +234,11 @@ export default function BulkBarcodePanel({
       setRaw('');
       setNotice('Doğrulanmış barkodlar tek adımda listeye eklendi. Ödeme yapılmadı.');
     } catch {
-      if (ticket === generation.current) {
+      if (ticket === generation.current && authorized()) {
         setNotice('Son doğrulama başarısız. Sepet korunuyor.');
       }
     } finally {
-      if (ticket === generation.current) {
+      if (ticket === generation.current && authorized()) {
         pending.current = false;
         setBusy(false);
       }
@@ -284,7 +284,7 @@ export default function BulkBarcodePanel({
           <Pressable testID="catalog-batch-cancel" accessibilityRole="button"
             disabled={busy} accessibilityState={{disabled: busy}}
             onPress={() => {
-              if (previewRef.current !== preview) return;
+              if (!authorized() || previewRef.current !== preview) return;
               previewRef.current = null;
               setPreview(null);
               setNotice('Toplu ekleme iptal edildi.');
