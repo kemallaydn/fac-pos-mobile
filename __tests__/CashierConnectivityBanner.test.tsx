@@ -180,3 +180,49 @@ test.each([
   expect((result.title + result.detail)).toContain(phrase);
   expect(result.detail).not.toMatch(/ödemeyi tekrar gönder|ödeme onaylandı|satış başarılı/i);
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old manual retry callback cannot ping a previous configured origin',
+  async scheme => {
+    const oldPing = jest.fn().mockResolvedValue(undefined);
+    const newPing = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => ({
+      ping: baseUrl === 'https://old.example.test' ? oldPing : newPing,
+    } as unknown as ReturnType<typeof createPosApiClient>));
+    const renderer = await mount('https://old.example.test', scheme);
+    try {
+      const staleRetry = retry(renderer).props.onPress;
+      expect(oldPing).toHaveBeenCalledTimes(1);
+      await act(async () => {renderer.update(
+        <CashierConnectivityBanner palette={getPosPalette(scheme)}
+          baseUrl="https://new.example.test"/>,
+      );});
+      expect(newPing).toHaveBeenCalledTimes(1);
+      await act(async () => staleRetry());
+      expect(oldPing).toHaveBeenCalledTimes(1);
+      expect(newPing).toHaveBeenCalledTimes(1);
+      await act(async () => retry(renderer).props.onPress());
+      expect(newPing).toHaveBeenCalledTimes(2);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('an old ping retry never sends a request after backend URL is cleared', async () => {
+  const ping = jest.fn().mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://old.example.test');
+  try {
+    const staleRetry = retry(renderer).props.onPress;
+    expect(ping).toHaveBeenCalledTimes(1);
+    await act(async () => {renderer.update(
+      <CashierConnectivityBanner palette={getPosPalette('light')} baseUrl=""/>,
+    );});
+    await act(async () => staleRetry());
+    expect(ping).toHaveBeenCalledTimes(1);
+    expect(retry(renderer).props.disabled).toBe(true);
+    expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu adresi ayarlanmadı');
+  } finally {act(() => renderer.unmount());}
+});

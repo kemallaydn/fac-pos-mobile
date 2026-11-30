@@ -1,3 +1,9 @@
+## POS-UX-029 | Eski Kasa ping callback'i önceki sunucuya ulaşamaz (2026-11-30)
+
+- [Issue #255](https://github.com/kemallaydn/fac-pos-mobile/issues/255): `CashierConnectivityBanner` en güncel sunucu URL'sini render sırasında ref ile eşliyor. Eski retry callback'i konfigürasyon değişiminden sonra eski origin'e GET ping göndermiyor, eski istek sonucunu güncel ekran durumuna yazmıyor. Yeni sunucuda güncel ping, sınırlı polling ve foreground kontrolü korunuyor.
+- `__tests__/CashierConnectivityBanner.test.tsx`: açık/koyu modda eski callback sonrası sunucu URL değişikliği, yeni host üzerinden güncel retry ve adresin tamamen temizlenmesi regresyonu. Local Jest/TypeScript/ESLint NOT RUN, exact-head JavaScript ve contracts CI bekleniyor. Oturum: `docs/agent/sessions/2026-11-30-pos-ux-029-stale-ping-origin-mobile.md`.
+- Ping anonim read-only; sunucuya erişim hiçbir şekilde satış, terminal veya ödeme hazır anlamına gelmiyor. Backend/fiyat/stok/KDV/ödeme/PSP/fiscal/native SDK değişmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-028 | Eski doğrudan çıkış callback'i yeni scope'u kapatamaz (2026-11-30)
 
 - [Issue #253](https://github.com/kemallaydn/fac-pos-mobile/issues/253): `PosSessionPanel` doğrudan logout düğmesi artık oturum nesnesi, backend URL'si ve seçilmiş merchant/store kapsamının *son render* ile aynı olmasını zorunlu tutuyor. Eski native button callback'i yenilenmiş oturumu, mağazayı veya sunucu kapsamını kapatamaz.
