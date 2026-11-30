@@ -17,8 +17,23 @@ measure() {
     echo "::notice::Disk $label: absent or symlinked (skipped)"
     return
   fi
-  if ! kb="$(du -sk "$location" 2>/dev/null | awk 'NR==1 {print $1}')"; then
-    echo "::warning::Disk $label: unreadable (skipped)"
+  # Large Xcode/Docker directory trees can stall the runner for minutes.
+  # Python's bounded subprocess cancels only its read-only du child on timeout.
+  if ! kb="$(python3 - "$location" <<'PY'
+import subprocess
+import sys
+try:
+    run = subprocess.run(
+        ["du", "-sk", sys.argv[1]],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, timeout=6,
+    )
+    print(run.stdout.split(maxsplit=1)[0])
+except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+    sys.exit(1)
+PY
+)"; then
+    echo "::warning::Disk $label: unavailable or timed out (skipped)"
     return
   fi
   case "$kb" in
