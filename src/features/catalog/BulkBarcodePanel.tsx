@@ -41,6 +41,8 @@ export default function BulkBarcodePanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
+  // A rendered approval belongs to exactly one preview request.
+  const previewRef = useRef<Preview | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const linesRef = useRef(lines);
@@ -71,11 +73,12 @@ export default function BulkBarcodePanel({
     session.context.merchants.some(m =>
       m.id === store.merchantId && m.stores.some(x => x.id === store.storeId));
 
-  useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => () => {generation.current++; previewRef.current = null;}, []);
   useEffect(() => {
     generation.current++;
     pending.current = false;
     setBusy(false);
+    previewRef.current = null;
     setPreview(null);
     setNotice('');
   }, [baseUrl, session.accessToken, session.accessTokenExpiresAt,
@@ -83,6 +86,7 @@ export default function BulkBarcodePanel({
   useEffect(() => {
     generation.current++;
     pending.current = false;
+    previewRef.current = null;
     setPreview(null);
     setBusy(false);
   }, [lines]);
@@ -91,6 +95,7 @@ export default function BulkBarcodePanel({
       if (state === 'active') return;
       generation.current++;
       pending.current = false;
+      previewRef.current = null;
       setPreview(null);
       setRaw('');
       setBusy(false);
@@ -103,6 +108,7 @@ export default function BulkBarcodePanel({
     generation.current++;
     pending.current = false;
     setRaw(value);
+    previewRef.current = null;
     setPreview(null);
     setBusy(false);
     setNotice('');
@@ -147,6 +153,7 @@ export default function BulkBarcodePanel({
     try {
       scanned = parseBarcodeBatch(raw);
     } catch {
+      previewRef.current = null;
       setPreview(null);
       setNotice('Her satıra geçerli bir barkod yaz. En fazla 12 barkod okunabilir.');
       return;
@@ -156,13 +163,16 @@ export default function BulkBarcodePanel({
     pending.current = true;
     setBusy(true);
     setNotice('');
+    previewRef.current = null;
     setPreview(null);
     try {
       const identities = await verify(scanned, ticket);
       if (ticket !== generation.current || !authorized() ||
           fingerprint !== JSON.stringify(linesRef.current)) return;
       const planned = planVerifiedBarcodeBatch(linesRef.current, scanned, identities);
-      setPreview({scanned, identities, planned, fingerprint});
+      const nextPreview = {scanned, identities, planned, fingerprint};
+      previewRef.current = nextPreview;
+      setPreview(nextPreview);
       setNotice('Bütün barkodlar doğrulandı. Sepet henüz değişmedi.');
     } catch {
       if (ticket === generation.current) {
@@ -176,10 +186,12 @@ export default function BulkBarcodePanel({
     }
   }
 
-  async function apply() {
-    if (pending.current || !preview || !authorized()) return;
-    const approved = preview;
+  async function apply(expected: Preview) {
+    if (pending.current || !authorized() ||
+        previewRef.current !== expected || preview !== expected) return;
+    const approved = expected;
     if (approved.fingerprint !== JSON.stringify(linesRef.current)) {
+      previewRef.current = null;
       setPreview(null);
       setNotice('Sepet değişti. Toplu eklemeyi yeniden doğrula.');
       return;
@@ -187,6 +199,7 @@ export default function BulkBarcodePanel({
     const ticket = ++generation.current;
     pending.current = true;
     setBusy(true);
+    previewRef.current = null;
     setPreview(null); // Double tap must never submit twice.
     setNotice('');
     try {
@@ -256,12 +269,17 @@ export default function BulkBarcodePanel({
           </Text>
           <Pressable testID="catalog-batch-apply" accessibilityRole="button"
             disabled={busy} accessibilityState={{disabled: busy}}
-            onPress={() => {void apply();}} style={s.action}>
+            onPress={() => {void apply(preview);}} style={s.action}>
             <Text style={s.text}>Doğrula ve toplu eklemeyi onayla</Text>
           </Pressable>
           <Pressable testID="catalog-batch-cancel" accessibilityRole="button"
             disabled={busy} accessibilityState={{disabled: busy}}
-            onPress={() => {setPreview(null); setNotice('Toplu ekleme iptal edildi.');}}
+            onPress={() => {
+              if (previewRef.current !== preview) return;
+              previewRef.current = null;
+              setPreview(null);
+              setNotice('Toplu ekleme iptal edildi.');
+            }}
             style={s.action}>
             <Text style={s.text}>Vazgeç</Text>
           </Pressable>
