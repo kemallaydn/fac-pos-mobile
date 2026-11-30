@@ -34,10 +34,11 @@ const roster=[apple,milk];
 const apiSuccess=jest.fn().mockImplementation(({barcode}:{barcode:string})=>
   Promise.resolve({status:'FOUND',item:roster.find(x=>x.barcode===barcode) ?? null}));
 
-function mount(onBatchAdd=jest.fn(),initial:readonly CatalogDraftLine[]=[]) {
+function mount(onBatchAdd=jest.fn(),initial:readonly CatalogDraftLine[]=[],
+  scheme:'light'|'dark'='light') {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const element=(data:PosSessionSnapshot,lines:readonly CatalogDraftLine[])=>(
-    <BulkBarcodePanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    <BulkBarcodePanel palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
       session={data} store={store} terminalId={terminalId} lines={lines}
       onBatchAdd={onBatchAdd}/>
   );
@@ -209,16 +210,8 @@ test.each(['light', 'dark'] as const)(
       lookupCatalog,
     } as unknown as ReturnType<typeof createPosApiClient>);
     const onBatchAdd=jest.fn();
-    const view=mount(onBatchAdd);
-    const palette=getPosPalette(scheme);
+    const view=mount(onBatchAdd,[],scheme);
     try {
-      // Exercise both visual modes, keeping the same authorized scope.
-      const lightOrDark=view.renderer.root.findByType(BulkBarcodePanel);
-      act(() => {view.renderer.update(<BulkBarcodePanel
-        palette={palette} baseUrl="https://pos.example.test"
-        session={session} store={store} terminalId={terminalId}
-        lines={[]} onBatchAdd={onBatchAdd}/>);});
-      expect(lightOrDark).toBeDefined();
       view.edit(apple.barcode);
       await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
       const oldApply=view.button('catalog-batch-apply').props.onPress;
