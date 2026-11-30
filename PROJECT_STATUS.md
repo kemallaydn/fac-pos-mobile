@@ -1,3 +1,9 @@
+## POS-UX-046 | Settings manual ping old URL/session scope closure (2026-11-30)
+
+- [Issue #291](https://github.com/kemallaydn/fac-pos-mobile/issues/291): `ConnectivityPanel` manual **anonymous GET ping only** now binds status, native button and editable URL events to unique current `baseUrl+locked` scope identity. A->B->A old handler, external URL/session-lock change and late old success/failure cannot query wrong origin or repaint new status. Synchronous in-flight guard prevents duplicate rapid ping. Valid current manual ping remains usable while URL is locked; old native input cannot request URL replacement after session lock.
+- `__tests__/ConnectivityStalePingCallbacks.test.tsx` light/dark A-B-A callback, pending success vs new failure, session-lock stale input, double-tap/unmount and edited address during pending ping. [Code/acceptance explanation](docs/design/POS_UX_046_SETTINGS_PING_SCOPE.md). Exact-head CI JS/TS/ESLint/Jest/HTTP and Source Contracts required **before merge**; local run NOT VERIFIED at authoring. No backend, PSP, money, terminal/native SDK, stock/price/tax contract or release changes. Real Android/TalkBack/200% font/scanner/staging/provider NOT RUN; LEG-139 #161 remains OPEN.
+- Agent checkpoint: `docs/agent/sessions/2026-11-30-pos-ux-046-settings-ping-mobile.md`.
+
 ## POS-UX-045 | Explicit sanitized support summary in Settings (2026-11-30)
 
 - [POS-UX-045 issue #289](https://github.com/kemallaydn/fac-pos-mobile/issues/289) / partial LEG-144 #163: `DeviceDiagnosticsPanel` now offers an opt-in OS share sheet for a strict sanitized **public runtime-only** support note: OS/version, window dp and fontScale, with physical scanner/printer/scale/bank terminal NOT VERIFIED, financial operations OFF. No session/JWT, URL/IP, store, device serial, payment journal or provider data; no background upload or native vendor command.
