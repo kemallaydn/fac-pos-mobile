@@ -15,19 +15,33 @@ type SelectionEpoch = Readonly<{
  */
 export function useTerminalSelectionEpoch(
   scope: TerminalViewScope, terminalId: string, isScopeCurrent: () => boolean,
-): Readonly<{isCurrent(): boolean; invalidate(): void}> {
+): Readonly<{
+  isCurrent(): boolean;
+  isInputCurrent(): boolean;
+  invalidate(allowInitialInput?: boolean): void;
+}> {
   const latest = useRef<SelectionEpoch>({scope, terminalId});
+  const initialInputBridge = useRef<SelectionEpoch | null>(null);
   if (latest.current.scope !== scope || latest.current.terminalId !== terminalId) {
     latest.current = {scope, terminalId};
+    initialInputBridge.current = null;
   }
   const captured = latest.current;
   const isCurrent = (): boolean =>
     isScopeCurrent() && latest.current === captured;
 
-  const invalidate = (): void => {
+  // React Native can dispatch the initial terminal choice and barcode text
+  // in one batch. Only that text input is bridged; never Enter/search/radio.
+  // The next render retires the bridge, so retained handlers stay revoked.
+  const isInputCurrent = (): boolean => isCurrent() || (
+    terminalId === '' && isScopeCurrent() &&
+    initialInputBridge.current === captured);
+  const invalidate = (allowInitialInput = false): void => {
     if (isCurrent()) {
+      initialInputBridge.current =
+        allowInitialInput && terminalId === '' ? captured : null;
       latest.current = {scope, terminalId};
     }
   };
-  return {isCurrent, invalidate};
+  return {isCurrent, isInputCurrent, invalidate};
 }
