@@ -12,3 +12,12 @@
 1. Implement shared selection intent guard, wire both views, add regression tests.
 2. Update source/architecture and PROJECT_STATUS, commit IN_PROGRESS checkpoint.
 3. Open PR, verify exact head CI before squash, leave broader #177 open.
+
+## IN_PROGRESS checkpoint (2026-11-30)
+- Shared `src/features/terminal/useTerminalSelectionEpoch.ts`: 032fe2960b2daffaa62762b75df76f4ae0622ad8.
+- Catalog integration `src/features/catalog/CatalogPanel.tsx`: 1029bb1293ea0d48fbf52a5c75668c41014dde35.
+- Fiyat Gör integration `src/features/price-lookup/PriceLookupPanel.tsx`: ee2c9612adb6f8e861c23543ccf2c2dbcc18de47.
+- Light/dark regression tests: Catalog 5ab596aaaccdd84b2ea8e69bc77c1484e0c7c089; PriceLookup 5ff4d7f905d000993a572011384097d098be2752.
+- Architecture note 46f8bfae72be899446af41e395c9dcca5c4b9f57; PROJECT_STATUS 9c7788180a5a8eb2d06ce6abd23da7a25c7ab9f0.
+- No backend/SDK/payment changes, native/device/staging NOT RUN. Local JS, TypeScript, ESLint, Jest NOT RUN; exact PR HEAD CI pending.
+- NEXT: open PR, read both exact-head workflows, repair failure without bypass, squash only if green and mergeable.
