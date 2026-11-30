@@ -254,6 +254,8 @@ test.each(['light', 'dark'] as const)(
       lookupCatalog,
     } as unknown as ReturnType<typeof createPosApiClient>);
     const onBatchAdd = jest.fn();
+    const appStateListener = jest.spyOn(AppState, 'addEventListener')
+      .mockImplementation(() => ({remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>));
     const props = {
       palette: getPosPalette(scheme), store, terminalId,
       lines: [] as readonly CatalogDraftLine[], onBatchAdd,
@@ -283,6 +285,9 @@ test.each(['light', 'dark'] as const)(
         accessToken: 'NEW_JWT', merchantId, storeId, terminalId, barcode: apple.barcode,
       });
       expect(onBatchAdd).not.toHaveBeenCalled();
-    } finally {act(() => renderer.unmount());}
+    } finally {
+      act(() => renderer.unmount());
+      appStateListener.mockRestore();
+    }
   },
 );
