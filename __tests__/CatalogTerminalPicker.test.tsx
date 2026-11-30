@@ -592,3 +592,78 @@ test.each(['light','dark'] as const)(
     } finally {act(()=>renderer.unmount());}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s: stale terminal-load press after session and origin change is inert',
+  async scheme => {
+    const eligibleTerminals=jest.fn().mockResolvedValue({
+      terminals:[{id:terminalId,code:'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onClear=jest.fn();
+    const common={
+      palette:getPosPalette(scheme),
+      selectedStore,lines:[] as const,
+      onAdd:jest.fn(),onBatchAdd:jest.fn(),onQuantity:jest.fn(),
+      onClear,onReplace:jest.fn(),
+    };
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    act(()=>{renderer=ReactTestRenderer.create(<CatalogPanel {...common}
+      baseUrl="https://pos.example.test" session={session}/>);});
+    try {
+      const stale=renderer.root.findAllByProps({testID:'catalog-terminal-load'})
+        .find(n=>typeof n.props.onPress==='function')!.props.onPress;
+      act(()=>{renderer.update(<CatalogPanel {...common}
+        baseUrl="https://new-pos.example.test"
+        session={{...session,accessToken:'new-jwt-test'}}/>);});
+      await act(async()=>{stale();});
+      expect(eligibleTerminals).not.toHaveBeenCalled();
+      expect(onClear).not.toHaveBeenCalled();
+      const current=renderer.root.findAllByProps({testID:'catalog-terminal-load'})
+        .find(n=>typeof n.props.onPress==='function')!;
+      await act(async()=>{current.props.onPress();});
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+      expect(eligibleTerminals).toHaveBeenCalledWith({
+        merchantId,storeId,accessToken:'new-jwt-test',
+      });
+    } finally {act(()=>renderer.unmount());}
+  },
+);
+
+test('old terminal-selection callback cannot clear new operator basket',async()=>{
+  const eligibleTerminals=jest.fn().mockResolvedValue({
+    terminals:[{id:terminalId,code:'POS-01'}],
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onClear=jest.fn();
+  const common={
+    palette:getPosPalette('light'),baseUrl:'https://pos.example.test',
+    selectedStore,lines:[] as const,
+    onAdd:jest.fn(),onBatchAdd:jest.fn(),onQuantity:jest.fn(),
+    onClear,onReplace:jest.fn(),
+  };
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(
+    <CatalogPanel {...common} session={session}/>,
+  );});
+  try {
+    const load=renderer.root.findAllByProps({testID:'catalog-terminal-load'})
+      .find(n=>typeof n.props.onPress==='function')!;
+    await act(async()=>{load.props.onPress();});
+    const staleChoice=renderer.root.findAllByProps({
+      testID:'catalog-terminal-choice-'+terminalId,
+    }).find(n=>typeof n.props.onPress==='function')!.props.onPress;
+    const clearsBefore=onClear.mock.calls.length;
+    act(()=>{renderer.update(<CatalogPanel {...common}
+      session={{...session,accessToken:'new-jwt-test'}}/>);});
+    act(()=>{staleChoice();});
+    expect(onClear).toHaveBeenCalledTimes(clearsBefore);
+    expect(renderer.root.findAllByProps({
+      testID:'catalog-terminal-choice-'+terminalId,
+    })).toHaveLength(0);
+  } finally {act(()=>renderer.unmount());}
+});

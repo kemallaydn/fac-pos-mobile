@@ -1,3 +1,753 @@
+## POS-UX-030 | Eski terminal yükle/seç olayları yeni Kasa scope'unu değiştiremez (2026-11-30)
+
+- [Issue #257](https://github.com/kemallaydn/fac-pos-mobile/issues/257): `CatalogPanel` terminal yükle ve seç işlemleri canlı ref'teki `session`, backend URL, merchant ve store kimliği ile eski render değerlerinin tam eşleşmesini zorunlu kılıyor. Eski native event yeni operatörün sepetini temizleyemez, terminal durumunu değiştiremez veya eski oturumla terminal GET tetikleyemez.
+- `__tests__/CatalogTerminalPicker.test.tsx`: açık/koyu temada eski terminal yükleme callback'i yeni token/URL karşısında no-op; yeni oturum güncel düğmesi yalnız geçerli JWT ile GET gönderir; eski terminal seçme callback'i de yeni oturumu temizlemez. Local Node/Jest/TS/ESLint NOT RUN. Exact HEAD `source-and-types` ve `contracts` SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-030-stale-terminal-controls-mobile.md`.
+- Backend, fiyat, stok, KDV, tahsilat, PSP/fiscal ve native SDK değişmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
+## POS-UX-028 | Eski doğrudan çıkış callback'i yeni scope'u kapatamaz (2026-11-30)
+
+- [Issue #253](https://github.com/kemallaydn/fac-pos-mobile/issues/253): `PosSessionPanel` doğrudan logout düğmesi artık oturum nesnesi, backend URL'si ve seçilmiş merchant/store kapsamının *son render* ile aynı olmasını zorunlu tutuyor. Eski native button callback'i yenilenmiş oturumu, mağazayı veya sunucu kapsamını kapatamaz.
+- `__tests__/Leg007SafeManualLogout.test.tsx`: açık/koyu temada stale doğrudan logout ve yeni session, mağaza, origin guard; güncel sepetsiz çıkış ve local-first token disposal regresyonları korunur. Exact PR HEAD JS/Jest/TS/ESLint ve Source Contracts CI bekleniyor; local test NOT RUN. Session: `docs/agent/sessions/2026-11-30-pos-ux-028-stale-direct-logout-mobile.md`.
+- Backend, PSP, gerçek ödeme, KDV, fiyat/stok, native SDK değiştirilmedi. Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
+## POS-UX-027 | Toplu barkod onayı önizleme isteğine bağlı (2026-11-30)
+
+- [Issue #251](https://github.com/kemallaydn/fac-pos-mobile/issues/251): `BulkBarcodePanel` toplu ekleme onayı/iptali artık tam olarak kullanıcının gördüğü tekil preview nesnesine bağlı. İptal veya yeniden doğrulama sonrası eski callback yeni önizlemeyi onaylayamaz/kapatamaz. Ön plan/dışına geçiş, session/store/terminal/URL veya sepet değişiminde guard sıfırlanır.
+- `__tests__/BulkBarcodePanel.test.tsx`: açık/koyu tema, aynı barkodla iptal ve yeniden açma, farklı barkodla yeni önizleme, stale confirm/cancel; önceki iki aşamalı sunucu doğrulaması ve çift onay testleri korunur. Local test NOT RUN; exact-head GitHub JS/Jest/TS/ESLint ve Source Contracts CI bekleniyor. Oturum: `docs/agent/sessions/2026-11-30-pos-ux-027-batch-intent-guard-mobile.md`.
+- Backend/fiyat/stok/KDV/ödeme/fiscal/PSP/native SDK değişmez. Android/fiziksel scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
+## POS-UX-026 | Eski logout onayı yeni istekte kullanılamaz (2026-11-30)
+
+- [Issue #249](https://github.com/kemallaydn/fac-pos-mobile/issues/249): `PosSessionPanel` manuel logout uyarısı benzersiz, tek kullanımlık session intent ile korundu. Eski confirm/cancel callback'i iptal edilip yeniden açılmış çıkışı etkileyemez; session/store/basket değişimi uyarıyı iptal eder. Sepetsiz anında çıkış, local-first token discard ve remote logout tek-istek koruması değişmedi.
+- `__tests__/Leg007SafeManualLogout.test.tsx`: açık/koyu temada cancel/reopen, double-confirm, stale session/store callback regresyonları. Local Jest/TypeScript/ESLint NOT RUN; exact-head GitHub JS ve contracts kontrolü gerekli. Session: `docs/agent/sessions/2026-11-30-pos-ux-026-stale-logout-confirm-mobile.md`.
+- Gerçek Android, fiziksel scanner, TalkBack, %200 font ve staging/provider kabulü NOT RUN; backend, fiyat/stok/KDV, ödeme, PSP/fiscal ve native SDK değiştirilmedi.
+
+## POS-UX-025 | Eski Kasa adet callback'lerini satır sürümüne bağla (2026-11-30)
+
+- [Issue #247](https://github.com/kemallaydn/fac-pos-mobile/issues/247): `CatalogPanel` satırlarından geçen `onQuantity` artık eski render'ın ürününü güncel sepet satırı yerine kullanamaz. Aynı barkod değişmiş adetle güncellenir veya silinip yeniden eklenirse eski +/−/Kaldır/adet düzenleyici callback'i no-op; session/store/URL bağlamı da doğrulanır.
+- `__tests__/CatalogStaleQuantityCallbacks.test.tsx` açık/koyu ve stale satır/yeniden ekleme/scope regresyonları eklendi. Local Jest/TS/ESLint NOT RUN; exact PR HEAD JavaScript ve source contracts CI bekleniyor. Agent: `docs/agent/sessions/2026-11-30-pos-ux-025-stale-basket-quantity-mobile.md`.
+- Sadece kimlik bazlı geçici sepet; backend, fiyat/stok/KDV, ödeme/PSP/fiscal, native SDK değişmedi. Android, fiziksel scanner, TalkBack, %200 font, provider/staging NOT RUN.
+
+## POS-UX-024 | Sepet temizleme onayını tekil isteğe bağla (2026-11-30)
+
+- [Issue #245](https://github.com/kemallaydn/fac-pos-mobile/issues/245): `CatalogPanel` içinde yalnız JSON sepet fingerprint'i ile yapılan iki aşamalı silme doğrulaması, benzersiz ref ve React state intent nesnesiyle güçlendirildi. Önceki iptal/onay callback'i aynı ürünlerle yeniden açılan isteği tüketemez; mevcut sepet ve oturum/mağaza yetkisi silme anında tekrar doğrulanır.
+- `__tests__/BasketSafety.test.tsx` açık/koyu stale cancel, reopen/confirm, çift dokunma ve değişen sepet regresyonları eklendi. Local test NOT RUN; exact-head GitHub JS/Jest/TypeScript/ESLint ve source contracts CI bekleniyor. Agent kayıt: `docs/agent/sessions/2026-11-30-pos-ux-024-basket-clear-intent-mobile.md`.
+- Backend, gerçek fiyat/stok/vergi, ödeme, PSP/fiscal, native SDK değişmedi. Android, fiziksel scanner, TalkBack, 200% font ve staging gerçek kabul NOT RUN. LEG issue'ları açık kalır.
+
+## POS-UX-023 | Kasa FOUND eklemesi tek kullanımlık (2026-11-30)
+
+- [Issue #243](https://github.com/kemallaydn/fac-pos-mobile/issues/243): manual `catalog-add-button` artık eşzamanlı ref ile mevcut `ScopedCatalogFound` kimliğini yalnız bir kez tüketir. Eski ekleme callback'i yeni FOUND sonucu üzerinde işlem yapamaz; başarısız `onAdd` durumunda aynı ürün yeniden denenebilir.
+- Yeni `__tests__/CatalogManualAddSingleUse.test.tsx`: açık/koyu tema, aynı render'da çift basma, eski handler, farklı barkod için yeni doğrulama, başarısız ekleme tekrar denemesi. Local test **NOT RUN**; exact PR HEAD JavaScript/Jest/TypeScript/ESLint ve Source Contracts **PENDING**. Agent session: `docs/agent/sessions/2026-11-30-pos-ux-023-single-use-catalog-add-mobile.md`.
+- Sadece kimlik bazlı geçici sepet; gerçek Android, barkod cihazı, TalkBack, 200% font, staging/provider **NOT RUN**. Fiyat/stok/KDV/ödeme/fiscal/PSP/native SDK değişmedi; LEG kabul işleri açık.
+
+## POS-UX-022 | Eski mağaza değiştirme onayı yeni isteği tüketemez (2026-11-30)
+
+- [Issue #241](https://github.com/kemallaydn/fac-pos-mobile/issues/241), source-only follow-up to merged #240. `PosSessionPanel` store confirmation and cancel handlers are now bound to their **rendered, unique** `StoreSwitchIntent` reference; old native callbacks cannot silently authorize or dismiss a replacement target (including a canceled-and-reopened same target). Current intent remains single-use, verified against live session, origin IDs and unpriced basket.
+- Light/dark React Jest and same-target reopen regressions in `__tests__/PosStoreBasketSwitchConfirmation.test.tsx`; exact-head JS/TypeScript/ESLint and source-contract CI **PENDING**, no local runner claim. Session: `docs/agent/sessions/2026-11-30-pos-ux-022-bind-store-switch-intent-mobile.md`.
+- Real Android, scanner, TalkBack, 200% font, staging/provider and physical acceptance **NOT RUN**. No backend/price/stock/tax/payment/PSP/fiscal/native SDK change; linked LEG issues remain OPEN. Never merge unless both required workflows pass on exact current PR head.
+
+## POS-ARCH-002 | Kasa barkod input/focus kaynak ayrıştırması (2026-11-29, PR öncesi)
+
+- [Issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197): mevcut `CatalogPanel` içindeki keyboard-wedge barkod alanı `CatalogBarcodeInput` bileşenine taşındı, native ref/Enter/testID ve 56dp hedef korunuyor. Yetkili scope/terminal için mevcut otomatik odak koşulu saf `catalogScannerFocusModel.ts` ile test edilebilir hale getirildi.
+- [Sözleşme ve kabul sınırları](docs/architecture/POS_ARCH_002_CATALOG_SCANNER_INPUT.md); yeni `__tests__/CatalogBarcodeInput.test.tsx`, mevcut `CatalogTerminalPicker.test.tsx` ve App regresyonları ile TypeScript/Jest/HTTP CI doğrulanmalı. Bu satır yazılırken **testler yerelde çalıştırılmadı, PR exact-head CI henüz doğrulanmadı**.
+- Hızlı okutma default OFF; fiyat/tahsilat, yetki, geri alma, UNKNOWN ve terminal eşlemesi aynen kapalı/güvenli. [LEG-010 #78](https://github.com/kemallaydn/fac-pos-mobile/issues/78), [LEG-134 #157](https://github.com/kemallaydn/fac-pos-mobile/issues/157) ve market UX [#164](https://github.com/kemallaydn/fac-pos-mobile/issues/164) gerçek cihaz/hardware kabulüne kadar açık kalır. Android barkod/TalkBack/200% font **NOT RUN**.
+
+## POS-UX-008 | Market-first responsive Kasa workspace (2026-11-29, source in PR branch)
+
+- [Issue #191](https://github.com/kemallaydn/fac-pos-mobile/issues/191) under [Kasa UX epic #164](https://github.com/kemallaydn/fac-pos-mobile/issues/164): extracted presentational `src/features/cashier/CashierWorkspace.tsx` from `PosAppShell`; existing `CatalogPanel` and basket callbacks remain one source, while `CashierOverview` fills its parent column.
+- Layouts: handheld and 768–1099dp tablet stack barcode/basket before unpriced summary; 1100–1279dp tablet splits 2 columns; >=1280dp tablet uses real `Fiyat Gör` quick navigation, catalog/basket and unavailable-money summary in 3 columns. Categories/favorites explicitly unavailable, no fake provider data or enabled payment.
+- [Layout/QA record](docs/design/POS_UX_008_MARKET_CASHIER_LAYOUT.md). New `__tests__/CashierWorkspace.test.tsx` covers breakpoints, single catalog, disabled payment, scope masking and navigation. Prior `App.test.tsx`, `CashierOverview.test.tsx`, `PosBasketUndoShell.test.tsx` are unchanged regression checks.
+- Authenticated staging, physical scanner/printer, screenshots, TalkBack/200% font, PMS/price/tax/stock/PSP/fiscal E2E **NOT RUN**. Source CI not yet verified at writing; no production approval, #164/LEG acceptance remains open. Prior independent [PR #188](https://github.com/kemallaydn/fac-pos-mobile/pull/188) and [PR #190](https://github.com/kemallaydn/fac-pos-mobile/pull/190) merged after green exact-head CI.
+
+## POS-DS-002 | Shared controlled HTTPS text input (2026-11-29, feature branch)
+
+- [Issue #189](https://github.com/kemallaydn/fac-pos-mobile/issues/189) adds tokenized accessible `PosTextField` under `src/design-system/components/` and migrates the existing `ConnectivityPanel` HTTPS URL field, keeping `backend-base-url-input` testID, value/change, 56dp target, maxLength/keyboard, session lock and voluntary read-only ping behavior unchanged.
+- New `__tests__/PosTextField.test.tsx` covers light/dark, URL semantics, non-editable state and locked connection panel. `__tests__/App.test.tsx` remains unchanged for shell behavior. Exact-head CI and device QA **not yet verified** at this authoring step.
+- [Behavior and acceptance note](docs/design/POS_DS_002_TEXT_FIELD.md). No new API, device scanner, payment, price/stock, production capability or SDK. 200% font, TalkBack, rendered screenshots, real hardware and provider signoff remain **NOT RUN**. Parent UX epic #164 stays open.
+
+## POS-DS-001 | First accessible retail cashier primitives (2026-11-29, source in feature branch)
+
+- [Issue #185](https://github.com/kemallaydn/fac-pos-mobile/issues/185), linked to market-first Kasa epic #164: source now has `PosActionButton` and `PosNotice` in `src/design-system/components/`, consumed by the existing `CashierOverview` to show a disabled checkout and authoritative-price-unavailable notice. It keeps existing testIDs, identity-only basket, 56dp minimum action height, no onPress for disabled action, semantic light/dark and HOLD warning treatment.
+- Existing `__tests__/CashierOverview.test.tsx` assertions target the native pressable through the shared wrapper; new `__tests__/PosDesignPrimitives.test.tsx` checks disabled/read-only buttons, notices and light/dark. Exact-head CI result not yet verified at this authoring step; do not claim PASS until the GitHub run is checked.
+- [Source and acceptance note](docs/design/POS_DS_001_SHARED_CASHIER_PRIMITIVES.md): no runtime payment, PMS/provider, stock, tax or native changes. Real device screenshots/TalkBack/200% font/Android hardware and WCAG contrast audit are NOT RUN; full Design System and #164 remain open.
+
+## POS-DS-004 | Shared safe unpriced Fiyat Gör notice (2026-11-29, source branch)
+
+- [Issue #195](https://github.com/kemallaydn/fac-pos-mobile/issues/195): `PriceLookupPanel` retains the stable `price-lookup-amount-unavailable` wrapper and exact warning strings, but renders them via shared caution `PosNotice` with a distinct native accessibility announcement and semantic light/dark tokens.
+- [Evidence and excluded gates](docs/design/POS_DS_004_PRICE_LOOKUP_NOTICE.md). New `__tests__/PriceLookupUnavailableNotice.test.tsx` covers signed-out view, text/a11y and no false price or payment; existing `PriceLookupPanel.test.tsx` remains the stale-response/session/terminal contract suite. Local/device/physical UX NOT RUN; exact-head GitHub CI pending; no price, provider or payment enablement. Fiyat Gör #174 and Kasa #164 remain open.
+
+> **CURRENT AGENT HANDOFF (POS-INT-009):** This is a historical engineering log, not a live dashboard. Before relying on any dated status below, read [SESSION_STATE.md](SESSION_STATE.md) and the latest `docs/agent/sessions/` record, then recheck GitHub main, PR head and CI in both repositories. Follow [SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) for start/end writes; pending CI is not a PASS.
+
+## POS-INT-008: AI agent handoff and retail POS execution documentation (authored 2026-11-28)
+
+- Documentation-only [mobile PR #183](https://github.com/kemallaydn/fac-pos-mobile/pull/183) and companion [backend PR #167](https://github.com/kemallaydn/fac-pos-backend/pull/167). Adds `AI_HANDOFF.md`, exact-head Issue/PR/CI/acceptance workflow, market-first Design System plan, incremental feature-first architecture and 145-LEG execution guide. Wires `AGENTS.md`, design brief and legacy runbook; no runtime, dependency, provider, payment or release flag changed.
+- **Authoring-time state:** PR/CI completion and merge were not yet verified when this entry was written. Inspect the linked PRs, workflow runs and current `main` instead of assuming success. Physical scanner/scale/terminal/printer, staging and fiscal/PSP acceptance remain **NOT VERIFIED**.
+
+## POS-REF-003: shared async eligible terminal loader (2026-11-28)
+
+- [Issue #180](https://github.com/kemallaydn/fac-pos-mobile/issues/180) introduces injected read-only `features/terminal/eligibleTerminalUseCase.ts` to deduplicate rapid requests synchronously, resolve server-trusted store scope, discard stale responses/errors on logout/store/baseUrl change and reject expired/foreign grants. Kasa and Fiyat Gör reuse the same use-case but retain their independent UI.
+- Tests cover double terminal-load tap, stale logout/overlapping loader generations, port failures and retry. [Design and boundaries](docs/POS_REF_003_ELIGIBLE_TERMINAL_USE_CASE.md). Exact-head TS/ESLint/Jest/HTTPS/source CI required; overarching #177 remains OPEN for further lifecycle consolidation and real-device acceptance. No price/stock/PSP/payment/fiscal enablement.
+
+## POS-REF-002: shared pure store/terminal authorization checks (2026-11-28)
+
+- [Issue #178](https://github.com/kemallaydn/fac-pos-mobile/issues/178) unifies Kasa and independent Fiyat Gör scope/eligible terminal checks in `features/terminal/terminalScopeModel.ts` with exact server-context store labels and ID+code membership. Node tests cover local forged labels, expired/foreign scope and missing/modified eligible terminal identities. All existing screen UI behavior and payment-disabled safeguards remain unchanged.
+- This refactor does **not** yet unify async terminal fetching/cancellation, which remains tracked in [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177). Exact-head TypeScript/ESLint/Jest/HTTPS and source-contract CI must pass; real device/provider/financial acceptance remain open. [Reference](docs/POS_REF_002_TERMINAL_SCOPE_MODEL.md).
+
+## POS-UX-007: independent Fiyat Gör identity-only screen (2026-11-28)
+
+- [Issue #175](https://github.com/kemallaydn/fac-pos-mobile/issues/175) introduces a separate `price-lookup` local navigation route and feature-first `features/price-lookup` module. The new screen requests only server-eligible terminal IDs and authenticated read-only product identity, then displays barcode/stock code/description, **never** a price. Merchant/store names are obtained from the live server-authenticated context.
+- Pure `decidePriceLookup` discards unexpected provider pricing fields and enforces exact barcode match; input edits, terminal/store/session changes and unmount invalidate asynchronous results. No basket mutations, payment, journal or vendor SDK. Node and Jest test inputs include NOT_FOUND, mismatch, expired/foreign scope, Enter double submit and stale response after logout.
+- Exact-head TypeScript/ESLint/Jest/HTTPS and source contract CI required before merge. [Source and acceptance](docs/POS_UX_007_PRICE_LOOKUP_IDENTITY.md). Original [PriceLookup parity #174](https://github.com/kemallaydn/fac-pos-mobile/issues/174) stays OPEN for approved prices, native scanners and real Android/device validation.
+
+## POS-CAT-003: catalog store authorization mirrors verified session context (2026-11-28)
+
+- [Issue #172](https://github.com/kemallaydn/fac-pos-mobile/issues/172): catalog lookup, terminal loading, scanner focus, displayed merchant/store labels, found identity and basket counts now derive trusted scope from `selectAuthorizedStore(session.context, merchantId, storeId)` with live session validity checks. Forged local name, foreign store, expired session and signed-out view cannot display stale product identities or trigger provider lookup.
+- Tests added for valid IDs with forged display labels, invalid merchant/store, expiry/logout, locked UI and unchanged authorized behavior. Exact-head TypeScript, ESLint, Jest/HTTPS + source contracts required; no real scanner/price/stock/provider payment acceptance. [Specification](docs/POS_CAT_003_VERIFIED_CATALOG_SCOPE.md); LEG-010/011 remain OPEN.
+
+## POS-UX-003: recent identity-only items in cashier summary (2026-11-28)
+
+- [Issue #170](https://github.com/kemallaydn/fac-pos-mobile/issues/170): the existing safe cashier overview now shows up to four most recently appended identity-only catalog rows, quantities and exact barcodes. A pure immutable `recentCashierLines` projection never changes basket order or creates prices. Scoped read uses the *verified session context* matcher, not merely a non-null local store choice; signed-out, expired, foreign scopes hide product labels.
+- Jest phone/tablet and shell logout tests + pure Node model tests added; exact-head TS, ESLint, Jest and source contracts CI required. Payment stays nonoperational, terminal unverified, price/stock/tax contract not connected. LEG-019/029/030/130/131 remain OPEN. See [spec](docs/POS_UX_003_RECENT_CASHIER_LINES.md).
+
+## POS-UX-002: source-backed cashier identity and safe store status strip (2026-11-28)
+
+- [POS-UX-002 / issue #168](https://github.com/kemallaydn/fac-pos-mobile/issues/168) adds a pure `cashierScopeModel` and responsive shared `CashierScopeStrip` beneath the permanent financial-disabled banner. Only a valid session with matching server-provided merchant/store IDs discloses the cashier, merchant/store and role; expired or foreign scopes reveal no stale names. The device is **always** labelled not verified and payment disabled.
+- Tests added for signed-out/expired/foreign store, untrusted selection labels, long-lived session, React UI dark/light and shell logout. Exact-head Jest/TypeScript/ESLint/source CI and hardware UX QA remain separate gates. LEG-028/132 remain OPEN. See [source + acceptance](docs/POS_UX_002_CASHIER_SCOPE_STRIP.md).
+
+## POS-UX-001: Safe cashier summary in development (2026-11-28)
+
+- [POS-UX-001 / issue #165](https://github.com/kemallaydn/fac-pos-mobile/issues/165) adds a modern phone/tablet cashier workspace summary alongside the existing scoped identity-only catalog and basket. The panel displays only product line/quantity counts, never monetary totals; price/tax/stock remain unverified, payment remains explicitly disabled with no callback.
+- **Verification:** exact-head JS/source CI required; native tablet/handheld screenshots and hardware acceptance remain open. LEG-029/030/130/131 are NOT complete. See [spec](docs/POS_UX_001_SAFE_CASHIER_SUMMARY.md). No backend/financial routes, device SDK, release or provider activation.
+
+# Project status
+
+## Verified current integration checkpoint — 2026-11-28 (Europe/Istanbul)
+
+This is the latest **observed** POS mobile source/CI snapshot, prior to this documentation-only sync. It supersedes older dated authoring notes below where they say PRs are open or CI is pending.
+
+- Mobile `main` at `06f75bf8402000f73fe3b1eb104466a08926967f`, [source contracts run 46152065517](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065517) **SUCCESS** and [JS/TypeScript/ESLint/Jest/real SAMPLE HTTPS run 46152065497](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46152065497) **SUCCESS**. Exactly **zero open mobile PRs** at the 2026-11-28 API snapshot, before this documentation PR.
+- [#63 POS-INT-005](https://github.com/kemallaydn/fac-pos-mobile/pull/63) merged at this main SHA; trusted ephemeral **exact-leaf pinned** local HTTPS scenarios **10/10 PASS**, independent untrusted-peer rejection **1/1 PASS**, and **188/188 Jest PASS** on [exact-head run 46151888661](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46151888661). The prior synthetic CA-chain Mac TLS failure is resolved for the **SAMPLE test only**, not a certification of live staging CA trust. The test never disables certificate verification.
+- [#66 release guard](https://github.com/kemallaydn/fac-pos-mobile/pull/66) merged at `8fc47f2726f4e544519afc9c0ee3a87ce63bbcec`; release variants remain disabled pending external approval. [#69 read-only day-close](https://github.com/kemallaydn/fac-pos-mobile/pull/69) merged at `44804ba402246a1e6edc844b4c7da6c70f67c871`. [#70 Android SQLite instrumentation source](https://github.com/kemallaydn/fac-pos-mobile/pull/70) merged at `216b163f82a8d8d39b156232759eebbef175ec94`. Old stacked #64 and #65 were closed **unmerged** after matching feature content was verified on main.
+- Native debug build/lint/APK was **SUCCESS** for #70 exact-head [run 46146524167](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46146524167), and on the post-#70 native main SHA `216b163f...` [run 46148431897](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/46148431897). The later #63 merge changes only contract/test/workflow/docs; **do not claim a separate Android build of the current final main SHA**.
+- [#68 Mac CI TLS blocker](https://github.com/kemallaydn/fac-pos-mobile/issues/68) was closed as resolved. Backend `main` separately observed at `1ccf4cca19dfab5dc43220e330cab721bf971129`, [verify run 46138347504](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46138347504) SUCCESS.
+- **Still unverified/not authorized:** manual Android emulator SQLite process-death instrumentation, physical POS devices/scanners/printers, actual authenticated staging E2E and staging CA-chain trust, licensed vendor SDKs, payment/fiscal/provider certification, production release and financial action activation. Code merge and SAMPLE transport tests are **not** production acceptance.
+
+For the cross-repository gate matrix see [POS-INT-007](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md); for real HTTPS limitations see [POS-INT-005](docs/POS_INT_005_HTTPS_CONTRACT.md). All subsequent dated sections below preserve **historical authoring-state context**, not a live PR dashboard.
+
+---
+
+## POS-INT-007: Cross-repo status and release checkpoint (2026-11-28)
+- Shared exact-head PR/CI gate matrix, backend verified 453-test code baseline, Mac runner and Maven DNS blockers, Android process-death/staging/physical hardware gates are documented in [docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md](docs/POS_INT_007_CROSS_REPO_CHECKPOINT.md). Documentation-only; no runtime flags, endpoints, payment, banking, fiscal, settlement, production release or certification changed. Mobile #63–#66 remain open at snapshot; require successful head checks before merge. Backend #88 and #89 are merged; no backend open PR.
+
+
+## CI TLS certificate trust correction (2026-11-27)
+
+- GitHub self-hosted Mac Node 24 rejected the isolated SAMPLE CA during HTTPS preflight (DEPTH_ZERO_SELF_SIGNED_CERT). The disposable trusted-only test child now explicitly appends its generated CA to Node's default TLS trust store using `tls.setDefaultCACertificates` before any connection, while the untrusted child retains negative certificate rejection. OpenSSL verifies CA-to-leaf signature and chain first. Proxy bypass remains confined to the loopback SAMPLE test. No production HTTP client, staging trust or `rejectUnauthorized` setting changed.
+- Exact-head CI SUCCESS remains required before merge. Android/physical POS tests remain independent.
+
+
+## POS-INT-005: Real HTTPS recovery contract gate (2026-11-26)
+
+- CI hardening: isolated SAMPLE TLS child processes explicitly clear inherited environment proxy settings only for loopback traffic, preserve strict certificate verification, and run a separate authenticated TLS preflight with error codes safe for job logs. This does not affect production or staging client proxy behavior. PR #64 observed NETWORK_UNAVAILABLE on its local HTTPS contract step; rerun exact-head HTTPS CI to establish whether the isolation resolves it.
+- Actual production client and hardened HOLD coordinator run against an explicitly SAMPLE TLS server using a runtime-only CA with certificate verification enabled. Pinned backend OpenAPI shapes/parameters, exact UUID/body/no-store/bearer, lost-response GET-only recovery, denied scope, malformed replies, timeout and refused redirect are checked; no invented checkout routes or provider implementation.
+- Local 10 trusted + 1 untrusted TLS scenarios and 145 existing source tests PASS. CI receives a separate post-install integration step. This is transport/contract integration, not a running Java backend, native or live staging result. Opt-in read-only staging harness is supplied and tested against the SAMPLE server; real staging remains NOT RUN. See docs/POS_INT_005_HTTPS_CONTRACT.md.
+
+## POS-MOB-055 native CI Maven outage containment (2026-11-27)
+
+- Native #66 Android debug CI previously failed in `:gradle-plugin:shared:compileKotlin` while resolving Kotlin artifacts because Maven Central could not be reached (DNS UnknownHostException), before compiling the app. JS and source jobs were SUCCESS.
+- Added a fail-fast, strictly bounded HTTPS HEAD availability probe against the exact Maven Central public origin before installing JavaScript dependencies and invoking Gradle. This does not bypass Android lint, compilation, signature/ABI checks or TLS verification. It cannot repair an offline runner: DNS/network service must recover for a successful native build. A new exact-head Android build remains pending and the release variant stays disabled.
+
+## POS-MOB-055: Fail-closed Android release gate (2026-11-26)
+
+- Corrected the React Native starter's unsafe release build configuration, which used the debug signing configuration for the release variant. The AGP `androidComponents.beforeVariants` API now disables release variants; release APK/bundle tasks must not be offered before vendor/PSP/fiscal approvals, production signing and hardware/staging acceptance. Debug variants and CI debug APK/signature/ABI checks are unchanged.
+- Added a host source regression test for disabled release variants, absence of debug-key release signing and retained debug build/hold-submission gates. Native Gradle sync/assembleDebug and source CI require exact-head Actions evidence; no release build or physical-device compatibility is claimed. PR #66.
+
+## POS-MOB-052: Refund, cancellation and fiscal obligation projections (2026-11-26)
+- Pure backend-parity cancellation classification and immutable monetary refund capacity reuse POS-MOB-049 exact money/lifecycle/tender types. Original quote scope/id/digest association, per-tender confirmed+unresolved reservations, all-tender outstanding lock, exact verified amount/zero decline, distinct evidence and 100-attempt cap; every preview denies financial mutation/retry authority.
+- Receipt intent duplicate/unknown handling never permits dispatch/reprint; confirmed ITEM follow-up preserves archived net/tax/gross and stock-inspection rows without client tax allocation or inventory change. 28 focused source tests, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. Descriptors reject accessors/sparse arrays and preserve immutable snapshots without invoking getters. No HTTP/provider/UI activation or fiscal certification. See docs/POS_MOB_052_FINANCIAL_FLOW_PROJECTIONS.md.
+
+## POS-MOB-051: Device adapter boundaries and legacy status characterization (2026-11-26)
+- TechPos/Profilo/SoftPos isolated payment-status, receipt-status and print ports remain explicitly UNAVAILABLE; immutable capability descriptors, no activation flags, NativeModules/network calls or charge/refund/reprint dispatcher. Pure sanitized status projections characterize source-backed legacy patterns with financialAuthority NONE, HOLD and retryAllowed false.
+- Exact expected/observed amount checks prevent legacy amount overwrite; malformed/partial/conflicting/timeout input stays UNKNOWN. 33 SAMPLE fixtures plus five boundary groups (38 focused Node tests), full source-contract suite 175/175, TypeScript and changed-code ESLint PASS locally; exact-head CI pending at authoring. SDK/license/ABI, authenticated provider binding, complete status/receipt contracts and physical acceptance remain external requirements. See docs/POS_MOB_051_DEVICE_ADAPTER_BOUNDARIES.md.
+
+## POS-MOB-050: Durable status-read recovery outbox (2026-11-26)
+
+- Added native SQLite GET-only work for existing sale status and own HOLD request status contracts: immutable origin/actor/store/target and SHA-256 reference binding, original operation UUID, atomic 30-second lease/version CAS, trigger-created append-only history and a 200-unfinished-item scope bound. Expired leases become delayed status reads; at most five claims with exponential backoff/jitter, then manual review. No charge/refund/print/close/submit/sync write command, reset, delete or financial release.
+- Strict injected TypeScript port and one-item worker recheck fresh context, exact role/target/own request and current session/generation before observing metadata. Shared data-descriptor snapshots reject accessors without invoking them, hidden/symbol extra fields and custom prototypes before native calls or decoded work is used. Native package remains unregistered, no scheduler/UI activation, credentials and response bodies are not persisted. Original recovery journals are never cleared.
+- Local verification: 25/25 Jest, 8/8 real SQLite schema/reopen/CAS/rollback tests, TypeScript and targeted ESLint PASS. Android compile/instrumentation/process-kill and enabled staging NOT RUN for this change; exact-head CI pending publication. Source base mobile `0f0a20b5`, backend `f8b7175b`. See [outbox boundaries and retry contract](docs/POS_MOB_050_STATUS_READ_OUTBOX.md). Actual sale recording/sync transport remains blocked on a published authorized receiver contract.
+
+## POS-MOB-049: Mobile sale lifecycle and exact split tender (2026-11-26)
+
+- Added immutable domain models matching the backend's separate payment/recording/receipt/sync outcomes and exact-amount split tender. UNKNOWN blocks every new attempt; no automatic charge retry or active financial caller.
+- Canonical decimal-string money with bigint arithmetic and explicit currency/minor digits, strict reachable-state decoding, bounded attempts and unique evidence. Executed the pinned backend Java model to generate an independent oracle: 17 states / 272 event pairs match. Ten local Node tests, TypeScript and ESLint PASS; accessor/sparse-array regressions reject changing inputs before replay. Exact-head CI pending. See docs/POS_MOB_049_SALE_DOMAIN.md.
+- Actual checkout/quote/tender APIs, trusted financial evidence, durable activation and physical vendor acceptance remain required; the model itself grants no authority.
+
+## POS-MOB-047: Gated durable HOLD request submission (2026-11-26)
+- Complete OWNER two-step submission and explicit GET-only recovery panel; final send snapshots and rechecks all immutable case/evidence metadata before durable UUID preparation/readback and one POST. Scope/session/selection/foreground fences prevent stale dispatch; no retry, delete, payment or case release.
+- Native registration is opt-in Android debug only (`-PfacPosHoldReviewSubmission=true`); default debug, release and iOS retain read-only recovery. Native methods and JS runtime accessor both check the gate. Local full Jest 140/140 PASS (25 suites), TypeScript PASS, changed-code ESLint PASS and HOLD Python schema/bridge 7/7 PASS; exact-head CI/native compilation pending at authoring. User performs physical-device acceptance; live staging is not claimed. See docs/POS_MOB_047_HOLD_SUBMISSION_UI.md.
+
+## Verified inherited baseline (2026-11-26)
+
+- Mobile PRs #50–56 are merged. Exact mobile main `0f0a20b527865e51395278ce22fab839bb30fc10`: [JavaScript/TypeScript/ESLint/Jest #45784287941](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287941) and [source/SQLite contracts #45784287959](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/45784287959) both SUCCESS.
+- Backend main `f8b7175b9b76a3beba8c38b870289180890c71c6`: [Java/PostgreSQL #45611764292](https://github.com/kemallaydn/fac-pos-backend/actions/runs/45611764292) SUCCESS.
+- Earlier sections are historical authoring records. Their source-CI-pending and unmerged-PR notes are superseded by this checkpoint; native/device/staging limitations are not superseded.
+
+## POS-MOB-048: Android native compilation and debug APK gate (2026-11-26)
+
+- Added a separate native build job on the existing trusted Mac runner. Hosted Ubuntu execution was rejected before runner allocation in run 45785483642; no native step ran. Node 24, Temurin JDK 17 and commit-pinned actions; Android platform/build-tools/NDK are read from the actual generated Gradle file. Generated dependency/build outputs are cleaned after artifact upload.
+- Installs locked npm dependencies, builds `:app:assembleDebug` for arm64-v8a and x86_64, runs `:app:lintDebug`, verifies APK signing and packaged native libraries, and uploads a seven-day debug artifact with SHA-256 and the compiled source commit.
+- The ignored template debug keystore is generated per run and removed on exit. No release keys, vendor binaries, system disk cleanup, financial routes or device activation are introduced. The debug APK requires Metro; device/process-kill and enabled staging validation remain open.
+- Local workflow YAML, shell syntax and toolchain pin extraction are verified. The first actual Android CI build is **PENDING** until the PR run completes; source validation alone is not an APK result. See `docs/POS_MOB_048_ANDROID_BUILD.md`.
+
+## POS-MOB-046: Staged native HOLD journal composition (2026-11-25)
+- Unregistered native pending/prepare/observe module; strict canonical JS journal port and dependency-injected submission coordinator composition, shared read decoder, no memory fallback or local delete. Seven Jest cases and one Python registration-boundary test staged. No runtime caller or package registration, CI/native/staging NOT RUN. #50–55 remain queued/pending; no production activation. See docs/POS_MOB_046_HOLD_JOURNAL_PORT.md.
+
+## POS-MOB-045: Read-only HOLD request preview and verification (2026-11-25)
+- OWNER selects an existing HOLD evidence entry and explicitly re-verifies the preview with fresh owner context, exact immutable case/evidence metadata and an empty scoped local recovery journal. No POST, no local preparation/observation bridge, no approval or release. Input, scope, background and history changes invalidate selection. Six Jest cases staged; CI/native/staging NOT RUN. See docs/POS_MOB_045_HOLD_REQUEST_PREVIEW.md.
+
+## POS-MOB-044: Read-only native HOLD recovery inspection (2026-11-25)
+- Registered Android pending-only bridge and OWNER explicit restart inspection UI. Fresh context, exact scope and own request/evidence matching before display; no local mutation or POST. Five Jest cases and one Python boundary test staged. CI/native/staging NOT RUN; creation/observation bridge and submission UI remain dormant until verified. See docs/POS_MOB_044_HOLD_RECOVERY_READ.md.
+
+## POS-MOB-043: Dormant HOLD submission coordinator (2026-11-25)
+- Fresh OWNER context, OPEN case/evidence recheck, explicit confirmation, durable write/readback, single POST and GET-only exact recovery; no receipt-based clearance, stale result or retry. Native-only scope adapter reuses canonical HTTPS validation. Nine Jest cases staged; exact-head CI and native/staging NOT RUN. No registered bridge or UI, financial dispatch or release. See docs/POS_MOB_043_HOLD_COORDINATOR.md. Next: bridge and explicit recovery UI after verification.
+
+## POS-MOB-042: Dormant durable HOLD submission foundation (2026-11-25)
+- Backend #87 contract: typed single-attempt POST client, exact UUID/receipt validation, no-store; no runtime caller. Separate native-only SQLite identity journal generates UUID, persists complete target and origin/actor scope, enforces one unresolved per actor/store, rejects duplicate evidence and replacement, supports scoped readback and future exact-observation CAS. No UI or bridge; no financial authority. Node/Python regressions staged, exact-head CI and native build NOT RUN. See docs/POS_MOB_042_HOLD_SUBMISSION_JOURNAL.md. Next: verified scope factory and no-retry application coordinator.
+
+## POS-MOB-041: HOLD review request history client (2026-11-25)
+- Backend #87 merged as f8b7175b; exact-head backend CI 45607132764 passed. Typed GET-only history and exact request status client validates all five IDs, pagination, order, unique request IDs, 300-second expiry and local decision timestamps. Node regression tests staged.
+- Stacked on mobile #50 to preserve its exact-head CI. Explicit OWNER-only history and per-row status controls added after OPEN-case handoff; manual pagination, local HOLD labels, generation invalidation on input/scope/session/background changes. Jest authorization and explicit-query regression staged. New CI NOT RUN at authoring; no submission, approval, financial dispatch, native or staging certification. Next: durable submission design.
+
+## POS-MOB-040: Historical reconciliation evidence review (2026-11-25)
+
+- Backend #84 integration: OWNER-only explicit evidence history after scoped OPEN case verification, strict five-ID and provider/status/time/order decoder, bounded page navigation, no-store, and scope/background invalidation. Empty or unavailable history never proves no payment; HOLD remains visible. Two Node tests and an OWNER/MANAGER Jest regression staged. No approval action or device release. Exact-head CI and native/staging checks pending.
+
+## POS-MOB-039: Exact sale reconciliation handoff (2026-11-25)
+
+- Backend #81 separate GET for exact scoped OPEN case. Strict client checks four echoed UUIDs, case UUID, allowlisted reason, OPEN status and timestamp. Explicit action after verified sale result only; case metadata cleared with input/session/scope/background changes. No release, mutation or payment evidence. Two Node and one Jest tests staged. CI #48 previously passed SalePreparation and ScopedSaleRecovery but failed five inherited FinancialReviewPanel/SaleRecoveryIndicator tests; explicit foreground AppState fixtures repaired in #43–48. New exact-head CI and Android/staging E2E pending.
+
+## POS-MOB-038: Dormant durable sale preparation coordinator (2026-11-24)
+
+- Shared canonical native scope factory for read and preparation; native-only `LocalSalePreparation` commits a device-generated UUID and verifies exact PREPARED readback. A separate unregistered application coordinator requires fresh context, SELL-eligible terminal, current session and EMPTY device journal, fences concurrent calls, and blocks retries after any attempted write or unreadable journal. V2 duplicate-start and adapter-boundary Python tests plus 10 Jest cases staged. No runtime mutation bridge, UI action, provider or clearance; release/reconciliation authority must exist before activation to avoid permanently blocking a real register. Exact-head CI, Android build, process-kill and staging verification OPEN. See `docs/POS_MOB_038_SALE_PREPARATION.md`.
+
+## POS-MOB-037: Verified scoped sale recovery query (2026-11-24)
+
+- Explicit OWNER/MANAGER read-only device recovery query: fresh authenticated context and SELL-eligible terminal, canonical HTTPS origin SHA-256 derived natively, actor/merchant/store/terminal exact matching. V1/unbound, foreign scope, unreadable and stale results fail closed; only matching V2 transaction UUID is sent to backend #80. No preparation, release, retry, charge or activation. #46 native preparation scope references repaired in `93b2c2aa`. Jest regression tests staged; exact-head CI and Android build/device tests OPEN. Historical inactive terminal recovery remains manual verified server-ID only. See `docs/POS_MOB_037_SCOPED_SALE_RECOVERY_QUERY.md`.
+
+## POS-MOB-036: Scoped native sale recovery journal V2 (2026-11-24)
+
+- Non-destructive V1-to-V2 SQLite migration adds immutable API origin fingerprint and actor UUID; existing rows remain unbound and globally blocking, cannot be adopted, advanced or cleared. New preparation requires full scope, scoped CAS and fail-closed lookup; no new mutation bridge or network request. Exact SQL migration tests staged; CI and Android instrumentation OPEN. Trusted canonical origin hash and session/terminal authority must be derived by a future admission adapter, not asserted by user input.
+
+## POS-MOB-035: Explicit scoped sale recovery query (2026-11-24)
+
+- Backend #80 GET-only strict scoped UUID/boolean decoder, manual OWNER/MANAGER query with terminal and transaction UUIDs explicitly entered from verified server records; show canonical HTTPS origin, scope and journal presence only. No automatic transmission or pairing of unbound old device IDs, no clearance or provider calls. Scope/session/background invalidation. Node/Jest tests staged; exact-head CI NOT RUN. Native and staging verification pending.
+- CI #44 run 45430485657: 125 Node tests and TS passed; ESLint two cleanup errors in financial and sale recovery indicators. Fixed on #43 and #44 with explicit generation invalidation helpers, no lint suppression; repaired CI pending.
+
+## POS-MOB-034: Device-wide sale recovery indicator (2026-11-24)
+
+- Read-only Android bridge exposes only EMPTY or BLOCKED from existing sale metadata journal, no transaction or tenant IDs. Global startup/foreground indicator with explicit reread, fail-closed unavailable state and stale-response fence. No prepare, clear, provider request, status API or payment enablement. Jest tests staged; exact-head CI NOT RUN. Native compilation and device recovery validation OPEN. POS-BE status inquiry is internal; do not invent an HTTP route.
+
+## POS-MOB-033: Android decision recovery bridge (2026-11-24)
+
+- Registered local-only Android RN module, HTTPS canonical origin and native SHA-256, strict scoped TS adapter; restore on mount/foreground, durable preparation before negative POST, explicit exact status GET then local terminal observation. No POST retry; unreadable storage blocks ret (read-only review remains possible). Native compilation/bridge interoperability and process-kill device tests OPEN, exact-head CI NOT RUN. Backend flags remain off; no provider/money action.
+
+## POS-MOB-032: Durable local negative-decision recovery metadata (2026-11-24)
+
+- Separate dormant Android SQLite journal, scoped by canonical API origin fingerprint and actor/merchant/store UUIDs. Persist exact request before future POST; one unresolved per scope; no replace/delete or terminal rewrite. Terminal local observations are NOT provider/payment authority. Python SQL reopen/CAS/isolation tests staged. Native bridge, startup restoration and Android instrumentation OPEN; exact-head CI NOT RUN. Existing sale recovery journal untouched.
+
+## POS-MOB-031: Financial decision history (2026-11-24)
+
+- Backend #79 explicit scoped history discovery after fresh mount, strict bounded metadata decoder, separate status verification, no mutation. Scope/session/background clear, no persistence or automatic fetch. Node/Jest tests staged; exact-head CI NOT RUN. History pages can shift; local unresolved request ID is not durably saved.
+
+## POS-MOB-030: Explicit local decision status recovery (2026-11-24)
+
+- Backend #78 GET after ambiguous rejection response, strict scope/ID/state decoder, explicit status check without repeating POST. Block list reload while volatile uncertain request remains; PENDING and errors keep recovery visible. Terminal states are local evidence only. Existing session/background invalidation clears volatile data; restart recovery not implemented. Node/Jest tests staged, exact-head CI NOT RUN, staging/device OPEN.
+
+## POS-MOB-029: Financial detail and negative decision (2026-11-24)
+
+- Backend #77 detail and reject clients, exact archived line/scope/preview checks, explicit two-step negative decision, no auto retry, clear actionable state before send. Node/Jest tests staged; exact-head CI NOT RUN. Both backend flags OFF; no approval or financial movement; staging/device validation OPEN.
+
+
+## POS-MOB-028: Pending financial review (2026-11-24)
+
+- OWNER-only explicit pending GET using backend #76, exact amount/currency/quantity/expiry validation, scope and pagination checks, preview expiry clearing and no write controls. Node/Jest tests staged; exact-head CI NOT RUN. Backend default-off, staging/device and full decision flow OPEN.
+
+
+## POS-MOB-027: Refund-aware daily report (2026-11-24)
+
+- Use separate backend #73 GET, strict same-snapshot sales/refund wrapper, exact decimal checks and Turkish confirmed/retained/unresolved/excluded rendering. No fallback to zero refunds. Existing gross-only client retained. Exact-head CI NOT RUN; backend #73 and enabled staging/device validation pending.
+
+
+## POS-MOB-026: Scoped daily sales report (2026-11-24)
+
+- Explicit date and store report GET, OWNER/MANAGER/assigned AUDITOR only, strict scope/day/currency/64-bit decimal and arithmetic validation, exact Turkish amount formatting. Pending/uncertain and excluded unbound counts separate. Clears on date/session/scope/background or denial; no persistence or financial action.
+- Backend #66 is pending/default-off. Node/Jest tests staged, exact-head CI NOT RUN. Physical device and authenticated enabled staging E2E OPEN. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
+
+
+## POS-MOB-025: Store reconciliation review panel (2026-11-24)
+
+- Explicit read-only OPEN case list for currently authorized OWNER/MANAGER/assigned AUDITOR scope; CASHIER hidden, strict typed GET verifies store/merchant and allowlisted metadata. Page controls, background/session invalidation and generic denial states. No local storage, resolution, retry or payment. Backend PR #54 required; flag default-off and production-off.
+- Node/Jest tests and docs staged; exact-head CI NOT RUN at authoring. Native/staging E2E remains OPEN. See `docs/POS_MOB_025_RECONCILIATION_REVIEW.md`.
+
+
+## POS-MOB-024: Dormant native recovery metadata journal (2026-11-24)
+
+- Android SQLiteOpenHelper stores a single unresolved native UUID + scope, PREPARED/DISPATCHING/UNKNOWN only, with atomic CAS and database guards against replacement, deletion or reset. No provider, bridge, startup integration, payment or reconciliation release. Corrupt database access fails rather than auto-deleting records.
+- Python SQLite file reopen/CAS/immutability tests staged in source CI. Exact-head CI NOT RUN at authoring; Android compile/instrumentation/process-kill and server-authorized recovery contract OPEN. See `docs/POS_MOB_024_NATIVE_RECOVERY_JOURNAL.md`.
+
+
+## POS-MOB-023: Older saved draft pages (2026-11-24)
+
+- Explicit older-page and first-page refresh controls on own UNPRICED history; pages replace metadata only, clear pending confirmations, and never edit the local basket. The client sends the exact last timestamp/UUID cursor and rejects repeated, newer or out-of-order responses, including sub-millisecond timestamp ties.
+- Backend dependency: [POS-BE-023 PR #50](https://github.com/kemallaydn/fac-pos-backend/pull/50). Exact-head Node/TS/Jest/ESLint CI NOT RUN at authoring. Backend must merge/deploy before enabling older-page usage; no native/payment/price/stock changes. See `docs/POS_MOB_023_DRAFT_HISTORY_PAGINATION.md`.
+
+
+## POS-MOB-022: Verified multi-barcode basket import (2026-11-23)
+
+- Cashier can paste up to 12 barcodes (one per line, repeated barcodes add units) under a verified merchant/store/eligible-terminal session.
+- All unique barcode identities are read-only checked with the existing scoped backend lookup; failures, changed scope or identity mismatch reject the **whole** proposal. A separate explicit apply re-verifies all identities against the unchanged basket and commits exactly one atomic local `batch-add` action with one-step undo.
+- TypeScript component and pure model, Node/Jest tests and rules document implemented. **Exact-head Mac CI PENDING**; backend/catalog remains read-only, pricing, stock, payment, receipt and fiscal controls OFF. See `docs/POS_MOB_022_VERIFIED_BARCODE_BATCH.md`.
+
+
+
+## POS-MOB-021: Confirmed UNPRICED draft restore preview (2026-11-23)
+
+- A selected saved draft is now GET-verified **before** showing an identity/quantity delta; the first fetch never overwrites the current basket.
+- Added a distinct preview/apply confirmation. Applying re-fetches the exact scoped draft and rejects changed version, ID, item count or line identity/quantities; basket edits and auth/scope changes invalidate previews. Background switch clears the volatile preview.
+- Pure bounded preview, Node tests and Jest cancellation/concurrency/scope checks added. **Exact-head TS/Jest/Node CI PENDING**. No verified native POS, money/payment/price/fiscal features. See `docs/POS_MOB_021_DRAFT_RESTORE_PREVIEW.md`.
+
+
+
+## POS-MOB-020: OWNER operational audit history screen (2026-11-23)
+
+- Added read-only `ownerAuditHistory()` typed client for `GET /api/v1/merchants/{merchantId}/audit-events` with strict merchant UUID, 1–50 pages, paired timestamp+UUID cursor, no body or retries. Parser admits only known nonfinancial action types and exact nonsecret response keys; rejects raw approval, payment, provider and identity metadata.
+- The authenticated OWNER home screen explicitly loads same-merchant audit entries, paginates older records and filters already loaded rows by staff/terminal type. It displays Turkish action labels, local date/time and only a server-authorized store name. 401/403, expired JWT, changed store/host/session and malformed responses fail closed.
+- Node transport/strict-schema tests and React Jest UI authorization/filter/paging tests written. **Exact-head Node/TS/Jest/ESLint CI PENDING** due offline runner. Dependent backend [PR #49](https://github.com/kemallaydn/fac-pos-backend/pull/49) is stacked on backend #48. Mobile branch is stacked on [PR #29](https://github.com/kemallaydn/fac-pos-mobile/pull/29). See `docs/POS_MOB_020_OWNER_AUDIT_HISTORY.md`.
+
+
+## POS-MOB-019: OWNER read-only operator roster (2026-11-23)
+
+- Added strict typed backend GET roster client with exact merchant UUID, 1–50 bounded cursor pages, server-bearer auth, rejection of extra PII/payment/identity fields, foreign tenant responses, malformed cursor/role, and invalid scope. Never retries a lost HTTP request.
+- OWNER-only home panel requires still-valid session and currently selected authorized store. Explicit load and next-page controls show only POS display name/role/account state and active assignment count, never emails/secrets. Any token/host/store change clears personnel names and invalidates in-flight results.
+- Node transport/DTO and React Jest scope/authorization/empty-page tests staged; **exact HEAD CI PENDING**, native phone tests NOT RUN. Backend dependency POS-BE-021 [PR #48](https://github.com/kemallaydn/fac-pos-backend/pull/48) pending. No provisioning, role edits, payment or terminal activation. See `docs/POS_MOB_019_OWNER_ROSTER.md`.
+
+
+## POS-MOB-018: Safe deletion of saved UNPRICED draft (2026-11-22)
+
+- The own draft history now has a separate destructive action that requires a second explicit confirmation. It passes the selected draft ID, original history version and authorized merchant/store/terminal scope to a strict typed DELETE client; response must be exact HTTP 204. The current local basket is never cleared.
+- An ambiguous timeout, 409, revoked terminal or missing JWT never claims success or retries. History is invalidated and user must refresh. If the removed draft was active, its old server ID is invalidated to prevent a later stale PUT.
+- Node transport/schema and React Jest confirmation, stale revision, ambiguous result, basket protection and active-ID reset tests added. **Exact-head CI PENDING**. Backend dependency POS-BE-020 PR #47 must merge before release; no real SDK/PMS price/payment enabled. See `docs/POS_MOB_018_SAFE_DRAFT_DELETE.md`.
+
+
+## POS-MOB-017: Save a separate unpriced draft (2026-11-22)
+- A cashier can save the current barcode/quantity list as an independent new server draft, without changing the ID or revision of a previously restored draft. Subsequent normal save uses the new server-issued ID and CAS version.
+- POST is not auto-retried after timeout; no financial amount, tax, stock reservation, fiscal receipt or payment is sent.
+- Jest covers independent old/new ID, new-draft version and disabled empty list. Stacked on POS-MOB-016 PR #26; exact-head CI pending. See docs/POS_MOB_017_DRAFT_SAVE_AS.md.
+
+
+## POS-MOB-016: Saved draft history picker (2026-11-22)
+
+- A cashier with a verified JWT, store and terminal can list up to 10 own UNPRICED historical draft summaries, select one and explicitly confirm before re-fetching the draft ID.
+- Both client and server verify scope; a changed local basket, stale version, malformed history, revoked device or expired token never silently overwrites the list.
+- Requires backend POS-BE-019 PR #45, and exact HEAD Java/Postgres + mobile Jest/TS/ESLint/Node contract CI. Device test, PMS price authority, fiscal receipt/payment remain OPEN.
+- See docs/POS_MOB_016_SAVED_DRAFT_PICKER.md.
+
+
+## POS-MOB-015: Cashier basket view sort (2026-11-22)
+
+- Cashier can change the visible identity-only basket order between insertion, Turkish product-name A-Z and quantity descending with barcode tie-breaks. Existing product search applies first.
+- Rendering only: source array, server draft/order/version, quantities and operation permissions are unchanged; no price/stock/payment interpretation.
+- Node and React Jest regression tests added; exact-head CI PENDING and Android device tests remain open. See docs/POS_MOB_015_BASKET_SORT.md.
+
+
+## POS-MOB-013: Single-step local basket undo (2026-11-22)
+
+- Product/add, quantity change and individual line deletion now have a single memory-only undo action in the cashier Operations shell, implemented with a pure reducer. It never invents price/payment data.
+- Whole-list clear, server draft restore, app host change, session expiration, login/logout and merchant/store/terminal selection changes revoke undo history. Restored data is limited to barcode/stockCode/description/quantity.
+- Node and React Jest regression tests cover history, duplicate undo refusal, restoration, tenant isolation, malformed/maximum quantities and UI actions. Exact-head Mac Node/TypeScript/ESLint/Jest and source-contract CI pending at author time.
+- Dependencies still OPEN: backend PR #44 verified server drafts, pricing/stock authority, trusted physical device, offline financial journal, payment and fiscal receipt. See docs/POS_MOB_013_BASKET_UNDO.md.
+
+
+## POS-MOB-011: Acknowledged vs unsaved product-draft status (2026-11-21)
+
+- A product draft is shown as saved ONLY after a server-confirmed snapshot. Any later quantity/product change switches status to explicitly unsaved.
+- Timeout/409/network failure never marks the local changes as stored, and keeps the previous confirmed version visible. Restoring a confirmed server snapshot resets the status only when the parent basket actually matches returned lines.
+- React Native Jest tests cover success, edit, rejected save, and restoring a version. This is nonmonetary; no local offline payment journal or unverified price authority.
+- Backend PR #44 (server-held identity drafts) still requires Java25/PostgreSQL16 CI and merging before real end-to-end feature is enabled.
+
+
+## POS-MOB-012: Basket text search (2026-11-21)
+
+- Cashier can filter current 1–80 identity-only basket lines by Turkish product description, stock code or barcode without changing the underlying quantities/order or persisted nonfinancial server draft.
+- Explicit match count and empty-filter feedback; no scan, checkout, price or payment behavior is altered.
+- Pure Node tests verify Turkish casing, barcode matching and immutable source; Jest shell test verifies visible cashier search field. Exact HEAD CI PENDING.
+
+
+## POS-MOB-010: Loss-prevention basket UX (2026-11-21)
+
+- Clearing a nonempty quantity basket requires two explicit confirmations, with cancellation and invalidation on basket edits.
+- A stale asynchronous server draft restore cannot overwrite a basket changed during the HTTP request; the overwrite confirmation is bound to the exact prior basket snapshot.
+- Jest regression added; exact-head mobile CI PENDING at authoring time. No payment, stock or monetary data.
+- Docs: docs/POS_MOB_010_BASKET_SAFETY.md.
+
+
+## POS-MOB-009: Direct numerical basket quantity entry (2026-11-21)
+
+- Operations > product line supports number-pad entry and explicit Uygula or Enter to set 1-999 whole units, no repeated taps. Invalid/empty/zero/decimal entries are never committed.
+- Existing +/-/remove and nonfinancial identity-basket constraints unchanged; external quantity changes refresh editor. React Jest tests added.
+- No priced quote, tax, inventory, sale or payment. Exact-head mobile CI PENDING at author time; see docs/POS_MOB_009_QUANTITY_EDITOR.md.
+
+
+## POS-MOB-008: Server-persisted UNPRICED drafts (2026-11-21)
+
+- Authenticated cashier can save item/quantity-only basket on server with server-issued UUID; subsequent updates use expectedVersion CAS and 409 requires refresh.
+- Last draft restoration survives app restart via scoped /api/v1/identity-drafts/recent; local nonempty basket needs explicit second confirmation before overwrite. 404/401/403/network failures never fabricate a successful save/restore. Strict DTO denies price/tax/money fields and tenant mismatch.
+- New read-only/session-scoped UI and Node/Jest tests. Backend counterpart POS-BE-018 PR #44 OPEN at authoring time; exact-head mobile CI PENDING.
+- No payment, fiscal receipt, verified price or native offline journal. See docs/POS_MOB_008_PERSISTED_DRAFTS.md.
+
+
+## POS-MOB-007: Rapid barcode scan/auto-add (2026-11-21)
+
+- Opt-in keyboard-wedge Enter auto-adds only exact-barcode, server-FOUND identity results to nonfinancial quantity draft; explicit search remains manual. Invalid/UNKNOWN/NOT_FOUND/mismatched items cannot be added.
+- Immediate request lock prevents duplicate Enter lookups. Barcode, terminal and session changes invalidate stale responses. The model enforces 80 unique/999 quantity bound and unchanged identity.
+- React Jest and pure model tests added; PR exact-head CI PENDING at author time. Backend POS-BE-017 independently checks barcode affinity; real provider price/tax and device authorization still OPEN.
+- See docs/POS_MOB_007_RAPID_SCAN.md.
+
+
+## POS-MOB-006: Verified terminal picker (2026-11-21)
+
+- Replaced manual POS terminal UUID entry with authenticated backend GET /api/v1/terminals/eligible list and accessible POS code selection, based on verified store scope.
+- Strict typed client validates 100-item bound, unique UUID/code and rejects secrets. A missing/denied terminal cannot unlock barcode lookup; outstanding requests invalidate on session/store change.
+- Local identity-only draft clears on terminal refresh/selection; finance remains OFF. Backend POS-BE-016 PR #42 merged as a0049b15, Java25/PostgreSQL16 feature CI SUCCESS. Mobile exact-head TypeScript/ESLint/Jest/source CI pending at author time.
+- See docs/POS_MOB_006_TERMINAL_PICKER.md; physical terminal binding, PMS priced quote and SDK integration still OPEN.
+
+
+## POS-MOB-005: Barcode + quantity-only basket (2026-11-21)
+
+- Operations screen adds a real barcode entry, authenticated GET catalogue lookup and a local editable item-identity draft. Non-FOUND results never create products. Selected-store/terminal/identity information must be server-authorized; backend POS-BE-015 PR #41 merged.
+- User can add a verified identity, increment/decrement quantity, remove and clear list. Draft resets on expiry/login/logout/tenant switch and is never persisted. No fake price, VAT, paid amount or payment route.
+- Typed client and model contract tests, Jest shell guard added. Native scanner hardware, terminal distribution, PMS provider connectivity and monetary quote are **OPEN**. Exact-head mobile Mac CI pending at authoring time.
+- Docs: docs/POS_MOB_005_CATALOG_BASKET.md
+
+
+## 2026-11-19: Authoritative POS-MOB-004D mobile main verification
+
+- [x] [PR #13](https://github.com/kemallaydn/fac-pos-mobile/pull/13) merged as mobile `main` SHA `524e9f18b7d13a0082e50522b1152d1142e48e5b`. The app handles 429 account/source throttling and generic fail-closed 503 without account enumeration or unsafe retries.
+- [x] Exact feature PR source + JavaScript checks [#44510227719 and #44510227739](https://github.com/kemallaydn/fac-pos-mobile/pull/13/checks): **SUCCESS**.
+- [x] Post-merge `main` source [#44510412761](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412761) and npm/TypeScript/ESLint/Jest [#44510412837](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44510412837): **SUCCESS**.
+- [x] Backend POS-BE-013 merged `bb464a44`, post-merge Java25/PostgreSQL16 [CI #44509990150](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44509990150) SUCCESS.
+- **Still OPEN:** actual Android APK and phone/tablet tests, authenticated staging identity provisioning E2E, trusted perimeter throttling, human security review, terminal proof and financial/fiscal/provider certification. Production login remains OFF.
+- Older PENDING sections are historic; this verified checkpoint is newer.
+
+
+## POS-MOB-004D: POS login 429/503 operator guidance (2026-11-19)
+
+- Backend [PR #38](https://github.com/kemallaydn/fac-pos-backend/pull/38) merged at `bb464a4489dddd49b978fa009c3b85c863d71e13`. Java25/PostgreSQL16 feature CI [#44509592159](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44509592159) passed 286/286 tests.
+- The staging-only password endpoint now returns generic 429 when account (8/60s) or actual socket source (30/60s) attempt counter is exhausted. 503 can mean disabled feature, invalid/missing HMAC limiter key or database unavailable. Backend production login remains hard OFF.
+- Mobile localizes 429 into neutral retry guidance without guessing whether the e-mail/account exists, and 503 into generic service-unavailable guidance without misleading users about a feature flag. Existing 401/403, TLS/config, timeout and unknown-session wording is preserved.
+- Moved text mapping from JSX into a pure feature helper with Node contract tests, keeping UI and network actions unchanged.
+- **Exact-head Mac TypeScript/ESLint/Jest + Node CI PENDING** as documented. No production authorization, native APK, physical POS hardware or financial action is enabled.
+
+
+## POS-MOB-004C: Auto-expire volatile session and store selection (2026-11-19)
+
+- Scoped POS password login and store picker are already on `main` (PR #11, commit `58433e71`); backend staging-only session contract is merged (PR #36, commit `02a7769e`).
+- Previous code checked JWT expiry only during render/press, leaving an expired access token and selected store in component memory when the app stayed on another tab.
+- This branch adds an application-shell session guard which clears the access token AND selected store automatically at the server-issued expiration deadline, regardless of tab, and re-checks when Android/iOS returns to foreground (where suspended JS timers may have missed expiry).
+- Guards obsolete timer generations from erasing a newer login; an expired JWT cannot be accepted after a slow context lookup; the form prevents a double-submit before React updates `busy`. Password field clears immediately on submit.
+- Test plan: pure Node expiry boundary/2^31 timer bounds, React Jest fake-timer deadline/foreground/old-session/unmount, plus full npm/TypeScript/ESLint/Jest and source contracts on exact PR SHA.
+- **Exact-head PR CI PENDING** at time of authoring. Native APK, real device login, production credential rollout and bank/terminal integrations NOT VERIFIED. Production login remains disabled.
+- Next: review and merge on green CI; staging operator provisioning + ingress credential rate limits + authenticated device E2E, then independent security review.
+
+
+## POS-MOB-004B: Staged authenticated login and store picker (2026-11-18)
+
+- App shell gains pre-provisioned email/password login, validated scoped merchant/store picker, in-memory-only short-lived bearer, explicit logout and host-change lock.
+- Depends on staging-only Backend PR #36, hard OFF in production; no app uses a refresh token. No public self-register, session persistence or payment action.
+- New HTTP/Node/model/Jest contract tests added. Exact-head CI NOT YET VERIFIED. No device, native build, bank, terminal or financial testing.
+- See docs/POS_MOB_004B_SESSION_PICKER.md. The store selection is information only, NEVER a sales permission.
+
+
+## 2026-11-18: POS-INT-004 landed and combined main CI verified
+
+- [x] Strict read-only `GET /api/v1/auth/context` TypeScript client merged in [PR #9](https://github.com/kemallaydn/fac-pos-mobile/pull/9), main SHA `092d73874c9a87720e9513b427bbaa4a9a3b2465`.
+- [x] [Post-merge source contracts CI #44330838089](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44330838089): **success**.
+- [x] [Post-merge JS baseline CI #44330838066](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44330838066): **success** (npm ci, TypeScript, ESLint and Jest).
+- [x] Backend main SHA `5cae46231cc9e4e5cc60f2ef33bb961bc3a94e7f`: [Java25/PostgreSQL16 CI #44329578420](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44329578420) success.
+- All context use is opt-in from an existing verified JWT; **no login UI/session issuing, no merchant/store user selection UI and no terminal activation/certification yet**. No APK, native device or financial transactions verified.
+- Next: operator-approved identity-login entrypoint and secure token/session lifecycle on backend; then authenticated mobile store picker scoped by the context DTO, then terminal attestation and device tests.
+
+
+## POS-INT-004: Read-only authenticated merchant/store context client (2026-11-18)
+
+- Backend PR [#34](https://github.com/kemallaydn/fac-pos-backend/pull/34) introduced GET /api/v1/auth/context on backend main at `5cae4623`, exact-head Java25/PostgreSQL16 CI [#44328974282](https://github.com/kemallaydn/fac-pos-backend/actions/runs/44328974282) PASS: 267/267 tests.
+- New versioned mobile `PosApiClient.context(accessToken)` validates only this deployed backend OpenAPI DTO: `{userId, merchants:[{id,name,role,stores:[{id,code,name}]}]}`. Exact UUIDs, role enum, schema field allowlist and merchant/store uniqueness enforced; malformed/forged attributes reject.
+- Bearer token must be explicitly provided by a future verified identity-login session. No login or session creation, merchant ID input, terminal credential, payment/PSP/TMS operation or persistent token store in the mobile source.
+- Valid empty tenant list remains empty. A successful context response is read-only membership information, NOT proof of authorized terminal or ability to sell.
+- Node contract tests added. Exact mobile branch CI and integrated backend-main CI to be checked separately. Native device/build and live auth round trip NOT VERIFIED.
+- Store selection UI remains blocked until actual safe identity-login flow, operator provisioning and terminal eligibility contract are implemented.
+
+
+## POS-MOB-004A: Opt-in read-only backend ping diagnostic (2026-11-18)
+
+- Adds a Settings-only HTTPS endpoint input and explicit user-initiated anonymous `GET /api/v1/system/ping` check, using existing `createPosApiClient`.
+- No default URL, stored address, token, login request, retries, provider call, payment, or financial action. Input is limited to 250 characters and never logged.
+- Late ping responses are ignored after address changes or component unmount. Timeout/network/configuration/invalid-response states have distinct user-facing messages that NEVER label ping as terminal/payment readiness.
+- Adds source-level state classification tests and a Jest smoke assertion that the ping action starts disabled. macOS self-hosted CI pending for exact HEAD.
+- Full auth/login, store/cash register provisioning, catalog, sale, offline journal and physical SDK checks remain NOT implemented.
+
+
+## POS-MOB-003: Responsive POS shell / no financial operation (2026-11-18)
+
+- Branch `feat/pos-mob-003-app-shell-20261118` introduces `src/app/PosAppShell.tsx`, semantic dark/light design tokens and deterministic tablet breakpoint (768 dp) with minimum 56 dp touch targets.
+- Replaced the generated RN demo `App.tsx` with a Turkish local-only app shell: Başlangıç, İşlemler, Ayarlar. Features without backend/vendor contracts are INFORMATIONAL and NON-INTERACTIVE. No sale, payment, refund, receipt or provider calls exist in this shell.
+- Includes 4 pure Node model tests (viewport, bounded routes, planned operation guards, light/dark tokens) and one React Native Jest render/navigation smoke test. CI pending for this branch; no claim of emulator, Android native build, screen-reader or physical POS device validation.
+- Backend currently ships only `GET /api/v1/system/ping` and `GET /api/v1/auth/me`; login/store/terminal/catalog/sale HTTP routes are NOT shipped. No fake sign-in, backend URL, credential or mock success flows introduced.
+- Next: PASS exact-head JavaScript CI, verify phone/tablet screens on simulator/device, implement authenticated POS-MOB-004 only after backend contract approval, then barcode/catalog integration when available.
+
+
+## 2026-11-18: POS-MOB-002 JavaScript quality gate
+
+- New feature PR adds `.github/workflows/pos-mobile-javascript-verify.yml`, using the **existing** self-hosted macOS ARM64 `fac-pos-mobile` runner.
+- Checks: real `npm ci --ignore-scripts` from the committed, normalized lockfile, `tsc --noEmit`, ESLint, Jest and standalone POS backend contract tests. The job cleans `node_modules` afterward to save Mac disk.
+- JavaScript CI outcome: **NOT YET VERIFIED** on this branch; no claim of passing dependency install or native build until Actions finishes.
+- Android APK/emulator, POS vendor SDK, live financial endpoints and provider integration remain untouched.
+
+
+## 2026-11-18: Native CLI bootstrap checkpoint (POS-MOB-001)
+
+- Official Community CLI `20.2.0` generated React Native `0.88.1` source on the existing Mac `fac-pos-mobile` runner. Successful generator run: [#44318027539](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/44318027539). Android/iOS native source, TypeScript starter `App.tsx`, `package.json` and npm lockfile were committed to PR #5.
+- npm's `--prefix` invocation had leaked a disposable temporary directory into lockfile package keys. Lockfile has been normalized to portable `node_modules/` entries, and future bootstrap now runs npm **inside** the generated app directory.
+- `tests/rn-template-contract.test.mjs` validates manifest/lockfile/source structure on Mac CI. This is source-level verification, **not** Android app compilation.
+- Native generator workflow is now manual-only and guarded against overwriting an existing project; it no longer self-triggers when feature branch changes.
+- **Not verified:** `npm ci`, TypeScript app build, Jest app runtime, Android emulator/debug build, iOS Xcode build, hardware, SDK adapters, bank/payment. No APK created. Production remains NO-GO.
+
+---
+
+
+Date: 2026-11-15
+Branch: chore/pos-001-bootstrap
+Phase: POS-MOB-000 governance and migration analysis
+Reference: mobile-sales-new main @ 6e58d67e28e2383cfb5152a43b7ae5d874d92718
+
+## Implemented in this branch
+- Scope, agent conventions, architecture, business rules, legacy API inventory, UI and device SDK migration plan.
+- No production signing keys or external API credentials copied.
+
+## NOT VERIFIED / pending
+- RN CLI native project has NOT yet been generated.
+- No functional Android or iOS build, no tests, no hardware/simulator validation.
+- CI runner not registered for this repository.
+- Third-party POS SDK compatibility and licensing unknown.
+- No backend integrated; no real payments.
+
+## Next
+POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. POS-INT-001: collect safe DTO and UI fixtures from legacy. POS-MOB-002: runner and CI.
+
+## POS-INT-003 mobile backend client (2026-11-18)
+- Branch: `feat/pos-int-003-readonly-client-20261118`; actual source-only implementation of shipped backend v1 ping and auth/me HTTP client; no invented financial routes.
+- `src/infrastructure/http/PosApiClient.ts`: HTTPS + explicit loopback dev guard, GET-only, 401/403 separation, fail-closed DTO parsing, abort timeout and no automatic retries.
+- `tests/pos-api-client.test.mjs`: locally executed 11/11 passing Node v22.16.0 `--experimental-strip-types --test` tests; `tsc -p tsconfig.contracts.json` passed with TypeScript 5.8.3.
+- New source-only GitHub Actions workflow requires a compatible `fac-pos-mobile` self-hosted runner. CI result must be checked separately.
+- `scripts/bootstrap-react-native.sh` pins official community CLI v20.2.0 and React Native 0.88.1 but was NOT executed because this isolated shell lacks npm registry access and Node 24. Native Android/iOS files, package lock, APK, device and integration tests are NOT present.
+- Payment/provider operations remain unopened; auth/me is not live-verified with any bearer token. No vendor or legacy secrets copied.
+- NEXT: POS-MOB-001 generate genuine CLI project and lockfile on connected Mac/runner; Android debug smoke; POS-MOB-002 runner; POS-MOB-004 backend auth integration.
+
+
+## POS-MOB-014: Keep rapid barcode scanner focus (2026-11-22)
+
+- With verified session/store and selected trusted terminal, opting into rapid mode focuses the keyboard-wedge barcode input. RN TextInput submitBehavior=submit keeps focus after scanner Enter, so successful identity-only add clears input and allows consecutive scans without a manual tap.
+- No native scanner bridge, vendor device certification, priced quote or payment. Empty/unverified/mismatched results still fail closed. UI Jest asserts the submit/return-key behavior; exact HEAD full CI and device tests remain OPEN.
+- See docs/POS_MOB_014_RAPID_SCANNER_FOCUS.md.
+
+## POS-ARCH-001 | Local navigator component extraction (2026-11-29, feature branch)
+
+- [Issue #187](https://github.com/kemallaydn/fac-pos-mobile/issues/187), part of broad Kasa UX epic #164. `src/app/navigation/PosNavigationMenu.tsx` holds the prior phone/tablet local tab menu, preserving four NAV_ITEMS, route IDs, testIDs, role/title/hints, 56dp target, responsive selected styles. `PosAppShell` still owns route and session/store/basket state; no new financial behavior or dependencies.
+- New `__tests__/PosNavigationMenu.test.tsx` checks phone/tablet and light/dark route selection; unchanged `__tests__/App.test.tsx` and `__tests__/PosBasketUndoShell.test.tsx` remain safety regressions. Exact-head CI not yet verified at writing; mark tests NOT RUN LOCALLY.
+- [Detailed acceptance boundary](docs/architecture/POS_ARCH_001_NAVIGATION_MENU.md). Native screenshots, TalkBack/200% text and real device/PSP/PMS/terminal tests NOT RUN; #164 and LEG acceptance remain open. Parallel Design System PR #186 is independent; preserve exact-head verification.
+
+## POS-DS-003 | Shared safe connectivity status presentation (2026-11-29, source PR branch)
+
+- [Issue #193](https://github.com/kemallaydn/fac-pos-mobile/issues/193): `ConnectivityPanel` reuses token-based `PosNotice` with the same `backend-ping-result` testID and original status wording; idle/checking/process-reachable stay neutral, invalid-url/timeout/unreachable/unexpected use caution. Ping UP is **not** POS/terminal/payment ready. No changes to HTTPS validation, read-only ping request, auth/session lock or network stale-response guard.
+- New `__tests__/ConnectivityNotice.test.tsx` covers all stage mappings, light/dark accessibility, initial locked-session UI. [Acceptance scope](docs/design/POS_DS_003_CONNECTIVITY_NOTICES.md). Exact-head CI not yet verified at authoring, local source/device tests NOT RUN. Parent Design System and cashier #164 remain OPEN; no PMS/PSP/fiscal/hardware activation.
+
+## POS-DS-005 | Kasa empty/restricted Design System dilimi (2026-11-29, PR branch)
+
+- [Issue #199](https://github.com/kemallaydn/fac-pos-mobile/issues/199): `src/design-system/components/PosEmptyState.tsx` eklendi. `CashierOverview` boş sepet ve yetkili mağaza oturumu gerektiren durumları tek, erişilebilir token tabanlı bileşenle gösteriyor; exact `cashier-recent-empty` native Text testID ve Türkçe metinler korundu.
+- [Ayrıntı ve kalan onaylar](docs/design/POS_DS_005_CASHIER_EMPTY_STATE.md). `__tests__/PosEmptyState.test.tsx` ve eski `CashierOverview.test.tsx` kaynak regresyonlarını exact-head CI ile doğrulamak gerekiyor. Bu satırda **lokal test, gerçek Android screenshot/TalkBack/200% font veya sağlayıcı kabulü NOT RUN**. Finansal ödeme kapalı, yetkisiz sepet maskesi değişmedi. #164 epic açık.
+
+## POS-ARCH-003 | Kasa basket satırı ayrıştırması (2026-11-29, source branch)
+
+- [Issue #201](https://github.com/kemallaydn/fac-pos-mobile/issues/201): `CatalogPanel` içindeki fiyatsız tek ürün satırı `CatalogBasketLine.tsx` görsel bileşenine taşındı. Eski barkod/ürün testID'leri, +/−/Kaldır, `QuantityEditor`, 999 sınırı, açıklama ve a11y etiketleri aynı. Adet editleri yalnız mevcut `onQuantity(barcode,quantity)` ile dışarı iletiliyor; yeni sepet/finans durumu oluşturulmuyor.
+- Yeni `__tests__/CatalogBasketLine.test.tsx` ve önceki CatalogPanel/undo regresyonları; [kaynak ve QA notu](docs/architecture/POS_ARCH_003_CATALOG_BASKET_LINE.md). Yerel JS/native ve gerçek tablet/TalkBack/200% font/80+ satır performans testi **NOT RUN**; exact-head Github Actions CI pending. Ücret/stock/tax/payment/fiscal yetkisi açılmadı, market epic #164 açık.
+
+## POS-REF-001 | Kasa + Fiyat Gör ortak terminal seçim sunumu (2026-11-29, source branch)
+
+- [Mevcut issue #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) altında iki ekrandaki yetkili terminal radio-listesi `features/terminal/EligibleTerminalChoices.tsx` sunum bileşenine taşındı. Listeler yalnız sunucudan doğrulanan adayları gösteriyor, eski `catalog-terminal-choices`/`catalog-terminal-choice-*` ve `price-lookup-terminals`/`price-lookup-terminal-*` testID, etiket, seçili radio ve 56dp hedefleri aynı. Oturum/mağaza/terminal izinleri ve stale-GET koruması ilgili ekranlarda kalıyor.
+- [Kaynak sözleşmesi ve kabul sınırı](docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md). Yeni `__tests__/EligibleTerminalChoices.test.tsx` ve mevcut terminal/cashier/PriceLookup Jest regresyonları için exact-head CI henüz doğrulanmadı; yerelde/cihazda test NOT RUN. Sunucu listesi fiziksel POS terminal, fiyat veya ödeme yetkisi değildir. Bu küçük sunum adımı #177'nin ortak React state/orchestration, #164 UX ve gerçek donanım kabullerini tamamlamaz.
+
+## POS-UX-009 | Telefon Kasa sabit, fiyatsız dock (2026-11-29, source PR branch)
+
+- [Issue #206](https://github.com/kemallaydn/fac-pos-mobile/issues/206), Kasa UX parent #164: `CashierHandheldDock.tsx` aynı `PosAppShell` basket verisini tek, erişilebilir altta sabit özet olarak gösteriyor; tutar "Kullanılamıyor", ödeme kapalı. `CashierWorkspace` optional `inlineSummaryMode` (default `full`) ile yalnız handheld AppShell'de `recent-only` gösteriyor. Eski 'Son ürünler' ve geri alma görünümü kaydırmalı alanda kalırken para/ödeme durumu sadece altta bir kez bulunuyor; tablet layout ve tüm önceki ekran güvenliği korunuyor.
+- Yeni `__tests__/CashierHandheldDock.test.tsx`, güncellenmiş `App.test.tsx`, `CashierWorkspace.test.tsx`. [QA ve açık riskler](docs/design/POS_UX_009_HANDHELD_STICKY_DOCK.md). Bu kayıt anında GitHub PR exact-head TypeScript/Jest/source CI henüz doğrulanmadı, yerelde/gerçek Android'de **NOT RUN**. 360/480dp IME/keyboard scanner focus, TalkBack, 200% font ve ödeme/PMS/PSP/fiscal onayı ayrı. LEG-131 ve #164 source-only PR ile tamamlandı sayılmaz.
+
+## POS-DS-006 | Light/dark WCAG AA palet kontrast regresyonu (2026-11-29, source test branch)
+
+- [LEG-137 issue #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160), market epic #164 kapsamında `__tests__/PosPaletteContrast.test.ts`, mevcut `posTheme` tokenları için açık/koyu temada ink/muted/accent/caution ve normal body/primary button yazısı dahil 20 renk çifti üzerinde sRGB göreli parlaklık ve **>=4.5:1** metin kontrastı assert ediyor. Uygulama palet renkleri değiştirilmedi, yeni bağımlılık yok.
+- [AA kaynak kapsamı ve fiziksel kabul eksikleri](docs/design/POS_DS_006_PALETTE_AA_CONTRAST.md). Exact-head JS/Jest/TypeScript ve source CI bu kayıt sırasında **henüz doğrulanmadı**, yerel Android/200% font/TalkBack/gerçek ekran, tam WCAG veya provider/ödeme kabulü NOT RUN. LEG-137 #160 ve #164 tamamlandı sayılmaz.
+
+## POS-UX-010 | Kasa telefon dock'u yazılım klavyesinde alan açıyor (2026-11-29, source PR)
+
+- [Issue #209](https://github.com/kemallaydn/fac-pos-mobile/issues/209): Telefon Kasa sabit `CashierHandheldDock` artık `CashierKeyboardAwareDock` ile sarılıyor. RN Keyboard `keyboardDidShow` görünürken dock geçici gizleniyor, `keyboardDidHide` sonrası tek eski basket/scoped durumu aynen geri geliyor; rota değişince dinleyiciler temizleniyor. `CatalogPanel` barkod giriş, recent-only son ürün listesi ve tablet değişmedi; tutar kullanılamıyor, ödeme devre dışı.
+- [Kaynak, test ve gerçek cihaz kabul sınırları](docs/design/POS_UX_010_KEYBOARD_AWARE_DOCK.md); `__tests__/CashierKeyboardAwareDock.test.tsx` events/cleanup/store masking/payment guard. Exact-head GitHub CI henüz doğrulanmadı; fiziksel Android 360/480dp, barkod scanner wedge/IME, TalkBack, font 200%, PMS/PSP/fiscal **NOT RUN**. Parent #164, LEG-131 #154 ve LEG-134 #157 açık.
+
+## LEG-144 | Salt okunur cihaz tanılama destek ekranı (2026-11-29, source branch)
+
+- [LEG-144 issue #163](https://github.com/kemallaydn/fac-pos-mobile/issues/163): Ayarlar'daki statik cihaz yetenekleri yazısı yerine `DeviceDiagnosticsPanel.tsx` geldi; gerçek OS/versiyon + uygulama dp genişlik/yükseklik + font ölçeği gösteriliyor. `deviceDiagnosticsModel.ts` geçersiz/taşan değerleri `Bilinmiyor` diye maskeliyor, mağaza, token, cihaz seri numarası veya URL toplamıyor. Barkod, yazıcı, tartı ve banka terminali **doğrulanmadı** durumunda; native üretici menüsü çağrısı veya ödeme yetkisi yok.
+- Yeni `__tests__/DeviceDiagnosticsModel.test.ts` ve `__tests__/DeviceDiagnosticsPanel.test.tsx`, genişletilen `__tests__/App.test.tsx`. [Legacy ve cihaz kabul sınırları](docs/design/LEG_144_READONLY_DEVICE_DIAGNOSTICS.md), [LEG matrisi](docs/legacy-parity/FEATURE_MATRIX.md) LEG-144 yalnız **P / partial source**. Bu branch'te local/Android test NOT RUN, GitHub exact-head TypeScript/Jest/source CI henüz doğrulanmadı. Fiziksel TalkBack/200% font, scanner/wedge, vendor eşleştirme, RBAC ve PSP/fiscal sertifikasyonu ayrıca açık.
+
+
+## LEG-139 | Kasa servis erişim uyarısı ve yalnız GET ping tekrar kontrolü (2026-11-29, source branch)
+
+- [LEG-139 mobile #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161) legacy Home/Small NetInfo `isConnected` alt durumunun yalnızca link status olduğunu karakterize eder. `CashierConnectivityBanner` yeni Kasa ekranında sadece mevcut `GET /api/v1/system/ping` yanıtını (UP ya da doğrulanmadı) gösterir; 30 sn'lik foreground-only aralık, elle recheck GET, background/host-change/unmount late-response invalidation kullanır. Sepet/session/terminal/payments hiç değişmedi, para iadesi/satış/payments hiçbir şekilde otomatik tekrar edilmez.
+- `__tests__/CashierConnectivityBanner.test.tsx` boş adres, light/dark, ağ kaybı, timeout/unknown, güvenli manuel+interval ping, background/return, stale-host ve unmount testleri; `__tests__/App.test.tsx` Kasa-only panel, eski checkout disabled koruması. [Kaynak ve fiziksel kabul kaydı](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md); matris LEG-139 N→P **yalnız kaynak temeli**. CI exact-head JS ve source contract WORKFLOWS **NOT VERIFIED at branch commit**; local Node/Jest/Android/staging/Wi-Fi kesintisi/200% TalkBack testleri **NOT RUN**, PSP/TMS/fiscal gerçek para işlemleri **NOT ENABLED**.
+
+
+## LEG-136 | Doğrulanmış rol ve mağaza için kısıtlı yerel menü (2026-11-29, source PR)
+
+- [LEG-136 #159](https://github.com/kemallaydn/fac-pos-mobile/issues/159): legacy `Home/Tablet/index.js` `total.settings.menu` kullanırken bazı satış/iade/tahsilat ve dış URL ekranlarını koşulsuz ekliyor; bu davranış yeni POS'a taşınmadı. `posNavigationPolicy.ts` ve `PosNavigationMenu` artık in-memory server-authorized merchant/store+role için mevcut Kasa/Fiyat Gör tablarını sadece OWNER/MANAGER/CASHIER'e gösteriyor; AUDITOR, bilinmeyen rol, oturum/mağaza uyuşmazlığı, expired/foreign veya seçilmemiş mağazada Başlangıç/Ayarlar. Signed-out mevcut ödeme kapalı önizleme korunuyor. `PosAppShell` hem render route hem dock'u scope guard ile geri alır ve logout/expiry'de Home'a döner.
+- `__tests__/PosNavigationPolicy.test.ts` (known roles, unknown, expiry, mismatch, foreign, stale route) ve `__tests__/PosNavigationRole.test.tsx` (tablet/phone 56dp, light/dark, gerçek AppShell AUDITOR/CASHIER giriş simülasyonu, ödeme disabled ve token sızmaması) eklendi. [Kaynak/QA](docs/design/LEG_136_ROLE_SCOPED_NAVIGATION.md), [LEG matrisi](docs/legacy-parity/FEATURE_MATRIX.md) **N→P yalnız partial UX source**. Exact-head JavaScript/TS/Jest/ESLint/source CI **henüz doğrulanmadı**, yerel Android / gerçek role change / staging/200% font/TalkBack/security review/PSP/TMS/fiscal **NOT RUN**. Backend finansal otorite değişmedi; issue açık.
+
+
+## LEG-137 | Büyük yazı, tablet menü kaydırma ve erişilebilir başlık (2026-11-29, source PR)
+
+- [LEG-137 #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160): frozen tablet Settings'de 75% container/iki 50% buton kolonu ve vendor native seçenekleri gözlendi; fiziki erişilebilirlik kanıtı yok, yeni POS'a vendor/parola menüsü kopyalanmadı. `PosNavigationMenu` Android live fontScale>=1.6 iken telefon tablarını 2x2 wrap ediyor; normal ölçekte mevcut tek sıra, tablette dikey menu ve kullanıcı büyütmesine uyumlu ipuçları, kısa ekranda scroll. Tüm 4 ana route header semantiği ve 56dp touch min. Mevcut light/dark posTheme ve AA kontrast 20 çift testine dokunulmadı.
+- `__tests__/Leg137LargeTextNavigation.test.tsx`: telefon normal/1.59/1.6/2, tablet ölçek 2, light/dark, selected/role, no truncation prop, 56dp ve role gated nav. `__tests__/App.test.tsx`: semantic main headings + eski no-payment kontrolü. [Source/QA ve fiziksel kabul listesi](docs/design/LEG_137_LARGE_TEXT_NAVIGATION.md); matrix LEG-137 N→P **yalnız source partial**. Exact head Mobile JS+source CI henüz çalıştırılmadı/doğrulanmadı. Android/TalkBack/200% font/görüntüler, staging/provider/fiscal real payments **NOT RUN**. Issue #160 açık; kaynak testi fiziksel erişilebilirlik sertifikası değildir.
+
+
+## POS-INT-008 | LEG-140 Backend kaynak kanıtını Mobile ana matrise işle (2026-11-29, docs-only PR)
+
+- [Backend LEG-140 issue #144](https://github.com/kemallaydn/fac-pos-backend/issues/144) `main` kısmi source [PR #170](https://github.com/kemallaydn/fac-pos-backend/pull/170) squash `7fae1c536e3608c17cad010be017b632b5120d41`. Exact backend PR HEAD `9584dd76c01e446c6ab1b772b23119f539ecf77d` [Actions #46265087259](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46265087259) Java25/Maven/PostgreSQL16 Testcontainers **503/503 PASS**, 0 failures/errors/skips. Yalnız default-OFF salt okunur PMS getItem kaynak limiti (tek JVM içinde max4 in-flight, 32 started/1s; on overload/preinterrupt no outbound + UNKNOWN). Mobile kanonik matris LEG-140 **N→P: partial backend source** olarak eşitlendi.
+- Bu PR yalnız Mobile docs/plan/matrix/session, uygulama kodu, backend DTO, endpoint, ödeme/PSP, fiş/fiscal, yetki veya cihaz değişmedi. Client/real Android/staging/provider test NOT RUN. Finansal ServiceBus, dağıtık rate/WAF, stream forced cancel, güvenlik kabul ve bağımsız provider sözleşmeleri halen OPEN. Mobile exact-head JavaScript ve source contracts CI bu kayıtta **NOT RUN**. İş kapatılmadı.
+
+
+## LEG-135 | Fiş sonucu HOLD/ret/örnek başarı ayrımı (2026-11-29, isolated source PR)
+
+- [LEG-135 mobile #158](https://github.com/kemallaydn/fac-pos-mobile/issues/158): pinned `OrderSalesDetail.js` lokal fiş kodu QR/WhatsApp/SMS/mail/print ve Home dönüşünde basket reset yapıyor; bir yol TMS gönderimini yorumla kapatmış. Bu kaynak gerçek ödeme/TMS/fiscal onayı değil. `receiptOutcomeModel.ts` yalnız **PROPOSED future trusted server** dört aşama kanıtından (payment/TMS/fiscal/receipt) HOLD vs explicit confirmed reject vs all-CONFIRMED örnek başarı ayrımı yapar; local/unverified/unknown/partial/downstream reject her durumda HOLD. `ReceiptOutcomePreview.tsx` `PosNotice` ve light/dark a11y ile salt okunur, hiçbir gerçek Kasa ekranına takılı değil, hiçbir ödeme/QR/print/share veya sepet reset yok.
+- `Leg135ReceiptOutcomePreview.test.tsx` kaynak örnek fikstürleri, reject/unknown/partial, a11y HOLD ve no-action testleri; [güvenlik ve cihaz kabul notu](docs/design/LEG_135_RECEIPT_OUTCOME_PREVIEW.md). `docs/legacy-parity/FEATURE_MATRIX.md` LEG-135 N→P **yalnız unmounted source UI**. Exact-head Mobile JS+Source Contracts CI NOT RUN; bağımsız gerçek backend/provider sonuç DTO'su, Android/TalkBack/screenshot, staging/fiscal/PSP/TMS security release NOT RUN, issue açık.
+
+
+## LEG-134 | Barkod alanına explicit focus recovery (2026-11-29, source PR)
+
+- [LEG-134 mobile #157](https://github.com/kemallaydn/fac-pos-mobile/issues/157): frozen `SalesMain/Small/ProductItems.js` native scanner service, 500ms key buffer, global scan toggle, manuel keyboard ve QR kamera akışı OBSERVED, modern Android donor/device geçerliliği kanıtlanmadı, kopyalanmadı. Mevcut `CatalogPanel` verified server store/terminal + keyboard-wedge input/quickScan ile çalışıyor. Yeni `canRequestCatalogBarcodeFocus` ve yalnız yetkili, idle UUID terminal seçilmişse enabled **Barkod alanına odaklan** butonu; basket/ürün lookup/ödeme/tarayıcı SDK davranışı değişmez. Oturum/mağaza yabancı, expired, terminal yok, yoğun veya loading durumunda disabled/hidden.
+- `Leg134ScannerRefocus.test.tsx`: pure focus policy, server terminal seçiminden önce/sonra, logout, dark/light, no lookup/token leak. [QA ve kabul sınırları](docs/design/LEG_134_SCANNER_REFOCUS.md), `docs/legacy-parity/FEATURE_MATRIX.md` LEG-134 N→P yalnız small source. Exact-head Mobile JS/Jest/TS/ESLint/source contracts CI NOT RUN; gerçek Android scanner/double Enter/IME, TalkBack, staging/provider/fiscal/PSP/TMS NOT RUN. Issue #157 açık.
+
+
+## POS-INT-008 | Backend LEG-141 kaynak doğrulamasının Mobile ana matrise eşitlenmesi (2026-11-29, docs-only PR)
+
+- [Backend LEG-141 issue #145](https://github.com/kemallaydn/fac-pos-backend/issues/145): [Backend PR #171](https://github.com/kemallaydn/fac-pos-backend/pull/171) MERGED, `main` `2fdae10f77fd6eab67859255a729ce3dda98cdb6`; exact HEAD `7cae2331f9b54a1617f1022c24f24b85c28e83c4`, [CI run 46266193201](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46266193201) Java25/PostgreSQL16 Testcontainers 506 tests / 0 failure/error/skip SUCCESS. Yalnız default OFF iç `SaleIdempotencyService.reserve` tenant-unique işlem UUID'si, persisted ilk kasiyer/mağaza/terminal/digest ve RESERVED statü tutarlılığı kontrolünde diğer yetkili kasiyerin önceki kaydı sahiplenmesini generic conflict ile durduruyor. Mobile 145 maddelik kanonik matris LEG-141 N→P (partial backend source) oldu; uygulama/TypeScript/native/HTTP endpoint/ödeme/fiş/kasa davranışı değişmedi.
+- Backend LEG #145 OPEN: yeniden başlatmada gerçek cihaz UUID journal, onaylı başka kasiyere devretme, provider/PSP/TMS/fiscal imzalı durum teyidi, staging/security, Android donanım testleri NOT RUN. Docs-only PR Mobile current-head JavaScript/TS/ESLint/Jest ve source contracts CI henüz doğrulanmadı; backend test-only LEG-145 PR #172 bağımsızdır.
+
+
+## LEG-007 | Local barkod kimlik sepeti varken güvenli elle çıkış teyidi (2026-11-29, source PR)
+
+- [Mobile LEG-007 issue #76](https://github.com/kemallaydn/fac-pos-mobile/issues/76): frozen `Home/Small/index.js` no/yes Alert ile Login navigasyonu yapıyor; confirmed server revoke/durable HOLDS hakkında kanıt yok. Yeni `PosAppShell` yalnız non-financial `basket.lines.length>0` olduğunda `PosSessionPanel` manual signout öncesi erişilebilir 56dp cancel/clear-and-exit seçimleri gösteriyor. Cancel: local/logout API side effect YOK; onay: önce token/mağaza/volatile unpriced sepet temizlenir, sonra mevcut best-effort HTTPS server logout çağrılır; çift native press bir kez çalışır. Oturum expiry/foreign role/sunucu değişimi otomatik güvenlik invalidation'ı teyit beklemez; hiçbir payment/QR/refund/PSP/TMS/fiscal/SQLite HOLD silme/yeniden deneme YOK. `Leg007SafeManualLogout.test.tsx` açık/kapalı tema, boş/dolu sepet, cancel, confirm, duplicate, online/offline, prompt invalidation kaynak regresyonu. [Kaynak/kısıtlar](docs/design/LEG_007_LOCAL_BASKET_LOGOUT_GUARD.md), LEG-007 kanonik matris N→P sadece kaynak UX. Exact-head CI henüz doğrulanmadı; gerçek Android, TalkBack 200%, staging auth revoke, durable HOLD and external payment/security acceptance NOT RUN; issue #76 açık.
+
+
+## LEG-026 | Dolu kimlik sepetini terminal değişiminde örtük temizlemeyi engelle (2026-11-29, source PR)
+
+- [Mobile LEG-026 issue #90](https://github.com/kemallaydn/fac-pos-mobile/issues/90): pinned `CancelButton.js` eski mali belge iptali yetki + tahsilat kontrolü + evet/hayır onayı/transaction log + olası refund release içeriyor. Bu gerçek mali akış yeni POS'a taşınmadı. Var olan `CatalogPanel` `basket-clear` 2 aşamalı confirm/fingerprint, cancel, edit/scope invalidation ile nonfinancial barkod listesi temizliyor; ancak terminal GET/başka yetkili terminal seçimi dolu local identity sepetini onay olmadan `onClear` ile düşürüyordu. Yenisi `linesRef.current.length > 0` varsa terminal sorgusunu ve terminal değişimini engelleyip kayıtlı taslak veya açık iki aşamalı temizleme seçeneği gösteriyor; boş sepetle mevcut server-eligible terminal akışı aynen çalışıyor. Oturum expiry/logout/foreign scope resetleri ve backend role/scope güvenliği aynı, hiçbir finansal provider/PSP/TMS/fiscal/cash drawer/native/replay YOK.
+- `Leg026GuardedTerminalBasketClear.test.tsx`: light/dark, dolu sepetli reload/terminal switch reddi, GET veya local clear yok, explicit cancel ve double confirm, scope invalidation. [Teknik ve kabul sınırları](docs/design/LEG_026_LOCAL_BASKET_CLEAR_GUARD.md), LEG-026 ana matris N→P yalnız source UX. Exact-head Mobile JS/Jest/TS/ESLint/source contracts CI henüz doğrulanmadı, real Android HID/TalkBack/PSP/refund/fiscal/staging/security NOT RUN; issue #90 açık.
+
+
+## LEG-075 | Frozen HopiPay type 11/13 ayrışması, kaynak/test kısmi kanıtı (2026-11-29)
+
+- [Mobile LEG-075 #115](https://github.com/kemallaydn/fac-pos-mobile/issues/115): read-only frozen `Payment/utils.js` `spentHopiPay.type` **13**, `checkInput` `case 11/show(35)`, `addPayment` **13**, `handleHopiPayment` default **13**; `spentHopi` **10** ayrı loyalty. Eski `getRealType`/ayarlar ve tutar/ödeme çağrısı onaylı provider mapping sayılmıyor. İkisi eşitmiş gibi davranmak yerine **dormant read-only fail-closed source model** `legacyHopiPayCodeEvidence.ts` ve `Leg075HopiPayCodeConflict.test.ts` eklenerek 11/13 ve unknown/invalid tiplerin hiçbirinin `providerApproved` / `paymentAllowed` olamayacağı test edildi. [Kaynak linkleri ve dış kabul](docs/design/LEG_075_HOPIPAY_CODE_CONFLICT.md), 145 maddelik matrix LEG-075 N→P yalnız source characterization. Runtime ödeme, QR, SDK, terminal bankası, idempotency/fiscal/PSP/TMS kontrolü **YOK**; real device/staging/security/provider acceptance **NOT RUN**. İş #115 açık; yalnız exact HEAD JS/TS/ESLint/Jest + Source Contracts SUCCESS CI sonrası merge.
+
+
+## POS-INT-009 | Backend LEG-145 golden fixture kanıtını Mobile 145-item ana matrise eşitleme (2026-11-29, docs-only)
+
+- [Backend LEG-145 #147](https://github.com/kemallaydn/fac-pos-backend/issues/147): [Backend PR #172](https://github.com/kemallaydn/fac-pos-backend/pull/172) squash MERGED `868a8783e2ad0567cc2c4219f05eead45bd09efd`; exact tested HEAD `570950cfa221f9e174ca3b0afdbe78d661bfda96`, [Backend Verify #46268472420](https://github.com/kemallaydn/fac-pos-backend/actions/runs/46268472420) Java25/PostgreSQL16 Testcontainers **511 tests 0 failures/errors/skips BUILD SUCCESS**. Kapsam yalnız backend `src/test/resources/legacy/leg-145-payment-types.csv`, `LegacyTenderGoldenFixtureTest`, doküman ve LEG-145 backend matris N→P: eski `Payment/utils.js` ödeme UI kodları ve parseFloat/change davranışı karakterize edildi; dormant `SplitTender` yalnız CASH/CARD, exact 0.01/0.10+0.20/30+70, long sınırı, over/underpay, currency/scale ve UNKNOWN no-second-tender regresyonları. Gerçek HopiPay type11/13 mapping hâlâ belirsiz; Mobile LEG-075 kaynak P ayrı kalır. Bu Mobile PR yalnız kanonik LEG-145 N→P **backend test-source partial** kayıtlarını ve plan/status notlarını güncelliyor; TypeScript/native/backend production/HTTP/financial flag veya payment route değişmedi. PSP/TMS/fiscal, tasdikli provider dokümanı/fiş, bankadan cevap, gerçek cihaz, Android, tutar vergisi, staging/security **NOT RUN**. Backend issue #147 AÇIK, tam LEG kabulü iddia edilmez.
+
+
+## LEG-010 | Fiyat Gör ekranında yetkili terminalde barkod alanına elle dön (2026-11-29, source PR)
+
+- [Mobile LEG-010 #78](https://github.com/kemallaydn/fac-pos-mobile/issues/78): frozen `PriceLookup/index.js` scanner service native type1/key event 500ms, manual focus/clear + search OBSERVED; modern dedicated `PriceLookupPanel` zaten read-only identity/Enter/duplicate guard/stale response/locked store ile çalışıyor ancak barkod input'a elle dönme kontrolü yoktu. `price-lookup-barcode-refocus` accessible 56dp, yalnız valid current session + verified server store + selected server eligible terminal + idle durumunda `focusAuthorizedPriceLookupBarcode` üzerinden mevcut `TextInput.focus()`; barcode temizleme, network/lookup, sepet, para/fiyat/fiscal/provider/QR YOK. `Leg010PriceLookupRefocus.test.tsx` light/dark, terminal seçilmeden disabled, authorized onPress network yok, in-flight Enter duplicate koruması, expired/foreign locked, erişilebilirlik. [Frozen kaynak ve device QA](docs/design/LEG_010_PRICE_LOOKUP_SCANNER_REFOCUS.md); kanonik LEG-010 N→P yalnız source UX. Exact-head mobile CI henüz doğrulanmadı; fiziksel Android HID scanner / 500ms vendor buffer / IME / accessibility / staging signed PMS / PSP/TMS/fiscal / security NOT RUN. Issue #78 açık.
+
+
+## LEG-028 | Kasa geçici ürün listesi durum başlığı, kaynak UI (2026-11-29)
+
+- [Mobile LEG-028 #92](https://github.com/kemallaydn/fac-pos-mobile/issues/92): frozen `SalesMainHeader.js` title `SATIŞ`, `totalItems.length` sepet badge, açma callback, OTP refund back path `releaseRefund()` + clear actions OBSERVED, ancak gerçek server sale ID veya provider consent kanıtı değil. Modern `CashierWorkspace` telefon/tablet ortak üstte `CashierIdentityDraftStatusHeader` ile `scoped` ve mevcut volatile identity `lines` okuyarak **OTURUM GEREKLİ** (eski sepet kapalı), **BOŞ ÜRÜN LİSTESİ**, **GEÇİCİ ÜRÜN LİSTESİ** gösteriyor; her durumda `Satış başlatılmadı · Ödeme kapalı`. Serverda kaydedilmiş başka bir taslağın durumunu biliyormuş gibi davranmıyor, sahte işlem numarası veya checkout butonu yaratmıyor. `Leg028CashierDraftStatusHeader.test.tsx` tema, state/scope değişimi, tek header, gizlilik, para/ID yok senaryolarını kapsar. [Tasarım ve açık güvenlik kabulü](docs/design/LEG_028_IDENTITY_DRAFT_STATUS_HEADER.md), LEG-028 kanonik N→P yalnız source UI. Exact-head CI henüz doğrulanmadı; gerçek Android/200% TalkBack/cihaz ve server satışı/refund/void/PSP/TMS/fiscal/staging/security **NOT RUN**. #92 OPEN.
+
+
+## POS-UX-011 | Kasa sepet erişilebilirliği (2026-11-29)
+
+- Refs issues #164/#160: adet=1 eksiltme gerçekte yerel satır kaldırdığı için erişilebilir adı bunu söylüyor; Kaldır ürünü adıyla söyler; 999 üst sınır devre dışı okunur. Doğrulanmış mağazada son ürünler açıklama/adet/barkod ile seslendirilir; yetkisiz durumda ürün gösterilmez. Jest regresyonları, exact-head TypeScript/ESLint/Jest/source contracts CI gerekli. Gerçek Android TalkBack/200%/scanner/staging NOT RUN. Ödeme/fiyat/fiş hâlâ kapalı. docs/design/POS_UX_011_CASHIER_ROW_A11Y.md.
+
+
+## POS-UX-012 | Kasa son ürünlerde büyütülmüş metin görünürlüğü (2026-11-29)
+
+- Refs #160 / #164: #227 erişilebilir tam seslendirmeyi sağladı; görünen son ürün adı ve barkod/adet metninde kalan `numberOfLines=2` kaldırıldı. Kart metni küçülmek yerine satır sarabilir; mevcut yalnız yetkili ürün listesi, dört son ürün limiti ve kapalı ödeme korunur. Telefon/tablet, light/dark ve financial-disabled Jest regresyonları eklendi. Exact-head CI zorunlu; gerçek Android 200% font/TalkBack/screenshot NOT RUN. Kaynak: docs/design/POS_UX_012_CASHIER_LARGE_TEXT.md.
+
+
+## POS-MOB | Barkod girişinde oturum değişimi temizliği (2026-11-29)
+
+- Kasa `CatalogPanel` oturum/mağaza/baseURL invalidation sırasında eski barkod, sepet arama metni ve sıralamayı sıfırlar; parent basket verisini silmez. Refs #157/#78/#164; source tests added. Exact-head CI needed; physical scanner, TalkBack and Android NOT RUN. No backend/financial action.
+
+
+## POS-MOB | Hızlı tarama varsayılanı oturum geçişinde (2026-11-29)
+
+- #229'dan sonra Kasa'da eski operatöre ait hızlı tarama (otomatik ürün ekleme) tercihi oturum/mağaza/API değiştiğinde açık kalabiliyordu. Existing invalidation effect artık `quickScan=false` ayarlar; sonraki yetkili operatör açıkça tekrar açmalıdır. Light/dark scope-reset Jest regresyonu eklendi. Refs #157/#78/#164; CI ve gerçek Android cihaz kabulü ayrı, finansal akış kapalı.
+
+
+## POS-UX-013 | Kasa FOUND ürün kimliği TalkBack özeti (2026-11-29)
+
+- Market Kasa doğrulanan ürün için tek erişilebilir özet: tam ürün adı, stok kodu, barkod ve fiyat/stok henüz doğrulanmadı açıklaması. Taslağa ekleme düğmesi erişilebilir ayrı eylem olarak kaldı. Yetkisiz oturum eski kimlikleri gizler; light/dark Jest regresyonu eklendi. Refs #160/#164. Gerçek cihaz ve ödeme/PSP kabulü NOT RUN; exact-head CI şart.
+
+
+## POS-UX-014 | Kasa adet uyarısı ürün kimliğiyle seslendiriliyor (2026-11-29)
+
+- `QuantityEditor` 1..999 geçersiz adet uyarısı görsel metni değişmeden, TalkBack erişilebilir etiketinde tam ürün adıyla birlikte okunur; geçerli düzeltmede uyarı temizlenir. Light/dark Jest ve finansal olmayan davranış korunur. Refs #160/#201/#164. Exact-head CI beklenir, fiziksel Android TalkBack NOT RUN.
+
+
+## POS-ARCH-004 | Kasa sepeti adet eylemlerinin bileşen sınırı (2026-11-29)
+
+- #201 zaten `CatalogBasketLine` ayrımını içeriyordu. Takip düzenlemesiyle +/-/Kaldır ve mevcut adet okunabilirliği salt sunum `CatalogBasketQuantityActions` içinde; `QuantityEditor` ve güvenli yetkili taslak akışı değişmiyor. Light/dark bağımsız Jest + mevcut entegrasyon testleri ve exact-head CI gerekli. #232 paralel PR'dır; gerçek cihaz, fiyat, KDV, ödeme, PSP/fiscal testleri NOT RUN. Refs #201/#164.
+
+
+## POS-UX-015 | Fiyat Gör doğrulanan ürün erişilebilir kimlik özeti (2026-11-29)
+
+- Fiyat Gör ekranında salt okunur doğrulanmış ürün kimliği (tam ürün adı, stok kodu, barkod ve fiyat/stok doğrulanmadı) native accessible View üzerinden tek açıklama olarak sunulur. Mevcut `price-lookup-found` testID, read-only GET, scope revoke ve fiyatsız `price-lookup-amount-unavailable` korunur. Light/dark Jest ve exact-head CI gerekli. Android TalkBack/200% font/scanner ve provider E2E NOT RUN; refs #160/#164.
+
+
+## POS-UX-017 | Kasa 999 adet artırma eylemi savunması (2026-11-29)
+
+- Sepet `CatalogBasketQuantityActions` 999 adetteki `+` düğmesini zaten disabled gösteriyordu, fakat gecikmiş/doğrudan `onPress` closure çağrısı 1000'i üst katmana gönderebiliyordu. Eylemin kendisi de 999 limitini koruyor; 998→999, azaltma/kaldırma, native testID/etiket/56dp aynı. Light/dark Jest; exact-head JS/source CI şart. Refs #201/#164; gerçek Android/scanner/TalkBack NOT RUN; ödeme ve finansal davranış kapalı.
+
+
+## POS-UX-018 | Kasa FOUND ürünü oturum ve mağaza kapsamına bağlı (2026-11-29)
+
+- Kasa read-only FOUND kimliği yalnız dönen ürün adı/barkodundan değil, origin server oturumu, yetkili mağaza, baseUrl, terminal ve istenen barkoddan türeyen scoped result üzerinden görünür ve taslağa eklenebilir. Scope geçişindeki eski gecikmiş yanıt eski ürünün yeni mağazada gösterilmesini/eklenmesini önler; light/dark mağaza değişimi Jest, saf scope modeli testleri. Refs #164/#157/#160. Exact-head JS/source CI; Android/TalkBack/scanner fiziksel kabul NOT RUN; ödeme kapalı.
+
+
+## POS-UX-016 | Kasa adet editöründe ürün değişimi temizliği (2026-11-29)
+
+- `QuantityEditor` içindeki taslak adet ve doğrulama uyarısı artık hem kanonik adet hem de barkod kimliği değişince temizlenir. Aynı React bileşeni başka üründe aynı adetle yeniden kullanılırsa önceki ürünün onaylanmamış girişi taşınmaz. Light/dark ve 1..999 davranışı için regresyon; refs #201/#164/#160. Exact-head iki CI kontrolü ve gerçek cihaz erişilebilirlik kabulü ayrı, fiyat/ödeme kapalı.
+
+
+## POS-UX-019 | Kasa/Fiyat Gör aynı mağaza nesnesi yenilenince tarama bağlamı korunur (2026-11-29)
+
+- Aynı güvenilir oturum/baseUrl ve aynı merchant/store ID'leriyle farklı `selectedStore` nesnesi yeniden gönderildiğinde, terminal, barkod, hızlı tarama ve Fiyat Gör'ün salt okunur FOUND sonucu artık gereksiz sıfırlanmaz. Gerçek mağaza ID/oturum/URL değişiminde tüm korumalı durumlar silinir. Light/dark iki ekran regresyonu, exact-head JS/source CI, gerçek Android/HID/TalkBack/200% yazı NOT RUN. Refs #157/#177/#164/#174; fiyat/ödeme kapalı.
+
+
+## POS-UX-020 | Kasa ve Fiyat Gör salt okunur sorgu bağlantı uyarısı (2026-11-29)
+
+- LEG-139 #161 kısmi kaynak teslimi: ağ/zaman aşımı kaynaklı **ürün kimliği GET** hatasında erişilebilir bağlantı bildirimi ve elle yeniden sorgulama. Kasa hızlı taramada bile yeniden deneme `lookup(false)` olarak yalnız kimliği gösterir, otomatik ekleme/satış/ödeme başlatmaz. Kimlik, oturum, merchant/store, baseUrl, terminal ve barkod kapsamı değişince eski uyarı gizlenir. Yeni light/dark Jest + saf hata/scope testleri ve exact-head CI gerekli; NetInfo cihaz çevrimiçi bilgisi sunucu/para kanıtı değildir. Gerçek ağ/hardware, PSP/fiscal ve staging kabulü NOT RUN. Refs #161/#157/#164/#174.
+
+
+## POS-UX-021 | Mağaza seçiminde geçici sepeti koruma (2026-11-30)
+
+- Başlangıç ekranındaki aynı merchant/store ID'yi tekrar seçmek artık Kasa'nın kaydedilmemiş barkod listesini veya undo geçmişini temizlemez: hem PosSessionPanel radyo eylemi hem PosAppShell callback'i idempotent. Farklı yetkili mağazaya geçerken boş olmayan geçici sepet için erişilebilir vazgeç/onay ekranı gerekir; onay güncel session, kaynak/ hedef mağaza ID'leri ve sepeti doğrular, eski/çift onay ikinci seçim oluşturamaz. Seçili hedef mağaza etiketleri doğrulanmış sunucu bağlamından gelir. Light/dark ve kabuk regresyonları, exact-head CI şart. Refs #164/#90, Android/TalkBack/200% font ve staging NOT RUN; finansal davranış değişmedi.
 ## POS-UX-031 | Eski barkod sorgusu önceki JWT ile GET gönderemez (2026-11-30)
 
 - [Issue #259](https://github.com/kemallaydn/fac-pos-mobile/issues/259): `CatalogPanel.lookup` artık ağ isteğinden önce captured session, backend URL ve merchant/store kapsamının en son render ile aynı olduğunu doğruluyor; eski barkod Enter veya Ürünü sorgula callback'i eski token ile GET gönderemez.
