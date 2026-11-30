@@ -22,3 +22,9 @@ Verified from main source: `PosSessionPanel.confirmStoreSwitch()` reads the *lat
 Implement a narrow source-only, React callback intent-binding guard in `src/features/session/PosSessionPanel.tsx` and Jest coverage in `__tests__/PosStoreBasketSwitchConfirmation.test.tsx`, with status/docs note. Keep verified session authorization, basket reset for **genuine** scope changes, undo, disabled payment, financial and terminal safety unchanged.
 
 Local repository/runner not mounted in this connector session: local Jest/TS/ESLint **NOT RUN**. Exact new HEAD GitHub JS/Jest and source-contract CI required before merge. No real Android/physical scanner/TalkBack/%200 font/device/staging/provider evidence; all remain **NOT RUN**. Next: update source and tests, open PR, verify both required checks on exact head. Do not close legacy acceptance issues.
+
+## DURING | 2026-11-30T09:57:05.126Z | IN_PROGRESS
+
+- Branch code commit `e4f4de9b9e63b0a12ec5ae3eef89129c626c07cb`: cancel/confirm guard exact active intent object and bind each React onPress to its rendered pending intent. Existing session/scope guard remains.
+- Test commit `4a66fe713ea6a258d599c982dc39df8b3e8ae599`: add C target, verify stale confirm/cancel from B cannot affect C, and canceled B callback cannot affect reopened B; run in both theme variants where applicable.
+- Status commit `a459eb858cd9b7609337246de4e1fe76cf8422b4` updated PROJECT_STATUS with source-only scope and pending exact-HEAD CI. Local Node/Jest/TypeScript/ESLint NOT RUN (connector-only environment). Next open PR and verify required GitHub actions.
