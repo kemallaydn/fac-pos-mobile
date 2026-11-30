@@ -25,8 +25,11 @@ export function useEligibleTerminalState(input: TerminalViewScope) {
   const [snapshot, setSnapshot] = useState<CandidateSnapshot | null>(null);
   const latest = useRef<CandidateSnapshot | null>(null);
 
-  const hasLoaded = isCurrent() && snapshot !== null &&
-    latest.current === snapshot && snapshot.scope === scope;
+  const isListCurrent = useCallback((): boolean => {
+    return isCurrent() && snapshot !== null && latest.current === snapshot &&
+      snapshot.scope === scope;
+  }, [isCurrent, snapshot, scope]);
+  const hasLoaded = isListCurrent();
   const terminals: readonly EligiblePosTerminal[] =
     hasLoaded && snapshot ? snapshot.terminals : EMPTY_TERMINALS;
 
@@ -46,9 +49,11 @@ export function useEligibleTerminalState(input: TerminalViewScope) {
   }, [isCurrent, scope]);
 
   const canSelect = useCallback((candidate: EligiblePosTerminal): boolean => {
-    return isCurrent() && snapshot !== null && latest.current === snapshot &&
-      snapshot.scope === scope && terminalIsEligible(candidate, snapshot.terminals);
-  }, [isCurrent, snapshot, scope]);
+    return isListCurrent() && snapshot !== null &&
+      terminalIsEligible(candidate, snapshot.terminals);
+  }, [isListCurrent, snapshot]);
 
-  return {scope, isCurrent, terminals, hasLoaded, clear, accept, canSelect};
+  return {
+    scope, isCurrent, isListCurrent, terminals, hasLoaded, clear, accept, canSelect,
+  };
 }
