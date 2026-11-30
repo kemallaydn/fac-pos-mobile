@@ -1,3 +1,9 @@
+## POS-UX-022 | Eski mağaza değiştirme onayı yeni isteği tüketemez (2026-11-30)
+
+- [Issue #241](https://github.com/kemallaydn/fac-pos-mobile/issues/241), source-only follow-up to merged #240. `PosSessionPanel` store confirmation and cancel handlers are now bound to their **rendered, unique** `StoreSwitchIntent` reference; old native callbacks cannot silently authorize or dismiss a replacement target (including a canceled-and-reopened same target). Current intent remains single-use, verified against live session, origin IDs and unpriced basket.
+- Light/dark React Jest and same-target reopen regressions in `__tests__/PosStoreBasketSwitchConfirmation.test.tsx`; exact-head JS/TypeScript/ESLint and source-contract CI **PENDING**, no local runner claim. Session: `docs/agent/sessions/2026-11-30-pos-ux-022-bind-store-switch-intent-mobile.md`.
+- Real Android, scanner, TalkBack, 200% font, staging/provider and physical acceptance **NOT RUN**. No backend/price/stock/tax/payment/PSP/fiscal/native SDK change; linked LEG issues remain OPEN. Never merge unless both required workflows pass on exact current PR head.
+
 ## POS-ARCH-002 | Kasa barkod input/focus kaynak ayrıştırması (2026-11-29, PR öncesi)
 
 - [Issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197): mevcut `CatalogPanel` içindeki keyboard-wedge barkod alanı `CatalogBarcodeInput` bileşenine taşındı, native ref/Enter/testID ve 56dp hedef korunuyor. Yetkili scope/terminal için mevcut otomatik odak koşulu saf `catalogScannerFocusModel.ts` ile test edilebilir hale getirildi.
