@@ -227,3 +227,49 @@ test('obsolete logout callback after session or store replacement is ignored', (
     expect(a.logout).not.toHaveBeenCalled();
   } finally {act(() => a.renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old direct logout button cannot sign out a replacement session',
+  async color => {
+    const a = setup({color});
+    try {
+      const oldPress = a.button('pos-logout-button')!.props.onPress;
+      const nextSession = {...session, accessToken: 'ANOTHER_TEST_ONLY_TOKEN'};
+      act(() => {a.renderer.update(<PosSessionPanel {...a.props} session={nextSession}/>);});
+      act(() => {oldPress();});
+      expect(a.onLocalLogout).not.toHaveBeenCalled();
+      expect(a.logout).not.toHaveBeenCalled();
+
+      a.tap('pos-logout-button');
+      expect(a.onLocalLogout).toHaveBeenCalledTimes(1);
+      expect(a.logout).toHaveBeenCalledWith('ANOTHER_TEST_ONLY_TOKEN');
+      await act(async () => {await Promise.resolve();});
+    } finally {act(() => a.renderer.unmount());}
+  },
+);
+
+test('old direct logout button cannot cross store or origin change', async () => {
+  const a = setup();
+  try {
+    const staleStorePress = a.button('pos-logout-button')!.props.onPress;
+    act(() => {a.renderer.update(
+      <PosSessionPanel {...a.props}
+        selectedStore={{...selectedStore, storeId: 'second-store'}}/>,
+    );});
+    act(() => {staleStorePress();});
+    expect(a.onLocalLogout).not.toHaveBeenCalled();
+    expect(a.logout).not.toHaveBeenCalled();
+
+    const staleOriginPress = a.button('pos-logout-button')!.props.onPress;
+    act(() => {a.renderer.update(
+      <PosSessionPanel {...a.props}
+        selectedStore={{...selectedStore, storeId: 'second-store'}}
+        baseUrl="https://other-pos.example.test"/>,
+    );});
+    act(() => {staleOriginPress();});
+    expect(a.onLocalLogout).not.toHaveBeenCalled();
+    expect(a.logout).not.toHaveBeenCalled();
+    await act(async () => {await Promise.resolve();});
+  } finally {act(() => a.renderer.unmount());}
+});
