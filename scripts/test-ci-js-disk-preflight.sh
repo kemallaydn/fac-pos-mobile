@@ -23,7 +23,10 @@ cat > "$scratch/bin/npm" <<'MOCK_NPM'
 set -euo pipefail
 case "$1/$2/$3" in
   config/get/cache) printf '%s\n' "$MOCK_CACHE_PATH" ;;
-  cache/clean/--force) printf 'cache-clean\n' >> "$MOCK_ACTION_LOG" ;;
+  cache/clean/--force)
+    printf 'cache-clean\n' >> "$MOCK_ACTION_LOG"
+    if [[ "$MOCK_FAIL_CLEAN" == 'yes' ]]; then exit 190; fi
+    ;;
   *) echo 'Unexpected mock npm call' >&2; exit 91 ;;
 esac
 MOCK_NPM
@@ -31,7 +34,7 @@ chmod +x "$scratch/bin/df" "$scratch/bin/npm"
 
 check_case() {
   local label="$1" before="$2" after="$3" cache="$4" expected_status="$5" expected_cleanup="$6"
-  local npx_mode="$7" after_npx="$8" expected_npx_removed="$9"
+  local npx_mode="$7" after_npx="$8" expected_npx_removed="$9" fail_clean="${10}"
   local status=0 cleanup=0 npx_removed=0
   : > "$scratch/actions"
   rm -rf -- "$scratch/home/.npm/_npx"
@@ -50,6 +53,7 @@ check_case() {
   HOME="$scratch/home" PATH="$scratch/bin:$PATH" \
     MOCK_BEFORE_KB="$before" MOCK_AFTER_KB="$after" \
     MOCK_NPX_MODE="$npx_mode" MOCK_AFTER_NPX_KB="$after_npx" \
+    MOCK_FAIL_CLEAN="$fail_clean" \
     MOCK_CACHE_PATH="$cache" MOCK_ACTION_LOG="$scratch/actions" \
     bash scripts/ci-js-disk-preflight.sh > "$scratch/output" 2>&1 || status=$?
   [[ -s "$scratch/actions" ]] && cleanup=1
@@ -64,11 +68,12 @@ check_case() {
   fi
   echo "DISK_TEST_PASS: $label"
 }
-check_case 'exact 4 GiB stays green without cleanup' 4194304 4194304 "$scratch/home/.npm" pass 0 absent 4194304 0
-check_case 'low disk cleans only verified default cache' 4000000 5100000 "$scratch/home/.npm" pass 1 absent 5100000 0
-check_case 'custom cache is never touched' 4000000 5100000 "$scratch/custom" fail 0 absent 5100000 0
-check_case 'cleanup cannot bypass 4 GiB threshold' 4000000 4100000 "$scratch/home/.npm" fail 1 absent 4100000 0
-check_case 'npx temporary installs bridge 1KiB shortfall' 4000000 4194303 "$scratch/home/.npm" pass 1 present 4195000 1
-check_case 'symlink npx is never removed' 4000000 4194303 "$scratch/home/.npm" fail 1 symlink 4195000 0
-check_case 'custom npm cache blocks even disposable npx cleanup' 4000000 4194303 "$scratch/custom" fail 0 present 4195000 0
-echo 'POS-CI-001 fake disk/cache tests: 7/7 PASS'
+check_case 'exact 4 GiB stays green without cleanup' 4194304 4194304 "$scratch/home/.npm" pass 0 absent 4194304 0 no
+check_case 'low disk cleans only verified default cache' 4000000 5100000 "$scratch/home/.npm" pass 1 absent 5100000 0 no
+check_case 'custom cache is never touched' 4000000 5100000 "$scratch/custom" fail 0 absent 5100000 0 no
+check_case 'cleanup cannot bypass 4 GiB threshold' 4000000 4100000 "$scratch/home/.npm" fail 1 absent 4100000 0 no
+check_case 'npx temporary installs bridge 1KiB shortfall' 4000000 4194303 "$scratch/home/.npm" pass 1 present 4195000 1 no
+check_case 'symlink npx is never removed' 4000000 4194303 "$scratch/home/.npm" fail 1 symlink 4195000 0 no
+check_case 'custom npm cache blocks even disposable npx cleanup' 4000000 4194303 "$scratch/custom" fail 0 present 4195000 0 no
+check_case 'failed npm cache cleanup still allows npx fallback with strict gate' 4000000 4194303 "$scratch/home/.npm" pass 1 present 4195000 1 yes
+echo 'POS-CI-001 fake disk/cache tests: 8/8 PASS'
