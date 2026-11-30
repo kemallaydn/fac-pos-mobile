@@ -34,10 +34,11 @@ const roster=[apple,milk];
 const apiSuccess=jest.fn().mockImplementation(({barcode}:{barcode:string})=>
   Promise.resolve({status:'FOUND',item:roster.find(x=>x.barcode===barcode) ?? null}));
 
-function mount(onBatchAdd=jest.fn(),initial:readonly CatalogDraftLine[]=[]) {
+function mount(onBatchAdd=jest.fn(),initial:readonly CatalogDraftLine[]=[],
+  scheme:'light'|'dark'='light') {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const element=(data:PosSessionSnapshot,lines:readonly CatalogDraftLine[])=>(
-    <BulkBarcodePanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    <BulkBarcodePanel palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
       session={data} store={store} terminalId={terminalId} lines={lines}
       onBatchAdd={onBatchAdd}/>
   );
@@ -198,3 +199,46 @@ test('background clears unconfirmed batch and does not auto-submit',async()=>{
     act(()=>view.renderer.unmount());
   } finally {listen.mockRestore();}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old batch approval/cancel cannot consume reopened or replaced preview',
+  async scheme => {
+    const lookupCatalog=jest.fn().mockImplementation(({barcode}:{barcode:string}) =>
+      Promise.resolve({status:'FOUND',item:roster.find(x=>x.barcode===barcode)}));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onBatchAdd=jest.fn();
+    // RN's default Jest AppState mock may return undefined. The tested
+    // component needs a real subscription-shaped cleanup contract.
+    const appStateListener=jest.spyOn(AppState,'addEventListener')
+      .mockImplementation(() => ({
+        remove: jest.fn(),
+      } as ReturnType<typeof AppState.addEventListener>));
+    const view=mount(onBatchAdd,[],scheme);
+    try {
+      view.edit(apple.barcode);
+      await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+      const oldApply=view.button('catalog-batch-apply').props.onPress;
+      const oldCancel=view.button('catalog-batch-cancel').props.onPress;
+      act(()=>{view.button('catalog-batch-cancel').props.onPress();});
+      await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+      act(()=>{oldCancel(); oldApply();});
+      expect(onBatchAdd).not.toHaveBeenCalled();
+      expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'}).length)
+        .toBeGreaterThan(0);
+      // A new barcode changes the preview target, so old handlers are inert.
+      view.edit(milk.barcode);
+      await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+      act(()=>{oldApply(); oldCancel();});
+      expect(onBatchAdd).not.toHaveBeenCalled();
+      await act(async()=>{view.button('catalog-batch-apply').props.onPress();});
+      expect(onBatchAdd).toHaveBeenCalledTimes(1);
+      expect(onBatchAdd).toHaveBeenCalledWith([milk]);
+    } finally {
+      act(()=>view.renderer.unmount());
+      appStateListener.mockRestore();
+    }
+  },
+);

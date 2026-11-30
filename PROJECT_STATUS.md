@@ -1,3 +1,9 @@
+## POS-UX-027 | Toplu barkod onayı önizleme isteğine bağlı (2026-11-30)
+
+- [Issue #251](https://github.com/kemallaydn/fac-pos-mobile/issues/251): `BulkBarcodePanel` toplu ekleme onayı/iptali artık tam olarak kullanıcının gördüğü tekil preview nesnesine bağlı. İptal veya yeniden doğrulama sonrası eski callback yeni önizlemeyi onaylayamaz/kapatamaz. Ön plan/dışına geçiş, session/store/terminal/URL veya sepet değişiminde guard sıfırlanır.
+- `__tests__/BulkBarcodePanel.test.tsx`: açık/koyu tema, aynı barkodla iptal ve yeniden açma, farklı barkodla yeni önizleme, stale confirm/cancel; önceki iki aşamalı sunucu doğrulaması ve çift onay testleri korunur. Local test NOT RUN; exact-head GitHub JS/Jest/TS/ESLint ve Source Contracts CI bekleniyor. Oturum: `docs/agent/sessions/2026-11-30-pos-ux-027-batch-intent-guard-mobile.md`.
+- Backend/fiyat/stok/KDV/ödeme/fiscal/PSP/native SDK değişmez. Android/fiziksel scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-026 | Eski logout onayı yeni istekte kullanılamaz (2026-11-30)
 
 - [Issue #249](https://github.com/kemallaydn/fac-pos-mobile/issues/249): `PosSessionPanel` manuel logout uyarısı benzersiz, tek kullanımlık session intent ile korundu. Eski confirm/cancel callback'i iptal edilip yeniden açılmış çıkışı etkileyemez; session/store/basket değişimi uyarıyı iptal eder. Sepetsiz anında çıkış, local-first token discard ve remote logout tek-istek koruması değişmedi.
