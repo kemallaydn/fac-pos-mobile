@@ -1,3 +1,10 @@
+## POS-CI-001 | macOS JS CI disk-only recovery (2026-11-30)
+
+- POS-CI-001 issue #287: JS workflow retains strict >=4 GiB free disk requirement, prints available KiB, and only when below threshold may clean npm's verified default disposable `$HOME/.npm/_cacache` through `npm cache clean --force`. A custom npm cache or symlink does not get cleaned. No other project workspace, Gradle, Android/Xcode SDK, runner installation, credentials, signing keys or financial/provider data is deleted. If still below 4 GiB, CI fails explicitly with available KiB.
+- New `scripts/ci-js-disk-preflight.sh` and `scripts/test-ci-js-disk-preflight.sh`: 4 mocked df/npm scenarios for boundary, recoverable low disk, custom cache refusal, insufficient cleanup. `.github/workflows/pos-mobile-javascript-verify.yml` runs shell syntax/behavior checks before disk preflight and npm. This is CI housekeeping, NOT payment or device validation.
+- Live baseline: mobile main `7b1dd87a4590b9f496cffcfab29d4d79dce8b86d`, JS main push #46419125357 (attempt 1 and 2) failed at <4GiB before TypeScript/Jest; source contracts #46419125261 SUCCESS. Final PR exact-head CI and merge are NOT YET VERIFIED; do not call this green or merge without both required successes.
+- Device/scanner/Android/TalkBack/200% font/staging/provider NOT RUN. Session `docs/agent/sessions/2026-11-30-pos-ci-001-js-runner-disk-mobile.md`.
+
 ## POS-UX-044 | Son taslak geri yukleme onayi tekil intent'e bagli (2026-11-30)
 
 - Issue #285: IdentityDraftPanel son taslagi geri yukle iki adimli onayi yalniz sepet JSON fingerprint'iyle degil, benzersiz current restoreIntent nesnesiyle dogrular. Eski ikinci-tap callback'i guncel onayi ve ayni icerikle yeniden acilmis sepeti tuketemez; eski nonempty-sepet callback'i bos sepet tek-tap geri yuklemeye donusemez. Synchronous ilk-tap ref lock cift basmayi engeller.
