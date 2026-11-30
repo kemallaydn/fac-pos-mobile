@@ -1,3 +1,10 @@
+## POS-CI-002 | Non-destructive self-hosted runner disk metrics (2026-11-30)
+
+- [Issue #302](https://github.com/kemallaydn/fac-pos-mobile/issues/302): PR #301 JavaScript workflow failed before npm installation because 4 GiB was required while the actual runner had 457,476 KiB free (661,476 KiB after bounded default npm-cache cleanup). Exact PR HEAD Source Contracts succeeded, JavaScript TypeScript/ESLint/Jest/HTTPS did NOT RUN.
+- Added `scripts/ci-runner-disk-report.sh` to print aggregate sizes only, for a fixed allowlist under verified HOME and runner workspace; no cache/path content or names, no deletion, no root scans. `scripts/test-ci-runner-disk-report.sh` uses mocked tools to verify reported totals, symlink refusal and unsafe HOME refusal.
+- A read-only report step now precedes the unchanged strict 4 GiB npm preflight in `.github/workflows/pos-mobile-javascript-verify.yml`. This does not recover space itself, weaken the gate, enable new device SDK/financial/payment/fiscal capability, or certify #301.
+- Merge only after both exact current PR-head workflows complete SUCCESS. If the runner is still below 4 GiB, user/operator cleanup of approved disk targets is required, and source work stays gated. Real Android, scanner, TalkBack, staging/provider/payment NOT RUN. Checkpoint: `docs/agent/sessions/2026-11-30-pos-ci-002-disk-report-mobile.md`.
+
 ## POS-REF-001 | Shared terminal candidate state with A-B-A epoch fencing (2026-11-30)
 
 - [Parent #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) **PARTIAL/OPEN**: Kasa + Fiyat Gör already share injected read-only `createEligibleTerminalLoader` and accessible `EligibleTerminalChoices`; added `useTerminalScopeIdentity` and `useEligibleTerminalState` to share the React candidate list provenance and deny stale native terminal events after HTTPS A→B→A, session/verified store changes, refresh or unmount.

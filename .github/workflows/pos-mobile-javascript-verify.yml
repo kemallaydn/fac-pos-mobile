@@ -83,6 +83,14 @@ jobs:
           "$DIR/node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===24&&b>=5?0:1)'
           echo "$DIR" >> "$GITHUB_PATH"
           echo "::notice::CI selected trusted Node runtime $("$DIR/node" --version)"
+      - name: Report runner disk usage without deleting files
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/ci-runner-disk-report.sh
+          bash -n scripts/test-ci-runner-disk-report.sh
+          bash scripts/test-ci-runner-disk-report.sh
+          bash scripts/ci-runner-disk-report.sh
       - name: Verify free disk and npm lockfile
         shell: bash
         run: |
