@@ -450,8 +450,14 @@ test.each(['light', 'dark'] as const)(
     const input = () => renderer.root.findByProps({testID: 'price-lookup-barcode'});
     try {
       await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
-      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
-      act(() => {input().props.onChangeText(barcode);});
+      const preChoiceEdit = input().props.onChangeText;
+      act(() => {
+        button('price-lookup-terminal-' + terminalId)!.props.onPress();
+        preChoiceEdit(barcode);
+      });
+      expect(input().props.value).toBe(barcode);
+      act(() => {preChoiceEdit('9999999999999');});
+      expect(input().props.value).toBe(barcode);
       const staleEnter = input().props.onSubmitEditing;
       const staleSearch = button('price-lookup-search')!.props.onPress;
       const staleEdit = input().props.onChangeText;
