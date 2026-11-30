@@ -1,3 +1,9 @@
+## POS-UX-031 | Eski barkod sorgusu önceki JWT ile GET gönderemez (2026-11-30)
+
+- [Issue #259](https://github.com/kemallaydn/fac-pos-mobile/issues/259): `CatalogPanel.lookup` artık ağ isteğinden önce captured session, backend URL ve merchant/store kapsamının en son render ile aynı olduğunu doğruluyor; eski barkod Enter veya Ürünü sorgula callback'i eski token ile GET gönderemez.
+- `__tests__/CatalogTerminalPicker.test.tsx`: açık/koyu modda eski Enter ve arama düğmesi callback'leri yeni token/origin karşısında ağ isteği yollamaz, yeni yetkili terminal seçimi ve barkod sorgusu güncel JWT ile çalışır. Local Node/TypeScript/ESLint/Jest NOT RUN; exact-head JS ve Source Contracts SUCCESS merge koşulu. Session: `docs/agent/sessions/2026-11-30-pos-ux-031-stale-barcode-query-mobile.md`.
+- Backend, fiyat, stok, KDV, satış, PSP/fiscal/native SDK değiştirilmedi; Android/scanner/TalkBack/%200 font/staging/provider NOT RUN.
+
 ## POS-UX-029 | Eski Kasa ping callback'i önceki sunucuya ulaşamaz (2026-11-30)
 
 - [Issue #255](https://github.com/kemallaydn/fac-pos-mobile/issues/255): `CashierConnectivityBanner` en güncel sunucu URL'sini render sırasında ref ile eşliyor. Eski retry callback'i konfigürasyon değişiminden sonra eski origin'e GET ping göndermiyor, eski istek sonucunu güncel ekran durumuna yazmıyor. Yeni sunucuda güncel ping, sınırlı polling ve foreground kontrolü korunuyor.

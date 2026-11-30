@@ -537,3 +537,58 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light','dark'] as const)(
+  '%s: stale native barcode submit and search cannot query prior JWT or origin',
+  async scheme => {
+    const lookupCatalog=jest.fn().mockResolvedValue({status:'NOT_FOUND'});
+    const eligibleTerminals=jest.fn().mockResolvedValue({
+      terminals:[{id:terminalId,code:'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,eligibleTerminals,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const common={
+      palette:getPosPalette(scheme),selectedStore,lines:[] as const,
+      onAdd:jest.fn(),onBatchAdd:jest.fn(),onQuantity:jest.fn(),
+      onClear:jest.fn(),onReplace:jest.fn(),
+    };
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    act(()=>{renderer=ReactTestRenderer.create(<CatalogPanel {...common}
+      session={session} baseUrl="https://old-pos.example.test"/>);});
+    const button=(id:string)=>renderer.root.findAllByProps({testID:id})
+      .find(node=>typeof node.props.onPress==='function')!;
+    try {
+      await act(async()=>{button('catalog-terminal-load').props.onPress();});
+      act(()=>{button('catalog-terminal-choice-'+terminalId).props.onPress();});
+      act(()=>{renderer.root.findByProps({
+        testID:'catalog-barcode-input',
+      }).props.onChangeText('8690000000012');});
+      const oldSubmit=renderer.root.findByProps({
+        testID:'catalog-barcode-input',
+      }).props.onSubmitEditing;
+      const oldSearch=button('catalog-search-button').props.onPress;
+      const newSession={...session,accessToken:'new-session-jwt'};
+      act(()=>{renderer.update(<CatalogPanel {...common} session={newSession}
+        baseUrl="https://new-pos.example.test"/>);});
+      await act(async()=>{oldSubmit(); oldSearch();});
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      // Current scoped screen continues to allow a newly loaded terminal
+      // and a fresh, explicitly entered barcode to be queried.
+      await act(async()=>{button('catalog-terminal-load').props.onPress();});
+      act(()=>{button('catalog-terminal-choice-'+terminalId).props.onPress();});
+      act(()=>{renderer.root.findByProps({
+        testID:'catalog-barcode-input',
+      }).props.onChangeText('8690000000012');});
+      await act(async()=>{button('catalog-search-button').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken:'new-session-jwt',merchantId,storeId,terminalId,
+        barcode:'8690000000012',
+      });
+      expect(jest.mocked(createPosApiClient).mock.calls.at(-1)?.[0].baseUrl)
+        .toBe('https://new-pos.example.test');
+    } finally {act(()=>renderer.unmount());}
+  },
+);
