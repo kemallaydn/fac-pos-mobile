@@ -106,6 +106,7 @@ export default function PriceLookupPanel({
   const [terminalId, setTerminalId] = useState('');
   const {
     isCurrent: inCurrentTerminalSelection,
+    isInputCurrent: inCurrentTerminalInput,
     invalidate: invalidateTerminalSelection,
   } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
   const [barcode, setBarcode] = useState('');
@@ -216,7 +217,7 @@ export default function PriceLookupPanel({
     if (!session || !store || !scopeMatches ||
         !inCurrentTerminalSelection() || !canSelectTerminal(selected) ||
         terminalLoader.current.isLoading()) return;
-    invalidateTerminalSelection();
+    invalidateTerminalSelection(true);
     requestVersion.current++;
     activeLookup.current = null;
     setTerminalId(selected.id);
@@ -230,7 +231,7 @@ export default function PriceLookupPanel({
   function editBarcode(value: string) {
     // Accept scanner input in the same React batch as a valid selection,
     // but never let a retained old list callback edit a refreshed scope.
-    if (!inTerminalEpoch() || !inCurrentTerminalSelection() ||
+    if (!inTerminalEpoch() || !inCurrentTerminalInput() ||
         !currentTerminalList()) return;
     requestVersion.current++;
     activeLookup.current = null;
