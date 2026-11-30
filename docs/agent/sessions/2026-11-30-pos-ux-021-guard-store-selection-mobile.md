@@ -18,3 +18,8 @@ No backend, PSP/fiscal, price/stock/VAT, payment/HOLD retry, native SDK or physi
 
 ## DURING: committed implementation and test evidence
 - PosSessionPanel idempotent selection, destructive alternate store confirmation and immediate pending-intent ref guard implemented. Source server-authorized merchant/store names are used for current selection display and target warning; caller-provided labels never prove authority. PosAppShell independently avoids same-ID basket/undo reset; reset on different IDs unchanged. New direct panel light/dark Jest for selected radio, warning/cancel/confirm, stale/double press and session/basket invalidation; shell test verifies the existing identity basket and undo survived a repeated same-store callback. Status and plan appended; source-only design note included. No direct local test runner, exact-head GitHub CI required. Real Android, scanner, TalkBack and provider staging NOT RUN.
+
+
+## CI FAILED on first HEAD, test-only repair
+- Initial PR head `e80b9da6da1ce13216a060ddde11232aa6cf93fd`: JavaScript baseline run `46393755697` FAILED in one new Jest test; **434 PASS / 1 FAIL**, TypeScript and ESLint PASS. Failure was `Unable to find node on an unmounted component` when the test accessed `.props.onPress` on an already-unmounted ReactTestRenderer node after a session/basket rerender. The application source was not implicated.
+- Fixed test to capture the old onPress callback **before** rerender and invoke the saved function afterward, ensuring the stale native callback check remains meaningful. No application behavior change. Previous CI results are stale on the new commit; BOTH new exact-head JS and source contracts need completed SUCCESS before merge.

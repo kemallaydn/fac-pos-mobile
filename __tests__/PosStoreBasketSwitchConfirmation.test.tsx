@@ -112,20 +112,20 @@ test('old confirmation is revoked on session change or basket reset', () => {
   const a = mount(true);
   try {
     a.press('store-' + storeBId);
-    const stale = a.button('store-switch-basket-confirm')!;
+    const stalePress = a.button('store-switch-basket-confirm')!.props.onPress;
     act(() => {a.renderer.update(
       <PosSessionPanel {...a.props} session={{...session}}/>,
     );});
-    act(() => {stale.props.onPress();});
+    act(() => {stalePress();});
     expect(a.onSelect).not.toHaveBeenCalled();
     expect(a.button('store-switch-basket-confirm')).toBeUndefined();
 
     a.press('store-' + storeBId);
-    const previous = a.button('store-switch-basket-confirm')!;
+    const previousPress = a.button('store-switch-basket-confirm')!.props.onPress;
     act(() => {a.renderer.update(
       <PosSessionPanel {...a.props} hasUnpricedBasket={false}/>,
     );});
-    act(() => {previous.props.onPress();});
+    act(() => {previousPress();});
     expect(a.onSelect).not.toHaveBeenCalled();
     expect(a.button('store-switch-basket-confirm')).toBeUndefined();
 
