@@ -11,3 +11,12 @@
 ## NEXT
 - Implement shared epoch guard and test A->B->A stale events in both screens.
 - Open narrow partial #177 PR, verify exact head CI, squash if both workflows green, verify push CI, keep parent #177 open for uncompleted shared orchestration/device acceptance.
+## CHECKPOINT (2026-11-30T14:15:43.708Z) | IN_PROGRESS
+- Shared epoch hook `src/features/terminal/useTerminalScopeIdentity.ts` commit `f83515f5def13eaec171473ae113ba513523f968`.
+- Shared candidate state `src/features/terminal/useEligibleTerminalState.ts` commits `59830be8a1ba721e669f30fd5fcef57d1b0c205b` and `3d3d3a28f3d34c7627b687ed1545702a48ddb17a`.
+- Catalog `src/features/catalog/CatalogPanel.tsx` commit `6d3723ee60dbec444a9b086c222330673514cdfd`: current epoch and snapshot guard on load, candidate choice, scoped barcode/FOUND/focus, preserve basket clear.
+- Price Lookup `src/features/price-lookup/PriceLookupPanel.tsx` commit `388819bebf295d6e78d06fa55b5890b95187c04b`: replace local list+scope state with shared candidate snapshot, gate load/change/lookup and focus.
+- Jest `__tests__/CatalogTerminalPicker.test.tsx` commit `ba0ca8d0b5db53c3bfe1fe5890961b5fd03b1082` and `__tests__/PriceLookupPanel.test.tsx` commit `1e8690bacbca735177a94ae30809cdb775facb9d`: A-B-A stale buttons and refreshed same-ID candidate event regressions, both themes.
+- Architecture note `docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md` commit `52c0b3b2852e910ba6c293c83f099abd02e2c41b`; PROJECT_STATUS commit `26eff864cfcc9dc3a4d55407e57a547e71136ccf`.
+- Local TypeScript/ESLint/Jest NOT RUN. Exact-head CI pending. Physical Android/scanner/TalkBack/200%-font/approved staging/provider/PSP NOT RUN. No financial/stock/tax/payment/SDK authority changes. #177 partial/open.
+- NEXT: PR + exact-head JS and Source Contracts; repair CI failure; squash only both SUCCESS and review mergeability, verify new main.
