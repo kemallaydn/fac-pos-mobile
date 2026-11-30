@@ -56,7 +56,7 @@ test.each(['light', 'dark'] as const)(
   '%s: support summary is shared only after explicit press and contains no identifiers',
   async scheme => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({
-      action: Share.dismissedAction,
+      action: Share.dismissedAction, activityType: undefined,
     });
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     act(() => {renderer = ReactTestRenderer.create(
@@ -87,7 +87,7 @@ test.each(['light', 'dark'] as const)(
 test('support share prevents concurrent dialogs and retained callbacks after unmount', async () => {
   let finish!: () => void;
   const share = jest.spyOn(Share, 'share').mockImplementation(() =>
-    new Promise(resolve => {finish = () => resolve({action: Share.dismissedAction});}));
+    new Promise(resolve => {finish = () => resolve({action: Share.dismissedAction, activityType: undefined});}));
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   act(() => {renderer = ReactTestRenderer.create(
     <DeviceDiagnosticsPanel palette={getPosPalette('light')}/>,
