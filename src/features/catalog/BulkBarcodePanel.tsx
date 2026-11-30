@@ -45,6 +45,9 @@ export default function BulkBarcodePanel({
   const previewRef = useRef<Preview | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
+  // Latest render wins over native handlers retained from an old operator.
+  const latestScope = useRef({session, baseUrl, store, terminalId});
+  latestScope.current = {session, baseUrl, store, terminalId};
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const s = StyleSheet.create({
@@ -69,7 +72,12 @@ export default function BulkBarcodePanel({
     disabled: {opacity: 0.45},
   });
 
-  const authorized = () => sessionHasValidScope(session) &&
+  const authorized = () => latestScope.current.session === session &&
+    latestScope.current.baseUrl === baseUrl &&
+    latestScope.current.terminalId === terminalId &&
+    latestScope.current.store.merchantId === store.merchantId &&
+    latestScope.current.store.storeId === store.storeId &&
+    sessionHasValidScope(session) &&
     session.context.merchants.some(m =>
       m.id === store.merchantId && m.stores.some(x => x.id === store.storeId));
 
@@ -105,6 +113,7 @@ export default function BulkBarcodePanel({
   }, []);
 
   function edit(value: string) {
+    if (!authorized()) return;
     generation.current++;
     pending.current = false;
     setRaw(value);
