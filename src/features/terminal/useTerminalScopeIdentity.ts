@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {useCallback, useEffect, useRef} from 'react';
 import type {PosSessionSnapshot} from '../session/posSessionModel';
 
 export type TerminalViewScope = Readonly<{
@@ -39,8 +39,9 @@ export function useTerminalScopeIdentity({
     return () => {mounted.current = false;};
   }, []);
 
-  return {
-    scope,
-    isCurrent: () => mounted.current && currentRef.current === scope,
-  };
+  const isCurrent = useCallback(
+    () => mounted.current && currentRef.current === scope,
+    [scope],
+  );
+  return {scope, isCurrent};
 }
