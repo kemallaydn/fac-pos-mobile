@@ -350,3 +350,75 @@ test.each([
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old last-draft restore confirmation cannot consume a reopened same-basket intent',
+  async scheme => {
+    const recentIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      recentIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onReplace = jest.fn();
+    const shared = {palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, store, terminalId, onReplace};
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const renderLines = (rows: typeof item[]) =>
+      <IdentityDraftPanel {...shared} lines={rows}/>;
+    act(() => {renderer = ReactTestRenderer.create(renderLines([item]));});
+    const button = () => renderer.root.findAllByProps({testID: 'identity-draft-restore'})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      const staleFirst = button().props.onPress;
+      act(() => {staleFirst(); staleFirst();});
+      expect(recentIdentityDraft).not.toHaveBeenCalled();
+      const staleConfirm = button().props.onPress;
+      // Local basket changed and then returned to exactly the same JSON.
+      act(() => renderer.update(renderLines([{...item, quantity: 3}])));
+      act(() => renderer.update(renderLines([{...item}])));
+      act(() => {button().props.onPress();});
+      expect(recentIdentityDraft).not.toHaveBeenCalled();
+      await act(async () => {staleConfirm(); staleFirst();});
+      expect(recentIdentityDraft).not.toHaveBeenCalled();
+      expect(onReplace).not.toHaveBeenCalled();
+      // Only the current, latest two-step confirmation may read and replace.
+      await act(async () => {button().props.onPress();});
+      expect(recentIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(recentIdentityDraft).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId, terminalId,
+      });
+      expect(onReplace).toHaveBeenCalledTimes(1);
+      expect(onReplace).toHaveBeenCalledWith([item]);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: old nonempty-basket restore confirmation cannot become an empty-basket one-tap restore',
+  async scheme => {
+    const recentIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      recentIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onReplace = jest.fn();
+    const shared = {palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, store, terminalId, onReplace};
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const renderLines = (rows: typeof item[]) =>
+      <IdentityDraftPanel {...shared} lines={rows}/>;
+    act(() => {renderer = ReactTestRenderer.create(renderLines([item]));});
+    const button = () => renderer.root.findAllByProps({testID: 'identity-draft-restore'})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      act(() => {button().props.onPress();});
+      const oldConfirm = button().props.onPress;
+      act(() => renderer.update(renderLines([])));
+      await act(async () => {oldConfirm();});
+      expect(recentIdentityDraft).not.toHaveBeenCalled();
+      expect(onReplace).not.toHaveBeenCalled();
+      await act(async () => {button().props.onPress();});
+      expect(recentIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(onReplace).toHaveBeenCalledWith([item]);
+    } finally {act(() => renderer.unmount());}
+  },
+);

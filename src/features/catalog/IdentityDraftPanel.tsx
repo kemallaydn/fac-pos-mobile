@@ -22,6 +22,8 @@ type Props = Readonly<{
   deletedDraftId?: string | null;
 }>;
 
+type RestoreIntent = Readonly<{fingerprint: string}>;
+
 function explain(error: unknown): string {
   if (error instanceof PosApiFailure) {
     if (error.status === 404) return 'Bu kullanıcı ve terminal için kayıtlı taslak yok.';
@@ -45,14 +47,16 @@ export default function IdentityDraftPanel({
   // a local optimistic change. NEVER show "saved" on timeout or conflict.
   const [acknowledgedLines, setAcknowledgedLines] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [restoreIntent, setRestoreIntent] = useState<RestoreIntent | null>(null);
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
   const pending = useRef(false);
   // Fence old native events before they can issue HTTP with a prior JWT.
   const latestScope = useRef({session, baseUrl, store, terminalId});
   latestScope.current = {session, baseUrl, store, terminalId};
-  const restoreFingerprint = useRef<string | null>(null);
+  // Exact unique intent, not just equal basket JSON, fences native closures.
+  const restoreIntentRef = useRef(restoreIntent);
+  restoreIntentRef.current = restoreIntent;
   const linesRef = useRef(lines);
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
@@ -61,9 +65,9 @@ export default function IdentityDraftPanel({
     // pending lock or server-acknowledged draft into a replacement operator.
     generation.current++;
     pending.current = false;
-    restoreFingerprint.current = null;
+    restoreIntentRef.current = null;
     setBusy(false);
-    setConfirmOverwrite(false);
+    setRestoreIntent(null);
     setSaved(null);
     setAcknowledgedLines(null);
     setNotice('');
@@ -71,8 +75,8 @@ export default function IdentityDraftPanel({
       session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
   useEffect(() => {
     // A changed cart invalidates an earlier overwrite confirmation.
-    restoreFingerprint.current = null;
-    setConfirmOverwrite(false);
+    restoreIntentRef.current = null;
+    setRestoreIntent(null);
   }, [lines]);
   useEffect(() => {
     if (!adoptedDraft || !sessionHasValidScope(session) ||
@@ -83,9 +87,9 @@ export default function IdentityDraftPanel({
     // separately verified by-id historical restore returned.
     generation.current++;
     pending.current = false;
-    restoreFingerprint.current = null;
+    restoreIntentRef.current = null;
     setBusy(false);
-    setConfirmOverwrite(false);
+    setRestoreIntent(null);
     setSaved(adoptedDraft);
     setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
     setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
@@ -98,7 +102,8 @@ export default function IdentityDraftPanel({
       setBusy(false);
       setSaved(null);
       setAcknowledgedLines(null);
-      setConfirmOverwrite(false);
+      restoreIntentRef.current = null;
+      setRestoreIntent(null);
       setNotice('Kayıtlı taslak silindi. Sepet korundu; yeni kaydet yeni kayıt oluşturur.');
     }
   }, [deletedDraftId, saved?.draftId]);
@@ -144,7 +149,8 @@ export default function IdentityDraftPanel({
     const id = ++generation.current;
     pending.current = true;
     setBusy(true);
-    setConfirmOverwrite(false);
+    restoreIntentRef.current = null;
+    setRestoreIntent(null);
     setNotice('');
     const captured = linesRef.current.map(item => ({...item}));
     try {
@@ -174,22 +180,32 @@ export default function IdentityDraftPanel({
     }
   }
 
-  async function restore() {
+  async function restore(expectedIntent: RestoreIntent | null) {
     if (pending.current || !current()) return;
     const fingerprint = JSON.stringify(linesRef.current);
-    if (linesRef.current.length > 0 &&
-        (!confirmOverwrite || restoreFingerprint.current !== fingerprint)) {
-      restoreFingerprint.current = fingerprint;
-      setConfirmOverwrite(true);
-      setNotice('Mevcut ürün listen değişecek. Onaylamak için geri yüklemeye tekrar bas.');
+    if (linesRef.current.length > 0) {
+      if (!expectedIntent) {
+        // Old first-tap handlers cannot consume an already-open confirmation.
+        if (restoreIntentRef.current) return;
+        const intent: RestoreIntent = {fingerprint};
+        restoreIntentRef.current = intent; // Synchronous double-tap fence.
+        setRestoreIntent(intent);
+        setNotice('Mevcut ürün listen değişecek. Onaylamak için geri yüklemeye tekrar bas.');
+        return;
+      }
+      // Equal basket content does not mean the operator approved THIS intent.
+      if (restoreIntentRef.current !== expectedIntent ||
+          expectedIntent.fingerprint !== fingerprint) return;
+    } else if (expectedIntent || restoreIntentRef.current) {
+      // A stale confirmation cannot trigger a one-tap empty basket restore.
       return;
     }
     const id = ++generation.current;
     pending.current = true;
     setBusy(true);
     setNotice('');
-    restoreFingerprint.current = null;
-    setConfirmOverwrite(false);
+    restoreIntentRef.current = null;
+    setRestoreIntent(null);
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .recentIdentityDraft(scope());
@@ -261,10 +277,10 @@ export default function IdentityDraftPanel({
       <Pressable
         testID="identity-draft-restore" accessibilityRole="button"
         accessibilityState={{disabled: !canRestore}} disabled={!canRestore}
-        onPress={() => {void restore();}}
+        onPress={() => {void restore(restoreIntent);}}
         style={[s.button, !canRestore && s.disabled]}>
         <Text style={s.buttonText}>
-          {confirmOverwrite ? 'Listeyi değiştirip geri yükle' : 'Son taslağı geri yükle'}
+          {restoreIntent ? 'Listeyi değiştirip geri yükle' : 'Son taslağı geri yükle'}
         </Text>
       </Pressable>
       {!!notice && (
