@@ -15,6 +15,15 @@ import {
   type PosStoreSelection,
 } from './posSessionModel';
 
+/** A destructive store choice belongs to one verified session and origin. */
+type StoreSwitchIntent = Readonly<{
+  session: PosSessionSnapshot;
+  originMerchantId: string | null;
+  originStoreId: string | null;
+  merchantId: string;
+  storeId: string;
+}>;
+
 type Props = Readonly<{
   palette: PosPalette;
   baseUrl: string;
@@ -99,6 +108,9 @@ export default function PosSessionPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [pendingStoreSwitch, setPendingStoreSwitch] = useState<StoreSwitchIntent | null>(null);
+  // Consume the intent synchronously so duplicate press events do nothing.
+  const pendingStoreSwitchRef = useRef<StoreSwitchIntent | null>(null);
   const signingOut = useRef(false);
   const generation = useRef(0);
   // State updates need not be synchronous. This ref prevents double-submit
@@ -117,6 +129,73 @@ export default function PosSessionPanel({
   useEffect(() => {
     setConfirmLogout(false);
   }, [session, hasUnpricedBasket]);
+
+  // Invalidate destructive confirmation on a real session/store or basket change.
+  // Harmless reallocation of the same selectedStore IDs does not revoke it.
+  useEffect(() => {
+    pendingStoreSwitchRef.current = null;
+    setPendingStoreSwitch(null);
+  }, [session, selectedStore?.merchantId, selectedStore?.storeId, hasUnpricedBasket]);
+
+  function selectStoreSafely(merchantId: string, storeId: string) {
+    if (!session || signingOut.current || !sessionHasValidScope(session)) return;
+    const choice = selectAuthorizedStore(session.context, merchantId, storeId);
+    if (!choice) return;
+    if (selectedStore?.merchantId === choice.merchantId &&
+        selectedStore?.storeId === choice.storeId) {
+      // A checked radio item is not a request to discard an unpriced basket.
+      pendingStoreSwitchRef.current = null;
+      setPendingStoreSwitch(null);
+      return;
+    }
+    if (!hasUnpricedBasket) {
+      pendingStoreSwitchRef.current = null;
+      setPendingStoreSwitch(null);
+      onSelect(choice);
+      return;
+    }
+    const intent: StoreSwitchIntent = {
+      session,
+      originMerchantId: selectedStore?.merchantId ?? null,
+      originStoreId: selectedStore?.storeId ?? null,
+      merchantId: choice.merchantId,
+      storeId: choice.storeId,
+    };
+    pendingStoreSwitchRef.current = intent;
+    setPendingStoreSwitch(intent);
+  }
+
+  function cancelStoreSwitch() {
+    pendingStoreSwitchRef.current = null;
+    setPendingStoreSwitch(null);
+  }
+
+  function confirmStoreSwitch() {
+    const intent = pendingStoreSwitchRef.current;
+    pendingStoreSwitchRef.current = null;
+    setPendingStoreSwitch(null);
+    if (!intent || !session || intent.session !== session ||
+        !hasUnpricedBasket || !sessionHasValidScope(session) ||
+        intent.originMerchantId !== (selectedStore?.merchantId ?? null) ||
+        intent.originStoreId !== (selectedStore?.storeId ?? null)) return;
+    // Never use a pending local label/ID as independent proof of authority.
+    const authorized = selectAuthorizedStore(
+      session.context, intent.merchantId, intent.storeId);
+    if (!authorized || (
+      authorized.merchantId === selectedStore?.merchantId &&
+      authorized.storeId === selectedStore?.storeId)) return;
+    onSelect(authorized);
+  }
+
+  const validPendingSwitch = pendingStoreSwitch &&
+    pendingStoreSwitchRef.current === pendingStoreSwitch &&
+    hasUnpricedBasket && !!session && sessionHasValidScope(session) &&
+    pendingStoreSwitch.session === session &&
+    pendingStoreSwitch.originMerchantId === (selectedStore?.merchantId ?? null) &&
+    pendingStoreSwitch.originStoreId === (selectedStore?.storeId ?? null)
+      ? selectAuthorizedStore(
+        session.context, pendingStoreSwitch.merchantId, pendingStoreSwitch.storeId)
+      : null;
 
   async function signIn() {
     if (inFlight.current) return;
@@ -235,12 +314,7 @@ export default function PosSessionPanel({
                     accessibilityRole="radio"
                     accessibilityState={{checked: isSelected}}
                     accessibilityLabel={store.name + ', ' + merchant.name}
-                    onPress={() => {
-                      if (!sessionHasValidScope(session)) return;
-                      const choice = selectAuthorizedStore(
-                        session.context, merchant.id, store.id);
-                      if (choice) onSelect(choice);
-                    }}
+                    onPress={() => selectStoreSafely(merchant.id, store.id)}
                     style={[s.item, isSelected && s.selected]}>
                     <Text style={s.merchantName}>{merchant.name}</Text>
                     <Text style={s.storeName}>{store.name}</Text>
@@ -250,6 +324,34 @@ export default function PosSessionPanel({
             </View>
           ))
         )}
+        {validPendingSwitch ? (
+          <View testID="store-switch-basket-confirmation"
+            accessibilityLiveRegion="polite" style={s.logoutWarning}>
+            <Text style={s.warningTitle}>Mağaza değişirse ürün listesi silinecek</Text>
+            <Text style={s.warningText}>
+              {'Geçilecek mağaza: ' + validPendingSwitch.merchantName + ' / ' +
+                validPendingSwitch.storeName +
+                '. Kaydedilmemiş barkod sepeti ve son değişikliği geri alma geçmişi temizlenir.'}
+              {' Bu işlem satış, ödeme veya HOLD durumunu değiştirmez.'}
+            </Text>
+            <Pressable testID="store-switch-basket-cancel"
+              accessibilityRole="button"
+              accessibilityLabel="Mağaza değişimini iptal et"
+              onPress={cancelStoreSwitch}
+              style={[s.button, s.mutedButton]}>
+              <Text style={[s.buttonText, s.mutedButtonText]}>Vazgeç</Text>
+            </Pressable>
+            <Pressable testID="store-switch-basket-confirm"
+              accessibilityRole="button"
+              accessibilityLabel="Sepeti temizleyip mağaza değiştir"
+              onPress={confirmStoreSwitch}
+              style={[s.button, s.mutedButton]}>
+              <Text style={[s.buttonText, s.mutedButtonText]}>
+                Sepeti temizle ve mağazayı değiştir
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {selectedStore && valid ? (
           <Text style={s.highlighted}>
             Seçili: {selectedStore.merchantName} / {selectedStore.storeName}
