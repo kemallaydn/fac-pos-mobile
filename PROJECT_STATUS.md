@@ -1,3 +1,9 @@
+## POS-UX-050 | Retained basket quantity callback A-B-A scope fence (2026-11-30)
+
+- [Issue #300](https://github.com/kemallaydn/fac-pos-mobile/issues/300): `CatalogPanel` row quantity actions now require the current unique `useTerminalScopeIdentity` epoch in addition to existing same-row-object, session, HTTPS URL, authenticated store and session validity checks. An old retained native plus/minus/remove/quantity-apply callback from scope A cannot update a reentered A after A→B→A even if the exact session, URL, store and basket-line references are reused. New authorized callbacks retain normal behavior.
+- `__tests__/CatalogStaleQuantityCallbacks.test.tsx` extends light/dark same-object A-B-A regression; historical store/line replacement tests remain. Related shared scope #299 is merged; larger [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) remains OPEN.
+- TypeScript, ESLint, Jest and HTTPS + source contracts require exact PR head CI SUCCESS before merge. No local tests at authoring. No backend, pricing/stock/tax, payment, PSP/TMS/fiscal, SDK/device capability. Android phone/tablet, physical scanner, TalkBack/200%-font, provider/staging NOT RUN.
+
 ## POS-CI-002 | Non-destructive self-hosted runner disk metrics (2026-11-30)
 
 - [Issue #302](https://github.com/kemallaydn/fac-pos-mobile/issues/302): PR #301 JavaScript workflow failed before npm installation because 4 GiB was required while the actual runner had 457,476 KiB free (661,476 KiB after bounded default npm-cache cleanup). Exact PR HEAD Source Contracts succeeded, JavaScript TypeScript/ESLint/Jest/HTTPS did NOT RUN.

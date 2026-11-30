@@ -88,3 +88,39 @@ test('old quantity controls cannot cross authenticated store and session scope',
     expect(onQuantity).not.toHaveBeenCalled();
   } finally {act(() => renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: A-B-A reuse of the same session and row must not revive old quantity controls',
+  scheme => {
+    const onQuantity = jest.fn();
+    const props = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      session, selectedStore: store, lines: [line],
+      onAdd: jest.fn(), onBatchAdd: jest.fn(), onQuantity,
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const action = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      const oldPlus = action('basket-plus-' + barcode).props.onPress;
+      const oldRemove = action('basket-remove-' + barcode).props.onPress;
+      const oldApply = action('basket-qty-apply-' + barcode).props.onPress;
+
+      // One mounted screen: A -> B -> A with exactly the same session, URL,
+      // store and immutable basket row references. Value equality is insufficient.
+      act(() => {renderer.update(
+        <CatalogPanel {...props} baseUrl="https://other.example.test"/>,
+      );});
+      act(() => {renderer.update(<CatalogPanel {...props}/>);});
+
+      act(() => {oldPlus(); oldRemove(); oldApply();});
+      expect(onQuantity).not.toHaveBeenCalled();
+      act(() => {action('basket-plus-' + barcode).props.onPress();});
+      expect(onQuantity).toHaveBeenCalledTimes(1);
+      expect(onQuantity).toHaveBeenLastCalledWith(barcode, 4);
+    } finally {act(() => renderer.unmount());}
+  },
+);
