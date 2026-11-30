@@ -30,7 +30,11 @@ if (( free_kb < required_kb )); then
       cache_kb="$(du -sk "$HOME/.npm/_cacache" | awk '{print $1}')"
       echo "::notice::Verified disposable npm download cache: $cache_kb KiB"
       echo '::warning::Below 4 GiB. Cleaning only the verified default npm download cache.'
-      npm cache clean --force
+      if ! npm cache clean --force; then
+        # A concurrent npm writer can race directory cleanup (ENOTEMPTY).
+        # Never treat this as PASS; remeasure and let the strict gate decide.
+        echo '::warning::npm cache cleanup did not complete; rechecking space before any other bounded cleanup.'
+      fi
       free_kb="$(disk_free_kb)"
     fi
     # npm cache clean does not remove npm exec's separate transient installs.
