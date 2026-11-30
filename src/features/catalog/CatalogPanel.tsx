@@ -479,7 +479,9 @@ export default function CatalogPanel({
               disabled={!canRefocusBarcode}
               onPress={() => {
                 // Local focus only; never performs a catalog/provider request.
-                if (canRefocusBarcode) barcodeInputRef.current?.focus();
+                if (inCurrentTerminalScope() && canRefocusBarcode) {
+                  barcodeInputRef.current?.focus();
+                }
               }}
               style={[s.action, s.secondary, !canRefocusBarcode && s.disabled]}>
               <Text style={[s.actionText, s.secondaryText]}>
@@ -657,7 +659,8 @@ export default function CatalogPanel({
                 </Text>
                 <Pressable testID="basket-clear-cancel" accessibilityRole="button"
                   onPress={() => {
-                    if (!clearIntent || clearIntentRef.current !== clearIntent) return;
+                    if (!inCurrentTerminalScope() || !clearIntent ||
+                        clearIntentRef.current !== clearIntent) return;
                     clearIntentRef.current = null;
                     setClearIntent(null);
                     setConfirmClear(false);
