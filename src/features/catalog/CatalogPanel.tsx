@@ -516,6 +516,9 @@ export default function CatalogPanel({
                 <Pressable
                   testID="catalog-add-button" accessibilityRole="button"
                   onPress={() => {
+                    // Native event may arrive after a different operator/store
+                    // has rendered but before effects retire the old FOUND.
+                    if (!inCurrentTerminalScope()) return;
                     if (!found || latestFoundRef.current !== found ||
                         consumedFoundRef.current === found ||
                         !sessionHasValidScope(session) || !verifiedStore ||
