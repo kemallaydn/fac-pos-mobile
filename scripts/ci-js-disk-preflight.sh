@@ -25,12 +25,30 @@ if (( free_kb < required_kb )); then
   # Never follow symlinks or use a custom cache path managed by another repo.
   configured_cache="$(npm config get cache)"
   if [[ -n "$HOME" && "$configured_cache" == "$HOME/.npm" &&
-        -d "$HOME/.npm/_cacache" && ! -L "$HOME/.npm" &&
-        ! -L "$HOME/.npm/_cacache" ]]; then
-    cache_kb="$(du -sk "$HOME/.npm/_cacache" | awk '{print $1}')"
-    echo "::notice::Verified disposable npm download cache: $cache_kb KiB"
-    echo '::warning::Below 4 GiB. Cleaning only the verified default npm download cache.'
-    npm cache clean --force
+        -d "$HOME/.npm" && ! -L "$HOME/.npm" ]]; then
+    if [[ -d "$HOME/.npm/_cacache" && ! -L "$HOME/.npm/_cacache" ]]; then
+      cache_kb="$(du -sk "$HOME/.npm/_cacache" | awk '{print $1}')"
+      echo "::notice::Verified disposable npm download cache: $cache_kb KiB"
+      echo '::warning::Below 4 GiB. Cleaning only the verified default npm download cache.'
+      npm cache clean --force
+      free_kb="$(disk_free_kb)"
+    fi
+    # npm cache clean does not remove npm exec's separate transient installs.
+    # Only prune this exact default _npx directory if its measured size could
+    # close the remaining gap. Never touch symlink/custom directories.
+    if (( free_kb < required_kb )) &&
+       [[ -d "$HOME/.npm/_npx" && ! -L "$HOME/.npm/_npx" ]]; then
+      npx_kb="$(du -sk "$HOME/.npm/_npx" | awk '{print $1}')"
+      missing_kb="$((required_kb - free_kb))"
+      echo "::notice::Default disposable npx installs: $npx_kb KiB; shortfall $missing_kb KiB"
+      if (( npx_kb >= missing_kb )); then
+        echo '::warning::Removing only verified default temporary npx installs.'
+        rm -rf -- "$HOME/.npm/_npx"
+        free_kb="$(disk_free_kb)"
+      else
+        echo '::warning::Default npx cache is too small; leaving it untouched.'
+      fi
+    fi
   else
     echo '::warning::No safe default npm cache found; automatic cleanup skipped.'
   fi
