@@ -57,6 +57,19 @@ export default function IdentityDraftPanel({
   linesRef.current = lines;
   useEffect(() => () => {generation.current++;}, []);
   useEffect(() => {
+    // Scope changed: an earlier request may never resolve. Do not carry its
+    // pending lock or server-acknowledged draft into a replacement operator.
+    generation.current++;
+    pending.current = false;
+    restoreFingerprint.current = null;
+    setBusy(false);
+    setConfirmOverwrite(false);
+    setSaved(null);
+    setAcknowledgedLines(null);
+    setNotice('');
+  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
+      session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
+  useEffect(() => {
     // A changed cart invalidates an earlier overwrite confirmation.
     restoreFingerprint.current = null;
     setConfirmOverwrite(false);
@@ -152,9 +165,9 @@ export default function IdentityDraftPanel({
           ? 'Yeni fiyatsız taslak oluşturuldu. Eski taslak korunuyor.'
           : 'Ürün taslağı sunucuya kaydedildi. Bu işlem satış veya ödeme değildir.');
     } catch (error) {
-      if (id === generation.current) setNotice(explain(error));
+      if (id === generation.current && current()) setNotice(explain(error));
     } finally {
-      if (id === generation.current) {
+      if (id === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -193,9 +206,9 @@ export default function IdentityDraftPanel({
       })));
       setNotice('Son fiyatsız ürün taslağı geri yüklendi. Fiyat ve stok yeniden doğrulanmalı.');
     } catch (error) {
-      if (id === generation.current) setNotice(explain(error));
+      if (id === generation.current && current()) setNotice(explain(error));
     } finally {
-      if (id === generation.current) {
+      if (id === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }

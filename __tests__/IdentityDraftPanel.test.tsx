@@ -286,3 +286,67 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each([
+  ['light', 'save'], ['dark', 'save'],
+  ['light', 'restore'], ['dark', 'restore'],
+] as const)(
+  '%s: stale %s failure cannot overwrite replacement operator saved state',
+  async (scheme, operation) => {
+    let rejectOld!: (reason: Error) => void;
+    const oldRequest = new Promise<never>((_resolve, reject) => {
+      rejectOld = reject;
+    });
+    const saveIdentityDraft = jest.fn()
+      .mockImplementationOnce(() => operation === 'save'
+        ? oldRequest : Promise.resolve(snapshot))
+      .mockResolvedValue(snapshot);
+    const recentIdentityDraft = jest.fn()
+      .mockImplementationOnce(() => oldRequest);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      saveIdentityDraft, recentIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onReplace = jest.fn();
+    const shared = {
+      palette: getPosPalette(scheme), store, terminalId,
+      lines: [item], onReplace,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <IdentityDraftPanel {...shared} session={session}
+        baseUrl="https://previous.example.test"/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      if (operation === 'restore') {
+        act(() => {button('identity-draft-restore').props.onPress();});
+      }
+      act(() => {button(operation === 'save'
+        ? 'identity-draft-save' : 'identity-draft-restore').props.onPress();});
+      expect(operation === 'save'
+        ? saveIdentityDraft : recentIdentityDraft).toHaveBeenCalledTimes(1);
+      act(() => {renderer.update(<IdentityDraftPanel {...shared}
+        session={{...session, accessToken: 'NEW_OPERATOR_JWT'}}
+        baseUrl="https://new.example.test"/>);});
+      await act(async () => {button('identity-draft-save').props.onPress();});
+      const newRequest = saveIdentityDraft.mock.calls[saveIdentityDraft.mock.calls.length - 1]?.[0];
+      expect(newRequest).toEqual({
+        accessToken: 'NEW_OPERATOR_JWT', merchantId, storeId, terminalId,
+        lines: [item],
+      });
+      expect(renderer.root.findByProps({
+        testID: 'identity-draft-notice',
+      }).props.children).toContain('sunucuya kaydedildi');
+      await act(async () => {rejectOld(new Error('previous operator timeout'));});
+      expect(renderer.root.findByProps({
+        testID: 'identity-draft-notice',
+      }).props.children).toContain('sunucuya kaydedildi');
+      expect(renderer.root.findByProps({
+        testID: 'identity-draft-version',
+      }).props.children).toContain('1');
+      expect(onReplace).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);

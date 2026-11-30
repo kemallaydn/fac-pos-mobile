@@ -1,3 +1,9 @@
+## POS-UX-041 | Eski taslak hata yaniti yeni oturumu bozmaz (2026-11-30)
+
+- Issue #279: IdentityDraftPanel save/restore catch ve finally yollari guncel session/origin/store/terminal dogrulamasi olmadan state degistirmez. Kapsam degisiminde eski pending/saved/acknowledged durumlari temizlenir.
+- Tests: IdentityDraftPanel light/dark deferred eski save ve restore hatasi; yeni JWT ile kayit onayi ve surumu korunur. Exact-head CI gate gerekli. Yerel testler, Android/TalkBack/fiziksel scanner/staging NOT RUN.
+- Backend/PSP/payment/stock/tax/native SDK degismedi. Session: docs/agent/sessions/2026-11-30-pos-ux-041-stale-draft-error-cleanup-mobile.md
+
 ## POS-UX-040 | Eski toplu barkod hata/iptal olayları yeni oturumu değiştiremez (2026-11-30)
 
 - [Issue #277](https://github.com/kemallaydn/fac-pos-mobile/issues/277): `BulkBarcodePanel` prepare/apply hata ve finally yolları, preview iptal callback'i güncel render session/URL/merchant/store/terminal kapsamını doğrulamadan yeni oturumun notice/busy/preview durumuna dokunmaz.
