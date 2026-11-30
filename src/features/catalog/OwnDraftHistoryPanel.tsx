@@ -47,8 +47,18 @@ export default function OwnDraftHistoryPanel({
     comparison: DraftRestorePreview;
   } | null>(null);
   const generation = useRef(0);
+  const listVersion = useRef(0);
+  const renderedListVersion = listVersion.current;
   const previewRef = useRef(preview);
   previewRef.current = preview;
+  // Exact render identities reject native callbacks retained after a newer
+  // list or confirmation replaces the old one in the SAME auth scope.
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const confirmedRef = useRef(confirmed);
+  confirmedRef.current = confirmed;
+  const deleteConfirmRef = useRef(deleteConfirm);
+  deleteConfirmRef.current = deleteConfirm;
   const pending = useRef(false);
   // Render-time identity fence. Effects may run after a retained native press.
   const latestScope = useRef({session, baseUrl, store, terminalId});
@@ -156,6 +166,9 @@ export default function OwnDraftHistoryPanel({
         ...(last ? {beforeUpdatedAt: last.updatedAt, beforeDraftId: last.draftId} : {}),
       });
       if (token !== generation.current || !current()) return;
+      // Bump even if a test cache/provider returns the exact same array.
+      // Old native row handlers must belong to this specific list load.
+      listVersion.current++;
       setHistory(result.drafts);
       setPageNumber(nextPage);
       if (!result.drafts.length) setNotice(older
@@ -172,8 +185,9 @@ export default function OwnDraftHistoryPanel({
   }
 
   function choose(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || !history?.some(h =>
-      h.draftId === row.draftId && h.version === row.version)) return;
+    if (!current() || pending.current ||
+        listVersion.current !== renderedListVersion ||
+        historyRef.current !== history || !history?.includes(row)) return;
     setDeleteConfirm(null);
     setPreview(null);
     setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
@@ -182,17 +196,21 @@ export default function OwnDraftHistoryPanel({
 
   /** Two separate taps bind deletion to the selected server ID and version. */
   function askDelete(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current || !history?.some(h =>
-      h.draftId === row.draftId && h.version === row.version)) return;
+    if (!current() || pending.current ||
+        listVersion.current !== renderedListVersion ||
+        historyRef.current !== history || !history?.includes(row)) return;
     setConfirmed(null);
     setPreview(null);
-    setDeleteConfirm(row);
+    // New object even for the same row: every delete prompt is a distinct intent.
+    setDeleteConfirm({...row});
     setNotice('Bu kayıtlı taslak kalıcı olarak silinecek. Sepet korunacak. Onayla.');
   }
 
   async function deleteSelected() {
-    if (pending.current || !current() || !deleteConfirm || !history?.some(h =>
-      h.draftId === deleteConfirm.draftId && h.version === deleteConfirm.version)) return;
+    if (pending.current || !current() || !deleteConfirm ||
+        deleteConfirmRef.current !== deleteConfirm ||
+        historyRef.current !== history || !history?.some(row =>
+          row.draftId === deleteConfirm.draftId && row.version === deleteConfirm.version)) return;
     const row = deleteConfirm;
     const token = ++generation.current;
     pending.current = true;
@@ -226,7 +244,9 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function restoreSelected() {
-    if (pending.current || !current() || !confirmed) return;
+    if (pending.current || !current() || !confirmed ||
+        confirmedRef.current !== confirmed ||
+        historyRef.current !== history || !history?.includes(confirmed.row)) return;
     const {row, fingerprint} = confirmed;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
       setConfirmed(null);
@@ -266,7 +286,7 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function applyRestorePreview() {
-    if (!preview || !current() || pending.current) return;
+    if (!preview || !current() || pending.current || previewRef.current !== preview) return;
     const {row, snapshot, fingerprint} = preview;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
       setPreview(null);

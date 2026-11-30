@@ -509,3 +509,90 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old same-session history delete and restore confirmations cannot consume replacement intents',
+  async scheme => {
+    const ownIdentityDraftHistory = jest.fn().mockResolvedValue({drafts: [summary]});
+    const deleteIdentityDraft = jest.fn().mockResolvedValue(undefined);
+    const getIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory, deleteIdentityDraft, getIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onRestore = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <OwnDraftHistoryPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={session} store={store}
+        terminalId={terminalId} lines={[line]} onRestore={onRestore}/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {button('draft-history-load').props.onPress();});
+      const oldRow = button('draft-history-row-' + draftId).props.onPress;
+      act(() => {button('draft-history-delete-' + draftId).props.onPress();});
+      const oldDelete = button('draft-history-delete-confirm').props.onPress;
+      // Same row, same version, but new confirmation intent.
+      act(() => {button('draft-history-delete-' + draftId).props.onPress();});
+      await act(async () => {oldDelete();});
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      await act(async () => {button('draft-history-delete-confirm').props.onPress();});
+      expect(deleteIdentityDraft).toHaveBeenCalledTimes(1);
+      // A refreshed history invalidates even an old row's callback with equal ID/version.
+      await act(async () => {button('draft-history-load').props.onPress();});
+      act(() => {oldRow();});
+      expect(renderer.root.findAllByProps({testID: 'draft-history-confirm'})).toHaveLength(0);
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      const oldRestore = button('draft-history-confirm').props.onPress;
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      await act(async () => {oldRestore();});
+      expect(getIdentityDraft).not.toHaveBeenCalled();
+      await act(async () => {button('draft-history-confirm').props.onPress();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findAllByProps({testID: 'draft-history-restore-preview'}).length)
+        .toBeGreaterThan(0);
+      expect(onRestore).not.toHaveBeenCalled();
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: old preview apply callback cannot restore a later preview in the same session',
+  async scheme => {
+    const ownIdentityDraftHistory = jest.fn().mockResolvedValue({drafts: [summary]});
+    const getIdentityDraft = jest.fn().mockResolvedValue(snapshot);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory, getIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onRestore = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <OwnDraftHistoryPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={session} store={store}
+        terminalId={terminalId} lines={[line]} onRestore={onRestore}/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      await act(async () => {button('draft-history-load').props.onPress();});
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      await act(async () => {button('draft-history-confirm').props.onPress();});
+      const oldApply = button('draft-history-preview-apply').props.onPress;
+      act(() => {button('draft-history-preview-cancel').props.onPress();});
+      act(() => {button('draft-history-row-' + draftId).props.onPress();});
+      await act(async () => {button('draft-history-confirm').props.onPress();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+      await act(async () => {oldApply();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(2);
+      expect(onRestore).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'draft-history-restore-preview'}).length)
+        .toBeGreaterThan(0);
+      await act(async () => {button('draft-history-preview-apply').props.onPress();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(3);
+      expect(onRestore).toHaveBeenCalledTimes(1);
+      expect(onRestore).toHaveBeenCalledWith(snapshot);
+    } finally {act(() => renderer.unmount());}
+  },
+);
