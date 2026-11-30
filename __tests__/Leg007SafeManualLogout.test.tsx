@@ -178,3 +178,52 @@ test('session change and basket reset remove obsolete confirmation without a net
     act(() => a.renderer.unmount());
   }
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: old logout confirmation/cancel cannot act on a reopened dialog',
+  async color => {
+    const a = setup({hasBasket: true, color});
+    try {
+      a.tap('pos-logout-button');
+      const staleConfirm = a.button('logout-basket-confirm')!.props.onPress;
+      const staleCancel = a.button('logout-basket-cancel')!.props.onPress;
+      a.tap('logout-basket-cancel');
+      a.tap('pos-logout-button');
+      act(() => {staleConfirm(); staleCancel();});
+      expect(a.onLocalLogout).not.toHaveBeenCalled();
+      expect(a.logout).not.toHaveBeenCalled();
+      expect(a.button('logout-basket-confirm')).toBeDefined();
+
+      const activeConfirm = a.button('logout-basket-confirm')!.props.onPress;
+      act(() => {activeConfirm(); activeConfirm();});
+      expect(a.onLocalLogout).toHaveBeenCalledTimes(1);
+      expect(a.logout).toHaveBeenCalledTimes(1);
+      await act(async () => {await Promise.resolve();});
+    } finally {act(() => a.renderer.unmount());}
+  },
+);
+
+test('obsolete logout callback after session or store replacement is ignored', () => {
+  const a = setup({hasBasket: true});
+  try {
+    a.tap('pos-logout-button');
+    const stale = a.button('logout-basket-confirm')!.props.onPress;
+    act(() => {a.renderer.update(
+      <PosSessionPanel {...a.props} session={{...session}}/>,
+    );});
+    act(() => {stale();});
+    expect(a.onLocalLogout).not.toHaveBeenCalled();
+    expect(a.logout).not.toHaveBeenCalled();
+
+    a.tap('pos-logout-button');
+    const previous = a.button('logout-basket-confirm')!.props.onPress;
+    act(() => {a.renderer.update(
+      <PosSessionPanel {...a.props}
+        selectedStore={{...selectedStore, storeId: 'another-store'}}/>,
+    );});
+    act(() => {previous();});
+    expect(a.onLocalLogout).not.toHaveBeenCalled();
+    expect(a.logout).not.toHaveBeenCalled();
+  } finally {act(() => a.renderer.unmount());}
+});
