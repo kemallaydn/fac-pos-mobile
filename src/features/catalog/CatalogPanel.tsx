@@ -284,6 +284,8 @@ export default function CatalogPanel({
   }
 
   function editBarcode(value: string) {
+    // Ignore native events retained from a previous authenticated scope.
+    if (!inCurrentTerminalScope()) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -294,6 +296,8 @@ export default function CatalogPanel({
   }
 
   function toggleQuickScan() {
+    // Ignore native events retained from a previous authenticated scope.
+    if (!inCurrentTerminalScope()) return;
     requestVersion.current++;
     activeLookup.current = null;
     setQuickScan(current => !current);
