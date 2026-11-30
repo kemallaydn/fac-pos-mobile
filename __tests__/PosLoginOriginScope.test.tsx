@@ -70,11 +70,12 @@ test.each(['light', 'dark'] as const)(
     const logoutB = jest.fn().mockResolvedValue(undefined);
     const loginB = jest.fn().mockResolvedValue(credentials('NEW_B_TOKEN'));
     const contextB = jest.fn().mockResolvedValue(context);
-    jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) =>
-      (baseUrl === A
+    jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => {
+      const client = baseUrl === A
         ? {passwordLogin: loginA, context: contextA, logout: logoutA}
-        : {passwordLogin: loginB, context: contextB, logout: logoutB})
-        as unknown as ReturnType<typeof createPosApiClient>);
+        : {passwordLogin: loginB, context: contextB, logout: logoutB};
+      return client as unknown as ReturnType<typeof createPosApiClient>;
+    });
     const h = harness(color);
     try {
       h.type();
@@ -142,11 +143,12 @@ test('stale login failure does not reset the newer origin in-flight state or dis
   const loginA = jest.fn().mockReturnValue(oldLogin.promise);
   const loginB = jest.fn().mockReturnValue(newLogin.promise);
   const contextB = jest.fn().mockResolvedValue(context);
-  jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) =>
-    (baseUrl === A
+  jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => {
+    const client = baseUrl === A
       ? {passwordLogin: loginA, context: jest.fn(), logout: jest.fn()}
-      : {passwordLogin: loginB, context: contextB, logout: jest.fn()})
-      as unknown as ReturnType<typeof createPosApiClient>);
+      : {passwordLogin: loginB, context: contextB, logout: jest.fn()};
+    return client as unknown as ReturnType<typeof createPosApiClient>;
+  });
   const h = harness();
   try {
     h.type();
