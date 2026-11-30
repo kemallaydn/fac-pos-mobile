@@ -187,6 +187,11 @@ export default function PosSessionPanel({
     onSelect(authorized);
   }
 
+  // Never display caller-supplied labels as an authenticated store name.
+  const verifiedSelectedStore = selectedStore && session && sessionHasValidScope(session)
+    ? selectAuthorizedStore(
+      session.context, selectedStore.merchantId, selectedStore.storeId)
+    : null;
   const validPendingSwitch = pendingStoreSwitch &&
     pendingStoreSwitchRef.current === pendingStoreSwitch &&
     hasUnpricedBasket && !!session && sessionHasValidScope(session) &&
@@ -352,9 +357,9 @@ export default function PosSessionPanel({
             </Pressable>
           </View>
         ) : null}
-        {selectedStore && valid ? (
+        {verifiedSelectedStore && valid ? (
           <Text style={s.highlighted}>
-            Seçili: {selectedStore.merchantName} / {selectedStore.storeName}
+            Seçili: {verifiedSelectedStore.merchantName} / {verifiedSelectedStore.storeName}
             {'\n'}Terminal henüz atanmadı; satış kapalı.
           </Text>
         ) : null}

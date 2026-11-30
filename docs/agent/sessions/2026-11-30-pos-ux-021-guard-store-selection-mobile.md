@@ -15,3 +15,6 @@ At the PosSessionPanel UX boundary, a same merchant/store ID radio press does no
 ## Gates
 
 No backend, PSP/fiscal, price/stock/VAT, payment/HOLD retry, native SDK or physical device changes. Both exact current-head CI JS baseline and source-contract workflows must complete SUCCESS and PR mergeable for squash. Android handheld/tablet, scanner, TalkBack, 200% font, real cash drawer/provider/staging NOT RUN. Keep #164/#90 full acceptance open.
+
+## DURING: committed implementation and test evidence
+- PosSessionPanel idempotent selection, destructive alternate store confirmation and immediate pending-intent ref guard implemented. Source server-authorized merchant/store names are used for current selection display and target warning; caller-provided labels never prove authority. PosAppShell independently avoids same-ID basket/undo reset; reset on different IDs unchanged. New direct panel light/dark Jest for selected radio, warning/cancel/confirm, stale/double press and session/basket invalidation; shell test verifies the existing identity basket and undo survived a repeated same-store callback. Status and plan appended; source-only design note included. No direct local test runner, exact-head GitHub CI required. Real Android, scanner, TalkBack and provider staging NOT RUN.
