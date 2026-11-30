@@ -10,6 +10,7 @@ const userId = 'e2210a71-ebfb-4960-bded-2dac1939d8da';
 const merchantId = '65026bec-68c4-4799-8976-53769347a279';
 const storeAId = 'b5c4d21b-61db-45ef-a9e3-2acd07603c8f';
 const storeBId = '75b4e389-c855-42e9-a3b1-b2d80e62c3b4';
+const storeCId = '4d892b99-a541-47dc-936c-a1965f83a223';
 const session: PosSessionSnapshot = {
   accessToken: 'TEST_AUTH_NOT_VISIBLE',
   accessTokenExpiresAt: '2099-01-01T00:00:00Z',
@@ -19,6 +20,7 @@ const session: PosSessionSnapshot = {
     stores: [
       {id: storeAId, name: 'Merkez', code: 'A'},
       {id: storeBId, name: 'Şube', code: 'B'},
+      {id: storeCId, name: 'Yeni Şube', code: 'C'},
     ],
   }]},
 };
@@ -130,6 +132,51 @@ test('old confirmation is revoked on session change or basket reset', () => {
     expect(a.button('store-switch-basket-confirm')).toBeUndefined();
 
     a.press('store-' + storeBId);
+    expect(a.onSelect).toHaveBeenCalledTimes(1);
+  } finally {act(() => a.renderer.unmount());}
+});
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: stale B confirm/cancel cannot accept or dismiss a newer C store choice',
+  scheme => {
+    const a = mount(true, scheme);
+    try {
+      a.press('store-' + storeBId);
+      const oldConfirm = a.button('store-switch-basket-confirm')!.props.onPress;
+      const oldCancel = a.button('store-switch-basket-cancel')!.props.onPress;
+      a.press('store-' + storeCId);
+      expect(JSON.stringify(a.renderer.toJSON())).toContain('Sunucu Market / Yeni Şube');
+
+      act(() => {oldConfirm(); oldCancel();});
+      expect(a.onSelect).not.toHaveBeenCalled();
+      expect(a.button('store-switch-basket-confirm')).toBeDefined();
+      expect(JSON.stringify(a.renderer.toJSON())).toContain('Sunucu Market / Yeni Şube');
+
+      a.press('store-switch-basket-confirm');
+      expect(a.onSelect).toHaveBeenCalledTimes(1);
+      expect(a.onSelect).toHaveBeenCalledWith({
+        merchantId, storeId: storeCId, merchantName: 'Sunucu Market',
+        storeName: 'Yeni Şube',
+      });
+      expect(a.button('store-switch-basket-confirm')).toBeUndefined();
+    } finally {act(() => a.renderer.unmount());}
+  },
+);
+
+test('a canceled B intent cannot act on a newly opened B intent', () => {
+  const a = mount(true);
+  try {
+    a.press('store-' + storeBId);
+    const oldConfirm = a.button('store-switch-basket-confirm')!.props.onPress;
+    const oldCancel = a.button('store-switch-basket-cancel')!.props.onPress;
+    a.press('store-switch-basket-cancel');
+    a.press('store-' + storeBId);
+
+    act(() => {oldConfirm(); oldCancel();});
+    expect(a.onSelect).not.toHaveBeenCalled();
+    expect(a.button('store-switch-basket-confirm')).toBeDefined();
+    a.press('store-switch-basket-confirm');
     expect(a.onSelect).toHaveBeenCalledTimes(1);
   } finally {act(() => a.renderer.unmount());}
 });
