@@ -152,9 +152,9 @@ export default function IdentityDraftPanel({
           ? 'Yeni fiyatsız taslak oluşturuldu. Eski taslak korunuyor.'
           : 'Ürün taslağı sunucuya kaydedildi. Bu işlem satış veya ödeme değildir.');
     } catch (error) {
-      if (id === generation.current) setNotice(explain(error));
+      if (id === generation.current && current()) setNotice(explain(error));
     } finally {
-      if (id === generation.current) {
+      if (id === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
@@ -193,9 +193,9 @@ export default function IdentityDraftPanel({
       })));
       setNotice('Son fiyatsız ürün taslağı geri yüklendi. Fiyat ve stok yeniden doğrulanmalı.');
     } catch (error) {
-      if (id === generation.current) setNotice(explain(error));
+      if (id === generation.current && current()) setNotice(explain(error));
     } finally {
-      if (id === generation.current) {
+      if (id === generation.current && current()) {
         pending.current = false;
         setBusy(false);
       }
