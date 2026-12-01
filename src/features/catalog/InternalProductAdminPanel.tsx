@@ -132,7 +132,8 @@ export default function InternalProductAdminPanel({
   }
 
   async function submit() {
-    if (!current() || disabled || inFlight.current) return;
+    if (!current() || disabled || inFlight.current || uncertain.current ||
+        submitted.current === fingerprint) return;
     const request = visible;
     const ticket = bound;
     inFlight.current = true;
