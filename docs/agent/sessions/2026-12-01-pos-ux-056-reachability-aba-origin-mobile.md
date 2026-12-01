@@ -15,3 +15,10 @@
 1. Implement unique ping origin epoch, add two theme regressions.
 2. Document and open independent PR, inspect both exact-head checks.
 3. Merge only proven green; preserve #161 external acceptance.
+
+## CHECKPOINT 2026-12-01 | IN_PROGRESS before PR
+- `src/features/connectivity/CashierConnectivityBanner.tsx`: unique origin scope identity and old native retry rejection, commit `4ae84898e815423268da8d73e5da3d19045094e6`.
+- `__tests__/CashierConnectivityBanner.test.tsx`: 2 light/dark A-B-A regression cases with current retry allowed, commit `61048f4b514c2b1fd5964bfc1b08bab10d70a159`.
+- UX note `docs/design/POS_UX_056_REACHABILITY_RETRY_EPOCH.md` commit `5006131ed7607ad0dfcfb0e76c1435ba239e37cb`; append-only `PROJECT_STATUS.md` commit `3ccb99efd74f52bf42c1d1924aa90df3366575ee` to avoid overlapping concurrent #318 status edits.
+- Local TS/ESLint/Jest NOT RUN; no CI PASS claimed. Parent LEG-139 #161 OPEN for staging/device acceptance.
+- NEXT: open independent PR and compare both exact-head workflows; avoid merging based on cancelled runs or other branch, reconcile main if #318 merges first; no device/finance enablement.
