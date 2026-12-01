@@ -1,3 +1,9 @@
+## POS-ARCH-003 | INTERNAL / EXTERNAL / HYBRID cashier direction (2026-12-01)
+
+- **Documentation only**; [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) / [issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325) and [canonical backend decision](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md) / [backend #176](https://github.com/kemallaydn/fac-pos-backend/issues/176). One mobile app with one backend API; server resolves INTERNAL (no ERP needed), EXTERNAL (optional adapter) or explicit HYBRID per capability. No frontend direct provider calls or price/stock fallback.
+- Current client/Kasa/Fiyat Gör are identity-only/unpriced. New typed price/stock/quote/reservation contracts, internal admin UI, integration settings and real provider/hardware acceptance are **NOT IMPLEMENTED**; no RN runtime, API, flag or payment modification in this milestone. Exact current HEAD TS/ESLint/Jest/Source Contracts required before merge.
+- Backend owns source routing, price/inventory authority and migration; provider/card/scale/PSP/fiscal acceptance remains OPEN. Session `docs/agent/sessions/2026-12-01-pos-arch-003-multisource-mobile.md`.
+
 ## POS-REF-004 | Immutable terminal candidate snapshots (2026-12-01)
 
 - [Source issue #323](https://github.com/kemallaydn/fac-pos-mobile/issues/323), partial shared terminal [parent #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): `useEligibleTerminalState.accept` now copies only exact `id`/`code` and freezes the accepted candidate list and objects. Mutable caller/HTTP response references can no longer add or edit an authorized list after acceptance. Existing list-epoch and old-native callback protections remain unchanged.

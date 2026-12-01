@@ -1,3 +1,14 @@
+## POS-ARCH-003 | Single Mobile for INTERNAL / EXTERNAL / HYBRID (2026-12-01)
+
+**Accepted direction, not runtime-complete.** Implementation tracked by [mobile open epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and [backend open epic #178](https://github.com/kemallaydn/fac-pos-backend/issues/178). [Mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325), [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176).
+
+- [ ] M1: one typed FAC POS API and explicit identity-only vs price/unavailable/expired/UNKNOWN/HOLD contracts; compatible current Catalog/Fiyat Gör tests.
+- [ ] M2: owner-authorized internal product, barcode, unit, tax/price and stock management UI only after backend B1 APIs and RBAC/migration gates.
+- [ ] M3: backend-issued immutable priced quote with source/version/line ordinal/expiry and safe pending/reservation UX only after backend B2 acceptance.
+- [ ] M4: privileged read-only source-policy/health settings for INTERNAL/EXTERNAL/HYBRID; no cashier provider switching or secrets in app (requires backend B3).
+- [ ] M5: identical Kasa screens for external/hybrid, no silent fallback, safe network errors, approved adapter/crosswalk/quote tests (requires backend B4/B5).
+- [ ] M6: actual Android scanner/scale/IME/TalkBack/200%/tablets and verified staging/PSP/TMS/fiscal operator acceptance before enabling payment.
+
 ## POS-ARCH-002 | Kasa barkod girişini küçük güvenli bileşene ayır (2026-11-29)
 
 - [ ] [Issue #197](https://github.com/kemallaydn/fac-pos-mobile/issues/197): native `CatalogBarcodeInput` ref/Enter/64-char contract, saf `shouldFocusCatalogBarcode` scope/terminal gate, mevcut `CatalogPanel` GET ve basket mantığı korunacak. Yeni Jest + `CatalogTerminalPicker` regresyonu, exact-head JS/source CI ve doküman/agent checkpoint gerekiyor. [Kaynak detay](docs/architecture/POS_ARCH_002_CATALOG_SCANNER_INPUT.md). Gerçek keyboard-wedge focus, Android tablet/telefon, TalkBack, cihaz sertifikasyonu ve sağlayıcı parasal onayı **AYRI / NOT RUN**.
