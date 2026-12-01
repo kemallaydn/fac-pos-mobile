@@ -25,3 +25,8 @@
 - Modified `src/features/catalog/CatalogPanel.tsx` and `src/features/price-lookup/PriceLookupPanel.tsx`; added light/dark A-B-A regressions in `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx`.
 - Updated `docs/architecture/POS_UX_057_BARCODE_EVENT_EPOCH.md` and `PROJECT_STATUS.md`. Local TS/ESLint/Jest NOT RUN; no actual scanner/provider/payment test.
 - NEXT: commit changes, open #321-linked PR and inspect new exact-head JavaScript and Source Contracts runs. Do not merge until both SUCCESS.
+
+## CHECKPOINT 2026-12-01T13:02:04.949Z | JEST FAILURE REPAIRED IN SOURCE, NEW CI REQUIRED
+
+- Initial PR #322 HEAD `3a299f346acbd542187a6817ea51a29b60c9664e`: Source Contracts #46651758929 SUCCESS; JavaScript #46651759457 **FAILED Jest** (TypeScript/ESLint PASS, HTTPS skipped). Exactly 4 new light/dark A-B-A tests failed because a native same-React-batch input B->A ending at original barcode did not cause a React rerender: current freshly mounted Enter also stayed rejected (read-intent changed but handler not rebound).
+- Fixed `useBarcodeReadIntent` with a tiny reducer revision in accepted native input events to always publish a fresh handler, including when `setBarcode` would bail out due to equal final value. Existing stale read identity guard unchanged. Source tests NOT RUN locally, CI must verify revised exact PR HEAD. No external acceptance.

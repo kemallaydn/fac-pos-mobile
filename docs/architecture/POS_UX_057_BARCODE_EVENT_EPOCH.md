@@ -7,7 +7,7 @@
 
 ## Source-only fix
 - Shared `useBarcodeReadIntent` keeps unique rendered-input identity and unique latest-read identity. `acceptInput` retires old Enter/search callbacks synchronously on every native text change, while allowing multiple current `onChangeText` events in a React batch.
-- The next render binds a fresh submit identity even when text returns A->B->A; old input closures from a previous committed text are rejected. Current Enter/search, valid manual retry and quick-scan remain functional.
+- The next render binds a fresh submit identity even when text returns A->B->A; old input closures from a previous committed text are rejected. A tiny reducer revision forces this render if a batched input change returns to the original string (React could otherwise skip it and leave current Enter disabled). Current Enter/search, valid manual retry and quick-scan remain functional.
 - Terminal change/refresh and quick-scan preference toggles retire previous submit intent. Successful quick-scan auto-add retires a previous barcode before resetting text to blank.
 - Catalog and Fiyat Gör light/dark React tests cover old A Enter/search/edit with same terminal, current A lookup, same-batch input changes, no stale product add and no price or payment implication.
 

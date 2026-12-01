@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {useReducer, useRef} from 'react';
 
 type BarcodeIntent = Readonly<{barcode: string}>;
 
@@ -12,6 +12,9 @@ type BarcodeIntent = Readonly<{barcode: string}>;
  * This only protects a read-only UI intent, never price/device authority.
  */
 export function useBarcodeReadIntent(barcode: string) {
+  // An A->B->A native input batch may end at the same React state value.
+  // Publish a fresh callback even when setBarcode would otherwise bail out.
+  const [, publishInput] = useReducer((version: number) => version + 1, 0);
   const rendered = useRef<BarcodeIntent>({barcode});
   if (rendered.current.barcode !== barcode) rendered.current = {barcode};
   const boundInput = rendered.current;
@@ -28,6 +31,7 @@ export function useBarcodeReadIntent(barcode: string) {
     if (!isInputCurrent()) return false;
     // Invalidate old Enter/search synchronously, even before React rerenders.
     latestRead.current = {barcode: next};
+    publishInput();
     return true;
   };
 
