@@ -15,3 +15,10 @@
 1. Implement AppShell basket handler fence; add current and retained-callback regressions.
 2. Update architecture/status and this checkpoint; open small PR.
 3. Confirm exact PR SHA CI, fix failures before squash; revalidate main CI and record legacy gating.
+
+## CHECKPOINT 2026-12-01 | IN_PROGRESS before PR
+- Source `src/app/PosAppShell.tsx` commit `481f35dc2f5b630fe1e8d7225e2ed785e074aa60`: render-time basket scope token/store/origin/route fence; direct native callback dispatches replaced with guarded dispatch; immediate scope revocation on login/logout/expiry/store change/navigation; undo requires current `previous` identity.
+- Test `__tests__/PosBasketUndoShell.test.tsx` commits `5bd4087833c837e14f6a7cdeda493b1dc726ca54` and `d87e8f1ebf62c093f680c14b81b9ba7f71da6c1f`: mock second authorized store and mock `batch-add` native handler; 4 tests cover old add/batch/quantity/clear/restore/undo across login, store, route, prior undo history and wall-clock JWT expiry.
+- Architecture note `docs/architecture/POS_UX_055_BASKET_NATIVE_EVENT_SCOPE.md` commit `81348e17a91d83015a89b432275de0a61093599e` and status `PROJECT_STATUS.md` commit `1899e3fa6558737e39447714a00d646b42e3c8a4`.
+- LOCAL TypeScript/ESLint/Jest NOT RUN; tests have not been declared PASS. No backend/device/payment/fiscal changes; physical Android/scanner/200%-font/TalkBack/provider staging NOT RUN.
+- NEXT: open PR #317; inspect exact-head JavaScript and Source Contracts workflows. Repair failures without weakening dispatch gate. Merge only both green and clean with expected head SHA. Leave LEG-026 #90 OPEN.
