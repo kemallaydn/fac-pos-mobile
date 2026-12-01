@@ -33,7 +33,7 @@ function Probe({auth = session, baseUrl = 'https://pos.example.test'}: {
 }
 
 test('accepted terminal ID/code snapshot cannot be changed by caller mutation', () => {
-  const response: Array<EligiblePosTerminal & {secret?: string}> = [
+  const response: Array<{id: string; code: string; secret?: string}> = [
     {id: id1, code: 'POS-01', secret: 'DO_NOT_INCLUDE_UNTRUSTED_EXTRA_FIELD'},
   ];
   let renderer!: ReactTestRenderer.ReactTestRenderer;
