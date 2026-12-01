@@ -986,3 +986,74 @@ test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","ter
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Kasa terminal switch retires old barcode and requires a fresh scan',
+  async scheme => {
+    const t2 = '5ab61039-bf1d-44ef-bb54-37b0f159a344';
+    const firstBarcode = '8690000000012';
+    const secondBarcode = '8690000000013';
+    const lookupCatalog = jest.fn().mockResolvedValue({status: 'NOT_FOUND'});
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}, {id: t2, code: 'POS-02'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onAdd = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={onAdd} onBatchAdd={jest.fn()} onQuantity={jest.fn()}
+        onClear={jest.fn()} onReplace={jest.fn()}/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(n => typeof n.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      // Keyboard-wedge text in the same React batch as first selection remains
+      // legitimate; no price, stock, payment, SDK or device binding is asserted.
+      const initialInput = input().props.onChangeText;
+      act(() => {
+        button('catalog-terminal-choice-' + terminalId).props.onPress();
+        initialInput(firstBarcode);
+      });
+      expect(input().props.value).toBe(firstBarcode);
+      expect(button('catalog-search-button').props.disabled).toBe(false);
+      const oldEnter = input().props.onSubmitEditing;
+      const oldSearch = button('catalog-search-button').props.onPress;
+      const oldEdit = input().props.onChangeText;
+
+      act(() => {button('catalog-terminal-choice-' + t2).props.onPress();});
+      expect(input().props.value).toBe('');
+      expect(button('catalog-search-button').props.disabled).toBe(true);
+      await act(async () => {
+        oldEnter();
+        oldSearch();
+        oldEdit(firstBarcode);
+      });
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(input().props.value).toBe('');
+
+      act(() => {input().props.onChangeText(secondBarcode);});
+      expect(button('catalog-search-button').props.disabled).toBe(false);
+      await act(async () => {button('catalog-search-button').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId: t2, barcode: secondBarcode,
+      });
+
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      expect(input().props.value).toBe('');
+      expect(button('catalog-search-button').props.disabled).toBe(true);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
