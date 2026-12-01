@@ -1057,3 +1057,80 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: in-place token rotation revokes delayed Kasa FOUND and native events',
+  async scheme => {
+    const auth = {...session}; // Deliberately reused JS pointer across auth rotation.
+    const scanned = '8690000000012';
+    let settle!: (data: {
+      status: 'FOUND'; item: {barcode: string; stockCode: string; description: string};
+    }) => void;
+    const lookupCatalog = jest.fn().mockImplementation(
+      () => new Promise(resolve => {settle = resolve;}),
+    );
+    const eligibleTerminals = jest.fn().mockResolvedValue({
+      terminals: [{id: terminalId, code: 'POS-01'}],
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const onAdd = jest.fn();
+    const common = {
+      palette: getPosPalette(scheme), baseUrl: 'https://pos.example.test',
+      selectedStore, lines: [] as const, onAdd,
+      onBatchAdd: jest.fn(), onQuantity: jest.fn(),
+      onClear: jest.fn(), onReplace: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel {...common} session={auth}/>,
+    );});
+    const button = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
+    try {
+      await act(async () => {button('catalog-terminal-load').props.onPress();});
+      act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {button('catalog-quick-scan-toggle').props.onPress();});
+      act(() => {input().props.onChangeText(scanned);});
+      const oldEnter = input().props.onSubmitEditing;
+      const oldSearch = button('catalog-search-button').props.onPress;
+      const oldEdit = input().props.onChangeText;
+      act(() => {oldEnter();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId, terminalId,
+        barcode: scanned,
+      });
+
+      // No React commit between token mutation and the old HTTP completion.
+      // The old bearer must never create a new-authority basket identity.
+      auth.accessToken = 'ROTATED_KASA_TEST_TOKEN';
+      await act(async () => {settle({status: 'FOUND', item: {
+        barcode: scanned, stockCode: 'OLD_TOKEN', description: 'Former auth',
+      }});});
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID: 'catalog-found-summary'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'catalog-notice'}))
+        .toHaveLength(0);
+      await act(async () => {
+        oldEnter();
+        oldSearch();
+        oldEdit('8690000000013');
+      });
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(onAdd).not.toHaveBeenCalled();
+
+      // Same object, same store and origin, but a NEW bearer is a new scope.
+      act(() => {renderer.update(<CatalogPanel {...common} session={auth}/>);});
+      expect(renderer.root.findAllByProps({testID: 'catalog-terminal-choices'}))
+        .toHaveLength(0);
+      expect(button('catalog-search-button').props.disabled).toBe(true);
+      expect(input().props.value).toBe('');
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
