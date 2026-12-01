@@ -8,3 +8,9 @@
 - Tests Jest, TypeScript, ESLint, source contracts; PR merge requires exact mobile head CI and backend #182 fully green/merged. No physical Android/PSP/fiscal claims. Parent epic remains OPEN.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-01T14:42:51.554Z | MOBILE SOURCE WRITTEN / CI NOT RUN
+
+- Added typed `InternalProductRegistration` request and `InternalRegisteredProduct` response in `src/infrastructure/http/PosApiClient.ts`. Exact one POST/201/no-store, strictly five fields, merchant/description/SKU/barcode and UUID check; no request retry.
+- Added `src/features/catalog/InternalProductAdminPanel.tsx` optional OWNER/MANAGER Home form, backend feature remains default-OFF. AppShell conditional authenticated scope; immediate duplicate-tap and unknown-outcome lock; old session/store/role/bearer input callbacks and stale HTTP responses cannot become new identity success.
+- Added client and React screen Jest tests plus `docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md` and status/plan. No client PMS source choice, no price/stock/tax/payment data, no provider/scanner/device activation. Local JS tests NOT RUN; mobile exact HEAD JS+Source Contract CI required. Backend PR #182 still open/CI under repair; do not merge mobile until backend contracts are merged.
