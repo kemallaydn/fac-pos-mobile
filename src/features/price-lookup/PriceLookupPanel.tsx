@@ -175,7 +175,8 @@ export default function PriceLookupPanel({
   // Focus recovery is independent of a populated barcode; never use it as
   // scanner/financial authority. The terminal must be server-eligible.
   const canRefocus = scopeMatches && !!selectedTerminal &&
-    inTerminalEpoch() && canSelectTerminal(selectedTerminal) && !busy &&
+    sessionHasValidScope(session) && inTerminalEpoch() &&
+    canSelectTerminal(selectedTerminal) && !busy &&
     !loadingTerminals && activeLookup.current === null;
 
   async function loadTerminals() {
@@ -215,7 +216,8 @@ export default function PriceLookupPanel({
 
   function chooseTerminal(selected: EligiblePosTerminal) {
     if (!session || !store || !scopeMatches ||
-        !inCurrentTerminalSelection() || !canSelectTerminal(selected) ||
+        !sessionHasValidScope(session) || !inCurrentTerminalSelection() ||
+        !canSelectTerminal(selected) ||
         terminalLoader.current.isLoading()) return;
     invalidateTerminalSelection(true);
     requestVersion.current++;
@@ -231,8 +233,8 @@ export default function PriceLookupPanel({
   function editBarcode(value: string) {
     // Accept scanner input in the same React batch as a valid selection,
     // but never let a retained old list callback edit a refreshed scope.
-    if (!inTerminalEpoch() || !inCurrentTerminalInput() ||
-        !currentTerminalList()) return;
+    if (!sessionHasValidScope(session) || !inTerminalEpoch() ||
+        !inCurrentTerminalInput() || !currentTerminalList()) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -351,7 +353,8 @@ export default function PriceLookupPanel({
             disabled={!canRefocus}
             onPress={() => {
               focusAuthorizedPriceLookupBarcode(
-                inTerminalEpoch() && inCurrentTerminalSelection() && canRefocus &&
+                sessionHasValidScope(session) && inTerminalEpoch() &&
+                  inCurrentTerminalSelection() && canRefocus &&
                   !!selectedTerminal && canSelectTerminal(selectedTerminal),
                 barcodeInputRef.current);
             }}

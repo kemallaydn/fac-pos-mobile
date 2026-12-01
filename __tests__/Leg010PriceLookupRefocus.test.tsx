@@ -3,9 +3,8 @@ import ReactTestRenderer, {act} from 'react-test-renderer';
 import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
 import {getPosPalette, layoutTokens} from '../src/design-system/posTheme';
 import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
-import {
-  focusAuthorizedPriceLookupBarcode,
-} from '../src/features/price-lookup/priceLookupModel';
+import * as priceLookupModel from '../src/features/price-lookup/priceLookupModel';
+const {focusAuthorizedPriceLookupBarcode} = priceLookupModel;
 import type {
   PosSessionSnapshot, PosStoreSelection,
 } from '../src/features/session/posSessionModel';
@@ -175,6 +174,57 @@ test.each([
       expect(a.eligibleTerminals).not.toHaveBeenCalled();
     } finally {
       act(() => a.renderer.unmount());
+    }
+  },
+);
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: token expiry revokes retained Fiyat Gor native focus and barcode events',
+  async color => {
+    const beforeExpiry = Date.parse('2031-01-01T00:00:00Z');
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(beforeExpiry);
+    const focusProbe = jest.spyOn(
+      priceLookupModel, 'focusAuthorizedPriceLookupBarcode',
+    );
+    const expiringSession: PosSessionSnapshot = {
+      ...session,
+      accessTokenExpiresAt: new Date(beforeExpiry + 1000).toISOString(),
+    };
+    const a = mount(color, expiringSession);
+    try {
+      await act(async () => {
+        a.button('price-lookup-load-terminals')!.props.onPress();
+      });
+      act(() => {a.button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      expect(a.button('price-lookup-barcode-refocus')!.props.disabled).toBe(false);
+
+      // Retain native events from an authorized render. Clock expiration alone
+      // does not force React to paint, so handlers must revalidate on dispatch.
+      const oldFocus = a.button('price-lookup-barcode-refocus')!.props.onPress;
+      const oldEdit = a.renderer.root.findByProps({
+        testID: 'price-lookup-barcode',
+      }).props.onChangeText;
+      const oldChoice = a.button('price-lookup-terminal-' + terminalId)!.props.onPress;
+      clock.mockReturnValue(beforeExpiry + 1001);
+      act(() => {oldFocus(); oldEdit(barcode); oldChoice();});
+      expect(focusProbe).toHaveBeenCalledTimes(1);
+      expect(focusProbe.mock.calls[0][0]).toBe(false);
+      expect(a.renderer.root.findByProps({
+        testID: 'price-lookup-barcode',
+      }).props.value).toBe('');
+      expect(a.lookupCatalog).not.toHaveBeenCalled();
+      expect(a.eligibleTerminals).toHaveBeenCalledTimes(1);
+
+      act(() => {a.renderer.update(<PriceLookupPanel {...a.props}/>);});
+      expect(a.renderer.root.findAllByProps({testID: 'price-lookup-locked'}).length)
+        .toBeGreaterThan(0);
+      expect(a.button('price-lookup-barcode-refocus')).toBeUndefined();
+      expect(a.lookupCatalog).not.toHaveBeenCalled();
+    } finally {
+      act(() => a.renderer.unmount());
+      focusProbe.mockRestore();
+      clock.mockRestore();
     }
   },
 );
