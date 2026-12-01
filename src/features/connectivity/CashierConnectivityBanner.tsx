@@ -25,13 +25,15 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   const generation = useRef(0);
   const inFlight = useRef(false);
   const active = useRef(true);
-  // An old native retry handler must not ping a previously configured origin.
-  const latestBaseUrl = useRef(baseUrl);
-  latestBaseUrl.current = baseUrl;
+  // A->B->A must create a fresh origin identity even if its URL text
+  // matches an older native retry callback. No credentials are captured.
+  const originRef = useRef({baseUrl});
+  if (originRef.current.baseUrl !== baseUrl) originRef.current = {baseUrl};
+  const origin = originRef.current;
   const notice = describeCashierReachability(stage);
 
   const check = useCallback(async () => {
-    if (!baseUrl.trim() || latestBaseUrl.current !== baseUrl ||
+    if (!baseUrl.trim() || originRef.current !== origin ||
         !active.current || inFlight.current) return;
     const current = ++generation.current;
     inFlight.current = true;
@@ -40,12 +42,12 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
       const client = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 6000});
       await client.ping();
       if (current === generation.current && active.current &&
-          latestBaseUrl.current === baseUrl) {
+          originRef.current === origin) {
         setStage('process-reachable');
       }
     } catch (error: unknown) {
       if (current === generation.current && active.current &&
-          latestBaseUrl.current === baseUrl) {
+          originRef.current === origin) {
         setStage(classifyPingError(error));
       }
     } finally {
@@ -53,7 +55,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         inFlight.current = false;
       }
     }
-  }, [baseUrl]);
+  }, [baseUrl, origin]);
 
   useEffect(() => {
     active.current = AppState.currentState !== 'background' &&
