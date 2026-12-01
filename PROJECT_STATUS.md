@@ -1,3 +1,11 @@
+## POS-UX-054 | In-place bearer rotation invalidates terminal event scope (2026-12-01)
+
+- Partial terminal scope hardening for issue #314 / parent #177: `useTerminalScopeIdentity` now snapshots the current access token **by value** at render bind time, not only the mutable `session` pointer and store/origin. If the same session object changes bearer without rerender, `isCurrent()` fails closed immediately. On the next render, a fresh scope identity revokes old candidate lists, native Enter/search/edit callbacks and selected terminal state.
+- Light/dark React tests in `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx` use deferred FOUND requests, mutate the same session object's token before response, verify no stale identity and no quick-scan item addition, then verify next render clears the selected list and input. Equivalent stable auth renders and first-choice scanner batch remain supported.
+- Token stays private in volatile memory; it is never logged, persisted or added to notice strings. Shared `createEligibleTerminalLoader` already guarded in-place bearer changes; this aligns the presentation boundary.
+- Source tests NOT RUN locally; exact-current-head JavaScript/TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS required before merge. No backend/PSP/payment, pricing/stock/VAT/fiscal, vendor SDK or real device authorization. Physical Android/scanner/TalkBack/200%-font/approved provider staging NOT RUN. Parent #177 remains OPEN.
+- Session: `docs/agent/sessions/2026-12-01-pos-ux-054-inplace-terminal-token-scope-mobile.md`.
+
 ## POS-UX-053 | Kasa terminal change clears previous barcode intent (2026-12-01)
 
 - Issue #312 / parent #177 (still OPEN): `CatalogPanel.chooseTerminal` now clears `barcode` on every valid terminal choice, matching Fiyat Gör. A T1-entered barcode no longer leaves the T2 identity-only search enabled without a fresh scan.
