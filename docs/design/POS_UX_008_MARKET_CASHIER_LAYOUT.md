@@ -61,3 +61,10 @@ No new Java backend, API, native library, state store, device bridge or payment 
 4. Add category/favorites with approved provider catalog semantics, then server-authoritative quote only after explicit external evidence. Full epic #164 and any LEG acceptance remain open.
 
 No Figma approval or device test is asserted by this PR.
+## POS-UX-008 | Accessibility font-scale-aware tablet reflow (2026-12-01)
+
+- The earlier source-only breakpoints used **full device width** only. Even at 200% Android text scaling, a 1280dp tablet was shown in wide 3-column mode, despite 236dp navigation, 48dp padding and 980dp capped content. This was a source-inspected layout risk, not a documented physical defect.
+- `PosAppShell` now supplies its existing `useWindowDimensions().fontScale` to `CashierWorkspace`. The pure layout mode uses width after sidebar/padding and the content cap, divided by at least the current font scale. At 1.0x, existing 768/1100/1280dp boundaries stay unchanged. For 1.2x at 1440dp it uses two columns; for 1.25x or 2.0x at common tablet widths it uses stacked single column. Invalid scale/width fail closed to single-column handheld presentation.
+- This only changes visual composition: one existing CatalogPanel is reused, identity-only basket and undo remain unchanged, empty/unknown monetary amounts and disabled payment remain. The wide-only Fiyat Gör shortcut is hidden while the layout collapses, but its existing normal navigation route is unaffected.
+- Added source-only `CashierWorkspace` Jest breakpoint matrix, invalid scale checks and light/dark 1x->2x->1x rerender demonstrating no duplicated catalog, lost identity lines or enabled payment. AppShell forwarding is verified by TS and full CI; physical font scaling remains unproven.
+- **External gates:** real Android phone/tablet screenshots at 360, 768, 1100 and 1280dp, 200% system font, TalkBack focus and 56dp touch measurements, real keyboard-wedge scanner timing and provider/staging acceptance NOT RUN. Issue #191 remains OPEN until evidence; no device/financial authority granted.
