@@ -1,3 +1,10 @@
+## POS-UX-008 | Kasa font-scale-safe responsive layout (2026-12-01)
+
+- Partial source-only progress for open [#191](https://github.com/kemallaydn/fac-pos-mobile/issues/191): `CashierWorkspace.getCashierLayoutMode` now accounts for the 236dp tablet navigation sidebar, 48dp horizontal content padding, 980dp body width cap and Android `fontScale`. `PosAppShell` passes `useWindowDimensions().fontScale` to the existing single-instance CashierWorkspace. One regular 1x-text layout retains exact previous 768/1100/1280 dp modes; larger accessibility text downgrades 3->2->1 columns.
+- Extended `__tests__/CashierWorkspace.test.tsx` with 11 scale/breakpoint rows, invalid scale rejection and light/dark live 200%-font rerender. These source tests assert one catalog, preserved unpriced basket identities, same disabled payment and restored standard layout when fontScale returns to 1. This is not native visual QA.
+- No React Navigation, new UI data source, backend, price/stock/VAT, payment/PSP/fiscal, vendor SDK or terminal auth changes. Local TS/ESLint/Jest NOT RUN at authoring. Exact current PR HEAD JavaScript TypeScript/ESLint/Jest/HTTPS and Source Contracts both completed SUCCESS required before clean expected-SHA squash merge.
+- Real Android handheld/tablet 360/768/1280 screenshots, TalkBack/200% font focus/overlap checks, scanner/keyboard timings and provider staging NOT RUN. #191 remains OPEN for real device and design acceptance. Session: `docs/agent/sessions/2026-12-01-pos-ux-008-fontscale-cashier-layout-mobile.md`.
+
 ## POS-UX-054 | In-place bearer rotation invalidates terminal event scope (2026-12-01)
 
 - Partial terminal scope hardening for issue #314 / parent #177: `useTerminalScopeIdentity` now snapshots the current access token **by value** at render bind time, not only the mutable `session` pointer and store/origin. If the same session object changes bearer without rerender, `isCurrent()` fails closed immediately. On the next render, a fresh scope identity revokes old candidate lists, native Enter/search/edit callbacks and selected terminal state.
