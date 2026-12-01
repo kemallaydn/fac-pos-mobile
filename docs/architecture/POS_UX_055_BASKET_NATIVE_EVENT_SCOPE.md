@@ -8,7 +8,7 @@
 
 ## Bounded fix
 
-- AppShell binds every basket mutation callback to a unique render-time scope identity containing the session pointer, **token value**, verified merchant/store selection IDs, origin and active route. Each attempted dispatch checks latest scope identity, current `sessionRef`, live JWT expiration, authenticated cashier scope and captured token/store/origin.
+- AppShell binds every basket mutation callback to a unique render-time scope identity containing the session pointer, **token value**, verified merchant/store selection IDs, origin and active route. Each attempted dispatch checks latest scope identity, current `sessionRef`, live JWT expiration, authenticated cashier scope, **live role-to-route visibility** and captured token/store/origin.
 - Real logout, login, store switch, origin change, expiry callback and navigation away synchronously revoke old scope callbacks *before React rerenders*. A reselected identical store does not reset legitimate history. A new render with changed role/token/store/route also installs a fresh event scope.
 - The `basket-undo-last` button additionally checks that the callback's `previous` history is the **currently rendered undo target** and was enabled in its own render. A retained disabled/earlier enabled button cannot undo a newer edit.
 - Business data remains only unpriced identity lines. No monetary arithmetic, terminal device trust, sale state, native SDK or HTTP endpoint is introduced. Existing `reset`/`clear` reducer rules and valid scanner/basket flows are unchanged.
