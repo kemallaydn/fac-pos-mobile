@@ -24,6 +24,7 @@ jest.mock('../src/features/session/PosSessionPanel', () => {
   const merchantId = '47b92363-b8a2-4cc3-8dc1-a27782a282c1';
   const storeId = 'cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
   const otherStoreId = '772827d6-26ee-4be8-9344-bbc8c707657d';
+  let latestAuth: {context: {merchants: {role: string}[]}} | null = null;
   return {
     __esModule: true,
     default: function FakeSessionPanel({
@@ -37,7 +38,8 @@ jest.mock('../src/features/session/PosSessionPanel', () => {
         ReactLocal.createElement(Pressable, {testID: id, onPress},
           ReactLocal.createElement(Text, null, text));
       return ReactLocal.createElement(View, null,
-        element('fake-login', 'Oturum', () => onAuthenticated({
+        element('fake-login', 'Oturum', () => {
+          const nextAuth = {
           accessToken: 'jwt-test', accessTokenExpiresAt: '2099-01-01T00:00:00Z',
           user: {id: userId, displayName: 'Kasiyer'},
           context: {userId, merchants: [{
@@ -47,7 +49,13 @@ jest.mock('../src/features/session/PosSessionPanel', () => {
               {id: otherStoreId, name: 'Kuzey', code: 'KUZEY'},
             ],
           }]},
-        })),
+          };
+          latestAuth = nextAuth;
+          onAuthenticated(nextAuth);
+        }),
+        element('fake-role-auditor', 'Rolü düşür', () => {
+          if (latestAuth) latestAuth.context.merchants[0].role = 'AUDITOR';
+        }),
         element('fake-select-store', 'Mağaza', () => onSelect({
           merchantId, storeId, merchantName: 'Market', storeName: 'Merkez',
         })),
@@ -351,4 +359,34 @@ test('expired session cannot mutate volatile Kasa basket through retained native
     clock.mockRestore();
     act(() => renderer.unmount());
   }
+});
+
+
+test('in-place cashier role downgrade revokes basket native callbacks before rerender', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  try {
+    press('fake-login');
+    const downgrade = callback('fake-role-auditor');
+    press('fake-select-store');
+    press('nav-operations');
+    press('fake-add');
+    expect(renderer.root.findByProps({testID: 'fake-line-count'})
+      .props.children).toBe('1');
+    const oldAdd = callback('fake-add');
+    const oldClear = callback('fake-clear');
+    const oldUndo = callback('basket-undo-last');
+    // A role downgrade can arrive through a reused session/context object
+    // before React has an opportunity to hide the cashier route.
+    act(() => {downgrade(); oldAdd(); oldClear(); oldUndo();});
+    expect(renderer.root.findByProps({testID: 'fake-line-count'})
+      .props.children).toBe('1');
+    press('nav-home');
+    expect(renderer.root.findAllByProps({testID: 'fake-line-count'}))
+      .toHaveLength(0);
+  } finally {act(() => renderer.unmount());}
 });
