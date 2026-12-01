@@ -15,3 +15,11 @@
 1. Update layout model/props and AppShell fontScale forwarding, add source tests.
 2. Update design/status notes and session checkpoint; open PR.
 3. Verify exact-head CI and repair any failure before squash; leave #191 open for on-device acceptance.
+
+## IN_PROGRESS checkpoint 2026-12-01
+- Shared layout model: `src/features/cashier/CashierWorkspace.tsx` takes optional `fontScale` (default 1), counts sidebar/padding/capped body, downgrades oversized text from three to two/one columns; commit `aae93bf4caa63af42491783e2fd09ed5ccbb01ec`.
+- AppShell passes live `useWindowDimensions().fontScale`; commit `7988842e54349dbba16b1bb95a266c8221b54613`.
+- `__tests__/CashierWorkspace.test.tsx` adds font-scale decision cases, invalid scale and light/dark live 1x->2x->1x reflow with one catalog and disabled payment; commit `5e31022bfc7210725cebe35333ded6ca42643cfa`.
+- Project status `1441e630e1e130a0419884db0ce7b473bd769d80` and UX note `ddb2dc2b4816fe5b4c95bdbfb9ae45f4a22deb35` updated. No native or business-domain change.
+- Local TypeScript/ESLint/Jest NOT RUN; CI exact HEAD must prove behavior before merge.
+- NEXT: open #191 partial PR, check exact-head two workflows and fix any failure. Source-only scope; no Android/200%-font/TalkBack/real scanner/staging evidence.
