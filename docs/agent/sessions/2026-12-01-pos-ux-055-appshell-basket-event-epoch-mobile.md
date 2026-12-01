@@ -22,3 +22,8 @@
 - Architecture note `docs/architecture/POS_UX_055_BASKET_NATIVE_EVENT_SCOPE.md` commit `81348e17a91d83015a89b432275de0a61093599e` and status `PROJECT_STATUS.md` commit `1899e3fa6558737e39447714a00d646b42e3c8a4`.
 - LOCAL TypeScript/ESLint/Jest NOT RUN; tests have not been declared PASS. No backend/device/payment/fiscal changes; physical Android/scanner/200%-font/TalkBack/provider staging NOT RUN.
 - NEXT: open PR #317; inspect exact-head JavaScript and Source Contracts workflows. Repair failures without weakening dispatch gate. Merge only both green and clean with expected head SHA. Leave LEG-026 #90 OPEN.
+
+## CHECKPOINT 2026-12-01 | IN_PROGRESS live role downgrade
+- Added live `visiblePosRoutes(session, selectedStore).includes('operations')` check to guarded basket dispatch, commit `0b1ebfc12796a07dafb7aa32f72107e56e6b30da`; this covers an in-place CASHIER -> AUDITOR context mutation even before React can hide Kasa.
+- Added role-downgrade native callback regression and fake session context mutator in `__tests__/PosBasketUndoShell.test.tsx`, commit `6b82df9accc76eb24074ee323c4b046e913151ce`. Source remains finance/SDK-free; tests still NOT RUN locally.
+- PR #318 initial CI on former head `edbd9ab1086e2b1f8f2ad5fd053e0edfa13cfd63` was queued; this new HEAD invalidates those results. Inspect only new exact HEAD workflows for eventual merge.
