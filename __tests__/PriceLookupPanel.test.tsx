@@ -496,7 +496,7 @@ test.each(['light', 'dark'] as const)(
 );
 
 
-test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","terminal yetkisi doğrulanamadı"],["light","TIMEOUT","Sunucuya erişilemiyor"],["dark","UNAUTHORIZED","Oturum geçersiz"],["dark","FORBIDDEN","terminal yetkisi doğrulanamadı"],["dark","TIMEOUT","Sunucuya erişilemiyor"]] as const)(
+test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","terminal yetkisi doğrulanamadı"],["light","TIMEOUT","Sunucuya ulaşılamadı"],["light","NETWORK_UNAVAILABLE","Sunucuya ulaşılamadı"],["light","CONFIGURATION","HTTPS adresi"],["light","INVALID_RESPONSE","terminal listesi doğrulanamadı"],["light","HTTP_ERROR","terminal listesi yüklenemedi"],["dark","UNAUTHORIZED","Oturum geçersiz"],["dark","FORBIDDEN","terminal yetkisi doğrulanamadı"],["dark","TIMEOUT","Sunucuya ulaşılamadı"],["dark","NETWORK_UNAVAILABLE","Sunucuya ulaşılamadı"],["dark","CONFIGURATION","HTTPS adresi"],["dark","INVALID_RESPONSE","terminal listesi doğrulanamadı"],["dark","HTTP_ERROR","terminal listesi yüklenemedi"]] as const)(
   '%s: Fiyat Gor terminal list %s fails closed and explicit retry recovers',
   async (scheme, failure, notice) => {
     eligibleTerminals
