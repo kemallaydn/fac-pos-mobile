@@ -15,3 +15,11 @@
 1. Add shared runtime token-at-bind guard and two screen regressions.
 2. Update docs and checkpoint; open PR.
 3. Check both exact-head workflows, repair failures, SHA-locked squash only when fully green; keep #177 OPEN.
+
+## IN_PROGRESS checkpoint 2026-12-01
+- `src/features/terminal/useTerminalScopeIdentity.ts` binds private token value and invalidates stale scope without rerender, commit `cea9914f9df7cc32deea9c0248990f40657e1034`.
+- `__tests__/CatalogTerminalPicker.test.tsx` light/dark deferred quick-scan FOUND with in-place bearer change and old native event rejection, commit `387437268d05e2abcac41786683bd0bf74257277`.
+- `__tests__/PriceLookupPanel.test.tsx` light/dark deferred FOUND with in-place bearer change and on next rerender candidate list reset, commit `1d866b6a6da7d322bb33b4d9d8ed1dab7f8e70fa`.
+- Updated `PROJECT_STATUS.md` commit `09497e22166d1efd8667bc79b629e6742f504680` and terminal architecture note `8c1d724f62459a4244153441b94b3b197d8ebc1d`.
+- Source-only, no backend/provider/payment/device SDK, no new HTTP route, no credentials persisted. Local TS/ESLint/Jest NOT RUN.
+- NEXT: open PR and verify exact current head both CI workflows. Fix failing tests without bypassing safety; squash only when full CI SUCCESS and clean.
