@@ -544,3 +544,61 @@ test.each([["light","UNAUTHORIZED","Oturum geçersiz"],["light","FORBIDDEN","ter
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: in-place token rotation revokes delayed Fiyat Gor identity and native handlers',
+  async scheme => {
+    const auth = {...session}; // Same object, but the bearer changes before I/O settles.
+    let settle!: (data: {
+      status: 'FOUND'; item: {barcode: string; stockCode: string; description: string};
+    }) => void;
+    lookupCatalog.mockImplementation(() => new Promise(
+      resolve => {settle = resolve;},
+    ));
+    const {renderer, button} = mount(auth, selection, scheme);
+    const input = () => renderer.root.findByProps({testID: 'price-lookup-barcode'});
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      const oldEnter = input().props.onSubmitEditing;
+      const oldSearch = button('price-lookup-search')!.props.onPress;
+      const oldEdit = input().props.onChangeText;
+      const oldChoice = button('price-lookup-terminal-' + terminalId)!.props.onPress;
+      act(() => {oldSearch();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenCalledWith({
+        accessToken: session.accessToken, merchantId, storeId, terminalId, barcode,
+      });
+
+      // Token rotated in place WITHOUT a React rerender or a new session ref.
+      auth.accessToken = 'ROTATED_FIYAT_GOR_TEST_TOKEN';
+      await act(async () => {settle({status: 'FOUND', item: {
+        barcode, stockCode: 'OLD_TOKEN', description: 'Former auth',
+      }});});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'}))
+        .toHaveLength(0);
+      await act(async () => {
+        oldEnter();
+        oldSearch();
+        oldEdit('0869000000002');
+        oldChoice();
+      });
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(input().props.value).toBe(barcode);
+
+      // Next render must revoke old terminal candidate list and input.
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+        session={auth} selectedStore={selection}/>);});
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-terminals'}))
+        .toHaveLength(0);
+      expect(input().props.value).toBe('');
+      expect(button('price-lookup-search')?.props.disabled).toBe(true);
+      expect(eligibleTerminals).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
