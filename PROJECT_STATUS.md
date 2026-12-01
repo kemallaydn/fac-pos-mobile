@@ -1,3 +1,10 @@
+## POS-UX-053 | Kasa terminal change clears previous barcode intent (2026-12-01)
+
+- Issue #312 / parent #177 (still OPEN): `CatalogPanel.chooseTerminal` now clears `barcode` on every valid terminal choice, matching Fiyat Gör. A T1-entered barcode no longer leaves the T2 identity-only search enabled without a fresh scan.
+- The existing selection-intent epoch synchronously revokes stale Enter/search/input handlers. Legitimate blank-to-T1 selection + barcode input in one React batch remains supported.
+- `__tests__/CatalogTerminalPicker.test.tsx` adds light/dark regressions for T1->T2->T1 clear/disable, old callback rejection, fresh T2 GET, no basket add. Local TS/ESLint/Jest NOT RUN at authoring; exact-PR-head JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS are mandatory before merge.
+- No backend/payment/PSP/price/stock/VAT/fiscal/terminal SDK. Android phone/tablet, real scanner timing, TalkBack/200%-font and authorized provider staging NOT RUN. Session: `docs/agent/sessions/2026-12-01-pos-ux-053-terminal-barcode-reset-mobile.md`.
+
 ## POS-REF-001 | Shared eligible-terminal list error notices (2026-12-01)
 
 - [Issue #310](https://github.com/kemallaydn/fac-pos-mobile/issues/310) / partial parent [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): `CatalogPanel.loadTerminals` and `PriceLookupPanel.loadTerminals` now display the same sanitized **terminal-list** error message from `features/terminal/terminalListErrorModel.ts`. Previously their fallback/invalid-response notices incorrectly described a product or price lookup. Product identity GET failure messages remain screen-specific and unchanged.
