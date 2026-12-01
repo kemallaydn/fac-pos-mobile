@@ -196,12 +196,8 @@ test('reselecting the same authorized store keeps the basket and undo history', 
 });
 
 
-test.each(['light', 'dark'] as const)(
-  '%s: stale Kasa native callbacks cannot mutate a newly authenticated cashier basket',
-  scheme => {
-    // Themes are orthogonal; use React Native's normal appearance plumbing.
+test('stale Kasa native callbacks cannot mutate a newly authenticated cashier basket', () => {
     // The same native handler references are retained across a full logout.
-    expect(['light', 'dark']).toContain(scheme);
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
     const callback = (id: string) => renderer.root
@@ -243,8 +239,7 @@ test.each(['light', 'dark'] as const)(
         .find(node => typeof node.props.onPress === 'function')!.props.disabled)
         .toBe(true);
     } finally {act(() => renderer.unmount());}
-  },
-);
+});
 
 test('old Kasa handlers cannot alter new store or a later visit to the same route', () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -324,4 +319,36 @@ test('retired disabled and older enabled undo callbacks cannot revert a later ed
     press('basket-undo-last');
     expect(count()).toBe('1');
   } finally {act(() => renderer.unmount());}
+});
+
+
+test('expired session cannot mutate volatile Kasa basket through retained native events', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  const clock = jest.spyOn(Date, 'now');
+  try {
+    clock.mockReturnValue(Date.parse('2090-01-01T00:00:00.000Z'));
+    press('fake-login');
+    press('fake-select-store');
+    press('nav-operations');
+    press('fake-add');
+    expect(renderer.root.findByProps({testID: 'fake-line-count'})
+      .props.children).toBe('1');
+    const oldClear = callback('fake-clear');
+    const oldUndo = callback('basket-undo-last');
+    const oldAdd = callback('fake-add');
+    // The native callback may fire before the session expiration timer
+    // or an AppState foreground recheck; always gate at dispatch time.
+    clock.mockReturnValue(Date.parse('2100-01-01T00:00:00.000Z'));
+    act(() => {oldClear(); oldUndo(); oldAdd();});
+    expect(renderer.root.findByProps({testID: 'fake-line-count'})
+      .props.children).toBe('1');
+  } finally {
+    clock.mockRestore();
+    act(() => renderer.unmount());
+  }
 });
