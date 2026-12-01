@@ -51,10 +51,18 @@ export default function InternalProductAdminPanel({
   const inFlight = useRef(false);
   const uncertain = useRef(false);
   const submitted = useRef<string | null>(null);
-  const allowed = () => sessionHasValidScope(session) &&
-    (role === 'OWNER' || role === 'MANAGER') &&
-    merchant?.stores.some(store => store.id === storeId) === true;
-  const current = () => scopeRef.current === bound && allowed();
+  const allowed = () => {
+    const liveMerchant = session.context.merchants.find(m => m.id === merchantId);
+    return sessionHasValidScope(session) &&
+      (liveMerchant?.role === 'OWNER' || liveMerchant?.role === 'MANAGER') &&
+      liveMerchant.stores.some(store => store.id === storeId);
+  };
+  // Capture the bearer and role by value. Reused session objects may be
+  // mutated in place before React re-renders; old writes/results still revoke.
+  const current = () => scopeRef.current === bound && allowed() &&
+    session.accessToken === bound.bearer &&
+    session.user.id === bound.userId &&
+    session.context.merchants.find(m => m.id === merchantId)?.role === bound.role;
 
   useEffect(() => {
     // A-B-A scope changes must never revive a previous response.
