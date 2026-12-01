@@ -299,6 +299,10 @@ export default function CatalogPanel({
     if (terminalId !== terminal.id) onClear();
     setLoadedHistoryDraft(null);
     setTerminalId(terminal.id);
+    // A new terminal is a new scan intent. Never carry a previous terminal's
+    // barcode into an immediately enabled read-only lookup on this terminal.
+    // The initial blank-to-terminal native batch can still supply fresh text.
+    setBarcode('');
     setFound(null);
     setBusy(false);
     setNotice('');
