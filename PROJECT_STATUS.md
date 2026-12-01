@@ -1648,3 +1648,12 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## POS-UX-021 | Mağaza seçiminde geçici sepeti koruma (2026-11-30)
 
 - Başlangıç ekranındaki aynı merchant/store ID'yi tekrar seçmek artık Kasa'nın kaydedilmemiş barkod listesini veya undo geçmişini temizlemez: hem PosSessionPanel radyo eylemi hem PosAppShell callback'i idempotent. Farklı yetkili mağazaya geçerken boş olmayan geçici sepet için erişilebilir vazgeç/onay ekranı gerekir; onay güncel session, kaynak/ hedef mağaza ID'leri ve sepeti doğrular, eski/çift onay ikinci seçim oluşturamaz. Seçili hedef mağaza etiketleri doğrulanmış sunucu bağlamından gelir. Light/dark ve kabuk regresyonları, exact-head CI şart. Refs #164/#90, Android/TalkBack/200% font ve staging NOT RUN; finansal davranış değişmedi.
+
+
+## POS-UX-052 | Fiyat Gör native input/focus JWT expiry gate (2026-12-01)
+
+- [Issue #307](https://github.com/kemallaydn/fac-pos-mobile/issues/307) / partial terminal #177 and scanner LEG-010 #78: `PriceLookupPanel` now evaluates `sessionHasValidScope(session)` both when rendering refocus eligibility and **at the time** a retained native focus, terminal-choice or barcode-change event fires. Previous origin/list/selection epoch fences and read-only HTTP lookup gate remain.
+- Light/dark time-of-event regression in `__tests__/Leg010PriceLookupRefocus.test.tsx` advances the clock past a short-lived JWT **without rerender** and checks retained focus is denied, old barcode event is inert, no catalog GET starts, and the screen locks on next render. Original authorized focus and same-batch initial barcode selection still need full CI verification.
+- No backend, SDK/device, payment/PSP/fiscal, canonical pricing/stock/VAT, real scanner or release change. Local TS/ESLint/Jest NOT RUN at authoring. Both exact current PR-head JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts must complete SUCCESS before SHA-locked squash. Real Android/tablet, TalkBack/200%-font, scanner timing and staging/provider/device pairing NOT RUN.
+- Design: `docs/design/POS_UX_052_PRICELOOKUP_EXPIRY_FENCE.md`; checkpoint: `docs/agent/sessions/2026-12-01-pos-ux-052-expired-price-lookup-events-mobile.md`. Parent #177 and LEG-010 #78 stay OPEN.
+
