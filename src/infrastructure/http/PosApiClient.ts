@@ -93,6 +93,15 @@ export type OwnIdentityDraftHistory = Readonly<{
 
 
 /** Only the active merchant OWNER may read these source-of-truth staff rows. */
+/** Non-financial merchant-owned INTERNAL product identity. */
+export type InternalProductRegistration = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  sku: string; description: string; barcode: string;
+}>;
+export type InternalRegisteredProduct = Readonly<{
+  id: string; merchantId: string; sku: string; description: string; barcode: string;
+}>;
+
 export type OperatorRosterEntry = Readonly<{
   userId: string;
   displayName: string;
@@ -952,14 +961,14 @@ export function createPosApiClient(options: PosApiOptions) {
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
-    '/api/v1/identity-drafts' | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
+    '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
   async function request(
     path: GetPath | PostPath | PutPath | DeletePath, method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     token?: string, payload?: unknown,
-    expectedStatus: 200 | 204 = 200,
+    expectedStatus: 200 | 201 | 204 = 200,
     query = '',
   ): Promise<unknown> {
     const controller = new AbortController();
@@ -968,7 +977,7 @@ export function createPosApiClient(options: PosApiOptions) {
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
     if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
-        (method === 'POST' && (path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
+        (method === 'POST' && (path === '/api/v1/internal-catalog/products' || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -1056,6 +1065,36 @@ export function createPosApiClient(options: PosApiOptions) {
     async context(accessToken: string): Promise<CurrentPosContext> {
       const value = await get('/api/v1/auth/context', verifiedAccessToken(accessToken));
       return decodePosContext(value);
+    },
+    /**
+     * One explicit administrative identity-only write, never a financial flow.
+     * No retry, fallback provider, or unverified price/stock authority.
+     */
+    async registerInternalProduct(input: InternalProductRegistration): Promise<InternalRegisteredProduct> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          !BARCODE.test(input.sku) || !BARCODE.test(input.barcode) ||
+          !validText(input.description, 200) ||
+          input.description !== input.description.trim() ||
+          /[\u0000-\u001f\u007f]/.test(input.description)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const body = {
+        merchantId: input.merchantId, storeId: input.storeId, sku: input.sku,
+        description: input.description, barcode: input.barcode,
+      };
+      const value = await request('/api/v1/internal-catalog/products', 'POST',
+        verifiedAccessToken(input.accessToken), body, 201);
+      if (!strictObject(value, ['id', 'merchantId', 'sku', 'description', 'barcode']) ||
+          typeof value.id !== 'string' || !UUID.test(value.id) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          value.sku !== input.sku || value.description !== input.description ||
+          value.barcode !== input.barcode) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {id: value.id, merchantId: value.merchantId,
+        sku: input.sku, description: input.description, barcode: input.barcode};
     },
     /** OWNER-only same-merchant staff inventory; never grants staff or terminal powers. */
     async ownerOperatorRoster(input: OperatorRosterQuery): Promise<OperatorRosterResponse> {

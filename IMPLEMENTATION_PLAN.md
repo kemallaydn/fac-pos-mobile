@@ -1,3 +1,7 @@
+## POS-ARCH-003 M1 | Nonfinancial INTERNAL product identity form (2026-12-01)
+
+- [ ] [Mobile #328](https://github.com/kemallaydn/fac-pos-mobile/issues/328): typed exact 201 POST, strictly scoped owner-manager voluntary product identity admin form, no-store, fail-closed after role/session A→B→A, no hidden retries on unknown outcome. [Doc](docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md). Exact PR HEAD JS/TS/ESLint/Jest/source-contract PASS and backend [#181/#182](https://github.com/kemallaydn/fac-pos-backend/pull/182) merge required before source acceptance; mobile epic #327 remains OPEN.
+
 ## POS-ARCH-003 | Single Mobile for INTERNAL / EXTERNAL / HYBRID (2026-12-01)
 
 **Accepted direction, not runtime-complete.** Implementation tracked by [mobile open epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and [backend open epic #178](https://github.com/kemallaydn/fac-pos-backend/issues/178). [Mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325), [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176).

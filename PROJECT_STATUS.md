@@ -1,3 +1,8 @@
+## POS-ARCH-003 M1 | INTERNAL product ID admin client (2026-12-01)
+
+- Scoped [mobile #328](https://github.com/kemallaydn/fac-pos-mobile/issues/328), under epic [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327). Added OWNER/MANAGER-only non-financial product ID form in Başlangıç and strict `201` HTTP client against backend [B1.2 PR #182](https://github.com/kemallaydn/fac-pos-backend/pull/182) (currently NOT merged, default-OFF). Source tests authored, exact-head mobile CI required. [Safety and acceptance](docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md).
+- No verified price/stock/KDV, provider source override, basket sale/payment/fiscal, real device/staging acceptance or production enablement. Do not close #327 until full multi-source business functions are delivered.
+
 ## POS-ARCH-003 | INTERNAL / EXTERNAL / HYBRID cashier direction (2026-12-01)
 
 - **Documentation only**; [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) / [issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325) and [canonical backend decision](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md) / [backend #176](https://github.com/kemallaydn/fac-pos-backend/issues/176). One mobile app with one backend API; server resolves INTERNAL (no ERP needed), EXTERNAL (optional adapter) or explicit HYBRID per capability. No frontend direct provider calls or price/stock fallback.
