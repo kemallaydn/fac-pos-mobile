@@ -42,7 +42,13 @@ export function useEligibleTerminalState(input: TerminalViewScope) {
 
   const accept = useCallback((items: readonly EligiblePosTerminal[]): boolean => {
     if (!isCurrent()) return false;
-    const next: CandidateSnapshot = {scope, terminals: items};
+    // Own and freeze the exact server-list identity. TypeScript readonly alone
+    // cannot stop a network adapter or consumer from mutating the original
+    // array/object after acceptance and silently changing eligibility.
+    const terminals: readonly EligiblePosTerminal[] = Object.freeze(
+      items.map(({id, code}) => Object.freeze({id, code})),
+    );
+    const next: CandidateSnapshot = {scope, terminals};
     latest.current = next;
     setSnapshot(next);
     return true;
