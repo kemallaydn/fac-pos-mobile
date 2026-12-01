@@ -1134,3 +1134,70 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s: same-terminal barcode A-B-A retires old quick-scan Enter/search intents',
+  async scheme => {
+    const codeA = '8690000000012';
+    const codeB = '8690000000013';
+    const onAdd = jest.fn();
+    const read = jest.fn().mockResolvedValue({
+      status: 'FOUND',
+      item: {barcode: codeA, stockCode: 'SKU-A', description: 'A'},
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals: jest.fn().mockResolvedValue({
+        terminals: [{id: terminalId, code: 'POS-01'}],
+      }),
+      lookupCatalog: read,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={onAdd} onBatchAdd={jest.fn()} onQuantity={jest.fn()}
+        onClear={jest.fn()} onReplace={jest.fn()}/>,
+    );});
+    const press = (id: string) => renderer.root.findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
+    try {
+      await act(async () => {press('catalog-terminal-load').props.onPress();});
+      act(() => {press('catalog-terminal-choice-' + terminalId).props.onPress();});
+      act(() => {press('catalog-quick-scan-toggle').props.onPress();});
+      act(() => {input().props.onChangeText(codeA);});
+      const oldEnter = input().props.onSubmitEditing;
+      const oldSearch = press('catalog-search-button').props.onPress;
+      const oldEdit = input().props.onChangeText;
+      // Same terminal/store/session, only input intent changes then returns.
+      act(() => {input().props.onChangeText(codeB);});
+      act(() => {input().props.onChangeText(codeA);});
+      expect(input().props.value).toBe(codeA);
+      await act(async () => {
+        oldEnter();
+        oldSearch();
+        oldEdit(codeB);
+      });
+      expect(read).not.toHaveBeenCalled();
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(input().props.value).toBe(codeA);
+
+      // Multiple native input events before React repaint must be accepted.
+      act(() => {
+        const currentEdit = input().props.onChangeText;
+        currentEdit(codeB);
+        currentEdit(codeA);
+      });
+      expect(input().props.value).toBe(codeA);
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(onAdd).toHaveBeenCalledTimes(1);
+      expect(onAdd).toHaveBeenCalledWith({
+        barcode: codeA, stockCode: 'SKU-A', description: 'A',
+      });
+      expect(input().props.value).toBe('');
+      expect(press('catalog-search-button').props.disabled).toBe(true);
+    } finally {act(() => renderer.unmount());}
+  },
+);

@@ -18,3 +18,10 @@
 1. Implement per-barcode rendered read-intent fence and regression tests, preserving old callbacks' normal same-batch input behavior.
 2. Inspect reviewed diff, update status/docs and commit checkpoint; open issue-linked PR.
 3. Verify exact PR HEAD two green workflows and merge only clean; leave #78/#177 OPEN and device/provider acceptance unclaimed.
+
+## CHECKPOINT 2026-12-01T12:59:17.654Z | IN_PROGRESS (source proposed, CI NOT RUN)
+
+- Added `src/features/terminal/useBarcodeReadIntent.ts`: distinct render input vs read intent, synchronous native edit invalidation, A-B-A old callback rejection.
+- Modified `src/features/catalog/CatalogPanel.tsx` and `src/features/price-lookup/PriceLookupPanel.tsx`; added light/dark A-B-A regressions in `__tests__/CatalogTerminalPicker.test.tsx` and `__tests__/PriceLookupPanel.test.tsx`.
+- Updated `docs/architecture/POS_UX_057_BARCODE_EVENT_EPOCH.md` and `PROJECT_STATUS.md`. Local TS/ESLint/Jest NOT RUN; no actual scanner/provider/payment test.
+- NEXT: commit changes, open #321-linked PR and inspect new exact-head JavaScript and Source Contracts runs. Do not merge until both SUCCESS.
