@@ -371,6 +371,7 @@ export default function PosAppShell() {
                       palette={palette}
                       viewportWidth={width}
                       tablet={tablet}
+                      fontScale={fontScale}
                       scoped={cashierScoped}
                       inlineSummaryMode={tablet ? 'full' : 'recent-only'}
                       lines={basket.lines}
