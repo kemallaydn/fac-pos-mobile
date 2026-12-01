@@ -1,6 +1,6 @@
 ## POS-ARCH-003 | Single Mobile for INTERNAL / EXTERNAL / HYBRID (2026-12-01)
 
-**Accepted direction, not runtime-complete.** [Mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325), [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176).
+**Accepted direction, not runtime-complete.** Implementation tracked by [mobile open epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and [backend open epic #178](https://github.com/kemallaydn/fac-pos-backend/issues/178). [Mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325), [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176).
 
 - [ ] M1: one typed FAC POS API and explicit identity-only vs price/unavailable/expired/UNKNOWN/HOLD contracts; compatible current Catalog/Fiyat Gör tests.
 - [ ] M2: owner-authorized internal product, barcode, unit, tax/price and stock management UI only after backend B1 APIs and RBAC/migration gates.

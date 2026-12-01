@@ -16,3 +16,8 @@
 - Created `docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md` linked to canonical backend ADR with one mobile API, explicit unavailable/HOLD/quote states, source-policy/admin boundaries, phased M1-M6 plan and device/provider test matrix.
 - Linked in AGENTS, AI_HANDOFF, ARCHITECTURE, IMPLEMENTATION_PLAN and PROJECT_STATUS. Companion backend issue #176. No code, flags, SDK, endpoints, secrets or payment released.
 - Exact PR HEAD JavaScript and Source Contracts CI required after PR creation. Local TS/ESLint/Jest NOT RUN, real device and provider staging NOT RUN.
+
+## TRACKING CHECKPOINT 2026-12-01T13:33:41.337Z
+
+- Docs-only issue and PR are separate from durable implementation epic tracking: backend [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178), mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); keep both epics OPEN until implementation is independently accepted.
+- Linked epic records directly from ADR and implementation plan. This changes PR HEAD, so earlier CI runs are stale and fresh exact-head CI must complete before merge.

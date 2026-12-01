@@ -2,6 +2,8 @@
 
 **Decision date:** 2026-12-01 | **Product direction: ACCEPTED** | **Mobile/API interaction design: PROPOSED** | **Runtime multi-source support: NOT IMPLEMENTED**
 
+Implementation work remains OPEN as [mobile epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and [backend epic #178](https://github.com/kemallaydn/fac-pos-backend/issues/178). This document is not a runtime completion claim.
+
 Companion to [canonical backend ADR](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md), [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176) and [mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325). This is the durable scope for work on `fac-pos-mobile` and does **not** enable payments or make PMS contracts approved.
 
 ## 1. Approved product decision
