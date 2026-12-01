@@ -10,3 +10,9 @@
 - First next actions: write ADR and cross-link roadmap, open a docs-only PR, inspect CI and merge only on completed SUCCESS.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-01T13:31:53.289Z | DOCS AUTHORED, CI NOT RUN
+
+- Created `docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md` linked to canonical backend ADR with one mobile API, explicit unavailable/HOLD/quote states, source-policy/admin boundaries, phased M1-M6 plan and device/provider test matrix.
+- Linked in AGENTS, AI_HANDOFF, ARCHITECTURE, IMPLEMENTATION_PLAN and PROJECT_STATUS. Companion backend issue #176. No code, flags, SDK, endpoints, secrets or payment released.
+- Exact PR HEAD JavaScript and Source Contracts CI required after PR creation. Local TS/ESLint/Jest NOT RUN, real device and provider staging NOT RUN.
