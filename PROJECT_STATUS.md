@@ -1,3 +1,9 @@
+## POS-REF-004 | Immutable terminal candidate snapshots (2026-12-01)
+
+- [Source issue #323](https://github.com/kemallaydn/fac-pos-mobile/issues/323), partial shared terminal [parent #177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): `useEligibleTerminalState.accept` now copies only exact `id`/`code` and freezes the accepted candidate list and objects. Mutable caller/HTTP response references can no longer add or edit an authorized list after acceptance. Existing list-epoch and old-native callback protections remain unchanged.
+- New hook regressions: post-accept response array/object mutation cannot grant terminal selection; copied snapshot has no extra response fields and is frozen; stale callback after refresh and bearer-scope rotation remains inert. Existing Catalog/Fiyat Gör suite must pass on exact PR HEAD, plus source contracts. Local TS/ESLint/Jest NOT RUN at authoring.
+- No backend/API/SDK/physical device/price/stock/quote/payment/PSP/fiscal change. Real Android, scanner, TalkBack/200%-font, provider staging NOT RUN; broader #177 remains OPEN. Architecture note `docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md`; agent session `docs/agent/sessions/2026-12-01-pos-ref-004-terminal-candidate-snapshot-mobile.md`.
+
 ## POS-UX-057 | Same-terminal barcode A-B-A read intent (2026-12-01)
 
 - [Scoped issue #321](https://github.com/kemallaydn/fac-pos-mobile/issues/321), partial LEG-010 #78 / shared terminal #177: same verified terminal + A->B->A barcode text can revive old native Enter/search callbacks. Unique `useBarcodeReadIntent` read/input identities now revoke old callbacks synchronously on input edit/quick-scan toggle/terminal change; current rapid text events and fresh read remain allowed.

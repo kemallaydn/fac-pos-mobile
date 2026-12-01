@@ -12,3 +12,10 @@
 - First next action: implement candidate snapshot and tests, create PR linked to #323.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-01T13:19:58.101Z | IN_PROGRESS / SOURCE COMMITTED NEXT
+
+- `src/features/terminal/useEligibleTerminalState.ts`: cloned and froze exact ID/code candidate list at acceptance; does not broaden eligibility.
+- `__tests__/EligibleTerminalCandidateSnapshot.test.tsx`: new ReactTestRenderer regression for provider array/object mutation, injected candidate code and list-refresh/scope stale closures.
+- `docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md` and `PROJECT_STATUS.md` updated with source-only claims and external blockers.
+- Local TS/ESLint/Jest NOT RUN; exact PR-head JavaScript and Source Contracts CI required. Next: open PR and inspect both workflows, fix failures before expected-SHA squash. Parent #177 stays OPEN.

@@ -73,3 +73,29 @@ This is an incremental view-only step toward #177, not completion of its shared 
 - Shared `useTerminalScopeIdentity` now stores a private bearer-value snapshot in its bound scope. `isCurrent()` compares the live session bearer to that snapshot **at event time**. On a render with the changed bearer, it creates a unique new scope identity, invalidating previous terminal list/selection state and old callback closures. No network/SDK coupling or token logging is introduced.
 - Catalog light/dark test checks that a deferred FOUND after in-place token change cannot add an old identity in quick-scan mode and retained native handlers cannot start another GET. Fiyat Gör light/dark test proves old delayed identity is not displayed or requested again. After a new render both views require a new server-eligible terminal list.
 - A terminal list or auth token is not physical-device possession, approved pricing, stock, payment/PSP, fiscal or staging evidence. Exact current PR HEAD TS/ESLint/Jest/HTTPS & Source Contracts CI required. Real Android/scanner/200%-font/TalkBack/provider staging NOT RUN; issue #177 remains OPEN.
+
+## POS-REF-004 | In-memory candidate array ownership (2026-12-01)
+
+The previous `useEligibleTerminalState.accept` retained the original `items`
+array and terminal object references returned by its injected read-only client.
+A TypeScript `readonly` annotation restricts *TypeScript callers*, not
+runtime mutations of an accepted HTTP response or a consumer's reference.
+After the list is accepted, changing the original `id`/`code` or adding a
+new entry could alter `terminalIsEligible` comparisons without another
+server-listed terminal GET. This was a source-observed potential risk, **not**
+a known hardware or production incident.
+
+`accept` now makes an owned, shallow allowlisted copy of each terminal's
+`id` and `code` and freezes both the list and its entries. As ID and code
+are strings, this locks the complete selector identity. Candidate array
+ordering and current scope/epoch/refresh behavior remain unchanged. Old native
+handlers still cannot select a candidate from an earlier snapshot. New hook
+tests explicitly mutate the originating response array and objects, and
+verify no extra candidate or changed ID/code can be selected; current
+valid selection and refresh still work.
+
+This does **not** physically bind a payment terminal, validate a real
+manufacturer SDK, infer stock/price/VAT or enable payments/fiscal issuance.
+Parent #177 and actual scanner/device/TalkBack/200%-font/provider staging
+acceptance remain OPEN/NOT RUN. Local tests at code authoring NOT RUN;
+both exact-PR-head POS mobile CI workflows must be SUCCESS before merge.
