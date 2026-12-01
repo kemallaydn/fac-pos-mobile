@@ -1,0 +1,20 @@
+# POS-UX-057 | Per-barcode native Enter/search intent epoch
+
+## STARTED 2026-12-01T12:58:28.964Z
+
+- Repo: `kemallaydn/fac-pos-mobile`. GitHub-connected assistant, isolated branch `fix/pos-ux-057-barcode-input-epoch` from verified mobile main `edb8a32502ba19c75c7f383d4bed278f46f07620`.
+- Partner backend main `952ca9c99d7b0dae546d489c5cece2ad83a05ad5` verified identical; backend open PRs: none. Mobile open PRs: none after exact-head, two-check SUCCESS squash of #320 to main.
+- Issue: https://github.com/kemallaydn/fac-pos-mobile/issues/321 (new scoped source risk); related parent terminal refactor #177 and LEG-010 scanner #78 remain OPEN.
+- Resumed from #320 handoff: conflict reconciled, new-head CI succeeded and merge confirmed. Root AGENTS/AI_HANDOFF/SESSION_STATE/SESSION_PROTOCOL, source and previous #318/#320 checkpoints reviewed.
+- Frozen legacy reference `mobile-sales-new@6e58d67e/src/screens/PriceLookup/index.js`: native scanner service for one mode, 500ms raw-key debounce for another; this is OBSERVED, not approved RN hardware scanner behavior.
+- Current source gap: `CatalogPanel.lookup` + `PriceLookupPanel.lookup` guard session/store/terminal epochs but can accept a **retained native submit/search callback from earlier barcode input A** after A->B->A in the same selected terminal; the closure still holds A and can start a fresh read. Catalog quick-scan could add an unintended old identity. This is source analysis, not a device incident.
+- Intent: unique per-barcode rendered read intent with synchronous invalidation on text edit, native duplicate event protection, retained old input rejection after a committed changed barcode render; preserve current scanner, manual, retry and first-terminal selection input bridge.
+- Files expected: a small shared React intent hook, CatalogPanel, PriceLookupPanel, light/dark regression tests for each, a focused architecture/UX note, PROJECT_STATUS and this checkpoint.
+- No Java/backend/API, persistence, physical scanner/terminal SDK, PSP/TMS/payment/fiscal, canonical price/stock/VAT/quote, flags, staging or release. Real Android/scanner, TalkBack/200% font, provider staging NOT RUN.
+- Local TypeScript, ESLint, Jest NOT RUN; GitHub exact-current-head JS/TS/ESLint/Jest/HTTPS and Source Contracts both completed SUCCESS plus clean SHA-locked squash are required before merge. Strict 4 GiB disk gate stays.
+- Existing local checkout/uncommitted state: NOT INSPECTED (GitHub connector branch-only changes); no local files overwritten.
+
+## NEXT
+1. Implement per-barcode rendered read-intent fence and regression tests, preserving old callbacks' normal same-batch input behavior.
+2. Inspect reviewed diff, update status/docs and commit checkpoint; open issue-linked PR.
+3. Verify exact PR HEAD two green workflows and merge only clean; leave #78/#177 OPEN and device/provider acceptance unclaimed.
