@@ -226,3 +226,39 @@ test('an old ping retry never sends a request after backend URL is cleared', asy
     expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu adresi ayarlanmadı');
   } finally {act(() => renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: A-B-A origin change never revives the first native ping retry handler',
+  async scheme => {
+    const pingA = jest.fn().mockResolvedValue(undefined);
+    const pingB = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => ({
+      ping: baseUrl === 'https://a.example.test' ? pingA : pingB,
+    } as unknown as ReturnType<typeof createPosApiClient>));
+    const palette = getPosPalette(scheme);
+    const renderer = await mount('https://a.example.test', scheme);
+    try {
+      const firstARetry = retry(renderer).props.onPress;
+      expect(pingA).toHaveBeenCalledTimes(1);
+      await act(async () => {renderer.update(
+        <CashierConnectivityBanner palette={palette} baseUrl="https://b.example.test"/>,
+      );});
+      expect(pingB).toHaveBeenCalledTimes(1);
+      await act(async () => {renderer.update(
+        <CashierConnectivityBanner palette={palette} baseUrl="https://a.example.test"/>,
+      );});
+      expect(pingA).toHaveBeenCalledTimes(2);
+      expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+      const currentARetry = retry(renderer).props.onPress;
+      await act(async () => firstARetry());
+      expect(pingA).toHaveBeenCalledTimes(2);
+      expect(pingB).toHaveBeenCalledTimes(1);
+      await act(async () => currentARetry());
+      expect(pingA).toHaveBeenCalledTimes(3);
+      expect(pingB).toHaveBeenCalledTimes(1);
+      expect(notice(renderer).props.accessibilityLabel)
+        .not.toMatch(/ödeme başarılı|satış tamamlandı/i);
+    } finally {act(() => renderer.unmount());}
+  },
+);
