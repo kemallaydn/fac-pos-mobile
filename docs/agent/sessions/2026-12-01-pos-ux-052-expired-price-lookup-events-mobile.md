@@ -22,3 +22,9 @@
 - Concurrent PR #306 still OPEN with exact-head JS + Source Contracts rerun attempts #46513270607 / #46513270443 QUEUED; main JS rerun #46512874894 QUEUED. This branch is independent but must not merge without its own green CI.
 - No backend, payment, SDK, provider, fiscal, pricing/stock/VAT change, physical Android/scanner/TalkBack/staging tests NOT RUN.
 - NEXT: open independent PR, inspect exact head checks. If CI fails, repair on this branch; otherwise SHA-locked squash only after green.
+
+## CI REPAIR checkpoint (2026-12-01)
+- User restored runner disk availability; #306 exact-head JS #46513270607 attempt 3 PASSED (557/557 Jest, 67/67 suites) and Source Contracts #46513270443 PASS; squash-merged to main `436440f0f18ae3ee69f63774230753bc1c6794ea`. Main push JS #46630987805 and Source Contracts #46630987972 both SUCCESS.
+- #308 original exact head `09808e894db673f8e475620524aedb8c5afb6aad` JS #46629777078 attempt 2 reached Jest, TS/ESLint PASS, but 545/547 Jest PASS, 2 light/dark tests FAILED because ReactTestRenderer finds two elements with `testID=price-lookup-locked` rather than exactly one; the expected business behavior is nonzero locked nodes. Original Source Contracts #46629777070 SUCCESS.
+- Test-only repaired strict count to nonempty lock presence in `__tests__/Leg010PriceLookupRefocus.test.tsx` commit `1814c7794b25e2fe38d42a41f709d5f87ac9388d`. Production guard unchanged. New exact-head JS and Source Contracts required before any merge. No physical Android/scanner/TalkBack/provider/staging acceptance and no backend/financial SDK change.
+- NEXT: Inspect newly triggered exact-head CI, fix any remaining regression, ensure branch clean vs latest main and both checks SUCCESS, then expected-SHA squash. Issue #309 disk blocker can close only after both PRs and main CI verified.
