@@ -13,3 +13,12 @@
 1. Commit smallest PriceLookup event guards and independent regression tests.
 2. Update PROJECT_STATUS and unique session checkpoints, open PR separate from #306.
 3. Verify exact current head CI; do not merge if runner jobs are queued/failed.
+
+
+## IN_PROGRESS checkpoint 2026-12-01
+- Implemented four live expiry guard sites in `src/features/price-lookup/PriceLookupPanel.tsx`: commit `0ec29aeb6aea42230b8cb7811f128c0da647a357`.
+- Added two light/dark clock-controlled regression cases to `__tests__/Leg010PriceLookupRefocus.test.tsx`: commit `7f31886b301cff5648261e57098f4c2aa8f3d90b`. Tests still NOT RUN.
+- Wrote design note `docs/design/POS_UX_052_PRICELOOKUP_EXPIRY_FENCE.md` commit `f5c532b2275b3c615d377c8e22fc5f247ae8bdf0`; appended PROJECT_STATUS commit `f3443e4c70c048a1ea0e35dacff93c5299f492a9`.
+- Concurrent PR #306 still OPEN with exact-head JS + Source Contracts rerun attempts #46513270607 / #46513270443 QUEUED; main JS rerun #46512874894 QUEUED. This branch is independent but must not merge without its own green CI.
+- No backend, payment, SDK, provider, fiscal, pricing/stock/VAT change, physical Android/scanner/TalkBack/staging tests NOT RUN.
+- NEXT: open independent PR, inspect exact head checks. If CI fails, repair on this branch; otherwise SHA-locked squash only after green.
