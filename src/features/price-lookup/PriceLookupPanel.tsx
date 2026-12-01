@@ -19,6 +19,7 @@ import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
+import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 import {
@@ -111,6 +112,7 @@ export default function PriceLookupPanel({
     invalidate: invalidateTerminalSelection,
   } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
   const [barcode, setBarcode] = useState('');
+  const barcodeIntent = useBarcodeReadIntent(barcode);
   const [found, setFound] = useState<FoundIdentity | null>(null);
   const [notice, setNotice] = useState('');
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
@@ -187,6 +189,7 @@ export default function PriceLookupPanel({
         terminalLoader.current.isLoading()) return;
     const version = ++requestVersion.current;
     invalidateTerminalSelection();
+    barcodeIntent.invalidate('');
     activeLookup.current = null;
     clearTerminalCandidates();
     setTerminalId('');
@@ -221,6 +224,7 @@ export default function PriceLookupPanel({
         !canSelectTerminal(selected) ||
         terminalLoader.current.isLoading()) return;
     invalidateTerminalSelection(true);
+    barcodeIntent.invalidate('');
     requestVersion.current++;
     activeLookup.current = null;
     setTerminalId(selected.id);
@@ -235,7 +239,8 @@ export default function PriceLookupPanel({
     // Accept scanner input in the same React batch as a valid selection,
     // but never let a retained old list callback edit a refreshed scope.
     if (!sessionHasValidScope(session) || !inTerminalEpoch() ||
-        !inCurrentTerminalInput() || !currentTerminalList()) return;
+        !inCurrentTerminalInput() || !currentTerminalList() ||
+        !barcodeIntent.acceptInput(value)) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -250,6 +255,7 @@ export default function PriceLookupPanel({
     // React paints the busy state. The live ref, not a captured boolean, is
     // the authoritative in-flight duplicate-request guard.
     if (!session || !store || !selectedTerminal || !canLookup ||
+        !barcodeIntent.canSubmit() ||
         !inTerminalEpoch() || !inCurrentTerminalSelection() ||
         !canSelectTerminal(selectedTerminal) ||
         activeLookup.current !== null || busy || loadingTerminals ||

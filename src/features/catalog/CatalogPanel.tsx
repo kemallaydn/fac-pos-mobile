@@ -33,6 +33,7 @@ import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
+import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 
@@ -116,6 +117,7 @@ export default function CatalogPanel({
   const [deletedSavedDraftId, setDeletedSavedDraftId] = useState<string | null>(null);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const [barcode, setBarcode] = useState('');
+  const barcodeIntent = useBarcodeReadIntent(barcode);
   const [basketSearch, setBasketSearch] = useState('');
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
   const [found, setFound] = useState<ScopedCatalogFound | null>(null);
@@ -250,6 +252,7 @@ export default function CatalogPanel({
     const version = ++requestVersion.current;
     // Retire retained terminal handlers before the next React commit.
     invalidateTerminalSelection();
+    barcodeIntent.invalidate('');
     activeLookup.current = null;
     clearTerminalCandidates();
     setTerminalId('');
@@ -294,6 +297,7 @@ export default function CatalogPanel({
       return;
     }
     invalidateTerminalSelection(true);
+    barcodeIntent.invalidate('');
     requestVersion.current++;
     activeLookup.current = null;
     if (terminalId !== terminal.id) onClear();
@@ -312,7 +316,7 @@ export default function CatalogPanel({
   function editBarcode(value: string) {
     // The first selected-terminal barcode event may share the native batch.
     // Old nonempty-terminal callbacks are never bridged.
-    if (!inCurrentTerminalScope(true)) return;
+    if (!inCurrentTerminalScope(true) || !barcodeIntent.acceptInput(value)) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -325,6 +329,7 @@ export default function CatalogPanel({
   function toggleQuickScan() {
     // Ignore native events retained from a previous authenticated scope.
     if (!inCurrentTerminalScope()) return;
+    barcodeIntent.invalidate();
     requestVersion.current++;
     activeLookup.current = null;
     setQuickScan(current => !current);
@@ -338,7 +343,8 @@ export default function CatalogPanel({
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         !UUID.test(terminalId) || !visibleTerminals.some(t =>
           t.id === terminalId && canSelectTerminal(t)) ||
-        !BARCODE.test(barcode) || busy || loadingTerminals ||
+        !BARCODE.test(barcode) || !barcodeIntent.canSubmit() ||
+        busy || loadingTerminals ||
         activeLookup.current !== null || !inCurrentTerminalScope() ||
         currentScope.current.session !== session ||
         currentScope.current.baseUrl !== baseUrl ||
@@ -379,6 +385,7 @@ export default function CatalogPanel({
           } else {
             try {
               onAdd(result.item);
+              barcodeIntent.invalidate('');
               setFound(null);
               setBarcode('');
               setNotice('Barkod doğrulandı ve ürün listeye eklendi. Ödeme kapalı.');

@@ -602,3 +602,48 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gor same-terminal barcode A-B-A revokes old Enter/search intent',
+  async scheme => {
+    const codeB = '0869000000002';
+    lookupCatalog.mockResolvedValue({
+      status: 'FOUND',
+      item: {barcode, stockCode: 'SKU-01', description: 'Deneme Ürün'},
+    });
+    const {renderer, button} = mount(session, selection, scheme);
+    const input = () => renderer.root.findByProps({testID: 'price-lookup-barcode'});
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      const oldEnter = input().props.onSubmitEditing;
+      const oldSearch = button('price-lookup-search')!.props.onPress;
+      const oldEdit = input().props.onChangeText;
+      act(() => {input().props.onChangeText(codeB);});
+      act(() => {input().props.onChangeText(barcode);});
+      await act(async () => {
+        oldEnter();
+        oldSearch();
+        oldEdit(codeB);
+      });
+      expect(lookupCatalog).not.toHaveBeenCalled();
+      expect(input().props.value).toBe(barcode);
+      act(() => {
+        const edit = input().props.onChangeText;
+        edit(codeB);
+        edit(barcode);
+      });
+      expect(input().props.value).toBe(barcode);
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).toHaveBeenLastCalledWith({
+        accessToken: session.accessToken, merchantId, storeId,
+        terminalId, barcode,
+      });
+      expect(renderer.root.findByProps({testID: 'price-lookup-found'})).toBeDefined();
+      expect(renderer.root.findByProps({testID: 'price-lookup-amount-unavailable'}))
+        .toBeDefined();
+    } finally {act(() => renderer.unmount());}
+  },
+);
