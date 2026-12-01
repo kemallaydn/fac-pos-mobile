@@ -8,3 +8,8 @@
 - Local npm/JS/TS/Jest NOT RUN; exact mobile PR-head TypeScript/ESLint/Jest/HTTPS + Source Contracts SUCCESS required; backend PR #184 SUCCESS+merge required before SHA-locked mobile merge.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-01T15:04:39.745Z | SOURCE AND JEST WRITTEN, MOBILE CI NOT RUN
+- Backend B1.3 [PR #184](https://github.com/kemallaydn/fac-pos-backend/pull/184) exact HEAD `c855b48e0d3ea18911bb1799ec3cb0fdc8b335a8` full CI #46673994517 SUCCESS 543/543, merged main `5415cbafd282e55e1bb7223572d3b992019c3976`; backend scoped #183 CLOSED.
+- `src/infrastructure/http/PosApiClient.ts` strict authenticated internal GET 200/no-store with exact page/limit and tenant/store response validation; `src/features/catalog/InternalCatalogListPanel.tsx` manual OWNER/MANAGER-only page listing, stale token/role/baseUrl/A→B→A/background revocation and duplicate row checks; `src/app/PosAppShell.tsx` renders next to M1 registration only in verified Home.
+- Added `__tests__/InternalProductListClient.test.ts` and `__tests__/InternalCatalogListPanel.test.tsx` for positive, deny, exact barcode, invalid server response, stale events and paging. Added contract/status/plan. Source in GitHub; local JS/Jest NOT RUN, exact same-head mobile CI required. Parent epics #327/#178 OPEN. No price, stock, provider/PSP/fiscal/device/source activation.
