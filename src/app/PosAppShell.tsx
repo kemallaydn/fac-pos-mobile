@@ -215,6 +215,7 @@ export default function PosAppShell() {
     if (basketScopeRef.current !== boundBasketScope ||
         sessionRef.current !== session || !sessionHasValidScope(session) ||
         !cashierScoped || activeRoute !== 'operations' ||
+        !visiblePosRoutes(session, selectedStore).includes('operations') ||
         session?.accessToken !== boundBasketScope.accessToken ||
         selectedStore?.merchantId !== boundBasketScope.merchantId ||
         selectedStore?.storeId !== boundBasketScope.storeId ||
