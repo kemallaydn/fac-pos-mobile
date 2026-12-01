@@ -1,6 +1,6 @@
 import React, {type ReactNode} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {space, type PosPalette} from '../../design-system/posTheme';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosActionButton from '../../design-system/components/PosActionButton';
 import type {CatalogDraftLine} from '../catalog/catalogDraftModel';
 import CashierOverview from './CashierOverview';
@@ -10,16 +10,29 @@ export type CashierLayoutMode =
   | 'handheld' | 'stacked-tablet' | 'split-tablet' | 'wide-tablet';
 
 /**
- * Tablet navigation reserves 236dp, with another 48dp of content padding.
- * A 768dp tablet is therefore too narrow for three usable cashier columns.
- * These are presentation breakpoints only: no store or transaction authority.
+ * Work with the *usable* tablet body, not just the device width. The 236dp
+ * sidebar and 48dp horizontal padding reduce width, and the app also caps
+ * content at 980dp. At large Android text scale, preserve usable controls by
+ * collapsing 3 -> 2 -> 1 columns instead of squeezing a fixed summary rail.
+ * The default 1x font keeps all existing 768/1100/1280 breakpoints exactly.
+ * This is presentation only, never payment or terminal authority.
  */
 export function getCashierLayoutMode(
-  viewportWidth: number, tablet: boolean,
+  viewportWidth: number, tablet: boolean, fontScale = 1,
 ): CashierLayoutMode {
-  if (!tablet || !Number.isFinite(viewportWidth)) return 'handheld';
-  if (viewportWidth >= 1280) return 'wide-tablet';
-  if (viewportWidth >= 1100) return 'split-tablet';
+  if (!tablet || !Number.isFinite(viewportWidth) ||
+      !Number.isFinite(fontScale) || viewportWidth <= 0 || fontScale <= 0) {
+    return 'handheld';
+  }
+  if (viewportWidth < 1100) return 'stacked-tablet';
+  const tabletChromeWidth = layoutTokens.sidebarWidth + space.xl * 2;
+  const usableContentWidth = Math.min(
+    layoutTokens.maxContentWidth, Math.max(0, viewportWidth - tabletChromeWidth));
+  const textScaledContentWidth = usableContentWidth / Math.max(1, fontScale);
+  const splitMinimum = 1100 - tabletChromeWidth;
+  if (viewportWidth >= 1280 &&
+      textScaledContentWidth >= layoutTokens.maxContentWidth) return 'wide-tablet';
+  if (textScaledContentWidth >= splitMinimum) return 'split-tablet';
   return 'stacked-tablet';
 }
 
@@ -27,6 +40,7 @@ type Props = Readonly<{
   palette: PosPalette;
   viewportWidth: number;
   tablet: boolean;
+  fontScale?: number;
   scoped: boolean;
   lines: readonly CatalogDraftLine[];
   /** When phone has a pinned status dock, keep only recent products inline. */
@@ -41,10 +55,10 @@ type Props = Readonly<{
  * No fake category list or financial affordances are introduced.
  */
 export default function CashierWorkspace({
-  palette, viewportWidth, tablet, scoped, lines,
+  palette, viewportWidth, tablet, fontScale = 1, scoped, lines,
   inlineSummaryMode = 'full', onOpenPriceLookup, children,
 }: Props) {
-  const mode = getCashierLayoutMode(viewportWidth, tablet);
+  const mode = getCashierLayoutMode(viewportWidth, tablet, fontScale);
   const wide = mode === 'wide-tablet';
   const split = mode === 'split-tablet';
   const columns = wide || split;
