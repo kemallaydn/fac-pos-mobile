@@ -21,7 +21,7 @@ import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
 import CashierWorkspace from '../features/cashier/CashierWorkspace';
 import CashierKeyboardAwareDock from '../features/cashier/CashierKeyboardAwareDock';
 import {
-  basketHistoryReducer, initialBasketHistory,
+  basketHistoryReducer, initialBasketHistory, type BasketHistoryAction,
 } from '../features/catalog/basketHistoryModel';
 import PosSessionPanel from '../features/session/PosSessionPanel';
 import CashierScopeStrip from '../features/session/CashierScopeStrip';
@@ -32,9 +32,8 @@ import ReconciliationReviewPanel from '../features/session/ReconciliationReviewP
 import DaySalesReportPanel from '../features/session/DaySalesReportPanel';
 import FinancialReviewPanel from '../features/session/FinancialReviewPanel';
 import {usePosSessionExpiry} from '../features/session/usePosSessionExpiry';
-import type {
-  PosSessionSnapshot,
-  PosStoreSelection,
+import {
+  sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
 } from '../features/session/posSessionModel';
 import {
   getPosViewport,
@@ -43,6 +42,15 @@ import {
 } from './navigation/posNavigation';
 import PosNavigationMenu from './navigation/PosNavigationMenu';
 import {resolveVisiblePosRoute, visiblePosRoutes} from './navigation/posNavigationPolicy';
+
+type BasketNativeEventScope = Readonly<{
+  session: PosSessionSnapshot | null;
+  accessToken: string | null;
+  merchantId: string | null;
+  storeId: string | null;
+  baseUrl: string;
+  route: PosRoute;
+}>;
 
 function stylesFor(p: PosPalette, tablet: boolean) {
   return StyleSheet.create({
@@ -175,14 +183,56 @@ export default function PosAppShell() {
   // A role/scope downgrade cannot leave the previous Kasa or Fiyat Gör
   // screen mounted, even during the render before state change effects.
   const activeRoute = resolveVisiblePosRoute(route, availableRoutes);
+  // AppShell is the last line of defence for its one volatile basket reducer.
+  // A retained child/native callback must never mutate a *new* cashier's
+  // basket, even if the old screen was unmounted before React repainted.
+  // Capture bearer/store/route by VALUE, not only a reused session pointer.
+  const nextBasketScope: BasketNativeEventScope = {
+    session, accessToken: session?.accessToken ?? null,
+    merchantId: selectedStore?.merchantId ?? null,
+    storeId: selectedStore?.storeId ?? null, baseUrl, route: activeRoute,
+  };
+  const basketScopeRef = useRef<BasketNativeEventScope>(nextBasketScope);
+  const priorBasketScope = basketScopeRef.current;
+  if (priorBasketScope.session !== nextBasketScope.session ||
+      priorBasketScope.accessToken !== nextBasketScope.accessToken ||
+      priorBasketScope.merchantId !== nextBasketScope.merchantId ||
+      priorBasketScope.storeId !== nextBasketScope.storeId ||
+      priorBasketScope.baseUrl !== nextBasketScope.baseUrl ||
+      priorBasketScope.route !== nextBasketScope.route) {
+    basketScopeRef.current = nextBasketScope;
+  }
+  const boundBasketScope = basketScopeRef.current;
+  const basketRef = useRef(basket);
+  basketRef.current = basket;
+
+  function revokeBasketHandlers() {
+    // New identity EVEN when the next session/store has identical IDs.
+    basketScopeRef.current = {...basketScopeRef.current};
+  }
+
+  function dispatchIfCurrentBasket(action: BasketHistoryAction) {
+    if (basketScopeRef.current !== boundBasketScope ||
+        sessionRef.current !== session || !sessionHasValidScope(session) ||
+        !cashierScoped || activeRoute !== 'operations' ||
+        !visiblePosRoutes(session, selectedStore).includes('operations') ||
+        session?.accessToken !== boundBasketScope.accessToken ||
+        selectedStore?.merchantId !== boundBasketScope.merchantId ||
+        selectedStore?.storeId !== boundBasketScope.storeId ||
+        baseUrl !== boundBasketScope.baseUrl) return;
+    dispatchBasket(action);
+  }
 
   function selectRoute(requested: PosRoute) {
-    setRoute(resolveVisiblePosRoute(requested, availableRoutes));
+    const next = resolveVisiblePosRoute(requested, availableRoutes);
+    if (next !== activeRoute) revokeBasketHandlers();
+    setRoute(next);
   }
 
   usePosSessionExpiry(session, expired => {
     // Ignore an obsolete timer from a previous login/logout generation.
     if (sessionRef.current !== expired) return;
+    revokeBasketHandlers();
     sessionRef.current = null;
     setSession(null);
     setSelectedStore(null);
@@ -194,6 +244,7 @@ export default function PosAppShell() {
   function changeBaseUrl(value: string) {
     // Never reuse a live access token across two different origins.
     if (sessionRef.current) return;
+    revokeBasketHandlers();
     setBaseUrl(value);
     setSelectedStore(null);
     dispatchBasket({type: 'reset'});
@@ -267,6 +318,7 @@ export default function PosAppShell() {
                       selectedStore={selectedStore}
                       hasUnpricedBasket={basket.lines.length > 0}
                       onAuthenticated={result => {
+                        revokeBasketHandlers();
                         sessionRef.current = result;
                         setSession(result);
                         setSelectedStore(null);
@@ -275,6 +327,7 @@ export default function PosAppShell() {
                         setSessionNotice('');
                       }}
                       onLocalLogout={() => {
+                        revokeBasketHandlers();
                         sessionRef.current = null;
                         setSession(null);
                         setSelectedStore(null);
@@ -286,6 +339,7 @@ export default function PosAppShell() {
                         // A repeated checked radio choice cannot erase the local draft.
                         if (selectedStore?.merchantId === store.merchantId &&
                             selectedStore?.storeId === store.storeId) return;
+                        revokeBasketHandlers();
                         setSelectedStore(store);
                         setRoute('home');
                         // Keep the original forced reset for a real scope switch.
@@ -384,7 +438,13 @@ export default function PosAppShell() {
                         accessibilityHint="Liste temizleme, terminal değişikliği ve sunucudan geri yükleme geri alınamaz"
                         accessibilityState={{disabled: basket.previous === null}}
                         disabled={basket.previous === null}
-                        onPress={() => dispatchBasket({type: 'undo'})}
+                        onPress={() => {
+                          // An old enabled/disabled undo button cannot undo a
+                          // newer basket edit even inside the same cashier scope.
+                          if (basket.previous === null ||
+                              basketRef.current.previous !== basket.previous) return;
+                          dispatchIfCurrentBasket({type: 'undo'});
+                        }}
                         style={[s.basketUndo, basket.previous === null && s.basketUndoDisabled]}>
                         <Text style={s.basketUndoText}>Son ürün değişikliğini geri al</Text>
                       </Pressable>
@@ -396,12 +456,12 @@ export default function PosAppShell() {
                       session={session}
                       selectedStore={selectedStore}
                       lines={basket.lines}
-                      onAdd={item => dispatchBasket({type: 'add', item})}
-                      onBatchAdd={items => dispatchBasket({type: 'batch-add', items})}
+                      onAdd={item => dispatchIfCurrentBasket({type: 'add', item})}
+                      onBatchAdd={items => dispatchIfCurrentBasket({type: 'batch-add', items})}
                       onQuantity={(barcode, quantity) =>
-                        dispatchBasket({type: 'quantity', barcode, quantity})}
-                      onClear={() => dispatchBasket({type: 'clear'})}
-                      onReplace={items => dispatchBasket({type: 'restore', lines: items})}
+                        dispatchIfCurrentBasket({type: 'quantity', barcode, quantity})}
+                      onClear={() => dispatchIfCurrentBasket({type: 'clear'})}
+                      onReplace={items => dispatchIfCurrentBasket({type: 'restore', lines: items})}
                     />
                     </CashierWorkspace>
                     <Text style={s.sectionTitle} accessibilityRole="header">Diğer planlanan işlemler</Text>
