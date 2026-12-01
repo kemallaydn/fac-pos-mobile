@@ -157,3 +157,81 @@ test('AppShell phone keeps recent products inline but moves only payment status 
   expect(json).not.toContain('8690000000012');
   act(() => renderer.unmount());
 });
+
+
+test.each([
+  [1280, 1, 'wide-tablet'],
+  [1279, 1, 'split-tablet'],
+  [1100, 1, 'split-tablet'],
+  [1099, 1, 'stacked-tablet'],
+  [1440, 1.2, 'split-tablet'],
+  [1280, 1.1, 'split-tablet'],
+  [1280, 1.25, 'stacked-tablet'],
+  [1440, 1.25, 'stacked-tablet'],
+  [1920, 2, 'stacked-tablet'],
+  [1280, 2, 'stacked-tablet'],
+  [1280, 0.85, 'wide-tablet'],
+] as const)(
+  'font-scale-aware Kasa: %sdp at %sx yields %s',
+  (width, scale, mode) => {
+    expect(getCashierLayoutMode(width, true, scale)).toBe(mode);
+  },
+);
+
+test.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -1])(
+  'invalid font scale %s cannot select compressed tablet columns',
+  scale => {
+    expect(getCashierLayoutMode(1280, true, scale)).toBe('handheld');
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: Kasa reflows on 200 percent font size without remounting its catalog or enabling payment',
+  scheme => {
+    const onOpenPriceLookup = jest.fn();
+    const child = <View testID="catalog-stub"><Text>Mevcut barkod</Text></View>;
+    const props = {
+      viewportWidth: 1440, tablet: true, scoped: true,
+      lines: sampleLines, palette: getPosPalette(scheme),
+      onOpenPriceLookup,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <CashierWorkspace {...props} fontScale={1}>{child}</CashierWorkspace>,
+    );});
+    const count = (id: string) =>
+      JSON.stringify(renderer.toJSON()).split('"testID":"' + id + '"').length - 1;
+    const layout = () => renderer.root.findByProps({testID: 'cashier-workspace'});
+    try {
+      expect(layout().props.style.flexDirection).toBe('row');
+      expect(count('cashier-shortcuts')).toBe(1);
+      expect(count('catalog-stub')).toBe(1);
+      act(() => {renderer.update(
+        <CashierWorkspace {...props} fontScale={2}>{child}</CashierWorkspace>,
+      );});
+      expect(layout().props.style.flexDirection).toBe('column');
+      expect(count('cashier-shortcuts')).toBe(0);
+      expect(count('catalog-stub')).toBe(1);
+      expect(count('cashier-catalog-column')).toBe(1);
+      expect(count('cashier-summary-column')).toBe(1);
+      expect(renderer.root.findByProps({testID: 'cashier-line-count'})
+        .props.children).toEqual(['Ürün satırı: ', 1]);
+      expect(renderer.root.findByProps({testID: 'cashier-recent-8690000000012'}))
+        .toBeDefined();
+      const payment = renderer.root
+        .findAllByProps({testID: 'cashier-payment-disabled'})
+        .find(node => node.props.accessibilityRole === 'button');
+      expect(payment?.props.disabled).toBe(true);
+      expect(payment?.props.onPress).toBeUndefined();
+      expect(onOpenPriceLookup).not.toHaveBeenCalled();
+
+      // Shrinking Android text again restores the existing reference layout.
+      act(() => {renderer.update(
+        <CashierWorkspace {...props} fontScale={1}>{child}</CashierWorkspace>,
+      );});
+      expect(layout().props.style.flexDirection).toBe('row');
+      expect(count('cashier-shortcuts')).toBe(1);
+      expect(count('catalog-stub')).toBe(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
