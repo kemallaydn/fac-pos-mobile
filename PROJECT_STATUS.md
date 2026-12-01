@@ -1,3 +1,11 @@
+## POS-UX-055 | AppShell basket native event scope guard (2026-12-01)
+
+- Partial [LEG-026 #90](https://github.com/kemallaydn/fac-pos-mobile/issues/90) source hardening under [issue #317](https://github.com/kemallaydn/fac-pos-mobile/issues/317): the AppShell now ties Kasa `onAdd`, `onBatchAdd`, `onQuantity`, `onClear`, `onReplace` and `basket-undo-last` to a captured live session/JWT-token, verified merchant/store, origin and active-route epoch. Auth/logout/expiry/store switch/navigation revoke old native callback scope immediately; old undos cannot revert newer history. Same-store reselect and current authorized edits/undo remain allowed.
+- `__tests__/PosBasketUndoShell.test.tsx` includes retained native callback regression over logout/relogin (same IDs/token), store switch, route departure, older disabled/enabled undo and wall-clock JWT expiry without timer/rerender. No financial or native SDK behavior changed.
+- No backend, price/stock/VAT, PSP/payment, fiscal, terminal SDK, network routes, storage or release flag modifications. Local TS/ESLint/Jest NOT RUN at authoring; exact-current-head GitHub JavaScript/TypeScript/ESLint/Jest/HTTPS and Source Contracts both SUCCESS required before clean SHA-locked squash.
+- Real Android/scanner/keyboard-wedge, TalkBack/200%-font, authorized provider staging and device/payment certification NOT RUN. Legacy #90 stays OPEN. Details: `docs/architecture/POS_UX_055_BASKET_NATIVE_EVENT_SCOPE.md`; session: `docs/agent/sessions/2026-12-01-pos-ux-055-appshell-basket-event-epoch-mobile.md`.
+
+
 ## POS-UX-008 | Kasa font-scale-safe responsive layout (2026-12-01)
 
 - Partial source-only progress for open [#191](https://github.com/kemallaydn/fac-pos-mobile/issues/191): `CashierWorkspace.getCashierLayoutMode` now accounts for the 236dp tablet navigation sidebar, 48dp horizontal content padding, 980dp body width cap and Android `fontScale`. `PosAppShell` passes `useWindowDimensions().fontScale` to the existing single-instance CashierWorkspace. One regular 1x-text layout retains exact previous 768/1100/1280 dp modes; larger accessibility text downgrades 3->2->1 columns.
