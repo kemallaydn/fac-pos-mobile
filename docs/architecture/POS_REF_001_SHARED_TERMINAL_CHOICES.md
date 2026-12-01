@@ -59,3 +59,10 @@ This is an incremental view-only step toward #177, not completion of its shared 
 - `features/terminal/terminalListErrorModel.ts` now owns a pure, sanitized presentation error model. UNAUTHORIZED/ FORBIDDEN/ TIMEOUT/ NETWORK_UNAVAILABLE/ CONFIGURATION/ INVALID_RESPONSE/ HTTP_ERROR/ unknown exceptions get terminal-context notices, never raw transport details, bearer secrets or financial statuses. Both screens use it only in the eligible-terminal list catch path; their product lookup error strings and request authorization are unchanged.
 - Pure sanitizer tests and expanded light/dark component recovery matrix cover 14 cases per screen: each list failure hides candidates, disables lookup, makes no product GET, then permits only an explicit fresh eligible list GET + authorized identity-only query. Exact-current-head TS/ESLint/Jest/HTTPS and Source Contracts required for merge.
 - This changes notices, **not** backend, hardware terminal trust, payment, price, stock, VAT, fiscal, native SDK, Android acceptance, scanner timing, TalkBack/200%-font or approved staging. Parent #177 stays OPEN.
+
+## POS-UX-053 | Fresh scan required after Kasa terminal change (2026-12-01)
+
+- Kasa previously retained the old `barcode` after trusted terminal selection changes, unlike Fiyat Gör; that text could leave a new-terminal read-only lookup enabled without another operator scan.
+- On every valid choice, `CatalogPanel.chooseTerminal` now clears the barcode. Existing synchronous intent-epoch invalidation already rejects stale Enter/search/edit callbacks before the next render; initial blank-to-T1 native choice+barcode input in the same React batch remains valid.
+- Light/dark regression verifies T1->T2->T1 reset, disabled search until a fresh input, old event rejection, new T2 identity-only GET and no basket addition. Existing testIDs, HTTP contract, terminal-list scope, current basket guard and default-off financial authority unchanged.
+- Exact-head TS/ESLint/Jest/HTTPS + Source Contracts required; real Android/scanner/TalkBack/200%-font/approved provider staging/device pairing NOT RUN. Parent #177 stays OPEN.
