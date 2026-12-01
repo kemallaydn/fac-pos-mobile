@@ -14,3 +14,10 @@
 1. Implement targeted barcode reset and light/dark regression, document behavior.
 2. Open PR, inspect new HEAD CI, fix failures without weakening safety.
 3. Merge only green; leave broader #177 OPEN for hardware/device/provider acceptance.
+
+## IN_PROGRESS (2026-12-01)
+- Implementation: `src/features/catalog/CatalogPanel.tsx` resets `barcode` in `chooseTerminal`, commit `6bf91b52a733ba0d647279c06b40e14b06cd0570`.
+- Light/dark renderer regressions: `__tests__/CatalogTerminalPicker.test.tsx`, commit `b5d22d8a891fe1520ef550505392e2c9ed50a6ce`. They check first same-batch legitimate barcode, T1->T2 clearing, old Enter/search/edit inert, a fresh T2 identity-only GET and T2->T1 clearing.
+- Documentation: `PROJECT_STATUS.md` commit `795908caa9886260f5539c9f43fca48c7f0cde55`; `docs/architecture/POS_REF_001_SHARED_TERMINAL_CHOICES.md` commit `942cc1a711e400d5139a0f20dce60b336de09bac`.
+- LOCAL CHECKS NOT RUN. No changes to backend/SDK/payment/provider/price/stock/VAT/fiscal. Real Android scanner, TalkBack, approved staging NOT RUN.
+- NEXT: Open PR, inspect exact PR HEAD CI and fix failures; SHA-locked squash only with two completed SUCCESS; #177 remains OPEN.
