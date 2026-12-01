@@ -23,6 +23,7 @@ jest.mock('../src/features/session/PosSessionPanel', () => {
   const userId = 'd05a5ddd-7aa0-44e8-9c84-e28e28c2e470';
   const merchantId = '47b92363-b8a2-4cc3-8dc1-a27782a282c1';
   const storeId = 'cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
+  const otherStoreId = '772827d6-26ee-4be8-9344-bbc8c707657d';
   return {
     __esModule: true,
     default: function FakeSessionPanel({
@@ -41,11 +42,18 @@ jest.mock('../src/features/session/PosSessionPanel', () => {
           user: {id: userId, displayName: 'Kasiyer'},
           context: {userId, merchants: [{
             id: merchantId, name: 'Market', role: 'CASHIER',
-            stores: [{id: storeId, name: 'Merkez', code: 'MERKEZ'}],
+            stores: [
+              {id: storeId, name: 'Merkez', code: 'MERKEZ'},
+              {id: otherStoreId, name: 'Kuzey', code: 'KUZEY'},
+            ],
           }]},
         })),
         element('fake-select-store', 'Mağaza', () => onSelect({
           merchantId, storeId, merchantName: 'Market', storeName: 'Merkez',
+        })),
+        element('fake-select-other-store', 'Diğer Mağaza', () => onSelect({
+          merchantId, storeId: otherStoreId,
+          merchantName: 'Market', storeName: 'Kuzey',
         })),
         element('fake-logout', 'Çıkış', onLocalLogout),
       );
@@ -62,10 +70,11 @@ jest.mock('../src/features/catalog/CatalogPanel', () => {
   return {
     __esModule: true,
     default: function FakeCatalog({
-      lines, onAdd, onQuantity, onClear, onReplace,
+      lines, onAdd, onBatchAdd, onQuantity, onClear, onReplace,
     }: {
       lines: readonly {barcode: string; quantity: number}[];
       onAdd: (item: unknown) => void;
+      onBatchAdd: (items: unknown[]) => void;
       onQuantity: (barcode: string, quantity: number) => void;
       onClear: () => void;
       onReplace: (items: unknown[]) => void;
@@ -77,6 +86,7 @@ jest.mock('../src/features/catalog/CatalogPanel', () => {
         ReactLocal.createElement(Text, {testID: 'fake-line-count'},
           String(lines.reduce((n, line) => n + line.quantity, 0))),
         element('fake-add', () => onAdd(item)),
+        element('fake-batch-add', () => onBatchAdd([item])),
         element('fake-remove', () => {
           if (lines[0]) onQuantity(lines[0].barcode, 0);
         }),
@@ -182,5 +192,136 @@ test('reselecting the same authorized store keeps the basket and undo history', 
     press('basket-undo-last');
     expect(renderer.root.findByProps({testID: 'fake-line-count'}).props.children)
       .toBe('0');
+  } finally {act(() => renderer.unmount());}
+});
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: stale Kasa native callbacks cannot mutate a newly authenticated cashier basket',
+  scheme => {
+    // Themes are orthogonal; use React Native's normal appearance plumbing.
+    // The same native handler references are retained across a full logout.
+    expect(['light', 'dark']).toContain(scheme);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+    const callback = (id: string) => renderer.root
+      .findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+    const press = (id: string) => act(() => callback(id)());
+    const count = () => renderer.root.findByProps({
+      testID: 'fake-line-count',
+    }).props.children;
+    try {
+      press('fake-login');
+      press('fake-select-store');
+      press('nav-operations');
+      press('fake-add');
+      expect(count()).toBe('1');
+      const old = [
+        callback('fake-add'), callback('fake-batch-add'),
+        callback('fake-remove'), callback('fake-clear'),
+        callback('fake-restore'), callback('basket-undo-last'),
+      ];
+      press('nav-home');
+      // Revoke during logout dispatch; old handler must already be inert
+      // in the same React batch, without waiting for another render.
+      act(() => {
+        callback('fake-logout')();
+        old[3](); // old clear callback
+      });
+      press('fake-login'); // Mock returns the SAME user and same token string.
+      press('fake-select-store');
+      press('nav-operations');
+      press('fake-add');
+      expect(count()).toBe('1');
+      act(() => {old.forEach(handler => handler());});
+      expect(count()).toBe('1');
+      const newUndo = callback('basket-undo-last');
+      act(() => {newUndo();});
+      expect(count()).toBe('0');
+      expect(renderer.root.findAllByProps({testID: 'basket-undo-last'})
+        .find(node => typeof node.props.onPress === 'function')!.props.disabled)
+        .toBe(true);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('old Kasa handlers cannot alter new store or a later visit to the same route', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  const count = () => renderer.root.findByProps({testID: 'fake-line-count'})
+    .props.children;
+  try {
+    press('fake-login');
+    press('fake-select-store');
+    press('nav-operations');
+    press('fake-add');
+    const oldAdd = callback('fake-add');
+    const oldUndo = callback('basket-undo-last');
+    const oldClear = callback('fake-clear');
+
+    // Navigation revokes native callbacks synchronously, without resetting
+    // the current operator's legitimate, volatile undo history.
+    act(() => {
+      callback('nav-home')();
+      oldClear();
+      oldUndo();
+      oldAdd();
+    });
+    press('nav-operations');
+    expect(count()).toBe('1');
+    press('basket-undo-last');
+    expect(count()).toBe('0');
+
+    // A real authorized store switch resets history, but an old callback
+    // cannot add/restore/undo newly scanned identities in the other store.
+    press('fake-add');
+    const previousStoreAdd = callback('fake-add');
+    const previousStoreUndo = callback('basket-undo-last');
+    press('nav-home');
+    press('fake-select-other-store');
+    press('nav-operations');
+    expect(count()).toBe('0');
+    press('fake-add');
+    expect(count()).toBe('1');
+    act(() => {
+      previousStoreAdd();
+      previousStoreUndo();
+    });
+    expect(count()).toBe('1');
+    press('basket-undo-last');
+    expect(count()).toBe('0');
+  } finally {act(() => renderer.unmount());}
+});
+
+test('retired disabled and older enabled undo callbacks cannot revert a later edit', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  const count = () => renderer.root.findByProps({testID: 'fake-line-count'})
+    .props.children;
+  try {
+    press('fake-login');
+    press('fake-select-store');
+    press('nav-operations');
+    const oldDisabledUndo = callback('basket-undo-last');
+    press('fake-add');
+    expect(count()).toBe('1');
+    act(() => oldDisabledUndo());
+    expect(count()).toBe('1');
+    const enabledUndo = callback('basket-undo-last');
+    press('fake-add');
+    expect(count()).toBe('2');
+    act(() => enabledUndo());
+    expect(count()).toBe('2');
+    press('basket-undo-last');
+    expect(count()).toBe('1');
   } finally {act(() => renderer.unmount());}
 });
