@@ -19,6 +19,7 @@ import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
+import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 import {
   decidePriceLookup, focusAuthorizedPriceLookupBarcode, isPriceLookupBarcode,
@@ -208,7 +209,7 @@ export default function PriceLookupPanel({
         setNotice('Bu mağazada sorgu için yetkili terminal bulunamadı.');
       }
     } catch (error) {
-      if (isCurrent(version, session, store)) setNotice(describeFailure(error));
+      if (isCurrent(version, session, store)) setNotice(describeEligibleTerminalListFailure(error));
     } finally {
       if (isCurrent(version, session, store)) setLoadingTerminals(false);
     }

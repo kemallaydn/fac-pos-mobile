@@ -33,6 +33,7 @@ import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
+import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -278,7 +279,7 @@ export default function CatalogPanel({
         setNotice('Bu mağazada güveni doğrulanmış etkin terminal bulunamadı.');
       }
     } catch (error) {
-      if (stillCurrent()) setNotice(describeLookupError(error));
+      if (stillCurrent()) setNotice(describeEligibleTerminalListFailure(error));
     } finally {
       if (stillCurrent()) setLoadingTerminals(false);
     }
