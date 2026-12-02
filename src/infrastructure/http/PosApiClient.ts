@@ -129,6 +129,29 @@ export type InternalProductAdminDetail = Readonly<{
   active: boolean; version: number;
 }>;
 
+/** Unapproved store price DRAFTs only; NEVER a checkout or published price. */
+export type InternalPriceDraftScope = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+}>;
+export type InternalPriceDraftCreate = InternalPriceDraftScope & Readonly<{
+  productId: string; currencyCode: string; minorDigits: number;
+  unitPriceMinor: string;
+}>;
+export type InternalPriceDraftLookup = InternalPriceDraftScope & Readonly<{
+  productId: string; currencyCode: string;
+}>;
+export type InternalPriceDraftById = InternalPriceDraftScope & Readonly<{
+  draftId: string;
+}>;
+export type InternalPriceDraftRevise = InternalPriceDraftById & Readonly<{
+  expectedVersion: string; unitPriceMinor: string;
+}>;
+export type InternalPriceDraftView = Readonly<{
+  id: string; merchantId: string; storeId: string; productId: string;
+  currencyCode: string; minorDigits: number; unitPriceMinor: string;
+  version: string; state: 'DRAFT';
+}>;
+
 export type OperatorRosterEntry = Readonly<{
   userId: string;
   displayName: string;
@@ -1006,6 +1029,66 @@ function decodeInternalAdminDetail(value: unknown,
   };
 }
 
+const LONG_MAX_DECIMAL = '9223372036854775807';
+const DRAFT_CURRENCY = /^[A-Z]{3}$/;
+function canonicalDraftLong(value: unknown, allowZero: boolean): value is string {
+  if (typeof value !== 'string' ||
+      !(allowZero ? /^(0|[1-9][0-9]{0,18})$/ : /^[1-9][0-9]{0,18}$/).test(value)) {
+    return false;
+  }
+  return value.length < LONG_MAX_DECIMAL.length ||
+    (value.length === LONG_MAX_DECIMAL.length && value <= LONG_MAX_DECIMAL);
+}
+/** Decimal increment without BigInt or lossy JS Number conversion. */
+function incrementDraftVersion(value: string): string | null {
+  if (!canonicalDraftLong(value, true) || value === LONG_MAX_DECIMAL) return null;
+  const digits = value.split('');
+  let carry = 1;
+  for (let i = digits.length - 1; i >= 0 && carry; i--) {
+    const digit = digits[i].charCodeAt(0) - 48 + carry;
+    digits[i] = String(digit % 10);
+    carry = digit >= 10 ? 1 : 0;
+  }
+  return (carry ? '1' : '') + digits.join('');
+}
+function priceDraftScope(input: InternalPriceDraftScope): void {
+  if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+      typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
+    throw new PosApiFailure('CONFIGURATION');
+  }
+  verifiedAccessToken(input.accessToken);
+}
+function decodePriceDraft(value: unknown, input: InternalPriceDraftScope,
+    expected: Readonly<{draftId?: string; productId?: string; currencyCode?: string}>):
+    InternalPriceDraftView {
+  if (!strictObject(value, [
+    'id', 'merchantId', 'storeId', 'productId', 'currencyCode',
+    'minorDigits', 'unitPriceMinor', 'version', 'state',
+  ]) ||
+      typeof value.id !== 'string' || !UUID.test(value.id) ||
+      (expected.draftId && value.id.toLowerCase() !== expected.draftId.toLowerCase()) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+      typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+      value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+      typeof value.productId !== 'string' || !UUID.test(value.productId) ||
+      (expected.productId && value.productId.toLowerCase() !== expected.productId.toLowerCase()) ||
+      typeof value.currencyCode !== 'string' || !DRAFT_CURRENCY.test(value.currencyCode) ||
+      (expected.currencyCode && value.currencyCode !== expected.currencyCode) ||
+      !Number.isSafeInteger(value.minorDigits) || (value.minorDigits as number) < 0 ||
+      (value.minorDigits as number) > 3 ||
+      !canonicalDraftLong(value.unitPriceMinor, false) ||
+      !canonicalDraftLong(value.version, true) || value.state !== 'DRAFT') {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {
+    id: value.id, merchantId: value.merchantId, storeId: value.storeId,
+    productId: value.productId, currencyCode: value.currencyCode,
+    minorDigits: value.minorDigits as number, unitPriceMinor: value.unitPriceMinor,
+    version: value.version, state: 'DRAFT',
+  };
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -1014,7 +1097,8 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = `/api/v1/internal-catalog/products/${string}` |
+  type GetPath = '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+    `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
@@ -1022,8 +1106,10 @@ export function createPosApiClient(options: PosApiOptions) {
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
+    '/api/v1/internal-price-drafts' |
     `/api/v1/internal-catalog/products/${string}/disable` | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
-  type PatchPath = `/api/v1/internal-catalog/products/${string}`;
+  type PatchPath = `/api/v1/internal-price-drafts/${string}` |
+    `/api/v1/internal-catalog/products/${string}`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
@@ -1039,9 +1125,9 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
-        (method === 'PATCH' && path.startsWith('/api/v1/internal-catalog/products/')) ||
-        (method === 'POST' && (path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+        (method === 'PATCH' && (path.startsWith('/api/v1/internal-price-drafts/') || path.startsWith('/api/v1/internal-catalog/products/'))) ||
+        (method === 'POST' && (path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
