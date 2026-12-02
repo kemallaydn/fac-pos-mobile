@@ -86,8 +86,12 @@ test.each(['light', 'dark'] as const)(
 
 test('support share prevents concurrent dialogs and retained callbacks after unmount', async () => {
   let finish!: () => void;
-  const share = jest.spyOn(Share, 'share').mockImplementation(() =>
-    new Promise(resolve => {finish = () => resolve({action: Share.dismissedAction, activityType: undefined});}));
+  const share = jest.spyOn(Share, 'share')
+    .mockImplementationOnce(() =>
+      new Promise(resolve => {finish = () => resolve({
+        action: Share.dismissedAction, activityType: undefined,
+      });}))
+    .mockResolvedValue({action: Share.dismissedAction, activityType: undefined});
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   act(() => {renderer = ReactTestRenderer.create(
     <DeviceDiagnosticsPanel palette={getPosPalette('light')}/>,
@@ -98,11 +102,19 @@ test('support share prevents concurrent dialogs and retained callbacks after unm
   act(() => {oldHandler(); oldHandler();});
   expect(share).toHaveBeenCalledTimes(1);
   expect(button().props.disabled).toBe(true);
+  const oldDisabledHandler = button().props.onPress;
   await act(async () => {finish();});
   expect(button().props.disabled).toBe(false);
-  act(() => renderer.unmount());
-  await act(async () => {oldHandler();});
+  // Pressable may retain its *disabled* handler after the asynchronous
+  // share resolves. That old event must not open a surprise new sheet.
+  await act(async () => {oldDisabledHandler();});
   expect(share).toHaveBeenCalledTimes(1);
+  // A newly rendered enabled handler remains usable intentionally.
+  await act(async () => {button().props.onPress();});
+  expect(share).toHaveBeenCalledTimes(2);
+  act(() => renderer.unmount());
+  await act(async () => {oldHandler(); oldDisabledHandler();});
+  expect(share).toHaveBeenCalledTimes(2);
 });
 
 test('share-sheet exception is not printed or presented to the operator', async () => {
@@ -125,3 +137,37 @@ test('share-sheet exception is not printed or presented to the operator', async 
     expect(JSON.stringify(renderer.toJSON())).not.toContain('SECRET_NATIVE_PATH');
   } finally {act(() => renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: StrictMode effect replay leaves live support share actionable, not automatic',
+  async scheme => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.dismissedAction, activityType: undefined,
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <React.StrictMode>
+          <DeviceDiagnosticsPanel palette={getPosPalette(scheme)} />
+        </React.StrictMode>,
+      );
+    });
+    try {
+      expect(share).not.toHaveBeenCalled();
+      const currentPress = renderer.root.findAllByProps({
+        testID: 'device-diagnostics-share',
+      }).find(node => typeof node.props.onPress === 'function')!;
+      await act(async () => {currentPress.props.onPress();});
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(share.mock.calls[0][0])).not.toMatch(
+        /token|bearer|merchantId|storeId|serialNumber|https:\/\//i,
+      );
+      expect(renderer.root.findAllByProps({
+        testID: 'device-diagnostics-share-error',
+      })).toHaveLength(0);
+    } finally {
+      act(() => renderer.unmount());
+    }
+  },
+);

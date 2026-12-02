@@ -27,7 +27,12 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
-  useEffect(() => () => {mounted.current = false;}, []);
+  // In React StrictMode, mount effects can be set up, cleaned up and set up
+  // again while the same screen is still live. Do not permanently revoke it.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {mounted.current = false;};
+  }, []);
 
   async function shareSummary() {
     // Native share-sheet callbacks may be retained after unmount or re-render.
@@ -120,7 +125,11 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
         accessibilityHint="Yalnızca işletim sistemi, uygulama ekran alanı ve yazı ölçeğini işletim sisteminin paylaşım menüsünde sunar"
         disabled={busy}
         accessibilityState={{disabled: busy}}
-        onPress={() => {void shareSummary();}}
+        onPress={() => {
+          // Native can replay a handler captured while this button was
+          // disabled. It must stay inert even after the first sheet closes.
+          if (!busy) void shareSummary();
+        }}
         style={[styles.shareButton, busy && styles.disabled]}>
         <Text style={styles.shareButtonText}>
           {busy ? 'Paylaşım menüsü açılıyor…' : 'Tanılama özetini paylaş'}
