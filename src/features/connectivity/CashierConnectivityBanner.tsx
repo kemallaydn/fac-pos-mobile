@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
-import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure} from '../../infrastructure/http/PosApiClient';
 import {classifyPingError} from './connectionStatus';
 import {
   CASHIER_READONLY_PING_INTERVAL_MS,
@@ -43,6 +43,11 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
     observation, origin, baseUrl, active.current,
   );
   const notice = describeCashierReachability(stage);
+  // Never show the previous origin's support ID after A -> B -> A, retry,
+  // success, background or an in-flight state; it is not a payment reference.
+  const supportCode = observation.origin === origin &&
+    observation.stage === stage && stage !== 'process-reachable' &&
+    stage !== 'checking' ? observation.diagnosticRequestId : undefined;
 
   const check = useCallback(async () => {
     if (!baseUrl.trim() || originRef.current !== origin ||
@@ -60,7 +65,11 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
     } catch (error: unknown) {
       if (current === generation.current && active.current &&
           originRef.current === origin) {
-        setObservation({origin, stage: classifyPingError(error)});
+        setObservation({
+          origin, stage: classifyPingError(error),
+          diagnosticRequestId: error instanceof PosApiFailure
+            ? error.diagnosticRequestId : undefined,
+        });
       }
     } finally {
       if (current === generation.current) {
@@ -133,7 +142,8 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         palette={palette}
         tone={notice.tone}
         title={notice.title}
-        message={notice.detail}
+        message={notice.detail +
+          (supportCode ? ' Destek istek kodu: ' + supportCode : '')}
       />
       <Pressable
         testID="cashier-reachability-retry"

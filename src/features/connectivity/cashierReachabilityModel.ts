@@ -79,6 +79,8 @@ export function describeCashierReachability(stage: CashierReachabilityStage): {
 export type CashierReachabilityObservation = Readonly<{
   origin: object;
   stage: CashierReachabilityStage;
+  /** Optional opaque support ID from the exact failed HTTP response. */
+  diagnosticRequestId?: string;
 }>;
 
 export function displayedCashierReachabilityStage(
