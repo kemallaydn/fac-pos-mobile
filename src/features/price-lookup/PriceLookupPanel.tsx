@@ -22,6 +22,7 @@ import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
+import {captureLookupClockMs, getLookupDurationMs} from '../catalog/catalogLookupDurationModel';
 import {
   decidePriceLookup, focusAuthorizedPriceLookupBarcode, isPriceLookupBarcode,
 } from './priceLookupModel';
@@ -116,6 +117,7 @@ export default function PriceLookupPanel({
   const [found, setFound] = useState<FoundIdentity | null>(null);
   const [notice, setNotice] = useState('');
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
+  const [lookupDuration, setLookupDuration] = useState<{scope: object; terminalId: string; barcode: string; ms: number} | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -142,6 +144,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
     setBusy(false);
     setLoadingTerminals(false);
     return () => {versionRef.current++; loader.invalidate();};
@@ -168,6 +171,11 @@ export default function PriceLookupPanel({
     found.terminalId === terminalId && found.barcode === barcode &&
     sessionHasValidScope(session)
       ? found.item : null;
+  const visibleDuration = scopeMatches && inTerminalEpoch() &&
+    sessionHasValidScope(session) && !!selectedTerminal &&
+    canSelectTerminal(selectedTerminal) && lookupDuration?.scope === terminalViewScope &&
+    lookupDuration.terminalId === terminalId && lookupDuration.barcode === barcode
+      ? lookupDuration.ms : null;
   const showNetworkRetry = scopedIdentityRetryVisible({
     retryScope, session, store, baseUrl, terminalId, barcode,
   });
@@ -197,6 +205,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
     setLoadingTerminals(true);
     try {
       const response = await terminalLoader.current.load({
@@ -233,6 +242,7 @@ export default function PriceLookupPanel({
     setBusy(false);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
   }
 
   function editBarcode(value: string) {
@@ -244,6 +254,7 @@ export default function PriceLookupPanel({
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
+    setLookupDuration(null);
     setFound(null);
     setBusy(false);
     setNotice('');
@@ -264,6 +275,13 @@ export default function PriceLookupPanel({
     const requestedTerminal = selectedTerminal.id;
     const version = ++requestVersion.current;
     activeLookup.current = version;
+    const startedAt = captureLookupClockMs();
+    const recordDuration = () => {
+      const ms = getLookupDurationMs(startedAt, captureLookupClockMs());
+      setLookupDuration(ms === null ? null : {scope: terminalViewScope,
+        terminalId: requestedTerminal, barcode: requestedBarcode, ms});
+    };
+    setLookupDuration(null);
     setBusy(true);
     setFound(null);
     setNotice('');
@@ -277,6 +295,7 @@ export default function PriceLookupPanel({
         barcode: requestedBarcode,
       });
       if (!isCurrent(version, session, store)) return;
+      recordDuration();
       const outcome = decidePriceLookup(response, requestedBarcode);
       if (outcome.kind === 'FOUND') {
         setFound({
@@ -288,6 +307,7 @@ export default function PriceLookupPanel({
       setNotice(outcome.message);
     } catch (error) {
       if (isCurrent(version, session, store)) {
+        recordDuration();
         setNotice(describeFailure(error));
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: store.merchantId, storeId: store.storeId,
@@ -384,6 +404,15 @@ export default function PriceLookupPanel({
           {notice ? (
             <Text testID="price-lookup-notice"
               accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+          ) : null}
+          {visibleDuration !== null ? (
+            <Text testID="price-lookup-duration" style={s.intro}
+              accessibilityRole="text"
+              accessibilityLabel={'Son sunucu ürün sorgusu yaklaşık ' + visibleDuration +
+                ' milisaniye. Okuyucu süresi dahil değil.'}>
+              {'Son sunucu ürün sorgusu: yaklaşık ' + visibleDuration +
+                ' ms. Okuyucu süresi dahil değil.'}
+            </Text>
           ) : null}
           {showNetworkRetry ? (
             <ReadOnlyIdentityNetworkNotice
