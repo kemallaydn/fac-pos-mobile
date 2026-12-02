@@ -14,3 +14,6 @@ Observed current code: CashierConnectivityBanner already polls anonymous HTTPS G
 Goal: revoke old native retry callbacks after foreground/background/inactive and preserve current manual ping, check status, origin A-B-A, app-state transitions and no-money handling. Regression tests light/dark.
 Not authorized: payment/receipt/sale/stock/price/native SDK, new packages or provider calls. Real device/staging acceptance NOT RUN.
 Tests NOT RUN at START. Required exact-head mobile JS/TS/ESLint/Jest + Source Contracts SUCCESS before SHA-locked squash.
+
+## IN_PROGRESS source checkpoint
+Changed: `src/features/connectivity/CashierConnectivityBanner.tsx`, `__tests__/CashierConnectivityBanner.test.tsx`, design contract and project plan/status. Foreground epoch revokes retained native handlers even for unchanged origin; disabled state checked at event time by captured handler. Automatic anonymous GET and financial default-OFF unchanged. Local Node/Jest/Android NOT RUN. Exact-head mobile CI pending.

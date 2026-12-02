@@ -23,6 +23,10 @@ type Props = Readonly<{
 export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   const [stage, setStage] = useState<CashierReachabilityStage>('unconfigured');
   const generation = useRef(0);
+  // Captured native onPress handlers must expire across app background/resume,
+  // even when the configured HTTPS origin stays the same.
+  const manualRetryEpoch = useRef(0);
+  const renderedRetryEpoch = manualRetryEpoch.current;
   const inFlight = useRef(false);
   const active = useRef(true);
   // A->B->A must create a fresh origin identity even if its URL text
@@ -75,11 +79,13 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
     }, CASHIER_READONLY_PING_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', next => {
       if (next === 'background' || next === 'inactive') {
+        manualRetryEpoch.current += 1;
         active.current = false;
         generation.current += 1; // Do not publish stale responses.
         inFlight.current = false;
         setStage('paused');
       } else if (next === 'active' && !active.current) {
+        manualRetryEpoch.current += 1;
         active.current = true;
         void check();
       }
@@ -129,7 +135,12 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         accessibilityState={{disabled}}
         disabled={disabled}
         style={[styles.button, disabled && {opacity: 0.45}]}
-        onPress={() => {void check();}}>
+        onPress={() => {
+          if (!disabled && manualRetryEpoch.current === renderedRetryEpoch &&
+              originRef.current === origin && active.current) {
+            void check();
+          }
+        }}>
         <Text style={styles.buttonText}>Bağlantıyı yeniden kontrol et</Text>
       </Pressable>
     </View>
