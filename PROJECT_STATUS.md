@@ -1,3 +1,8 @@
+## POS-ARCH-003 M4 | Admin-only store price DRAFT UI (2026-12-02)
+
+- [Mobile scoped #334](https://github.com/kemallaydn/fac-pos-mobile/issues/334) under [epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327), dependent on backend B1.7 [PR #192](https://github.com/kemallaydn/fac-pos-backend/pull/192) exact-head full CI + merge. Added strict typed client for create/read-by-ID/lookup-product-currency/revise, canonical 64-bit decimal-text amount and version, 200/201 no-store, strict DRAFT-only/merchant/store/product/UUID schema, no retries. Existing merchant product list offers **ONAYSIZ fiyat taslağı** action, separate opt-in OWNER/MANAGER form with explicit currency+minorDigit and server lookup, CAS, unknown-result/session A→B→A safety. [M4 contract](docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md).
+- Jest client/UI/list integration tests added; mobile exact JS/TS/ESLint/Jest and Source Contracts CI required before merge, local npm not run. Backend flag default/production OFF. No approved current price/KDV/stock/units/quote/provider/PSP/fiscal/device. Epics #327/#178 OPEN.
+
 ## POS-ARCH-003 M3 | Versioned identity edit and soft-disable mobile (2026-12-02)
 
 - [Mobile scoped #332](https://github.com/kemallaydn/fac-pos-mobile/issues/332), backend [#187/#188](https://github.com/kemallaydn/fac-pos-backend/pull/188) fully CI-green+merged. Added strict typed GET detail / PATCH description / POST disable `InternalProductAdminDetail` with same merchant/product/expectedVersion and no-store; server-only version proof, 409 stale/unknown response rejection and no retry. [Contract and controls](docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md).
