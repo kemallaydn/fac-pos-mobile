@@ -16,3 +16,7 @@ Local Node, RN, device: NOT RUN at start. Merge only exact PR-head both JS TypeS
 
 ## IN_PROGRESS source checkpoint
 Updated `EligibleTerminalChoices.tsx` and `CatalogPanel.tsx` to report radio `checked` true/false. Added test coverage in `EligibleTerminalChoices.test.tsx` four theme/variant cases and `CatalogBasketSort.test.tsx` light/dark sort transitions with no basket mutation. Updated architecture/status/plan. Local tests NOT RUN; exact-head CI mandatory. No financial gate changed.
+
+## IN_PROGRESS | CI first-head failure and repair
+
+First PR HEAD `4e72a7b4f727cd5520d0a5d0d2c33e93885a0df1`: source contracts CI #46978072183 SUCCESS, JS CI #46978072365 FAIL at Jest. TypeScript and ESLint checks succeeded; old test assertions still expected `accessibilityState.selected` after radio state changed to `checked` in `CatalogTerminalPicker.test.tsx`, `Leg134ScannerRefocus.test.tsx` and `Leg026GuardedTerminalBasketClear.test.tsx`. Source behavior is intentional; repaired all old radio expectations to `checked`, leaving switch/nav selected semantics unchanged. This is a new PR head; exact-head BOTH CI workflows MUST be rerun and green before merge.

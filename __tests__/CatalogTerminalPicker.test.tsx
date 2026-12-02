@@ -442,7 +442,7 @@ test.each(['light', 'dark'] as const)(
         .props.value).toBe(scanned);
       expect(renderer.root.findByProps({testID: 'basket-search-input'})
         .props.value).toBe('süt');
-      expect(button('basket-sort-name').props.accessibilityState.selected)
+      expect(button('basket-sort-name').props.accessibilityState.checked)
         .toBe(true);
       expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked)
         .toBe(true);
@@ -461,7 +461,7 @@ test.each(['light', 'dark'] as const)(
         .props.value).toBe('');
       expect(renderer.root.findByProps({testID: 'basket-search-input'})
         .props.value).toBe('');
-      expect(button('basket-sort-entered').props.accessibilityState.selected)
+      expect(button('basket-sort-entered').props.accessibilityState.checked)
         .toBe(true);
       expect(button('catalog-quick-scan-toggle').props.accessibilityState.checked)
         .toBe(false);

@@ -177,7 +177,7 @@ test.each(['light', 'dark'] as const)(
       expect(renderer.root.findByProps({testID: 'basket-search-input'}).props.value)
         .toBe('');
       expect(button('basket-sort-entered')!.props.accessibilityState)
-        .toEqual({selected: true});
+        .toEqual({checked: true});
       expect(button('catalog-search-button')!.props.disabled).toBe(true);
       expect(button('catalog-barcode-refocus')!.props.disabled).toBe(true);
       expect(lookupCatalog).not.toHaveBeenCalled();
