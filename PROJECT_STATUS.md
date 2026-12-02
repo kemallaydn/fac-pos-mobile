@@ -1,3 +1,9 @@
+## POS-ARCH-003 M3 | Versioned identity edit and soft-disable mobile (2026-12-02)
+
+- [Mobile scoped #332](https://github.com/kemallaydn/fac-pos-mobile/issues/332), backend [#187/#188](https://github.com/kemallaydn/fac-pos-backend/pull/188) fully CI-green+merged. Added strict typed GET detail / PATCH description / POST disable `InternalProductAdminDetail` with same merchant/product/expectedVersion and no-store; server-only version proof, 409 stale/unknown response rejection and no retry. [Contract and controls](docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md).
+- Existing ADMIN product list now has **Ürünü yönet**, requires verified OWNER/MANAGER and live server version, confirm-then-disable, owner/role/token/store/baseURL A→B→A and background revocation, duplicate-tap guard. Jest/TypeScript/ESLint and source CI to run on exact PR HEAD; locally not run.
+- Default backend flag remains OFF. No price, stocks, tax, units, signed quote/provider/hybrid, PSP/TMS/fiscal or real hardware rollout. Epics mobile #327 / backend #178 OPEN.
+
 ## POS-ARCH-003 M2 | Mobile read-only INTERNAL admin product list (2026-12-01)
 
 - Scoped [mobile #330](https://github.com/kemallaydn/fac-pos-mobile/issues/330), backend [PR #184](https://github.com/kemallaydn/fac-pos-backend/pull/184) exact Java25/PostgreSQL #46673994517 SUCCESS 543/543 merged backend main `5415cbafd282e55e1bb7223572d3b992019c3976`. Mobile adds strict typed authenticated no-store GET for admin product list with bounded pages, exact SKU and barcodes, account/store/permission guards, manual refresh, stale async and duplicate page prevention. [Contract](docs/architecture/POS_ARCH_003_M2_INTERNAL_PRODUCT_LIST_MOBILE.md).

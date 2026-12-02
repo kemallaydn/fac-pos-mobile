@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import InternalProductMutationPanel from './InternalProductMutationPanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -49,6 +50,7 @@ export default function InternalCatalogListPanel({
   const [view, setView] = useState<Page>(() => empty(bound));
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selection, setSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const allowed = () => {
@@ -68,6 +70,7 @@ export default function InternalCatalogListPanel({
     setView(empty(scopeRef.current));
     setBusy(false);
     setNotice(null);
+    setSelection(null);
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
       session.user.id, baseUrl, merchantId, storeId, role]);
 
@@ -80,6 +83,7 @@ export default function InternalCatalogListPanel({
       setView(empty(scopeRef.current));
       setBusy(false);
       setNotice(null);
+      setSelection(null);
     });
     return () => subscription.remove();
   }, []);
@@ -134,7 +138,10 @@ export default function InternalCatalogListPanel({
     pending.current = true;
     setBusy(true);
     setNotice(null);
-    if (!more) setView(empty(bound));
+    if (!more) {
+      setView(empty(bound));
+      setSelection(null);
+    }
     try {
       const response = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .listInternalProducts({
@@ -198,6 +205,18 @@ export default function InternalCatalogListPanel({
             Barkod: {item.barcodes.slice(0, 3).join(' · ')}
             {item.barcodes.length > 3 ? ' (+' + (item.barcodes.length - 3) + ')' : ''}
           </Text>
+          <Pressable testID={'internal-catalog-manage-' + item.id}
+            accessibilityRole="button"
+            accessibilityLabel={item.sku + ' ürününü düzenle veya pasife al'}
+            accessibilityState={{disabled: busy}} disabled={busy}
+            style={[styles.button, busy && styles.disabled]}
+            onPress={() => {
+              if (!isCurrent() || pending.current) return;
+              setSelection({scope: bound, productId: item.id});
+              setNotice(null);
+            }}>
+            <Text style={styles.buttonLabel}>Ürünü yönet</Text>
+          </Pressable>
         </View>
       ))}
       {hasNext ? (
@@ -208,6 +227,26 @@ export default function InternalCatalogListPanel({
           style={[styles.button, busy && styles.disabled]}>
           <Text style={styles.buttonLabel}>Daha fazla ürün</Text>
         </Pressable>
+      ) : null}
+      {selection?.scope === bound &&
+       page.products.some(item => item.id === selection.productId) ? (
+        <InternalProductMutationPanel
+          key={'edit:' + bound.userId + ':' + bound.merchantId + ':' + bound.storeId + ':' + selection.productId}
+          palette={palette} baseUrl={baseUrl} session={session}
+          merchantId={merchantId} storeId={storeId}
+          productId={selection.productId}
+          onCancel={() => {
+            if (isCurrent()) setSelection(null);
+          }}
+          onApplied={action => {
+            if (!isCurrent()) return;
+            setSelection(null);
+            setView(empty(bound));
+            setNotice({scope:bound,text: action === 'disable'
+              ? 'Ürün pasife alındı. Güncel ürün listesini yenile.'
+              : 'Ürün açıklaması güncellendi. Güncel listeyi yenile.'});
+          }}
+        />
       ) : null}
       {visibleNotice ? (
         <Text testID="internal-catalog-notice" accessibilityLiveRegion="polite"
