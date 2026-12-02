@@ -1,3 +1,11 @@
+## POS-UX-064 | Catalog HTTP duration instrumentation
+
+- [x] Local-only bounded approximate request completion in milliseconds, no PII, barcode, bearer or telemetry, and no automatic lookup.
+- [x] Guard display with exact terminal view epoch and barcode, clear on edit/quickscan/reload and older async results.
+- [x] Pure finite/invalid clock tests and component light/dark success, network failure and stale session result.
+- [ ] Exact PR HEAD TypeScript/ESLint/Jest + Source Contracts SUCCESS then SHA-locked squash merge.
+- [ ] Physical Android scanner-focus/input-to-UI timing, real ISP/server latency, TalkBack/200% and staging device acceptance. LEG-142 #162 stays OPEN.
+
 ## POS-UX-063 | Settings manual backend ping support code
 
 - [x] Show strict server UUIDv4 from current manual ping HTTP errors only, with original URL+lock scope and A->B->A failure fence.

@@ -34,6 +34,7 @@ import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase'
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
+import {getLookupDurationMs, captureLookupClockMs} from './catalogLookupDurationModel';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
 import EligibleTerminalChoices from '../terminal/EligibleTerminalChoices';
 
@@ -126,6 +127,12 @@ export default function CatalogPanel({
   const consumedFoundRef = useRef<ScopedCatalogFound | null>(null);
   const [notice, setNotice] = useState('');
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
+  // A duration belongs to exactly one verified terminal + barcode read intent;
+  // never reuse across operator, server, store or A -> B -> A epochs.
+  const [lookupDuration, setLookupDuration] = useState<Readonly<{
+    terminalScope: object; terminalId: string; barcode: string;
+    milliseconds: number;
+  }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -220,6 +227,7 @@ export default function CatalogPanel({
     setBusy(false);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
   }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates]);
 
   // Render-time scope gate: a previously mounted native handler must never
@@ -260,6 +268,7 @@ export default function CatalogPanel({
     setFound(null);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
     setLoadingTerminals(true);
     onClear();
     const stillCurrent = () => inTerminalEpoch() &&
@@ -311,6 +320,7 @@ export default function CatalogPanel({
     setBusy(false);
     setNotice('');
     setRetryScope(null);
+    setLookupDuration(null);
   }
 
   function editBarcode(value: string) {
@@ -320,6 +330,7 @@ export default function CatalogPanel({
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
+    setLookupDuration(null);
     setFound(null);
     setBusy(false);
     setNotice('');
@@ -333,6 +344,7 @@ export default function CatalogPanel({
     requestVersion.current++;
     activeLookup.current = null;
     setQuickScan(current => !current);
+    setLookupDuration(null);
     setBusy(false);
     setFound(null);
     setNotice('');
@@ -360,6 +372,15 @@ export default function CatalogPanel({
         current.storeId === verifiedStore.storeId;
     };
     activeLookup.current = currentRequest;
+    const startedAt = captureLookupClockMs();
+    const recordCompletedDuration = () => {
+      const duration = getLookupDurationMs(startedAt, captureLookupClockMs());
+      setLookupDuration(duration === null ? null : {
+        terminalScope: terminalViewScope, terminalId, barcode,
+        milliseconds: duration,
+      });
+    };
+    setLookupDuration(null);
     setBusy(true);
     setFound(null);
     setNotice('');
@@ -376,6 +397,7 @@ export default function CatalogPanel({
         setNotice('Oturum süresi doldu. Yeniden giriş yap.');
         return;
       }
+      recordCompletedDuration();
       if (result.status === 'FOUND') {
         if (!result.item || result.item.barcode !== barcode) {
           setNotice('PMS farklı barkod döndürdü. Ürün güvenlik nedeniyle eklenmedi.');
@@ -408,6 +430,7 @@ export default function CatalogPanel({
       }
     } catch (error) {
       if (belongsToCurrentScope()) {
+        if (sessionHasValidScope(session)) recordCompletedDuration();
         setNotice(describeLookupError(error));
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: verifiedStore.merchantId,
@@ -425,6 +448,14 @@ export default function CatalogPanel({
   const scopedLines = verifiedStore ? lines : [];
   const visibleLines = sortCatalogDraft(
     searchCatalogDraft(scopedLines, basketSearch), basketSort);
+  // Render-time check prevents old A->B->A, terminal and barcode timings
+  // from being shown as current even before React effect cleanup.
+  const visibleLookupDuration = sessionHasValidScope(session) &&
+    !!verifiedStore && inTerminalEpoch() && terminalListLoaded &&
+    lookupDuration?.terminalScope === terminalViewScope &&
+    lookupDuration.terminalId === terminalId &&
+    lookupDuration.barcode === barcode
+      ? lookupDuration.milliseconds : null;
   const showNetworkRetry = inTerminalEpoch() && scopedIdentityRetryVisible({
     retryScope, session, store: verifiedStore, baseUrl, terminalId, barcode,
   });
@@ -537,6 +568,15 @@ export default function CatalogPanel({
               <Text style={s.warning} testID="catalog-notice"
                 accessibilityLiveRegion="polite">{notice}</Text>
             )}
+            {visibleLookupDuration !== null ? (
+              <Text testID="catalog-lookup-duration" style={s.hint}
+                accessibilityRole="text"
+                accessibilityLabel={'Son sunucu ürün sorgusu yaklaşık ' +
+                  visibleLookupDuration + ' milisaniye. Okuyucu süresi dahil değil.'}>
+                {'Son sunucu ürün sorgusu: yaklaşık ' +
+                  visibleLookupDuration + ' ms. Okuyucu süresi dahil değil.'}
+              </Text>
+            ) : null}
             {showNetworkRetry ? (
               <ReadOnlyIdentityNetworkNotice
                 palette={palette} testIDPrefix="catalog" enabled={canLookup}
