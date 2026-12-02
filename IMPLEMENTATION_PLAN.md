@@ -1,3 +1,11 @@
+## POS-UX-065 | Read-only device support Share safety
+
+- [x] Captured disabled native Share callback remains inert after the first share sheet resolves.
+- [x] `mounted` effect setup/cleanup handles React StrictMode effect replay, while preventing post-unmount callbacks.
+- [x] Jest includes fresh enabled share recovery, no unintended sharing, sanitized payload, light/dark StrictMode replay.
+- [ ] Exact PR HEAD TypeScript/ESLint/Jest and Source Contracts green then SHA-locked squash merge.
+- [ ] Real Android/Share sheet/200% text/TalkBack, physical device and external PSP/TMS/fiscal acceptance; LEG-144 #163 remains OPEN.
+
 ## POS-UX-064 | Catalog HTTP duration instrumentation
 
 - [x] Local-only bounded approximate request completion in milliseconds, no PII, barcode, bearer or telemetry, and no automatic lookup.
