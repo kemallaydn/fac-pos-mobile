@@ -12,3 +12,6 @@ Objective: accept only a strict server-generated-format UUIDv4 response X-Reques
 Secondary safety: ensure hard deadline timer is not scheduled before synchronous header/token validation outside try-finally (prevent orphan timeout after validation error).
 No physical Android/network/prod/provider/PSP/fiscal/staging acceptance. No new dependency, endpoint, financial state or feature flag. Local Jest/TS NOT RUN at START.
 Mandatory: exact PR HEAD mobile TypeScript/ESLint/Jest and Source Contracts SUCCESS before SHA-locked squash.
+
+## IN_PROGRESS | first source checkpoint
+Modified `PosApiClient.ts`, `CashierConnectivityBanner.tsx`, `cashierReachabilityModel.ts`, `CashierConnectivityBanner.test.tsx`; created `PosApiClientServerDiagnosticId.test.ts`. Strict UUIDv4 support-code transport and origin/GET scoped display added; header parsing fails closed and hard HTTP timer moved after header validation to prevent orphan timers. Documentation/status/plan updated. Local tests NOT RUN; exact-head CI needed. No provider, money or hardware authority.

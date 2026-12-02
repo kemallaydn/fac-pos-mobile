@@ -391,3 +391,66 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: only current failed server ping displays verified opaque support code',
+  async scheme => {
+    const id = 'a1b2c3d4-e5f6-4a11-8abc-0123456789ab';
+    const ping = jest.fn()
+      .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, id))
+      .mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    const renderer = await mount('https://pos.example.test', scheme);
+    try {
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('Destek istek kodu: ' + id);
+      expect(notice(renderer).props.accessibilityLabel)
+        .not.toMatch(/Bearer|ödeme onaylandı|satış tamamlandı/i);
+      await act(async () => retry(renderer).props.onPress());
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(notice(renderer).props.accessibilityLabel).not.toContain(id);
+      expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+    } finally {
+      act(() => renderer.unmount());
+    }
+  },
+);
+
+test('failed A ping support code is revoked on B and cannot revive on A-B-A', async () => {
+  const id = 'a1b2c3d4-e5f6-4a11-8abc-0123456789ab';
+  let rejectFirst!: (error: unknown) => void;
+  let resolveB!: () => void;
+  let resolveNewA!: () => void;
+  const oldA = new Promise<void>((_resolve, reject) => {rejectFirst = reject;});
+  const b = new Promise<void>(resolve => {resolveB = resolve;});
+  const newA = new Promise<void>(resolve => {resolveNewA = resolve;});
+  const pingA = jest.fn().mockReturnValueOnce(oldA).mockReturnValueOnce(newA);
+  const pingB = jest.fn().mockReturnValue(b);
+  jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => ({
+    ping: baseUrl === 'https://a.example.test' ? pingA : pingB,
+  } as unknown as ReturnType<typeof createPosApiClient>));
+  const palette = getPosPalette('light');
+  const renderer = await mount('https://a.example.test');
+  try {
+    await act(async () => renderer.update(
+      <CashierConnectivityBanner palette={palette} baseUrl="https://b.example.test"/>,
+    ));
+    await act(async () => rejectFirst(new PosApiFailure('HTTP_ERROR', 503, id)));
+    expect(notice(renderer).props.accessibilityLabel).not.toContain(id);
+    await act(async () => renderer.update(
+      <CashierConnectivityBanner palette={palette} baseUrl="https://a.example.test"/>,
+    ));
+    expect(notice(renderer).props.accessibilityLabel).toContain('kontrol ediliyor');
+    expect(notice(renderer).props.accessibilityLabel).not.toContain(id);
+    await act(async () => resolveB());
+    expect(notice(renderer).props.accessibilityLabel).not.toContain(id);
+    await act(async () => resolveNewA());
+    expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+    expect(notice(renderer).props.accessibilityLabel).not.toContain(id);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});

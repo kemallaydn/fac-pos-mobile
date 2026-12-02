@@ -1,3 +1,11 @@
+## POS-UX-062 | Backend HTTP error diagnostic ID in Kasa
+
+- [x] Strict UUIDv4 response X-Request-Id on PosApiFailure only when real server HTTP response available; no token/body or provider IDs, no retry.
+- [x] Current-origin fail-only Kasa support code display with A->B->A, background, retry and success cleanup.
+- [x] Regression tests on 401/403/500, malformed/unreadable headers, parsed body failures, timeout and false ID suppression.
+- [ ] Exact final PR-head TypeScript/ESLint/Jest and Source Contracts CI SUCCESS, then SHA-locked clean squash merge.
+- [ ] Real Android/TalkBack / staging support log retention and approved PSP/TMS/fiscal external correlation; #161/#146 stay OPEN.
+
 ## POS-UX-061 | Radio semantics and accessible selection
 
 - [x] Use radio `checked` instead of generic `selected` for Kasa/Fiyat Gör server-listed terminals and local basket sort controls.

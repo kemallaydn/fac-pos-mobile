@@ -325,22 +325,48 @@ export type PosApiFailureKind =
   | 'TIMEOUT'
   | 'INVALID_RESPONSE';
 
+// Diagnostic HTTP request IDs are server-generated UUIDv4, NOT sale IDs,
+// payment idempotency keys, merchant IDs, receipts, or client-supplied headers.
+const DIAGNOSTIC_UUID4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export class PosApiFailure extends Error {
   readonly name = 'PosApiFailure';
   readonly kind: PosApiFailureKind;
   readonly status?: number;
-  constructor(kind: PosApiFailureKind, status?: number) {
+  readonly diagnosticRequestId?: string;
+  constructor(kind: PosApiFailureKind, status?: number, diagnosticRequestId?: string) {
     super(kind);
     this.kind = kind;
     this.status = status;
+    // Even a mocked or malicious caller cannot inject arbitrary text into UI.
+    if (typeof diagnosticRequestId === 'string' &&
+        diagnosticRequestId.length === 36 &&
+        DIAGNOSTIC_UUID4.test(diagnosticRequestId)) {
+      this.diagnosticRequestId = diagnosticRequestId.toLowerCase();
+    }
   }
 }
 
 export type HttpResponse = Readonly<{
   ok: boolean;
   status: number;
+  /** React Native fetch supports Headers.get; injected test ports may omit it. */
+  headers?: Readonly<{get(name: string): string | null}>;
   json(): Promise<unknown>;
 }>;
+
+/** Never copy URL, body, tokens, receipt or raw attacker-controlled headers. */
+function serverDiagnosticId(response: HttpResponse): string | undefined {
+  try {
+    const value = response.headers?.get('X-Request-Id');
+    return typeof value === 'string' && value.length === 36 &&
+      DIAGNOSTIC_UUID4.test(value) ? value.toLowerCase() : undefined;
+  } catch {
+    // Reading an optional native header must never change an HTTP outcome.
+    return undefined;
+  }
+}
 export type HttpTransport = (
   url: string,
   init: {
@@ -1120,18 +1146,8 @@ export function createPosApiClient(options: PosApiOptions) {
     expectedStatus: 200 | 201 | 204 = 200,
     query = '',
   ): Promise<unknown> {
-    const controller = new AbortController();
-    // AbortSignal is only a best-effort transport cancellation hint.
-    // Some native transports ignore it, so an explicit shared deadline
-    // must settle the caller even while fetch or response.json is hung.
-    // For writes, TIMEOUT means UNKNOWN outcome: never auto-retry here.
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_resolve, reject) => {
-      timeout = setTimeout(() => {
-        controller.abort();
-        reject(new PosApiFailure('TIMEOUT'));
-      }, timeoutMs);
-    });
+    // Build/validate headers before creating a timer. Invalid synchronous
+    // credentials must not leave an orphan timer and unhandled rejection.
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
@@ -1142,6 +1158,16 @@ export function createPosApiClient(options: PosApiOptions) {
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
+    const controller = new AbortController();
+    // Abort is best-effort; one hard deadline also covers native fetch and JSON.
+    // A timed-out write has UNKNOWN remote outcome and is never resent here.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(new PosApiFailure('TIMEOUT'));
+      }, timeoutMs);
+    });
     try {
       let response: HttpResponse;
       try {
@@ -1152,19 +1178,34 @@ export function createPosApiClient(options: PosApiOptions) {
       } catch {
         throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK_UNAVAILABLE');
       }
-      if (response.status === 401) throw new PosApiFailure('UNAUTHORIZED', 401);
-      if (response.status === 403) throw new PosApiFailure('FORBIDDEN', 403);
+      const diagnosticRequestId = serverDiagnosticId(response);
+      if (response.status === 401) {
+        throw new PosApiFailure('UNAUTHORIZED', 401, diagnosticRequestId);
+      }
+      if (response.status === 403) {
+        throw new PosApiFailure('FORBIDDEN', 403, diagnosticRequestId);
+      }
       if (!response.ok || response.status !== expectedStatus) {
-        throw new PosApiFailure('HTTP_ERROR', response.status);
+        throw new PosApiFailure('HTTP_ERROR', response.status, diagnosticRequestId);
       }
       if (expectedStatus === 204) return undefined;
       try {
         const result = await Promise.race([response.json(), deadline]);
-        if (controller.signal.aborted) throw new PosApiFailure('TIMEOUT');
+        if (controller.signal.aborted) {
+          throw new PosApiFailure('TIMEOUT', undefined, diagnosticRequestId);
+        }
         return result;
       } catch (error) {
-        if (error instanceof PosApiFailure) throw error;
-        throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
+        if (error instanceof PosApiFailure) {
+          if (error.kind === 'TIMEOUT') {
+            throw new PosApiFailure('TIMEOUT', undefined, diagnosticRequestId);
+          }
+          throw error;
+        }
+        throw new PosApiFailure(
+          controller.signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE',
+          undefined, diagnosticRequestId,
+        );
       }
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
