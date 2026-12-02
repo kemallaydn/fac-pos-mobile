@@ -1121,7 +1121,17 @@ export function createPosApiClient(options: PosApiOptions) {
     query = '',
   ): Promise<unknown> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    // AbortSignal is only a best-effort transport cancellation hint.
+    // Some native transports ignore it, so an explicit shared deadline
+    // must settle the caller even while fetch or response.json is hung.
+    // For writes, TIMEOUT means UNKNOWN outcome: never auto-retry here.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(new PosApiFailure('TIMEOUT'));
+      }, timeoutMs);
+    });
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
@@ -1135,10 +1145,10 @@ export function createPosApiClient(options: PosApiOptions) {
     try {
       let response: HttpResponse;
       try {
-        response = await transport(origin + path + query, {
+        response = await Promise.race([transport(origin + path + query, {
           method, headers, redirect: 'error', signal: controller.signal,
           ...(payload === undefined ? {} : {body: JSON.stringify(payload)}),
-        });
+        }), deadline]);
       } catch {
         throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK_UNAVAILABLE');
       }
@@ -1149,7 +1159,7 @@ export function createPosApiClient(options: PosApiOptions) {
       }
       if (expectedStatus === 204) return undefined;
       try {
-        const result = await response.json();
+        const result = await Promise.race([response.json(), deadline]);
         if (controller.signal.aborted) throw new PosApiFailure('TIMEOUT');
         return result;
       } catch (error) {
@@ -1157,7 +1167,7 @@ export function createPosApiClient(options: PosApiOptions) {
         throw new PosApiFailure(controller.signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
       }
     } finally {
-      clearTimeout(timeout);
+      if (timeout !== undefined) clearTimeout(timeout);
     }
   }
 
