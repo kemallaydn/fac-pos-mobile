@@ -1,3 +1,8 @@
+## POS-ARCH-003 M4 | Strict admin-only INTERNAL price DRAFT (2026-12-02)
+
+- [ ] [Mobile #334](https://github.com/kemallaydn/fac-pos-mobile/issues/334): exact safe 64-bit decimal string typed create/find/get/revise client, admin-only form from existing product list, explicit currency/minor scale, confirmed lookup before writes, optimistic version and unknown outcome/callback lock, light/dark tests. [Detailed contract](docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md). Backend [B1.7 #192](https://github.com/kemallaydn/fac-pos-backend/pull/192) full Java25/Postgres CI green/merge and mobile exact-head JS + Source Contracts success required prior to merge.
+- [ ] Approved effective price/tax/rounding/currency/unit rules and signed server quote, store inventory ledger, EXTERNAL/HYBRID capability policy, real provider/terminal/staging tests. Do not source an unapproved price DRAFT into Kasa. Parent mobile #327/backend #178 remain OPEN.
+
 ## POS-ARCH-003 M3 | Voluntary owner-manager product metadata management (2026-12-02)
 
 - [ ] [Scoped mobile #332](https://github.com/kemallaydn/fac-pos-mobile/issues/332): strict unpriced versioned GET detail/PATCH description/POST disable client, safe current server version, confirmation and no repeat on uncertain outcome, no old session A→B→A, light/dark Jest tests, existing list compatibility. [M3 contract](docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md); backend #187 [PR #188](https://github.com/kemallaydn/fac-pos-backend/pull/188) SUCCESS/merged. Exact mobile PR HEAD JS/Jest/TS/ESLint/HTTPS and Source Contracts CI required before merge.

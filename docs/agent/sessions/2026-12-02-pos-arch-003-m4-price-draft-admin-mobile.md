@@ -7,3 +7,8 @@
 - M4 scope: type-safe admin draft HTTP, authorized OWNER/MANAGER voluntary admin form tied to verified merchant/store/product, explicit currency+scale and exact canonical minor units, lookup old DRAFT, CAS revision and no retries, no-sellability warning, stale scope A-B-A/background/unknown outcome fencing. No cashier price display, VAT, stock or payment.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-02T12:06:34.123Z | M4 SOURCE CODE AND TESTS AUTHORED, CI NOT RUN
+- `PosApiClient.ts` defines `InternalPriceDraft*` DTOs and exact canonical 64-bit decimal string validators/increment, 4 typed bearer/no-store create/find/get/revise DRAFT methods. No BigInt/Number of minor price. Strict receipt field/tenant/product/status checks, no silent retries.
+- `src/features/catalog/InternalPriceDraftPanel.tsx`: verified OWNER/MANAGER current store only, voluntary explicit currency + minorDigits, product/currency server lookup after restart, a separate onaysiz-create action or strict @Version revision, no store/currency reassignment, unknown result locked until verified read, A→B→A and retained callback/app background guards. Wired into existing `InternalCatalogListPanel.tsx` with an **ONAYSIZ fiyat taslağı** button, does NOT feed sale. Jest clients and RN renderer tests plus integration list tests created.
+- `docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md`, status/plan updated. Local npm/TS/Jest NOT RUN. Backend PR #192 newest exact head Java25/Postgres #46876830348 QUEUED at source checkpoint; mobile PR gate requires backend merge AND mobile full exact-head JS/Source Contracts SUCCESS. No priced quote, stock, tax, external/hybrid or PSP/fiscal activation.
