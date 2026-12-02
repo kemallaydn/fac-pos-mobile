@@ -73,3 +73,21 @@ export function describeCashierReachability(stage: CashierReachabilityStage): {
       };
   }
 }
+
+// A process-UP observation never belongs to a later origin epoch, even if
+// the URL string changes A -> B -> A. This selector is safe before useEffect.
+export type CashierReachabilityObservation = Readonly<{
+  origin: object;
+  stage: CashierReachabilityStage;
+}>;
+
+export function displayedCashierReachabilityStage(
+  observation: CashierReachabilityObservation,
+  currentOrigin: object,
+  baseUrl: string,
+  isForeground: boolean,
+): CashierReachabilityStage {
+  if (observation.origin === currentOrigin) return observation.stage;
+  if (!baseUrl.trim()) return 'unconfigured';
+  return isForeground ? 'checking' : 'paused';
+}

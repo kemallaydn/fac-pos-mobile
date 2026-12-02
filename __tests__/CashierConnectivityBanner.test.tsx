@@ -5,6 +5,7 @@ import CashierConnectivityBanner from '../src/features/connectivity/CashierConne
 import {
   CASHIER_READONLY_PING_INTERVAL_MS,
   describeCashierReachability,
+  displayedCashierReachabilityStage,
 } from '../src/features/connectivity/cashierReachabilityModel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient';
@@ -325,3 +326,68 @@ test('a retained disabled callback from an in-flight ping cannot start a late GE
     act(() => renderer.unmount());
   }
 });
+
+test('origin-owned render model rejects old UP across A-B-A, empty host and pause', () => {
+  const firstA = {baseUrl: 'https://a.example.test'};
+  const b = {baseUrl: 'https://b.example.test'};
+  const secondA = {baseUrl: 'https://a.example.test'};
+  const empty = {baseUrl: ''};
+  const observation = {origin: firstA, stage: 'process-reachable' as const};
+
+  expect(displayedCashierReachabilityStage(
+    observation, firstA, firstA.baseUrl, true)).toBe('process-reachable');
+  expect(displayedCashierReachabilityStage(
+    observation, b, b.baseUrl, true)).toBe('checking');
+  expect(displayedCashierReachabilityStage(
+    observation, secondA, secondA.baseUrl, true)).toBe('checking');
+  expect(displayedCashierReachabilityStage(
+    observation, empty, empty.baseUrl, true)).toBe('unconfigured');
+  expect(displayedCashierReachabilityStage(
+    observation, b, b.baseUrl, false)).toBe('paused');
+});
+
+test.each(['light', 'dark'] as const)(
+  '%s: successful ping from first A never appears as verified during new B or A GET',
+  async scheme => {
+    let resolveB!: () => void;
+    let resolveSecondA!: () => void;
+    const pendingB = new Promise<void>(resolve => {resolveB = resolve;});
+    const pendingSecondA = new Promise<void>(resolve => {resolveSecondA = resolve;});
+    const pingA = jest.fn()
+      .mockResolvedValueOnce(undefined).mockReturnValueOnce(pendingSecondA);
+    const pingB = jest.fn().mockReturnValue(pendingB);
+    jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => ({
+      ping: baseUrl === 'https://a.example.test' ? pingA : pingB,
+    } as unknown as ReturnType<typeof createPosApiClient>));
+    const palette = getPosPalette(scheme);
+    const renderer = await mount('https://a.example.test', scheme);
+    try {
+      expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+      await act(async () => renderer.update(
+        <CashierConnectivityBanner palette={palette}
+          baseUrl="https://b.example.test"/>,
+      ));
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('kontrol ediliyor');
+      expect(retry(renderer).props.disabled).toBe(true);
+      await act(async () => renderer.update(
+        <CashierConnectivityBanner palette={palette}
+          baseUrl="https://a.example.test"/>,
+      ));
+      expect(pingA).toHaveBeenCalledTimes(2);
+      expect(pingB).toHaveBeenCalledTimes(1);
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('kontrol ediliyor');
+      expect(retry(renderer).props.disabled).toBe(true);
+      await act(async () => resolveB());
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('kontrol ediliyor');
+      await act(async () => resolveSecondA());
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('Ping UP');
+      expect(JSON.stringify(renderer.toJSON())).not.toMatch(
+        /ödeme onaylandı|satış tamamlandı/i,
+      );
+    } finally {act(() => renderer.unmount());}
+  },
+);

@@ -7,7 +7,8 @@ import {classifyPingError} from './connectionStatus';
 import {
   CASHIER_READONLY_PING_INTERVAL_MS,
   describeCashierReachability,
-  type CashierReachabilityStage,
+  displayedCashierReachabilityStage,
+  type CashierReachabilityObservation,
 } from './cashierReachabilityModel';
 
 type Props = Readonly<{
@@ -21,7 +22,6 @@ type Props = Readonly<{
  * A ping UP is NOT a terminal, login, price or transaction status.
  */
 export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
-  const [stage, setStage] = useState<CashierReachabilityStage>('unconfigured');
   const generation = useRef(0);
   // Captured native onPress handlers must expire across app background/resume,
   // even when the configured HTTPS origin stays the same.
@@ -34,6 +34,14 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   const originRef = useRef({baseUrl});
   if (originRef.current.baseUrl !== baseUrl) originRef.current = {baseUrl};
   const origin = originRef.current;
+  // Bind each visible observation to the object identity of its request
+  // origin. A status from A cannot render as verified for B or for a new A.
+  const [observation, setObservation] = useState<CashierReachabilityObservation>(
+    () => ({origin, stage: 'unconfigured'}),
+  );
+  const stage = displayedCashierReachabilityStage(
+    observation, origin, baseUrl, active.current,
+  );
   const notice = describeCashierReachability(stage);
 
   const check = useCallback(async () => {
@@ -41,18 +49,18 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         !active.current || inFlight.current) return;
     const current = ++generation.current;
     inFlight.current = true;
-    setStage('checking');
+    setObservation({origin, stage: 'checking'});
     try {
       const client = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 6000});
       await client.ping();
       if (current === generation.current && active.current &&
           originRef.current === origin) {
-        setStage('process-reachable');
+        setObservation({origin, stage: 'process-reachable'});
       }
     } catch (error: unknown) {
       if (current === generation.current && active.current &&
           originRef.current === origin) {
-        setStage(classifyPingError(error));
+        setObservation({origin, stage: classifyPingError(error)});
       }
     } finally {
       if (current === generation.current) {
@@ -65,13 +73,13 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
     active.current = AppState.currentState !== 'background' &&
       AppState.currentState !== 'inactive';
     if (!baseUrl.trim()) {
-      setStage('unconfigured');
+      setObservation({origin, stage: 'unconfigured'});
       return;
     }
     if (active.current) {
       void check();
     } else {
-      setStage('paused');
+      setObservation({origin, stage: 'paused'});
     }
 
     const poll = setInterval(() => {
@@ -83,7 +91,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         active.current = false;
         generation.current += 1; // Do not publish stale responses.
         inFlight.current = false;
-        setStage('paused');
+        setObservation({origin, stage: 'paused'});
       } else if (next === 'active' && !active.current) {
         manualRetryEpoch.current += 1;
         active.current = true;

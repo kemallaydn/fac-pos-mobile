@@ -1,3 +1,10 @@
+## POS-UX-059 | Exact origin-owned connectivity status
+
+- [x] Pair displayed reachability result with unique URL-origin object; render immediately caution checking/unconfigured/paused when origin epoch changes; retain stale response and retry fences.
+- [x] Pure origin A->B->A state tests and light/dark component transitions across pending GET.
+- [ ] Exact-head TypeScript/ESLint/Jest + Source Contracts CI SUCCESS then squash merge.
+- [ ] Physical Android/NetInfo/ISP TLS outage, background/reconnect, accessibility and PSP/fiscal staging. LEG-139 #161 remains OPEN.
+
 ## POS-UX-058 | Kasa reachability native retry foreground epoch
 
 - [x] Revoke stale manual ping callbacks across AppState background/inactive -> active and when captured disabled; preserve origin A->B->A guard and GET-only retries.

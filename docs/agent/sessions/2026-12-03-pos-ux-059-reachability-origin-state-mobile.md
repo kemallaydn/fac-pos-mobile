@@ -16,3 +16,7 @@ Out of scope: financial commands, product prices, payment provider, real NetInfo
 Device Android/TalkBack/200%/Wi-Fi outage and PSP/staging tests: NOT RUN.
 Source/local tests: NOT RUN at start. Merge gate: same exact HEAD mobile JavaScript/TS/ESLint/Jest + Source Contracts CI SUCCESS; no conflict; expected SHA squash.
 NEXT: implement and add pure A->B->A scope + React regressions, open PR, inspect exact HEAD CI then merge only on green.
+
+## IN_PROGRESS | source checkpoint
+
+Changed `CashierConnectivityBanner.tsx`, `cashierReachabilityModel.ts`, `__tests__/CashierConnectivityBanner.test.tsx`, `docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md`, status and plan. Added origin-owned displayed reachability observation with render-time stale success suppression and pure A->B->A / component pending GET regressions. Existing disabled money flags, HTTP and React AppState guards unchanged. Local tests NOT RUN; exact-head CI needed.
