@@ -202,3 +202,67 @@ test('403 clears stale list; network error never invents a page', async()=>{
   expect(String(view.notice()[0].props.children)).toContain('yetkin yok');
   act(()=>view.renderer.unmount());
 });
+
+
+test('existing list row opens versioned editor, and successful rename invalidates old list',async()=>{
+  const detail = {id:productId,merchantId,sku:'SKU-01',
+    description:'Elma',active:true,version:2};
+  const updated = {...detail,description:'Kırmızı Elma',version:3};
+  const list=jest.fn().mockResolvedValue(page([product]));
+  const get=jest.fn().mockResolvedValue(detail);
+  const rename=jest.fn().mockResolvedValue(updated);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,
+    getInternalProductAdmin:get,
+    renameInternalProduct:rename,
+    disableInternalProduct:jest.fn(),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render(session('OWNER'));
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  expect(view.rows().length).toBeGreaterThan(0);
+  act(()=>{view.button('internal-catalog-manage-'+productId).props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'internal-product-mutation'}).length)
+    .toBeGreaterThan(0);
+  expect(get).not.toHaveBeenCalled();
+  await act(async()=>{
+    view.button('internal-product-version-refresh').props.onPress();
+  });
+  expect(get).toHaveBeenCalledWith({
+    accessToken:'MEMORY_A',merchantId,storeId,productId,
+  });
+  act(()=>{
+    view.renderer.root.findByProps({testID:'internal-product-edit-description'})
+      .props.onChangeText('Kırmızı Elma');
+  });
+  await act(async()=>{view.button('internal-product-rename-submit').props.onPress();});
+  expect(rename).toHaveBeenCalledWith({
+    accessToken:'MEMORY_A',merchantId,storeId,productId,
+    expectedVersion:2,description:'Kırmızı Elma',
+  });
+  expect(view.rows()).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'internal-product-mutation'}))
+    .toHaveLength(0);
+  expect(String(view.notice()[0].props.children)).toContain('listeyi yenile');
+  act(()=>view.renderer.unmount());
+});
+
+test('logout during selected editor hides edit controls and never writes',async()=>{
+  const list=jest.fn().mockResolvedValue(page([product]));
+  const get=jest.fn().mockResolvedValue({
+    id:productId,merchantId,sku:'SKU-01',description:'Elma',active:true,version:0,
+  });
+  const rename=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,getInternalProductAdmin:get,
+    renameInternalProduct:rename,disableInternalProduct:jest.fn(),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render(session());
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  act(()=>{view.button('internal-catalog-manage-'+productId).props.onPress();});
+  await act(async()=>{view.button('internal-product-version-refresh').props.onPress();});
+  view.update({...session(),accessTokenExpiresAt:'2000-01-01T00:00:00Z'});
+  expect(view.renderer.root.findAllByProps({testID:'internal-product-mutation'}))
+    .toHaveLength(0);
+  expect(rename).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
