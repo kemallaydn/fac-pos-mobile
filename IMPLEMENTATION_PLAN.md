@@ -1,3 +1,10 @@
+## POS-UX-061 | Radio semantics and accessible selection
+
+- [x] Use radio `checked` instead of generic `selected` for Kasa/Fiyat Gör server-listed terminals and local basket sort controls.
+- [x] Tests for both choices, all light/dark variants, selected transitions and sorting without basket/server mutations.
+- [ ] Same PR HEAD mobile JavaScript (TS/ESLint/Jest) and Source Contracts green; conflict-free squash merge.
+- [ ] Real Android TalkBack / 200% font, phone/tablet QA and hardware/provider staging evidence. #160 and #177 remain OPEN.
+
 ## POS-UX-060 | Hard HTTP timeout without implicit retry
 
 - [x] Race transport and JSON response parsing against one deadline; AbortSignal remains best-effort cancellation.

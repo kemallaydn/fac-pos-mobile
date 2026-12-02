@@ -614,7 +614,7 @@ export default function CatalogPanel({
               testID={'basket-sort-' + mode}
               accessibilityRole="radio"
               accessibilityLabel={'Ürünleri sırala: ' + label}
-              accessibilityState={{selected: basketSort === mode}}
+              accessibilityState={{checked: basketSort === mode}}
               onPress={() => {
                 if (inCurrentTerminalScope()) setBasketSort(mode);
               }}

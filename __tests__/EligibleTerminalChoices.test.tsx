@@ -10,6 +10,8 @@ const terminals = [
 
 test.each([
   {variant: 'catalog' as const, scheme: 'light' as const, container: 'catalog-terminal-choices', prefix: 'catalog-terminal-choice-'},
+  {variant: 'catalog' as const, scheme: 'dark' as const, container: 'catalog-terminal-choices', prefix: 'catalog-terminal-choice-'},
+  {variant: 'price-lookup' as const, scheme: 'light' as const, container: 'price-lookup-terminals', prefix: 'price-lookup-terminal-'},
   {variant: 'price-lookup' as const, scheme: 'dark' as const, container: 'price-lookup-terminals', prefix: 'price-lookup-terminal-'},
 ])(
   'shared $variant terminal selection preserves radio labels, testIDs, and 56dp ($scheme)',
@@ -34,8 +36,8 @@ test.each([
     const radio = (id: string) => renderer.root.findAllByProps({testID: prefix + id})
       .find(n => n.props.accessibilityRole === 'radio');
     expect(radio('terminal-one')?.props.accessibilityLabel).toBe('Terminal KASA-01');
-    expect(radio('terminal-one')?.props.accessibilityState).toEqual({selected: true});
-    expect(radio('terminal-two')?.props.accessibilityState).toEqual({selected: false});
+    expect(radio('terminal-one')?.props.accessibilityState).toEqual({checked: true});
+    expect(radio('terminal-two')?.props.accessibilityState).toEqual({checked: false});
     expect(radio('terminal-one')?.props.style[0].minHeight)
       .toBe(layoutTokens.minTouchTarget);
     expect(layoutTokens.minTouchTarget).toBeGreaterThanOrEqual(56);
@@ -49,8 +51,8 @@ test.each([
         <EligibleTerminalChoices {...props} selectedTerminalId="terminal-two"/>,
       );
     });
-    expect(radio('terminal-two')!.props.accessibilityState).toEqual({selected: true});
-    expect(radio('terminal-one')!.props.accessibilityState).toEqual({selected: false});
+    expect(radio('terminal-two')!.props.accessibilityState).toEqual({checked: true});
+    expect(radio('terminal-one')!.props.accessibilityState).toEqual({checked: false});
     expect(JSON.stringify(renderer.toJSON())).toContain('KASA-02 · SEÇİLİ');
     act(() => renderer.unmount());
   },

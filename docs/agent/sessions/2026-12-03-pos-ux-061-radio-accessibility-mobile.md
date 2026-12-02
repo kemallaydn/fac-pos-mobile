@@ -13,3 +13,6 @@ Observed source: shared EligibleTerminalChoices and Catalog basket sort use acce
 Goal: radio controls announce checked true/false on light/dark phone/tablet without changing testIDs, semantics of authorized terminal list, basket sorting, prices/stock/checkout or API calls. Tests for both terminal variants and Kasa sort controls. No physical TalkBack/VoiceOver/200%/device tests yet. This does not verify physical terminal association or money authorization.
 
 Local Node, RN, device: NOT RUN at start. Merge only exact PR-head both JS TypeScript/ESLint/Jest and source contracts SUCCESS, clean base and SHA-locked squash.
+
+## IN_PROGRESS source checkpoint
+Updated `EligibleTerminalChoices.tsx` and `CatalogPanel.tsx` to report radio `checked` true/false. Added test coverage in `EligibleTerminalChoices.test.tsx` four theme/variant cases and `CatalogBasketSort.test.tsx` light/dark sort transitions with no basket mutation. Updated architecture/status/plan. Local tests NOT RUN; exact-head CI mandatory. No financial gate changed.
