@@ -1,3 +1,8 @@
+## POS-ARCH-003 M3 | Voluntary owner-manager product metadata management (2026-12-02)
+
+- [ ] [Scoped mobile #332](https://github.com/kemallaydn/fac-pos-mobile/issues/332): strict unpriced versioned GET detail/PATCH description/POST disable client, safe current server version, confirmation and no repeat on uncertain outcome, no old session A→B→A, light/dark Jest tests, existing list compatibility. [M3 contract](docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md); backend #187 [PR #188](https://github.com/kemallaydn/fac-pos-backend/pull/188) SUCCESS/merged. Exact mobile PR HEAD JS/Jest/TS/ESLint/HTTPS and Source Contracts CI required before merge.
+- [ ] Provider approved internal pricebook, stock ledger and unit/tax authority; external PMS/hybrid policy and device/PSP/fiscal acceptance are future epics. Mobile #327 and backend #178 remain OPEN.
+
 ## POS-ARCH-003 M2 | OWNER/MANAGER internal products list (2026-12-01)
 
 - [ ] [Scoped #330](https://github.com/kemallaydn/fac-pos-mobile/issues/330): versioned GET internal catalog read-only identity, strict matched tenant/stored aliases with page≤1000/limit≤50, no-store, phone/tablet manager-only manual list and A→B→A guards. Requires same PR-head TS/ESLint/Jest/HTTPS + source contracts SUCCESS and clean expected-head squash. Backend [#184](https://github.com/kemallaydn/fac-pos-backend/pull/184) already merged; internal feature still OFF by default. Parent [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) remains OPEN for real units/pricing/stocks and provider/hardware acceptance.

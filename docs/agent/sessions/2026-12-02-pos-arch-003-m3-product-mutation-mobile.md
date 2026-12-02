@@ -8,3 +8,9 @@
 - Local Node/TS/Jest NOT RUN; exact mobile JS/TypeScript/ESLint/Jest and Source Contracts CI SUCCESS required and backend B1.5 merged before any mobile merge. Real device/PSP/fiscal acceptance not run. Both epics OPEN.
 
 ## CHECKPOINTS
+
+## CHECKPOINT 2026-12-02T11:36:16.264Z | M3 CLIENT, UI AND JEST SOURCE AUTHORED
+
+- Backend B1.5 PR #188 exact Java25/PostgreSQL 563/563 SUCCESS, merged to `8957c8236d0c7dcbb7f7a4a4c5f6e24061acfb91`, scoped #187 closed. M3 backend dependency fulfilled.
+- `PosApiClient` has typed strict six-field product admin detail, PATCH and disable; safe expectedVersion, one request, no-store, no hidden retry, throws on unexpected response. `InternalProductMutationPanel` enforces current owner/manager role, active selected store, verifies latest version before writes, explicit secondary disable confirmation and old callback/session/host/background revocation. Existing `InternalCatalogListPanel` offers an explicit **Ürünü yönet** action and clears old list on confirmed mutation.
+- Jest client, UI and list integration tests added; `docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md`, plan/status updated. No mobile financial/provider/source mode changes. Local npm/Jest/TypeScript/ESLint NOT RUN; exact-head mobile JS/Source Contracts CI required. Parent #327/#178 remain OPEN.
