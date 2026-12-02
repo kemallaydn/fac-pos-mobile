@@ -1,3 +1,8 @@
+## POS-ARCH-003 M2 | Mobile read-only INTERNAL admin product list (2026-12-01)
+
+- Scoped [mobile #330](https://github.com/kemallaydn/fac-pos-mobile/issues/330), backend [PR #184](https://github.com/kemallaydn/fac-pos-backend/pull/184) exact Java25/PostgreSQL #46673994517 SUCCESS 543/543 merged backend main `5415cbafd282e55e1bb7223572d3b992019c3976`. Mobile adds strict typed authenticated no-store GET for admin product list with bounded pages, exact SKU and barcodes, account/store/permission guards, manual refresh, stale async and duplicate page prevention. [Contract](docs/architecture/POS_ARCH_003_M2_INTERNAL_PRODUCT_LIST_MOBILE.md).
+- Local Node/TypeScript/Jest NOT RUN; exact PR HEAD mobile JS/Source Contract CI mandatory before merge; backend flag default OFF. No price/stock/KDV/units, provider selection, financial flows, device/production acceptance. Parent epic #327 stays OPEN.
+
 ## POS-ARCH-003 M1 | INTERNAL product ID admin client (2026-12-01)
 
 - Scoped [mobile #328](https://github.com/kemallaydn/fac-pos-mobile/issues/328), under epic [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327). Added OWNER/MANAGER-only non-financial product ID form in Başlangıç and strict `201` HTTP client against backend [B1.2 PR #182](https://github.com/kemallaydn/fac-pos-backend/pull/182) (currently NOT merged, default-OFF). Source tests authored, exact-head mobile CI required. [Safety and acceptance](docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md).

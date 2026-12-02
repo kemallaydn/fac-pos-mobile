@@ -18,6 +18,7 @@ import SaleRecoveryIndicator from '../features/recovery/SaleRecoveryIndicator';
 import SaleRecoveryQueryPanel from '../features/recovery/SaleRecoveryQueryPanel';
 import CatalogPanel from '../features/catalog/CatalogPanel';
 import InternalProductAdminPanel from '../features/catalog/InternalProductAdminPanel';
+import InternalCatalogListPanel from '../features/catalog/InternalCatalogListPanel';
 import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
 import CashierWorkspace from '../features/cashier/CashierWorkspace';
 import CashierKeyboardAwareDock from '../features/cashier/CashierKeyboardAwareDock';
@@ -352,13 +353,22 @@ export default function PosAppShell() {
                         m.id === selectedStore.merchantId &&
                         (m.role === 'OWNER' || m.role === 'MANAGER') &&
                         m.stores.some(store => store.id === selectedStore.storeId)) ? (
-                        <InternalProductAdminPanel
-                          key={'internal-product:' + session.user.id + ':' +
-                            selectedStore.merchantId + ':' + selectedStore.storeId}
-                          palette={palette} baseUrl={baseUrl} session={session}
-                          merchantId={selectedStore.merchantId}
-                          storeId={selectedStore.storeId}
-                        />
+                        <>
+                          <InternalProductAdminPanel
+                            key={'internal-product:' + session.user.id + ':' +
+                              selectedStore.merchantId + ':' + selectedStore.storeId}
+                            palette={palette} baseUrl={baseUrl} session={session}
+                            merchantId={selectedStore.merchantId}
+                            storeId={selectedStore.storeId}
+                          />
+                          <InternalCatalogListPanel
+                            key={'internal-list:' + session.user.id + ':' +
+                              selectedStore.merchantId + ':' + selectedStore.storeId}
+                            palette={palette} baseUrl={baseUrl} session={session}
+                            merchantId={selectedStore.merchantId}
+                            storeId={selectedStore.storeId}
+                          />
+                        </>
                       ) : null}
                     {session && selectedStore &&
                       session.context.merchants.some(m =>

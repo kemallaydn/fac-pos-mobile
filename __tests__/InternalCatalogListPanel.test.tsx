@@ -1,0 +1,204 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import InternalCatalogListPanel from '../src/features/catalog/InternalCatalogListPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure, type InternalProductListItem,
+} from '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+const userId = '1d621c68-eeb2-4e99-ae4c-9ea0f4967877';
+const merchantId = 'be7ce045-4323-41ed-b7a6-12604f4a495b';
+const storeId = 'ad9633af-c14e-4efc-bbba-2ca305a67e76';
+const productId = '81f92bc0-58d6-4830-bb31-ab64ac4802ae';
+const product: InternalProductListItem = {
+  id: productId, sku: 'SKU-01', description: 'Elma', barcodes: ['000123'],
+};
+const page = (products: readonly InternalProductListItem[], n=0, hasNext=false) => ({
+  merchantId, storeId, page: n, limit: 20, hasNext, products,
+});
+function session(role: 'OWNER'|'MANAGER'|'CASHIER'|'AUDITOR' = 'OWNER'): PosSessionSnapshot {
+  return {
+    accessToken: 'MEMORY_A', accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+    user: {id:userId, displayName:'Sahip'},
+    context: {userId, merchants: [
+      {id:merchantId, name:'Market', role, stores:[{id:storeId, name:'Merkez', code:'01'}]},
+    ]},
+  };
+}
+function setClient(listInternalProducts: jest.Mock) {
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+}
+function render(start:PosSessionSnapshot=session(), scheme:'light'|'dark'='light') {
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  const element=(s:PosSessionSnapshot, store=storeId, baseUrl='https://pos.example.test') => (
+    <InternalCatalogListPanel session={s} merchantId={merchantId} storeId={store}
+      baseUrl={baseUrl} palette={getPosPalette(scheme)}/>
+  );
+  act(()=>{renderer=ReactTestRenderer.create(element(start));});
+  const button=(id:string)=>renderer.root.findAllByProps({testID:id})
+    .find(x=>typeof x.props.onPress==='function')!;
+  const rows=()=>renderer.root.findAllByProps({testID:'internal-catalog-item-'+productId});
+  const notice=()=>renderer.root.findAllByProps({testID:'internal-catalog-notice'});
+  return {renderer, button, rows, notice,
+    update:(s:PosSessionSnapshot, store=storeId, baseUrl='https://pos.example.test') =>
+      act(()=>renderer.update(element(s,store,baseUrl)))};
+}
+
+test.each(['light','dark'] as const)(
+  '%s: OWNER explicitly reads exact unpriced identities, no automatic request', async scheme => {
+    const list=jest.fn().mockResolvedValue(page([product]));
+    setClient(list);
+    const view=render(session(),scheme);
+    try {
+      expect(list).not.toHaveBeenCalled();
+      await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenCalledWith({
+        accessToken:'MEMORY_A',merchantId,storeId,page:0,limit:20,
+      });
+      expect(view.rows().length).toBeGreaterThan(0);
+      const ui=JSON.stringify(view.renderer.toJSON());
+      expect(ui).toContain('000123');
+      expect(ui).not.toMatch(/Ödeme onaylandı|Fiyat: [0-9]|Stok: [0-9]/);
+      expect(view.renderer.root.findAllByProps({testID:'internal-catalog-more'}))
+        .toHaveLength(0);
+    } finally {act(()=>view.renderer.unmount());}
+  },
+);
+
+test('MANAGER sees own store, CASHIER/AUDITOR cannot see or trigger product list', () => {
+  const list=jest.fn();
+  setClient(list);
+  const view=render(session('MANAGER'));
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'}))
+    .not.toHaveLength(0);
+  view.update(session('CASHIER'));
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'}))
+    .toHaveLength(0);
+  view.update(session('AUDITOR'));
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'}))
+    .toHaveLength(0);
+  expect(list).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('foreign store, expired session and forged user scope hide products', () => {
+  const list=jest.fn(); setClient(list);
+  const view=render(session());
+  view.update(session(),'94b53896-e56a-494f-a857-eac555c43b0e');
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'})).toHaveLength(0);
+  const expired={...session(),accessTokenExpiresAt:'2000-01-01T00:00:00Z'};
+  view.update(expired);
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'})).toHaveLength(0);
+  const wrong={...session(),context:{...session().context,userId:storeId}};
+  view.update(wrong);
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-list'})).toHaveLength(0);
+  expect(list).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
+
+test('page 0 then page 1 appends bounded identities without duplicate requests', async()=>{
+  const first:InternalProductListItem[]=Array.from({length:20},(_,i)=>({
+    id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
+    sku:'SKU-'+i,description:'Ürün '+i,barcodes:['00'+i],
+  }));
+  const list=jest.fn()
+    .mockResolvedValueOnce(page(first,0,true))
+    .mockResolvedValueOnce(page([product],1,false));
+  setClient(list);
+  const view=render();
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-more'}).length)
+    .toBeGreaterThan(0);
+  await act(async()=>{view.button('internal-catalog-more').props.onPress();});
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenNthCalledWith(2,{
+    accessToken:'MEMORY_A',merchantId,storeId,page:1,limit:20,
+  });
+  expect(view.rows().length).toBeGreaterThan(0);
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-more'})).toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('duplicate product on subsequent page clears the earlier snapshot', async()=>{
+  const first: InternalProductListItem[]=Array.from({length:20},(_,i)=>({
+    id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
+    sku:'A'+i,description:'Ürün '+i,barcodes:['0'+i],
+  }));
+  const list=jest.fn()
+    .mockResolvedValueOnce(page(first,0,true))
+    .mockResolvedValueOnce(page([first[0]],1,false));
+  setClient(list);
+  const view=render();
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  await act(async()=>{view.button('internal-catalog-more').props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-item-'+first[0].id}))
+    .toHaveLength(0);
+  expect(String(view.notice()[0].props.children)).toContain('doğrulanamadı');
+  expect(list).toHaveBeenCalledTimes(2);
+  act(()=>view.renderer.unmount());
+});
+
+test('retained press callback never doubles an in-flight GET', async()=>{
+  let complete!:(v:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{complete=r;});
+  const list=jest.fn().mockReturnValue(pending);setClient(list);
+  const view=render();
+  const press=view.button('internal-catalog-refresh').props.onPress as ()=>void;
+  act(()=>{press();press();press();});
+  expect(list).toHaveBeenCalledTimes(1);
+  await act(async()=>{complete(page([product]));await pending;});
+  expect(view.rows().length).toBeGreaterThan(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('scope A→B→A cannot restore an earlier untrusted HTTP response', async()=>{
+  let complete!:(v:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{complete=r;});
+  const list=jest.fn().mockReturnValue(pending);setClient(list);
+  const current=session();
+  const view=render(current);
+  act(()=>{view.button('internal-catalog-refresh').props.onPress();});
+  view.update({...current,accessToken:'MEMORY_B'});
+  view.update(current);
+  await act(async()=>{complete(page([product]));await pending;});
+  expect(view.rows()).toHaveLength(0);
+  expect(view.renderer.root.findAllByProps({testID:'internal-catalog-empty'}))
+    .toHaveLength(0);
+  expect(view.notice()).toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('in-place bearer mutation revokes a delayed response even before render', async()=>{
+  let complete!:(v:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{complete=r;});
+  const list=jest.fn().mockReturnValue(pending);setClient(list);
+  const live=session() as PosSessionSnapshot & {accessToken:string};
+  const view=render(live);
+  act(()=>{view.button('internal-catalog-refresh').props.onPress();});
+  live.accessToken='ROTATED';
+  await act(async()=>{complete(page([product]));await pending;});
+  expect(view.rows()).toHaveLength(0);
+  act(()=>view.renderer.unmount());
+});
+
+test('403 clears stale list; network error never invents a page', async()=>{
+  const list=jest.fn()
+    .mockResolvedValueOnce(page([product]))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN',403));
+  setClient(list);
+  const view=render();
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  expect(view.rows().length).toBeGreaterThan(0);
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  expect(view.rows()).toHaveLength(0);
+  expect(String(view.notice()[0].props.children)).toContain('yetkin yok');
+  act(()=>view.renderer.unmount());
+});

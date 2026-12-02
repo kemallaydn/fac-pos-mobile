@@ -102,6 +102,18 @@ export type InternalRegisteredProduct = Readonly<{
   id: string; merchantId: string; sku: string; description: string; barcode: string;
 }>;
 
+export type InternalProductListQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  page?: number; limit?: number;
+}>;
+export type InternalProductListItem = Readonly<{
+  id: string; sku: string; description: string; barcodes: readonly string[];
+}>;
+export type InternalProductListPage = Readonly<{
+  merchantId: string; storeId: string; page: number; limit: number;
+  hasNext: boolean; products: readonly InternalProductListItem[];
+}>;
+
 export type OperatorRosterEntry = Readonly<{
   userId: string;
   displayName: string;
@@ -956,7 +968,7 @@ export function createPosApiClient(options: PosApiOptions) {
   const transport: HttpTransport = options.transport ?? fetch;
 
   type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
-    '/api/v1/catalog/items/lookup' | '/api/v1/terminals/eligible' |
+    '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
@@ -976,7 +988,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/internal-catalog/products' || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'POST' && (path === '/api/v1/internal-catalog/products' || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
@@ -1096,6 +1108,65 @@ export function createPosApiClient(options: PosApiOptions) {
       return {id: value.id, merchantId: value.merchantId,
         sku: input.sku, description: input.description, barcode: input.barcode};
     },
+    /**
+     * Identity-only INTERNAL admin GET, never a finance/source selection.
+     * No local cached authority: every page uses current verified bearer.
+     */
+    async listInternalProducts(input: InternalProductListQuery): Promise<InternalProductListPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request('/api/v1/internal-catalog/products', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit', 'hasNext', 'products']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          value.page !== page || value.limit !== limit || typeof value.hasNext !== 'boolean' ||
+          !Array.isArray(value.products) || value.products.length > limit ||
+          (value.hasNext && (value.products.length !== limit || page === 1000))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const ids = new Set<string>();
+      const codes = new Set<string>();
+      const products: InternalProductListItem[] = value.products.map((entry: unknown) => {
+        if (!strictObject(entry, ['id', 'sku', 'description', 'barcodes']) ||
+            typeof entry.id !== 'string' || !UUID.test(entry.id) ||
+            ids.has(entry.id.toLowerCase()) ||
+            typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) ||
+            !validText(entry.description, 200) ||
+            entry.description !== entry.description.trim() ||
+            /[\u0000-\u001f\u007f]/.test(entry.description) ||
+            !Array.isArray(entry.barcodes) ||
+            entry.barcodes.length < 1 || entry.barcodes.length > 200) {
+          throw new PosApiFailure('INVALID_RESPONSE');
+        }
+        ids.add(entry.id.toLowerCase());
+        const barcodes: string[] = entry.barcodes.map((barcode: unknown) => {
+          if (typeof barcode !== 'string' || !BARCODE.test(barcode) ||
+              codes.has(barcode)) throw new PosApiFailure('INVALID_RESPONSE');
+          codes.add(barcode);
+          return barcode;
+        });
+        return {id: entry.id, sku: entry.sku,
+          description: entry.description, barcodes};
+      });
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        page, limit, hasNext: value.hasNext, products};
+    },
+
     /** OWNER-only same-merchant staff inventory; never grants staff or terminal powers. */
     async ownerOperatorRoster(input: OperatorRosterQuery): Promise<OperatorRosterResponse> {
       if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||

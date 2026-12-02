@@ -1,3 +1,7 @@
+## POS-ARCH-003 M2 | OWNER/MANAGER internal products list (2026-12-01)
+
+- [ ] [Scoped #330](https://github.com/kemallaydn/fac-pos-mobile/issues/330): versioned GET internal catalog read-only identity, strict matched tenant/stored aliases with page≤1000/limit≤50, no-store, phone/tablet manager-only manual list and A→B→A guards. Requires same PR-head TS/ESLint/Jest/HTTPS + source contracts SUCCESS and clean expected-head squash. Backend [#184](https://github.com/kemallaydn/fac-pos-backend/pull/184) already merged; internal feature still OFF by default. Parent [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) remains OPEN for real units/pricing/stocks and provider/hardware acceptance.
+
 ## POS-ARCH-003 M1 | Nonfinancial INTERNAL product identity form (2026-12-01)
 
 - [ ] [Mobile #328](https://github.com/kemallaydn/fac-pos-mobile/issues/328): typed exact 201 POST, strictly scoped owner-manager voluntary product identity admin form, no-store, fail-closed after role/session A→B→A, no hidden retries on unknown outcome. [Doc](docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md). Exact PR HEAD JS/TS/ESLint/Jest/source-contract PASS and backend [#181/#182](https://github.com/kemallaydn/fac-pos-backend/pull/182) merge required before source acceptance; mobile epic #327 remains OPEN.

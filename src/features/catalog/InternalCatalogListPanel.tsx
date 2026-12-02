@@ -1,0 +1,218 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure, type InternalProductListItem,
+} from '../../infrastructure/http/PosApiClient';
+import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
+
+type Props = Readonly<{
+  palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
+  merchantId: string; storeId: string;
+}>;
+type Scope = Readonly<{
+  bearer: string; expiresAt: string; userId: string;
+  merchantId: string; storeId: string; baseUrl: string; role: string;
+  context: PosSessionSnapshot['context'];
+  session: PosSessionSnapshot;
+}>;
+type Page = Readonly<{
+  scope: Scope; loaded: boolean; page: number;
+  hasNext: boolean; products: readonly InternalProductListItem[];
+}>;
+
+function empty(scope: Scope): Page {
+  return {scope, loaded: false, page: 0, hasNext: false, products: []};
+}
+
+/** Voluntary administrative read-only identities; never trusted price/stock. */
+export default function InternalCatalogListPanel({
+  palette, baseUrl, session, merchantId, storeId,
+}: Props) {
+  const merchant = session.context.merchants.find(m => m.id === merchantId);
+  const role = merchant?.role ?? 'UNKNOWN';
+  const next: Scope = {
+    bearer: session.accessToken, expiresAt: session.accessTokenExpiresAt,
+    userId: session.user.id, merchantId, storeId, baseUrl, role,
+    context: session.context, session,
+  };
+  const scopeRef = useRef<Scope>(next);
+  const previous = scopeRef.current;
+  if (previous.bearer !== next.bearer || previous.expiresAt !== next.expiresAt ||
+      previous.userId !== next.userId || previous.merchantId !== next.merchantId ||
+      previous.storeId !== next.storeId || previous.baseUrl !== next.baseUrl ||
+      previous.role !== next.role || previous.context !== next.context ||
+      previous.session !== next.session) {
+    scopeRef.current = next;
+  }
+  const bound = scopeRef.current;
+  const [view, setView] = useState<Page>(() => empty(bound));
+  const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const allowed = () => {
+    const currentMerchant = session.context.merchants.find(m => m.id === merchantId);
+    return sessionHasValidScope(session) &&
+      (currentMerchant?.role === 'OWNER' || currentMerchant?.role === 'MANAGER') &&
+      currentMerchant.stores.some(store => store.id === storeId);
+  };
+  const isCurrent = () => scopeRef.current === bound && allowed() &&
+    session.accessToken === bound.bearer && session.user.id === bound.userId &&
+    session.accessTokenExpiresAt === bound.expiresAt &&
+    session.context.merchants.find(m => m.id === merchantId)?.role === bound.role;
+
+  useEffect(() => {
+    generation.current++;
+    pending.current = false;
+    setView(empty(scopeRef.current));
+    setBusy(false);
+    setNotice(null);
+  }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
+      session.user.id, baseUrl, merchantId, storeId, role]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      scopeRef.current = {...scopeRef.current};
+      generation.current++;
+      pending.current = false;
+      setView(empty(scopeRef.current));
+      setBusy(false);
+      setNotice(null);
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => () => {
+    generation.current++;
+    scopeRef.current = {...scopeRef.current};
+  }, []);
+
+  if (!allowed()) return null;
+  const page = view.scope === bound ? view : empty(bound);
+  const visibleNotice = notice?.scope === bound ? notice.text : '';
+  const hasNext = page.loaded && page.hasNext && page.page < 1000;
+  const styles = StyleSheet.create({
+    card: {backgroundColor: palette.surface, borderColor: palette.border,
+      borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.lg},
+    title: {color: palette.ink, fontSize: 18, fontWeight: '800'},
+    hint: {color: palette.muted, fontSize: 14, marginTop: space.sm, lineHeight: 22},
+    button: {minHeight: layoutTokens.minTouchTarget, borderRadius: 10,
+      backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border,
+      justifyContent: 'center', alignItems: 'center', marginTop: space.md,
+      paddingHorizontal: space.lg},
+    buttonLabel: {color: palette.ink, fontWeight: '800', fontSize: 15},
+    disabled: {opacity: 0.45},
+    item: {borderTopWidth: 1, borderTopColor: palette.border,
+      paddingVertical: space.md, marginTop: space.sm},
+    itemTitle: {fontSize: 16, fontWeight: '700', color: palette.ink},
+    barcode: {fontSize: 13, marginTop: space.xs, color: palette.muted, lineHeight: 20},
+    notice: {color: palette.caution, lineHeight: 20, marginTop: space.md},
+  });
+
+  const describe = (error: unknown): string => {
+    if (!(error instanceof PosApiFailure)) return 'Ürün listesi alınamadı.';
+    if (error.kind === 'UNAUTHORIZED') return 'Oturum sona erdi. Yeniden giriş yap.';
+    if (error.kind === 'FORBIDDEN') return 'Bu mağazanın ürün yönetimine yetkin yok.';
+    if (error.kind === 'HTTP_ERROR' && error.status === 404) {
+      return 'Dahili ürün yönetimi bu sunucuda açık değil.';
+    }
+    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE') {
+      return 'Bağlantı yok. Görünen liste eski olabilir; manuel yenile.';
+    }
+    if (error.kind === 'INVALID_RESPONSE') {
+      return 'Sunucu ürün listesi doğrulanamadı. Yeniden yükle.';
+    }
+    return 'Ürün listesi açılamadı.';
+  };
+
+  async function load(more: boolean) {
+    if (!isCurrent() || pending.current ||
+        (more && (!page.loaded || !hasNext))) return;
+    const requestedPage = more ? page.page + 1 : 0;
+    const epoch = ++generation.current;
+    pending.current = true;
+    setBusy(true);
+    setNotice(null);
+    if (!more) setView(empty(bound));
+    try {
+      const response = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
+        .listInternalProducts({
+          accessToken: session.accessToken, merchantId, storeId,
+          page: requestedPage, limit: 20,
+        });
+      if (epoch !== generation.current || !isCurrent()) return;
+      // No duplicated or shifted product / barcode page may append.
+      const prior = more ? page.products : [];
+      const ids = new Set(prior.map(item => item.id.toLowerCase()));
+      const barcodes = new Set(prior.flatMap(item => item.barcodes));
+      for (const row of response.products) {
+        if (ids.has(row.id.toLowerCase()) ||
+            row.barcodes.some(barcode => barcodes.has(barcode))) {
+          throw new PosApiFailure('INVALID_RESPONSE');
+        }
+        ids.add(row.id.toLowerCase());
+        row.barcodes.forEach(barcode => barcodes.add(barcode));
+      }
+      setView({
+        scope: bound, loaded: true, page: requestedPage,
+        hasNext: response.hasNext, products: [...prior, ...response.products],
+      });
+    } catch (error) {
+      if (epoch !== generation.current || !isCurrent()) return;
+      const unsafe = error instanceof PosApiFailure &&
+        (error.kind === 'UNAUTHORIZED' || error.kind === 'FORBIDDEN' ||
+          error.kind === 'INVALID_RESPONSE');
+      if (unsafe || !more) setView(empty(bound));
+      setNotice({scope: bound, text: describe(error)});
+    } finally {
+      if (epoch === generation.current && isCurrent()) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <View testID="internal-catalog-list" style={styles.card}>
+      <Text style={styles.title}>Dahili ürünler</Text>
+      <Text style={styles.hint}>
+        Yalnızca yetkili yönetici. Ürün adı, SKU ve barkod kimliği listelenir;
+        güncel fiyat, stok, vergi ve satış onayı içermez.
+      </Text>
+      <Pressable testID="internal-catalog-refresh" accessibilityRole="button"
+        accessibilityLabel="Dahili ürün listesini yenile"
+        accessibilityState={{disabled: busy}} disabled={busy}
+        onPress={() => {void load(false);}}
+        style={[styles.button, busy && styles.disabled]}>
+        <Text style={styles.buttonLabel}>{busy ? 'Yükleniyor…' : 'Ürünleri görüntüle / yenile'}</Text>
+      </Pressable>
+      {page.loaded && page.products.length === 0 ? (
+        <Text testID="internal-catalog-empty" style={styles.hint}>Bu işletmede aktif dahili ürün bulunamadı.</Text>
+      ) : null}
+      {page.products.map(item => (
+        <View key={item.id} testID={'internal-catalog-item-' + item.id}
+          style={styles.item}>
+          <Text style={styles.itemTitle}>{item.description} · {item.sku}</Text>
+          <Text style={styles.barcode}>
+            Barkod: {item.barcodes.slice(0, 3).join(' · ')}
+            {item.barcodes.length > 3 ? ' (+' + (item.barcodes.length - 3) + ')' : ''}
+          </Text>
+        </View>
+      ))}
+      {hasNext ? (
+        <Pressable testID="internal-catalog-more" accessibilityRole="button"
+          accessibilityLabel="Sonraki dahili ürün sayfasını yükle"
+          accessibilityState={{disabled: busy}} disabled={busy}
+          onPress={() => {void load(true);}}
+          style={[styles.button, busy && styles.disabled]}>
+          <Text style={styles.buttonLabel}>Daha fazla ürün</Text>
+        </Pressable>
+      ) : null}
+      {visibleNotice ? (
+        <Text testID="internal-catalog-notice" accessibilityLiveRegion="polite"
+          style={styles.notice}>{visibleNotice}</Text>
+      ) : null}
+    </View>
+  );
+}
