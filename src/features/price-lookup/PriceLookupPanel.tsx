@@ -115,6 +115,7 @@ export default function PriceLookupPanel({
   const barcodeIntent = useBarcodeReadIntent(barcode);
   const [found, setFound] = useState<FoundIdentity | null>(null);
   const [notice, setNotice] = useState('');
+  const [supportRequestId, setSupportRequestId] = useState<string | undefined>();
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
@@ -141,6 +142,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setNotice('');
+    setSupportRequestId(undefined);
     setRetryScope(null);
     setBusy(false);
     setLoadingTerminals(false);
@@ -196,6 +198,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setNotice('');
+    setSupportRequestId(undefined);
     setRetryScope(null);
     setLoadingTerminals(true);
     try {
@@ -212,7 +215,11 @@ export default function PriceLookupPanel({
         setNotice('Bu mağazada sorgu için yetkili terminal bulunamadı.');
       }
     } catch (error) {
-      if (isCurrent(version, session, store)) setNotice(describeEligibleTerminalListFailure(error));
+      if (isCurrent(version, session, store)) {
+        setNotice(describeEligibleTerminalListFailure(error));
+        setSupportRequestId(error instanceof PosApiFailure
+          ? error.diagnosticRequestId : undefined);
+      }
     } finally {
       if (isCurrent(version, session, store)) setLoadingTerminals(false);
     }
@@ -232,6 +239,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setSupportRequestId(undefined);
     setRetryScope(null);
   }
 
@@ -247,6 +255,7 @@ export default function PriceLookupPanel({
     setFound(null);
     setBusy(false);
     setNotice('');
+    setSupportRequestId(undefined);
     setRetryScope(null);
   }
 
@@ -267,6 +276,7 @@ export default function PriceLookupPanel({
     setBusy(true);
     setFound(null);
     setNotice('');
+    setSupportRequestId(undefined);
     setRetryScope(null);
     try {
       const response = await createPosApiClient({
@@ -289,6 +299,8 @@ export default function PriceLookupPanel({
     } catch (error) {
       if (isCurrent(version, session, store)) {
         setNotice(describeFailure(error));
+        setSupportRequestId(error instanceof PosApiFailure
+          ? error.diagnosticRequestId : undefined);
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: store.merchantId, storeId: store.storeId,
           baseUrl, terminalId: requestedTerminal, barcode: requestedBarcode,
@@ -383,7 +395,10 @@ export default function PriceLookupPanel({
           </Pressable>
           {notice ? (
             <Text testID="price-lookup-notice"
-              accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+              accessibilityLiveRegion="polite" style={s.warning}>
+              {notice + (supportRequestId
+                ? ' Destek istek kodu: ' + supportRequestId : '')}
+            </Text>
           ) : null}
           {showNetworkRetry ? (
             <ReadOnlyIdentityNetworkNotice
