@@ -1366,6 +1366,85 @@ export function createPosApiClient(options: PosApiOptions) {
       return detail;
     },
 
+    /** Administrative DRAFT only; no tax, inventory or checkout authority. */
+    async createInternalPriceDraft(input: InternalPriceDraftCreate): Promise<InternalPriceDraftView> {
+      priceDraftScope(input);
+      if (!input || typeof input.productId !== 'string' || !UUID.test(input.productId) ||
+          typeof input.currencyCode !== 'string' || !DRAFT_CURRENCY.test(input.currencyCode) ||
+          !Number.isSafeInteger(input.minorDigits) || input.minorDigits < 0 ||
+          input.minorDigits > 3 || !canonicalDraftLong(input.unitPriceMinor, false)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const value = await request('/api/v1/internal-price-drafts', 'POST',
+        input.accessToken, {
+          merchantId: input.merchantId, storeId: input.storeId,
+          productId: input.productId, currencyCode: input.currencyCode,
+          minorDigits: input.minorDigits, unitPriceMinor: input.unitPriceMinor,
+        }, 201);
+      const draft = decodePriceDraft(value, input, {
+        productId: input.productId, currencyCode: input.currencyCode,
+      });
+      if (draft.minorDigits !== input.minorDigits ||
+          draft.unitPriceMinor !== input.unitPriceMinor || draft.version !== '0') {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return draft;
+    },
+
+    /** Discover existing DRAFT by scoped product + currency after app restart. */
+    async findInternalPriceDraft(input: InternalPriceDraftLookup): Promise<InternalPriceDraftView> {
+      priceDraftScope(input);
+      if (!input || typeof input.productId !== 'string' || !UUID.test(input.productId) ||
+          typeof input.currencyCode !== 'string' || !DRAFT_CURRENCY.test(input.currencyCode)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&productId=' + encodeURIComponent(input.productId) +
+        '&currencyCode=' + encodeURIComponent(input.currencyCode);
+      const value = await request('/api/v1/internal-price-drafts', 'GET',
+        input.accessToken, undefined, 200, query);
+      return decodePriceDraft(value, input, {
+        productId: input.productId, currencyCode: input.currencyCode,
+      });
+    },
+
+    /** Read only one unapproved DRAFT in the current merchant/store. */
+    async getInternalPriceDraft(input: InternalPriceDraftById): Promise<InternalPriceDraftView> {
+      priceDraftScope(input);
+      if (!input || typeof input.draftId !== 'string' || !UUID.test(input.draftId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId);
+      const path = ('/api/v1/internal-price-drafts/' + input.draftId) as GetPath;
+      const value = await request(path, 'GET', input.accessToken, undefined, 200, query);
+      return decodePriceDraft(value, input, {draftId: input.draftId});
+    },
+
+    /** Exact version, never retry uncertain PATCH or auto-publish. */
+    async reviseInternalPriceDraft(input: InternalPriceDraftRevise):
+      Promise<InternalPriceDraftView> {
+      priceDraftScope(input);
+      if (!input || typeof input.draftId !== 'string' || !UUID.test(input.draftId) ||
+          !canonicalDraftLong(input.expectedVersion, true) ||
+          !canonicalDraftLong(input.unitPriceMinor, false)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const nextVersion = incrementDraftVersion(input.expectedVersion);
+      if (nextVersion === null) throw new PosApiFailure('CONFIGURATION');
+      const path = ('/api/v1/internal-price-drafts/' + input.draftId) as PatchPath;
+      const value = await request(path, 'PATCH', input.accessToken, {
+          merchantId: input.merchantId, storeId: input.storeId,
+          expectedVersion: input.expectedVersion, unitPriceMinor: input.unitPriceMinor,
+        }, 200);
+      const draft = decodePriceDraft(value, input, {draftId: input.draftId});
+      if (draft.unitPriceMinor !== input.unitPriceMinor || draft.version !== nextVersion) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return draft;
+    },
+
     /** OWNER-only same-merchant staff inventory; never grants staff or terminal powers. */
     async ownerOperatorRoster(input: OperatorRosterQuery): Promise<OperatorRosterResponse> {
       if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
