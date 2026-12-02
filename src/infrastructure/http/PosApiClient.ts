@@ -1040,6 +1040,7 @@ export function createPosApiClient(options: PosApiOptions) {
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
     if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+        (method === 'PATCH' && path.startsWith('/api/v1/internal-catalog/products/')) ||
         (method === 'POST' && (path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
@@ -1224,7 +1225,7 @@ export function createPosApiClient(options: PosApiOptions) {
      */
     async getInternalProductAdmin(input: InternalProductAdminQuery): Promise<InternalProductAdminDetail> {
       checkedInternalAdminScope(input);
-      const path = '/api/v1/internal-catalog/products/' + encodeURIComponent(input.productId);
+      const path = `/api/v1/internal-catalog/products/${encodeURIComponent(input.productId)}` as const;
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
         '&storeId=' + encodeURIComponent(input.storeId);
       const detail = decodeInternalAdminDetail(await request(path, 'GET',
@@ -1249,7 +1250,7 @@ export function createPosApiClient(options: PosApiOptions) {
         merchantId: input.merchantId, storeId: input.storeId,
         expectedVersion: input.expectedVersion, description: input.description,
       };
-      const value = await request('/api/v1/internal-catalog/products/' + input.productId,
+      const value = await request(`/api/v1/internal-catalog/products/${input.productId}`,
         'PATCH', input.accessToken, body, 200);
       const detail = decodeInternalAdminDetail(value, input);
       if (!detail.active || detail.description !== input.description ||
@@ -1270,7 +1271,7 @@ export function createPosApiClient(options: PosApiOptions) {
         expectedVersion: input.expectedVersion,
       };
       const value = await request(
-        '/api/v1/internal-catalog/products/' + input.productId + '/disable',
+        `/api/v1/internal-catalog/products/${input.productId}/disable`,
         'POST', input.accessToken, body, 200);
       const detail = decodeInternalAdminDetail(value, input);
       if (detail.active || detail.version !== input.expectedVersion + 1) {
