@@ -91,11 +91,14 @@ test('network failure shows bounded duration but does not retry or add a product
   const v=fixture('light',lookupCatalog);
   try{
     await v.prepare();
+    // Terminal selection may clear a volatile basket. The lookup itself
+    // must not trigger another clear or mutate the verified identity list.
+    const clearsBeforeLookup = v.props.onClear.mock.calls.length;
     await v.lookup();
     expect(v.duration()).toBeDefined();
     expect(lookupCatalog).toHaveBeenCalledTimes(1);
     expect(v.props.onAdd).not.toHaveBeenCalled();
-    expect(v.props.onClear).toHaveBeenCalledTimes(1);
+    expect(v.props.onClear).toHaveBeenCalledTimes(clearsBeforeLookup);
   }finally{act(()=>v.renderer.unmount());}
 });
 

@@ -17,3 +17,7 @@ Added `catalogLookupDurationModel.ts` (Performance API clock with safe Date fall
 ## IN_PROGRESS | First-head CI failure and repair
 
 Initial PR HEAD `668bda571e21372c9b7d7de7c75cd7b32f7761a9`: Source Contracts #46981591667 SUCCESS, JavaScript #46981591951 FAILED TypeScript TS2304 on direct global `performance` (RN tsconfig lacks DOM declaration); Jest not run for this head. Replaced direct reference with optional structural `globalThis` typed cast while keeping monotonic clock + safe Date fallback. New HEAD must pass **both** exact-head CI checks; no first-head green claim.
+
+## IN_PROGRESS | Second-head Jest expectation repair
+
+PR HEAD `10bf894c83a2897b0b5fe2b0788b0b0c9eee1f99`: TypeScript/ESLint passed; Jest run #46981827846 FAILED 1 of 875 because the new network-failure test assumed terminal setup calls `onClear` exactly once, but current CatalogPanel intentionally calls it for its initial terminal-loader reset and terminal choice. The request does not issue a new clear. Revised test captures pre-lookup onClear count and asserts lookup does not increase it. Source Contracts for this head not treated as next-head pass; both final HEAD workflows required.
