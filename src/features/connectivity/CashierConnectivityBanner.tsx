@@ -106,7 +106,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
       inFlight.current = false;
       active.current = false;
     };
-  }, [baseUrl, check]);
+  }, [baseUrl, check, origin]);
 
   const disabled = stage === 'unconfigured' ||
     stage === 'paused' || stage === 'checking';

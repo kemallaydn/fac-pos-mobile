@@ -20,3 +20,7 @@ NEXT: implement and add pure A->B->A scope + React regressions, open PR, inspect
 ## IN_PROGRESS | source checkpoint
 
 Changed `CashierConnectivityBanner.tsx`, `cashierReachabilityModel.ts`, `__tests__/CashierConnectivityBanner.test.tsx`, `docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md`, status and plan. Added origin-owned displayed reachability observation with render-time stale success suppression and pure A->B->A / component pending GET regressions. Existing disabled money flags, HTTP and React AppState guards unchanged. Local tests NOT RUN; exact-head CI needed.
+
+## IN_PROGRESS | exact-head CI repair
+
+First PR head `b8971302b04b0031a22dbff83af9363b42f558bc`: Source Contracts run #46975822189 SUCCESS; JS run #46975822372 FAILURE at ESLint `react-hooks/exhaustive-deps` missing `origin` in the existing AppState effect because it now writes origin-bound status. TypeScript stage passed; Jest did not run on this failed head. Repaired effect dependencies `[baseUrl, check, origin]` without changing runtime flow. New current HEAD CI must be rerun; do NOT merge based on old runs.
