@@ -87,7 +87,7 @@ export default function InternalCatalogListPanel({
       setBusy(false);
       setNotice(null);
       setSelection(null);
-    setPriceSelection(null);
+      setPriceSelection(null);
     });
     return () => subscription.remove();
   }, []);
@@ -145,7 +145,7 @@ export default function InternalCatalogListPanel({
     if (!more) {
       setView(empty(bound));
       setSelection(null);
-    setPriceSelection(null);
+      setPriceSelection(null);
     }
     try {
       const response = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -260,7 +260,7 @@ export default function InternalCatalogListPanel({
           onApplied={action => {
             if (!isCurrent()) return;
             setSelection(null);
-    setPriceSelection(null);
+            setPriceSelection(null);
             setView(empty(bound));
             setNotice({scope:bound,text: action === 'disable'
               ? 'Ürün pasife alındı. Güncel ürün listesini yenile.'
