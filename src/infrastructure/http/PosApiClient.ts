@@ -114,6 +114,21 @@ export type InternalProductListPage = Readonly<{
   hasNext: boolean; products: readonly InternalProductListItem[];
 }>;
 
+/** Server-verified, versioned administrative INTERNAL identity, never price/stock. */
+export type InternalProductAdminQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; productId: string;
+}>;
+export type InternalProductRename = InternalProductAdminQuery & Readonly<{
+  expectedVersion: number; description: string;
+}>;
+export type InternalProductDisable = InternalProductAdminQuery & Readonly<{
+  expectedVersion: number;
+}>;
+export type InternalProductAdminDetail = Readonly<{
+  id: string; merchantId: string; sku: string; description: string;
+  active: boolean; version: number;
+}>;
+
 export type OperatorRosterEntry = Readonly<{
   userId: string;
   displayName: string;
@@ -306,7 +321,7 @@ export type HttpResponse = Readonly<{
 export type HttpTransport = (
   url: string,
   init: {
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     headers: Record<string, string>;
     redirect: 'error';
     signal: AbortSignal;
@@ -959,6 +974,38 @@ function decodeFinancialDetail(value:unknown,input:FinancialDetailQuery):Financi
   return {merchantId:page.merchantId,storeId:page.storeId,preview,lines};
 }
 
+function checkedInternalAdminScope(input: InternalProductAdminQuery): void {
+  if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+      typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+      typeof input.productId !== 'string' || !UUID.test(input.productId)) {
+    throw new PosApiFailure('CONFIGURATION');
+  }
+  verifiedAccessToken(input.accessToken);
+}
+function validInternalVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+function decodeInternalAdminDetail(value: unknown,
+    input: InternalProductAdminQuery): InternalProductAdminDetail {
+  if (!strictObject(value, ['id', 'merchantId', 'sku', 'description', 'active', 'version']) ||
+      typeof value.id !== 'string' || !UUID.test(value.id) ||
+      value.id.toLowerCase() !== input.productId.toLowerCase() ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+      typeof value.sku !== 'string' || !BARCODE.test(value.sku) ||
+      !validText(value.description, 200) ||
+      value.description !== value.description.trim() ||
+      /[\u0000-\u001f\u007f]/.test(value.description) ||
+      typeof value.active !== 'boolean' || !validInternalVersion(value.version)) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  return {
+    id: value.id, merchantId: value.merchantId,
+    sku: value.sku, description: value.description,
+    active: value.active, version: value.version,
+  };
+}
+
 export function createPosApiClient(options: PosApiOptions) {
   const origin = validatedBaseUrl(options.baseUrl, options.allowHttpLoopback === true);
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -967,18 +1014,22 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
+  type GetPath = `/api/v1/internal-catalog/products/${string}` |
+    '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
-    '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
+    '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
+    `/api/v1/internal-catalog/products/${string}/disable` | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
+  type PatchPath = `/api/v1/internal-catalog/products/${string}`;
   type PutPath = `/api/v1/identity-drafts/${string}`;
   type DeletePath = `/api/v1/identity-drafts/${string}`;
 
   async function request(
-    path: GetPath | PostPath | PutPath | DeletePath, method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: GetPath | PostPath | PatchPath | PutPath | DeletePath,
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     token?: string, payload?: unknown,
     expectedStatus: 200 | 201 | 204 = 200,
     query = '',
@@ -988,8 +1039,8 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path === '/api/v1/internal-catalog/products' || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
-        (method === 'POST' && (path === '/api/v1/internal-catalog/products' || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+        (method === 'POST' && (path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -1165,6 +1216,67 @@ export function createPosApiClient(options: PosApiOptions) {
       });
       return {merchantId: input.merchantId, storeId: input.storeId,
         page, limit, hasNext: value.hasNext, products};
+    },
+
+    /**
+     * Identity-only versioned admin read. Explicitly requested by the manager.
+     * Never uses a prior list row as an optimistic mutation authority.
+     */
+    async getInternalProductAdmin(input: InternalProductAdminQuery): Promise<InternalProductAdminDetail> {
+      checkedInternalAdminScope(input);
+      const path = '/api/v1/internal-catalog/products/' + encodeURIComponent(input.productId);
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId);
+      const detail = decodeInternalAdminDetail(await request(path, 'GET',
+        input.accessToken, undefined, 200, query), input);
+      if (!detail.active) throw new PosApiFailure('INVALID_RESPONSE');
+      return detail;
+    },
+
+    /**
+     * No blind or automatic retry; exact expectedVersion from authenticated
+     * detail read, never from unversioned list cache.
+     */
+    async renameInternalProduct(input: InternalProductRename): Promise<InternalProductAdminDetail> {
+      checkedInternalAdminScope(input);
+      if (!validInternalVersion(input.expectedVersion) ||
+          !validText(input.description, 200) ||
+          input.description !== input.description.trim() ||
+          /[\u0000-\u001f\u007f]/.test(input.description)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const body = {
+        merchantId: input.merchantId, storeId: input.storeId,
+        expectedVersion: input.expectedVersion, description: input.description,
+      };
+      const value = await request('/api/v1/internal-catalog/products/' + input.productId,
+        'PATCH', input.accessToken, body, 200);
+      const detail = decodeInternalAdminDetail(value, input);
+      if (!detail.active || detail.description !== input.description ||
+          detail.version !== input.expectedVersion + 1) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return detail;
+    },
+
+    /** Irreversible soft-disable; SKU and aliases stay reserved server-side. */
+    async disableInternalProduct(input: InternalProductDisable): Promise<InternalProductAdminDetail> {
+      checkedInternalAdminScope(input);
+      if (!validInternalVersion(input.expectedVersion)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const body = {
+        merchantId: input.merchantId, storeId: input.storeId,
+        expectedVersion: input.expectedVersion,
+      };
+      const value = await request(
+        '/api/v1/internal-catalog/products/' + input.productId + '/disable',
+        'POST', input.accessToken, body, 200);
+      const detail = decodeInternalAdminDetail(value, input);
+      if (detail.active || detail.version !== input.expectedVersion + 1) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return detail;
     },
 
     /** OWNER-only same-merchant staff inventory; never grants staff or terminal powers. */
