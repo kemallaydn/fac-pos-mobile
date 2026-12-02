@@ -189,7 +189,7 @@ test.each(['light', 'dark'] as const)(
       expect(f.renderer.root.findByProps({
         testID: 'basket-search-input',
       }).props.value).toBe('');
-      expect(f.button('basket-sort-name')!.props.accessibilityState.selected)
+      expect(f.button('basket-sort-name')!.props.accessibilityState.checked)
         .toBe(false);
 
       // Only the new active render may begin and confirm a fresh clear intent.

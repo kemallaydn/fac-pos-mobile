@@ -63,7 +63,7 @@ export default function EligibleTerminalChoices({
             key={terminal.id}
             testID={choiceTestIDPrefix + terminal.id}
             accessibilityRole="radio"
-            accessibilityState={{selected}}
+            accessibilityState={{checked: selected}}
             accessibilityLabel={'Terminal ' + terminal.code}
             onPress={() => onSelect(terminal)}
             style={[s.button, catalog && selected && s.selectedCatalog]}>

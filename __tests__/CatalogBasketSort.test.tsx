@@ -26,7 +26,7 @@ const rows = [
   {barcode: '0869000000003', stockCode: 'SKU-3', description: 'Işık', quantity: 8},
 ];
 
-test('cashier sorts the visible basket without changing identity, quantities or server draft', () => {
+test.each(['light', 'dark'] as const)('%s: cashier sorts visible basket with checked radio state and no mutations', scheme => {
   const onQuantity = jest.fn();
   const onClear = jest.fn();
   const onReplace = jest.fn();
@@ -34,7 +34,7 @@ test('cashier sorts the visible basket without changing identity, quantities or 
   act(() => {
     renderer = ReactTestRenderer.create(
       <CatalogPanel
-        palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+        palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
         session={authorizedSession} selectedStore={authorizedStore} lines={rows}
         onAdd={jest.fn()} onBatchAdd={jest.fn()} onQuantity={onQuantity}
         onClear={onClear} onReplace={onReplace}
@@ -54,16 +54,23 @@ test('cashier sorts the visible basket without changing identity, quantities or 
     act(() => {button!.props.onPress();});
   };
 
+  const radio = (mode: string) => renderer.root
+    .findAllByProps({testID: 'basket-sort-' + mode})
+    .find(node => node.props.accessibilityRole === 'radio')!;
+  expect(radio('entered').props.accessibilityState).toEqual({checked: true});
+  expect(radio('name').props.accessibilityState).toEqual({checked: false});
+  expect(radio('quantity').props.accessibilityState).toEqual({checked: false});
   expect(keys()).toEqual(rows.map(line => 'basket-line-' + line.barcode));
   click('basket-sort-name');
   expect(keys()).toEqual([
     'basket-line-0869000000001', 'basket-line-0869000000003',
     'basket-line-0869000000002',
   ]);
-  expect(renderer.root.findAllByProps({testID: 'basket-sort-name'})
-    .find(node => node.props.accessibilityRole === 'radio')!
-    .props.accessibilityState.selected).toBe(true);
+  expect(radio('name').props.accessibilityState).toEqual({checked: true});
+  expect(radio('entered').props.accessibilityState).toEqual({checked: false});
   click('basket-sort-quantity');
+  expect(radio('quantity').props.accessibilityState).toEqual({checked: true});
+  expect(radio('name').props.accessibilityState).toEqual({checked: false});
   expect(keys()).toEqual([
     'basket-line-0869000000001', 'basket-line-0869000000003',
     'basket-line-0869000000002',
@@ -74,6 +81,8 @@ test('cashier sorts the visible basket without changing identity, quantities or 
   });
   expect(keys()).toEqual(['basket-line-0869000000002']);
   click('basket-sort-entered');
+  expect(radio('entered').props.accessibilityState).toEqual({checked: true});
+  expect(radio('quantity').props.accessibilityState).toEqual({checked: false});
   expect(keys()).toEqual(['basket-line-0869000000002']);
   expect(rows.map(line => line.quantity)).toEqual([2, 8, 8]);
   expect(onQuantity).not.toHaveBeenCalled();

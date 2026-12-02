@@ -1,3 +1,8 @@
+## POS-UX-061 | Terminal and basket sort radio checked accessibility (2026-12-03)
+
+- Scoped partial source improvement for [LEG-137 mobile #160](https://github.com/kemallaydn/fac-pos-mobile/issues/160) and shared terminal [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177): radio controls now use `accessibilityState.checked`, aligning Kasa/Fiyat Gör terminal selection and Kasa basket sort with the existing accessible store radio. Four variant/theme terminal checks and light/dark basket sorting tests added. No API, native SDK, payment, price, stock, session/store authority or route changes; issue acceptance remains OPEN for device TalkBack/200%/provider staging.
+- At PR authoring: no local JS/Android execution. Require exact-head TypeScript/ESLint/Jest and Source Contracts SUCCESS before merge.
+
 ## POS-UX-060 | Hard HTTP deadline for ignored native abort (2026-12-03)
 
 - Partial LEG-139 [mobile #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161): common `PosApiClient.request` now races both transport and JSON parse against a single bounded deadline rather than relying solely on AbortSignal support. TIMEOUT is reported even when fetch/json remains pending; never treat a late 200 as success, and never automatically retry a potentially committed POST. Jest regression covers hung GET/JSON/POST and 401/403 controls. [Design notes](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).

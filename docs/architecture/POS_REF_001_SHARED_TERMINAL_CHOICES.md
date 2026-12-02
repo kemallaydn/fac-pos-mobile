@@ -99,3 +99,9 @@ manufacturer SDK, infer stock/price/VAT or enable payments/fiscal issuance.
 Parent #177 and actual scanner/device/TalkBack/200%-font/provider staging
 acceptance remain OPEN/NOT RUN. Local tests at code authoring NOT RUN;
 both exact-PR-head POS mobile CI workflows must be SUCCESS before merge.
+
+## POS-UX-061 | Correct checked radio accessibility state (2026-12-03)
+
+The shared terminal choice view already provides `accessibilityRole="radio"` on Kasa and Fiyat Gör. The previously emitted `accessibilityState={{selected}}` describes a generic selected state rather than the radio's **checked** state used by the server-authorized store selection. Both terminal variants now use `accessibilityState={{checked: selected}}`; Kasa local unpriced-basket sort radio buttons likewise report `checked`. The semantic role, accessible terminal code label, read-only server candidate membership, minimum 56dp target, existing testIDs and all onPress authority guards remain unchanged.
+
+Four theme/variant tests verify exact checked and unchecked terminal transitions; light/dark basket sorting tests verify checked state as each sort mode changes, without mutating item identity/quantity or triggering draft/server calls. No device TalkBack/VoiceOver/200%-font test, actual terminal pairing, POS provider or money authority is claimed. See #160 and #177 (both remain OPEN).
