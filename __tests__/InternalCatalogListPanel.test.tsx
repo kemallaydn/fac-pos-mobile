@@ -266,3 +266,60 @@ test('logout during selected editor hides edit controls and never writes',async(
   expect(rename).not.toHaveBeenCalled();
   act(()=>view.renderer.unmount());
 });
+
+
+test('OWNER chooses ONAYSIZ DRAFT from verified product list with manual lookup only',async()=>{
+  const list=jest.fn().mockResolvedValue(page([product]));
+  const find=jest.fn().mockResolvedValue({
+    id:'1fe1c56c-18bb-4c05-8d2c-76ba8157e6ec',merchantId,storeId,productId,
+    currencyCode:'TRY',minorDigits:2,unitPriceMinor:'9007199254740993',
+    version:'4',state:'DRAFT',
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,findInternalPriceDraft:find,
+    createInternalPriceDraft:jest.fn(),reviseInternalPriceDraft:jest.fn(),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render(session('OWNER'));
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  expect(view.rows().length).toBeGreaterThan(0);
+  expect(find).not.toHaveBeenCalled();
+  act(()=>{view.button('internal-catalog-price-draft-'+productId).props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'internal-price-draft-panel'}).length)
+    .toBeGreaterThan(0);
+  expect(JSON.stringify(view.renderer.toJSON())).toContain('SATIŞTA KULLANILMAZ');
+  expect(find).not.toHaveBeenCalled();
+  act(()=>{
+    view.renderer.root.findByProps({testID:'internal-price-draft-currency'})
+      .props.onChangeText('TRY');
+  });
+  await act(async()=>{view.button('internal-price-draft-lookup').props.onPress();});
+  expect(find).toHaveBeenCalledWith({
+    accessToken:'MEMORY_A',merchantId,storeId,productId,currencyCode:'TRY',
+  });
+  expect(JSON.stringify(view.renderer.toJSON())).toContain('9007199254740993');
+  act(()=>view.renderer.unmount());
+});
+
+test('role and store change revoke selected price DRAFT before any write',async()=>{
+  const list=jest.fn().mockResolvedValue(page([product]));
+  const create=jest.fn(),revise=jest.fn(),find=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,findInternalPriceDraft:find,
+    createInternalPriceDraft:create,reviseInternalPriceDraft:revise,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render(session('MANAGER'));
+  await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});
+  act(()=>{view.button('internal-catalog-price-draft-'+productId).props.onPress();});
+  expect(view.renderer.root.findAllByProps({testID:'internal-price-draft-panel'}).length)
+    .toBeGreaterThan(0);
+  view.update(session('CASHIER'));
+  expect(view.renderer.root.findAllByProps({testID:'internal-price-draft-panel'}))
+    .toHaveLength(0);
+  view.update(session('MANAGER'),'94b53896-e56a-494f-a857-eac555c43b0e');
+  expect(view.renderer.root.findAllByProps({testID:'internal-price-draft-panel'}))
+    .toHaveLength(0);
+  expect(find).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+  expect(revise).not.toHaveBeenCalled();
+  act(()=>view.renderer.unmount());
+});
