@@ -4,9 +4,13 @@
  * No barcode, merchant, access token, error body or provider ID is captured.
  */
 export function captureLookupClockMs(): number {
-  if (typeof performance !== 'undefined' &&
-      typeof performance.now === 'function') {
-    return performance.now();
+  // RN's TypeScript lib can omit the DOM Performance global even when
+  // Hermes/JSC supplies it. Read the optional native clock structurally.
+  const nativePerformance = (globalThis as unknown as {
+    performance?: {now?: () => number};
+  }).performance;
+  if (typeof nativePerformance?.now === 'function') {
+    return nativePerformance.now();
   }
   // Fallback for runtimes without Performance API. Wall-clock jumps are
   // rejected by the same duration bounds instead of producing fake timings.

@@ -13,3 +13,7 @@ Tests: pure duration validation, light/dark success/failure and invalidation, pe
 ## IN_PROGRESS | code checkpoint
 
 Added `catalogLookupDurationModel.ts` (Performance API clock with safe Date fallback and bounded finite duration), `CatalogPanel.tsx` local timing only for already authorized read-only lookup, duration rendering tied to exact terminal epoch and barcode with lifecycle revocation. Added pure model regressions and light/dark/invalidation/stale-session component tests. Updated plan and status. No local RN run. Exact-head CI NOT YET VERIFIED; feature remains diagnostics only, no money/provider authority.
+
+## IN_PROGRESS | First-head CI failure and repair
+
+Initial PR HEAD `668bda571e21372c9b7d7de7c75cd7b32f7761a9`: Source Contracts #46981591667 SUCCESS, JavaScript #46981591951 FAILED TypeScript TS2304 on direct global `performance` (RN tsconfig lacks DOM declaration); Jest not run for this head. Replaced direct reference with optional structural `globalThis` typed cast while keeping monotonic clock + safe Date fallback. New HEAD must pass **both** exact-head CI checks; no first-head green claim.
