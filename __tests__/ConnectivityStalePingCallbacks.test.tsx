@@ -184,3 +184,100 @@ test('editing address invalidates its earlier pending ping without corrupting th
     expect(message(renderer)).not.toContain('Uygulama sürecine erişildi');
   } finally {act(() => renderer.unmount());}
 });
+
+// Server-issued diagnostic IDs are informational only: current HTTP error,
+// current URL epoch and locked state. No token, receipt or payment reference.
+test.each(['light', 'dark'] as const)(
+  '%s: Settings ping displays scoped server support ID then clears it on success',
+  async scheme => {
+    const id = 'a1b2c3d4-e5f6-4a11-8abc-0123456789ab';
+    const ping = jest.fn()
+      .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, id))
+      .mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <ConnectivityPanel palette={getPosPalette(scheme)} baseUrl={A}
+        locked={true} onBaseUrlChange={jest.fn()}/>,
+    );});
+    try {
+      await act(async () => button(renderer).props.onPress());
+      expect(message(renderer)).toContain('Destek istek kodu: ' + id);
+      expect(message(renderer)).not.toMatch(/Bearer|ödeme onaylandı|satış tamamlandı/i);
+      await act(async () => button(renderer).props.onPress());
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(message(renderer)).not.toContain(id);
+      expect(message(renderer)).toContain('Uygulama sürecine erişildi');
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('Settings retained disabled ping callback cannot start a late GET', async () => {
+  const first = deferred<void>();
+  const ping = jest.fn().mockReturnValueOnce(first.promise)
+    .mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(
+    <ConnectivityPanel palette={getPosPalette('dark')} baseUrl={A}
+      locked={false} onBaseUrlChange={jest.fn()}/>,
+  );});
+  try {
+    act(() => {button(renderer).props.onPress();});
+    expect(button(renderer).props.disabled).toBe(true);
+    const disabledNativeCallback = button(renderer).props.onPress;
+    await act(async () => first.resolve());
+    expect(button(renderer).props.disabled).toBe(false);
+    await act(async () => disabledNativeCallback());
+    expect(ping).toHaveBeenCalledTimes(1);
+    await act(async () => button(renderer).props.onPress());
+    expect(ping).toHaveBeenCalledTimes(2);
+  } finally {act(() => renderer.unmount());}
+});
+
+test('Settings old A support ID never leaks to B or same URL after A-B-A', async () => {
+  const idA = 'a1b2c3d4-e5f6-4a11-8abc-0123456789ab';
+  const idB = 'a1b2c3d4-e5f6-4a11-8abd-0123456789ab';
+  const old = deferred<void>();
+  const pingA = jest.fn().mockReturnValueOnce(old.promise)
+    .mockResolvedValue(undefined);
+  const pingB = jest.fn().mockRejectedValue(
+    new PosApiFailure('HTTP_ERROR', 503, idB),
+  );
+  jest.mocked(createPosApiClient).mockImplementation(({baseUrl}) => ({
+    ping: baseUrl === A ? pingA : pingB,
+  } as unknown as ReturnType<typeof createPosApiClient>));
+  const palette = getPosPalette('light');
+  const render = (url: string, locked = false) =>
+    <ConnectivityPanel palette={palette} baseUrl={url} locked={locked}
+      onBaseUrlChange={jest.fn()}/>;
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(render(A));});
+  try {
+    act(() => {button(renderer).props.onPress();});
+    expect(message(renderer)).toContain('Servis sorgulanıyor');
+    act(() => {renderer.update(render(B));});
+    expect(message(renderer)).toContain('Henüz kontrol edilmedi');
+    await act(async () => button(renderer).props.onPress());
+    expect(message(renderer)).toContain(idB);
+    await act(async () => old.reject(new PosApiFailure('HTTP_ERROR', 503, idA)));
+    expect(message(renderer)).toContain(idB);
+    expect(message(renderer)).not.toContain(idA);
+    act(() => {renderer.update(render(A));});
+    expect(message(renderer)).toContain('Henüz kontrol edilmedi');
+    expect(message(renderer)).not.toContain(idA);
+    expect(message(renderer)).not.toContain(idB);
+    await act(async () => button(renderer).props.onPress());
+    expect(pingA).toHaveBeenCalledTimes(2);
+    expect(message(renderer)).toContain('Uygulama sürecine erişildi');
+    expect(message(renderer)).not.toContain(idA);
+    // Locked state is a new scope too, so no support evidence survives it.
+    act(() => {renderer.update(render(A, true));});
+    expect(message(renderer)).toContain('Henüz kontrol edilmedi');
+    expect(message(renderer)).not.toContain(idB);
+  } finally {act(() => renderer.unmount());}
+});

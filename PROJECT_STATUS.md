@@ -1,3 +1,8 @@
+## POS-UX-063 | Settings read-only ping safe support code (2026-12-03)
+
+- Scoped mobile LEG-139 #161 follow-up on server-issued HTTP diagnostics (backend LEG-143 #146). Settings manual anonymous GET ping now shows optional, strictly decoded UUIDv4 `Destek istek kodu` on current-scope HTTP errors, clears it on pending/success and baseUrl/locked A->B->A; old native disabled handler cannot trigger later ping. Tests: light/dark support error + clear; pending callback + A->B->A old error + locked. Docs: `docs/design/POS_UX_046_SETTINGS_PING_SCOPE.md`. No additional network call, SDK, auth, money or provider/receipt authority.
+- At PR authoring local JS/Android NOT RUN; exact PR-head JS/TS/ESLint/Jest and Source Contracts CI required. Real ISP/TLS Android, TalkBack, staging/log retention and PSP/TMS/fiscal acceptance NOT RUN. #161/#146 remain OPEN.
+
 ## POS-UX-062 | Server-owned HTTP request support ID in Kasa (2026-12-03)
 
 - Scoped source-only follow-up to backend [#220](https://github.com/kemallaydn/fac-pos-backend/pull/220), [mobile LEG-139 #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161) and [backend LEG-143 #146](https://github.com/kemallaydn/fac-pos-backend/issues/146): mobile API reads only optional strict UUIDv4 response X-Request-Id for HTTP failures, never raw headers/secrets. Kasa anonymous ping errors show a current-origin sanitized support code; old A->B->A / retry / background / success removes it. HTTP error/status and no-money/no-auto-retry behavior unchanged. Hard deadline timer now starts after synchronous bearer validation. Jest HTTP and light/dark Kasa regressions included; [design contract](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
