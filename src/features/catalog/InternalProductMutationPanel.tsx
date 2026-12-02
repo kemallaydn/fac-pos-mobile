@@ -1,0 +1,302 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
+import {
+  createPosApiClient, PosApiFailure, type InternalProductAdminDetail,
+} from '../../infrastructure/http/PosApiClient';
+import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
+
+type Props = Readonly<{
+  palette: PosPalette;
+  baseUrl: string;
+  session: PosSessionSnapshot;
+  merchantId: string;
+  storeId: string;
+  productId: string;
+  onCancel?: () => void;
+  onApplied?: (action: 'rename' | 'disable') => void;
+}>;
+type Scope = Readonly<{
+  bearer: string; expiresAt: string; userId: string;
+  merchantId: string; storeId: string; productId: string;
+  baseUrl: string; role: string;
+  session: PosSessionSnapshot; context: PosSessionSnapshot['context'];
+}>;
+type Current<T> = Readonly<{scope: Scope; value: T}>;
+
+/** An identity-only admin editor. Current server version is mandatory for writes. */
+export default function InternalProductMutationPanel({
+  palette, baseUrl, session, merchantId, storeId, productId,
+  onCancel, onApplied,
+}: Props) {
+  const role = session.context.merchants.find(m => m.id === merchantId)?.role ?? 'UNKNOWN';
+  const next: Scope = {
+    bearer: session.accessToken, expiresAt: session.accessTokenExpiresAt,
+    userId: session.user.id, merchantId, storeId, productId,
+    baseUrl, role, session, context: session.context,
+  };
+  const scopeRef = useRef<Scope>(next);
+  const old = scopeRef.current;
+  if (old.bearer !== next.bearer || old.expiresAt !== next.expiresAt ||
+      old.userId !== next.userId || old.merchantId !== next.merchantId ||
+      old.storeId !== next.storeId || old.productId !== next.productId ||
+      old.baseUrl !== next.baseUrl || old.role !== next.role ||
+      old.context !== next.context || old.session !== next.session) {
+    scopeRef.current = next;
+  }
+  const bound = scopeRef.current;
+  const [detail, setDetail] = useState<Current<InternalProductAdminDetail> | null>(null);
+  const [draft, setDraft] = useState<Current<string> | null>(null);
+  const [notice, setNotice] = useState<Current<string> | null>(null);
+  const [confirmation, setConfirmation] = useState<Current<number> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const unknownOutcome = useRef(false);
+  const epoch = useRef(0);
+
+  const allowed = () => {
+    const merchant = session.context.merchants.find(m => m.id === merchantId);
+    return sessionHasValidScope(session) &&
+      (merchant?.role === 'OWNER' || merchant?.role === 'MANAGER') &&
+      merchant.stores.some(store => store.id === storeId);
+  };
+  const current = () => scopeRef.current === bound && allowed() &&
+    session.accessToken === bound.bearer &&
+    session.accessTokenExpiresAt === bound.expiresAt &&
+    session.user.id === bound.userId &&
+    session.context.merchants.find(m => m.id === merchantId)?.role === bound.role;
+  const reset = () => {
+    epoch.current++;
+    pending.current = false;
+    unknownOutcome.current = false;
+    setDetail(null);
+    setDraft(null);
+    setNotice(null);
+    setConfirmation(null);
+    setBusy(false);
+  };
+
+  useEffect(() => {
+    reset();
+  }, [session, session.context, session.user.id, session.accessToken,
+      session.accessTokenExpiresAt, baseUrl, merchantId, storeId, productId, role]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      scopeRef.current = {...scopeRef.current};
+      reset();
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => () => {
+    epoch.current++;
+    scopeRef.current = {...scopeRef.current};
+  }, []);
+
+  if (!allowed()) return null;
+  const visibleDetail = detail?.scope === bound ? detail.value : null;
+  const editedText = draft?.scope === bound ? draft.value : '';
+  const visibleNotice = notice?.scope === bound ? notice.value : '';
+  const confirmedVersion = confirmation?.scope === bound ? confirmation.value : null;
+  const validName = editedText.length > 0 && editedText.length <= 200 &&
+    editedText.trim() === editedText && !/[\u0000-\u001f\u007f]/.test(editedText);
+  const canRename = !busy && !pending.current && !unknownOutcome.current &&
+    visibleDetail !== null && validName && editedText !== visibleDetail.description;
+  const canDisable = !busy && !pending.current && !unknownOutcome.current &&
+    visibleDetail !== null;
+  const styles = StyleSheet.create({
+    box: {backgroundColor: palette.surface, borderColor: palette.border,
+      borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.md},
+    title: {fontWeight: '800', fontSize: 17, color: palette.ink},
+    info: {fontSize: 14, lineHeight: 21, color: palette.muted, marginTop: space.sm},
+    label: {fontWeight: '700', fontSize: 14, color: palette.ink, marginTop: space.md},
+    input: {minHeight: layoutTokens.minTouchTarget, marginTop: space.xs,
+      borderColor: palette.border, borderWidth: 1, backgroundColor: palette.canvas,
+      borderRadius: 10, fontSize: 16, color: palette.ink, paddingHorizontal: space.md},
+    button: {minHeight: layoutTokens.minTouchTarget, borderWidth: 1,
+      borderColor: palette.border, backgroundColor: palette.surfaceAlt,
+      borderRadius: 10, paddingHorizontal: space.md,
+      justifyContent: 'center', alignItems: 'center', marginTop: space.md},
+    labelButton: {color: palette.ink, fontWeight: '800', fontSize: 15},
+    danger: {borderColor: palette.caution},
+    disabled: {opacity: 0.45},
+    notice: {color: palette.caution, fontSize: 14, lineHeight: 21, marginTop: space.md},
+  });
+  function client() {
+    return createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
+  }
+  function message(error: unknown): string {
+    if (!(error instanceof PosApiFailure)) return 'İşlem sonucu doğrulanamadı; sunucudan yeniden kontrol et.';
+    if (error.kind === 'UNAUTHORIZED') return 'Oturum sona erdi, yeniden giriş gerekiyor.';
+    if (error.kind === 'FORBIDDEN') return 'Bu ürün için yönetici yetkin yok.';
+    if (error.kind === 'HTTP_ERROR' && error.status === 409) {
+      return 'Ürün başka bir oturumda değişmiş. Yeniden sürüm getir.';
+    }
+    if (error.kind === 'HTTP_ERROR' && error.status === 404) {
+      return 'Ürün artık aktif değil veya dahili yönetim sunucuda kapalı.';
+    }
+    if (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE' ||
+        error.kind === 'INVALID_RESPONSE') {
+      return 'İşlem sonucu belirsiz. Sunucudan güncel sürümü okumadan tekrar gönderme.';
+    }
+    return 'Ürün yönetimi başarısız. Sunucudan güncel durumu kontrol et.';
+  }
+
+  async function refresh() {
+    if (!current() || pending.current) return;
+    const ticket = bound;
+    const task = ++epoch.current;
+    pending.current = true;
+    setBusy(true);
+    setDetail(null);
+    setDraft(null);
+    setConfirmation(null);
+    setNotice(null);
+    try {
+      const value = await client().getInternalProductAdmin({
+        accessToken: ticket.bearer, merchantId, storeId, productId,
+      });
+      if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
+      unknownOutcome.current = false;
+      setDetail({scope: ticket, value});
+      setDraft({scope: ticket, value: value.description});
+    } catch (error) {
+      if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
+      // A read-only request may be retried manually, but never unlock a
+      // potentially committed mutation until a verified active row is read.
+      setNotice({scope: ticket, value: message(error)});
+    } finally {
+      if (task === epoch.current && current() && scopeRef.current === ticket) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  function edit(value: string) {
+    if (!current() || !visibleDetail || pending.current || unknownOutcome.current) return;
+    setDraft({scope: bound, value});
+    setConfirmation(null);
+    setNotice(null);
+  }
+
+  async function mutate(action: 'rename' | 'disable') {
+    if (!current() || pending.current || unknownOutcome.current || !visibleDetail ||
+        (action === 'rename' && !canRename) ||
+        (action === 'disable' && (!canDisable ||
+          confirmedVersion !== visibleDetail.version))) return;
+    const ticket = bound;
+    const target = visibleDetail;
+    const description = editedText;
+    const task = ++epoch.current;
+    pending.current = true;
+    setBusy(true);
+    setConfirmation(null);
+    setNotice(null);
+    try {
+      const payload = {
+        accessToken: ticket.bearer, merchantId, storeId,
+        productId, expectedVersion: target.version,
+      };
+      const result = action === 'rename'
+        ? await client().renameInternalProduct({...payload, description})
+        : await client().disableInternalProduct(payload);
+      if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
+      unknownOutcome.current = false;
+      setDetail({scope: ticket, value: result});
+      setDraft({scope: ticket, value: result.description});
+      setNotice({scope: ticket, value: action === 'rename'
+        ? 'Açıklama güncellendi; fiyat ve stok değişmedi.'
+        : 'Ürün pasife alındı. SKU ve barkod başka ürüne atanamaz.'});
+      onApplied?.(action);
+    } catch (error) {
+      if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
+      unknownOutcome.current = true;
+      setDetail(null);
+      setDraft(null);
+      setNotice({scope: ticket, value: message(error)});
+    } finally {
+      if (task === epoch.current && current() && scopeRef.current === ticket) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <View testID="internal-product-mutation" style={styles.box}>
+      <Text style={styles.title}>Ürün yönetimi</Text>
+      <Text style={styles.info}>
+        Sunucudan güncel sürüm okunmadan düzenleme veya pasife alma yapılamaz.
+        Bu işlem fiyat, stok, KDV veya satış yetkisi oluşturmaz.
+      </Text>
+      <Pressable testID="internal-product-version-refresh" accessibilityRole="button"
+        accessibilityLabel="Ürün sürümünü sunucudan getir"
+        accessibilityState={{disabled:busy}} disabled={busy}
+        style={[styles.button, busy && styles.disabled]}
+        onPress={() => {void refresh();}}>
+        <Text style={styles.labelButton}>{busy ? 'İşleniyor…' : 'Güncel ürün sürümünü getir'}</Text>
+      </Pressable>
+      {visibleDetail ? (
+        <>
+          <Text testID="internal-product-current-version" style={styles.info}>
+            SKU: {visibleDetail.sku} · Sürüm: {visibleDetail.version}
+          </Text>
+          <Text style={styles.label}>Ürün açıklaması</Text>
+          <TextInput testID="internal-product-edit-description"
+            accessibilityLabel="Güncel ürün açıklaması"
+            value={editedText} onChangeText={edit} maxLength={200}
+            autoCorrect={false} style={styles.input}/>
+          <Pressable testID="internal-product-rename-submit"
+            accessibilityRole="button" accessibilityLabel="Ürün açıklamasını kaydet"
+            accessibilityState={{disabled:!canRename}} disabled={!canRename}
+            style={[styles.button,!canRename && styles.disabled]}
+            onPress={() => {void mutate('rename');}}>
+            <Text style={styles.labelButton}>Açıklamayı kaydet</Text>
+          </Pressable>
+          <Pressable testID="internal-product-disable-ask"
+            accessibilityRole="button" accessibilityLabel="Ürünü pasife alma işlemini başlat"
+            accessibilityState={{disabled:!canDisable}} disabled={!canDisable}
+            style={[styles.button,styles.danger,!canDisable && styles.disabled]}
+            onPress={() => {
+              if (current() && canDisable) {
+                setConfirmation({scope:bound,value:visibleDetail.version});
+              }
+            }}>
+            <Text style={styles.labelButton}>Ürünü pasife al</Text>
+          </Pressable>
+          {confirmedVersion === visibleDetail.version ? (
+            <>
+              <Text testID="internal-product-disable-warning" style={styles.notice}>
+                Ürün pasife alınacak. SKU ve barkodlar ayrılmış kalır, tekrar etkinleştirilemez.
+              </Text>
+              <Pressable testID="internal-product-disable-confirm"
+                accessibilityRole="button" accessibilityLabel="Ürünü kesin olarak pasife al"
+                accessibilityState={{disabled:!canDisable}} disabled={!canDisable}
+                style={[styles.button,styles.danger,!canDisable && styles.disabled]}
+                onPress={() => {void mutate('disable');}}>
+                <Text style={styles.labelButton}>Evet, ürünü pasife al</Text>
+              </Pressable>
+              <Pressable testID="internal-product-disable-cancel"
+                accessibilityRole="button" accessibilityLabel="Pasife almayı iptal et"
+                style={styles.button}
+                onPress={() => {if (current()) setConfirmation(null);}}>
+                <Text style={styles.labelButton}>İptal et</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {visibleNotice ? (
+        <Text testID="internal-product-mutation-notice"
+          accessibilityLiveRegion="polite" style={styles.notice}>{visibleNotice}</Text>
+      ) : null}
+      <Pressable testID="internal-product-mutation-close"
+        accessibilityRole="button" accessibilityLabel="Ürün yönetimini kapat"
+        style={styles.button}
+        onPress={() => {if (current() && !pending.current) onCancel?.();}}>
+        <Text style={styles.labelButton}>Kapat</Text>
+      </Pressable>
+    </View>
+  );
+}
