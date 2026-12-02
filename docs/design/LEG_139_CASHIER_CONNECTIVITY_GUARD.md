@@ -38,3 +38,9 @@ Read-only `kemallaydn/mobile-sales-new@6e58d67e28e2383cfb5152a43b7ae5d874d92718/
 **CI gate:** both required mobile **exact PR HEAD** JavaScript/TypeScript/Jest/ESLint and source-contract workflows must complete SUCCESS and the PR must be mergeable before a squash. Local Node, Android emulator, APK and production/staging connectivity are **NOT RUN** from GitHub source API.
 
 **Real acceptance still OPEN:** Android 360/480/768/1100/1280dp, 200% font and TalkBack, app background/return, Wi-Fi unplug and captive portal, TLS failure vs actual link failure, 30-second probe load, terminal hardware and staging backend, account/store changes, production security review. No real money movement or pending UNKNOWN/HOLD outbox replay is enabled. LEG-139 remains `P` source-only, never `done`.
+
+## POS-UX-058 | AppState epoch protection for retained native retry handlers
+
+After a Kasa ping completes, a native press callback created in the previous **foreground epoch** must not send even an anonymous GET if the app has entered background/inactive and resumed with the same HTTPS URL. `CashierConnectivityBanner` now advances a separate manual-retry epoch on both suspend and resume. A handler captures its render epoch, confirms the origin object and current foreground state, and refuses to run when disabled. Existing request generation, scoped origin A->B->A fences, 30s poll and GET-only ping remain intact.
+
+Light/dark Jest tests prove pre-suspend and paused callbacks are revoked, current handlers can still send a single read-only ping, and a native handler captured while the button was disabled during a pending GET cannot fire after completion. This is local source reliability only, not NetInfo/device/link status, trusted session, PSP outcome or backend readiness. Real Android, app life-cycle and staging tests remain NOT RUN. LEG-139 #161 stays OPEN.

@@ -262,3 +262,66 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each([
+  ['light', 'background'],
+  ['dark', 'inactive'],
+] as const)(
+  '%s: retained native retry before %s cannot ping after foreground resumes',
+  async (scheme, leaveState) => {
+    const ping = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    const renderer = await mount('https://pos.example.test', scheme);
+    try {
+      const preBackgroundRetry = retry(renderer).props.onPress;
+      expect(ping).toHaveBeenCalledTimes(1);
+
+      act(() => listener?.(leaveState));
+      expect(retry(renderer).props.disabled).toBe(true);
+      const pausedRetry = retry(renderer).props.onPress;
+      await act(async () => listener?.('active'));
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(notice(renderer).props.accessibilityLabel)
+        .toContain('Sunucu sürecine erişildi');
+
+      // Neither a pre-suspend nor a paused native callback may run after resume.
+      await act(async () => preBackgroundRetry());
+      await act(async () => pausedRetry());
+      expect(ping).toHaveBeenCalledTimes(2);
+
+      await act(async () => retry(renderer).props.onPress());
+      expect(ping).toHaveBeenCalledTimes(3);
+      expect(JSON.stringify(renderer.toJSON()))
+        .not.toMatch(/ödeme onaylandı|satış tamamlandı/i);
+    } finally {
+      act(() => renderer.unmount());
+    }
+  },
+);
+
+test('a retained disabled callback from an in-flight ping cannot start a late GET', async () => {
+  let resolveFirst!: () => void;
+  const pending = new Promise<void>(resolve => {resolveFirst = resolve;});
+  const ping = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://pos.example.test');
+  try {
+    expect(retry(renderer).props.disabled).toBe(true);
+    const disabledNativeRetry = retry(renderer).props.onPress;
+    await act(async () => resolveFirst());
+    expect(retry(renderer).props.disabled).toBe(false);
+
+    await act(async () => disabledNativeRetry());
+    expect(ping).toHaveBeenCalledTimes(1);
+
+    await act(async () => retry(renderer).props.onPress());
+    expect(ping).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});

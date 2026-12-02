@@ -1,3 +1,10 @@
+## POS-UX-058 | Kasa reachability native retry foreground epoch
+
+- [x] Revoke stale manual ping callbacks across AppState background/inactive -> active and when captured disabled; preserve origin A->B->A guard and GET-only retries.
+- [x] Light/dark lifecycle regressions and delayed-GET disabled native callback test.
+- [ ] Exact PR-head JavaScript TypeScript/ESLint/Jest and Source Contracts CI then safe squash merge.
+- [ ] Real Android network switch, background/resume, scanner/IME, TalkBack/staging and PSP/fiscal acceptance. LEG-139 #161 stays OPEN.
+
 ## POS-ARCH-003 M4 | Strict admin-only INTERNAL price DRAFT (2026-12-02)
 
 - [ ] [Mobile #334](https://github.com/kemallaydn/fac-pos-mobile/issues/334): exact safe 64-bit decimal string typed create/find/get/revise client, admin-only form from existing product list, explicit currency/minor scale, confirmed lookup before writes, optimistic version and unknown outcome/callback lock, light/dark tests. [Detailed contract](docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md). Backend [B1.7 #192](https://github.com/kemallaydn/fac-pos-backend/pull/192) full Java25/Postgres CI green/merge and mobile exact-head JS + Source Contracts success required prior to merge.

@@ -1,3 +1,8 @@
+## POS-UX-058 | Kasa ping old native retry after AppState resume (2026-12-03)
+
+- Partial [LEG-139 #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161): Kasa-only `CashierConnectivityBanner` now rejects native manual retry callbacks retained across background/inactive -> active while retaining same server URL; also refuses a press callback captured while disabled. Separate epoch, exact origin object, foreground and disabled checks. Automatic HTTPS GET ping cadence and no-payments semantics unchanged; Jest light/dark and async disabled-handler regressions. [Design contract](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
+- At PR authoring: TS/ESLint/Jest/Source Contracts local NOT RUN; exact-head GitHub CI required before merge. Android/NetInfo/TalkBack/200%/real outage/staging/provider acceptance NOT RUN; issue #161 OPEN. No backend, priced quote, stock, PSP/fiscal, native SDK or auto-retry changes.
+
 ## POS-ARCH-003 M4 | Admin-only store price DRAFT UI (2026-12-02)
 
 - [Mobile scoped #334](https://github.com/kemallaydn/fac-pos-mobile/issues/334) under [epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327), dependent on backend B1.7 [PR #192](https://github.com/kemallaydn/fac-pos-backend/pull/192) exact-head full CI + merge. Added strict typed client for create/read-by-ID/lookup-product-currency/revise, canonical 64-bit decimal-text amount and version, 200/201 no-store, strict DRAFT-only/merchant/store/product/UUID schema, no retries. Existing merchant product list offers **ONAYSIZ fiyat taslağı** action, separate opt-in OWNER/MANAGER form with explicit currency+minorDigit and server lookup, CAS, unknown-result/session A→B→A safety. [M4 contract](docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md).
