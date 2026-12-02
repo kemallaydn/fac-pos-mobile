@@ -101,9 +101,10 @@ export default function InternalProductMutationPanel({
   const validName = editedText.length > 0 && editedText.length <= 200 &&
     editedText.trim() === editedText && !/[\u0000-\u001f\u007f]/.test(editedText);
   const canRename = !busy && !pending.current && !unknownOutcome.current &&
-    visibleDetail !== null && validName && editedText !== visibleDetail.description;
+    visibleDetail !== null && visibleDetail.active && validName &&
+    editedText !== visibleDetail.description;
   const canDisable = !busy && !pending.current && !unknownOutcome.current &&
-    visibleDetail !== null;
+    visibleDetail !== null && visibleDetail.active;
   const styles = StyleSheet.create({
     box: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.md},

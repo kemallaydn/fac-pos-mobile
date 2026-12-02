@@ -1,5 +1,5 @@
 import {
-  createPosApiClient, PosApiFailure, type HttpTransport,
+  createPosApiClient, type HttpTransport,
   type InternalProductAdminQuery, type InternalProductAdminDetail,
 } from '../src/infrastructure/http/PosApiClient';
 
