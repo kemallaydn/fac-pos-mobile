@@ -1,3 +1,8 @@
+## POS-UX-059 | Kasa source reachability displayed stage exact-origin fence (2026-12-03)
+
+- Scoped LEG-139 [mobile #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161) still OPEN: `CashierConnectivityBanner` now stores `{origin,stage}` together and refuses to display an older origin's reachable status for new B, A->B->A, URL cleared or background. Render-time selector fails closed before next React effect/HTTP call; existing manual ping lifecycle and 30s polling preserved. Pure exact-origin selector and light/dark pending A->B->A Jest checks included; [design evidence](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
+- At PR authoring full local JS/TS/ESLint/Jest NOT RUN; exact-head mobile JS + Source Contracts CI mandatory before merge. Android NetInfo/TLS/ISP outage, scanner, TalkBack/200%, provider staging, real payment and fiscal/device tests NOT RUN. No backend or financial activation changes.
+
 ## POS-UX-058 | Kasa ping old native retry after AppState resume (2026-12-03)
 
 - Partial [LEG-139 #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161): Kasa-only `CashierConnectivityBanner` now rejects native manual retry callbacks retained across background/inactive -> active while retaining same server URL; also refuses a press callback captured while disabled. Separate epoch, exact origin object, foreground and disabled checks. Automatic HTTPS GET ping cadence and no-payments semantics unchanged; Jest light/dark and async disabled-handler regressions. [Design contract](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
