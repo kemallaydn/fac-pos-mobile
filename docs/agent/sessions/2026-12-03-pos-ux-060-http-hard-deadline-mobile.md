@@ -13,3 +13,7 @@ Current source observation: PosApiClient.request sets AbortController timeout, b
 Goal: guarantee caller observes TIMEOUT even when transport or response body never settle; discard any late response; preserve existing 401/403/invalid-response handling and safe non-retry/UNKNOWN behavior for all writes. No retries, no new provider endpoint, no mutation/API contract changes. Test GET ping transport hang + late success; body hang; explicit POST login/logout single attempt timeout; fresh request after timeout.
 No Android hardware, real ISP, staging, PSP or device testing; keep money default OFF.
 Local Node/Jest NOT RUN at start. Merge requires exact PR HEAD mobile TypeScript/ESLint/Jest plus Source Contracts SUCCESS and clean SHA-locked squash.
+
+## IN_PROGRESS | source checkpoint
+
+Added hard HTTP response deadline in `PosApiClient.request`, shared for transport and response.json and guaranteed TIMEOUT when transport ignores abort; no auto retries or new endpoints. Jest tests injected hanging GET, hanging JSON, single non-retried POST, late 200 ignored, subsequent explicit ping, 401/403. Updated LEG-139 design/status/plan. Local tests NOT RUN; exact PR-head CI mandatory. No real money or device evidence.

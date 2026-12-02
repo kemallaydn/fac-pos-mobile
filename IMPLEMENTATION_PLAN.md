@@ -1,3 +1,10 @@
+## POS-UX-060 | Hard HTTP timeout without implicit retry
+
+- [x] Race transport and JSON response parsing against one deadline; AbortSignal remains best-effort cancellation.
+- [x] Test ignored abort, hung JSON, late success ignored, single attempted logout POST and explicit next ping, 401/403 unchanged.
+- [ ] Same-head mobile TypeScript/ESLint/Jest and Source Contracts CI SUCCESS, conflict-free squash merge.
+- [ ] Real Android ISP/TLS/captive-portal and production provider/device/staging acceptance. LEG-139 #161 remains OPEN.
+
 ## POS-UX-059 | Exact origin-owned connectivity status
 
 - [x] Pair displayed reachability result with unique URL-origin object; render immediately caution checking/unconfigured/paused when origin epoch changes; retain stale response and retry fences.

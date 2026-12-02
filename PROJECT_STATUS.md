@@ -1,3 +1,8 @@
+## POS-UX-060 | Hard HTTP deadline for ignored native abort (2026-12-03)
+
+- Partial LEG-139 [mobile #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161): common `PosApiClient.request` now races both transport and JSON parse against a single bounded deadline rather than relying solely on AbortSignal support. TIMEOUT is reported even when fetch/json remains pending; never treat a late 200 as success, and never automatically retry a potentially committed POST. Jest regression covers hung GET/JSON/POST and 401/403 controls. [Design notes](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
+- At PR authoring: local TS/ESLint/Jest NOT RUN; exact-head mobile JS/TS/ESLint/Jest and Source Contracts CI required. No backend/financial SDK, price/stock/receipt or payment activation; Android ISP/TLS and staging tests NOT RUN, #161 OPEN.
+
 ## POS-UX-059 | Kasa source reachability displayed stage exact-origin fence (2026-12-03)
 
 - Scoped LEG-139 [mobile #161](https://github.com/kemallaydn/fac-pos-mobile/issues/161) still OPEN: `CashierConnectivityBanner` now stores `{origin,stage}` together and refuses to display an older origin's reachable status for new B, A->B->A, URL cleared or background. Render-time selector fails closed before next React effect/HTTP call; existing manual ping lifecycle and 30s polling preserved. Pure exact-origin selector and light/dark pending A->B->A Jest checks included; [design evidence](docs/design/LEG_139_CASHIER_CONNECTIVITY_GUARD.md).
