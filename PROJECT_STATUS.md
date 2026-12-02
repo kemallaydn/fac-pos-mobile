@@ -1,3 +1,8 @@
+## POS-UX-064 | Bounded, source-scoped catalog read-only HTTP lookup duration (2026-12-03)
+
+- Partial [LEG-142 mobile #162](https://github.com/kemallaydn/fac-pos-mobile/issues/162): Kasa manual verified-store/terminal catalog identity lookup now measures *local app-to-backend request completion* approximately in ms and shows the elapsed time only for the exact current terminal scope/barcode; clears on new search, barcode edit, quick scan toggle, terminal refresh/change, logout, store/URL change and old A->B->A responses. It is NOT physical scanner-to-UI latency, payment readiness, server-side metric or SLA. Bound 0..120s, discard clock anomalies, no product IDs/PII/tokens/logging/telemetry, no new API calls. Pure and light/dark React tests. [Session note](docs/agent/sessions/2026-12-03-pos-ux-064-catalog-lookup-duration-mobile.md).
+- At PR authoring local TypeScript/ESLint/Jest NOT RUN. Exact-head JS + Source Contracts CI mandatory before merge. Real Android scanner/HID, 200% font/TalkBack, ISP/checkout/provider staging and certified latency numbers NOT RUN; #162 OPEN.
+
 ## POS-UX-063 | Settings read-only ping safe support code (2026-12-03)
 
 - Scoped mobile LEG-139 #161 follow-up on server-issued HTTP diagnostics (backend LEG-143 #146). Settings manual anonymous GET ping now shows optional, strictly decoded UUIDv4 `Destek istek kodu` on current-scope HTTP errors, clears it on pending/success and baseUrl/locked A->B->A; old native disabled handler cannot trigger later ping. Tests: light/dark support error + clear; pending callback + A->B->A old error + locked. Docs: `docs/design/POS_UX_046_SETTINGS_PING_SCOPE.md`. No additional network call, SDK, auth, money or provider/receipt authority.

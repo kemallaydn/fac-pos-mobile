@@ -9,3 +9,7 @@ Related [LEG-142 #162](https://github.com/kemallaydn/fac-pos-mobile/issues/162) 
 Observed new code: `CatalogPanel.lookup` manually sends verified terminal / scoped read-only barcode identity GET with exact request-version and URL/session/store guard but shows no locally measured completion duration. It already keeps financial/price stock/PSP operations disabled.
 Goal: display bounded approximate *app-to-backend* lookup duration in ms (not scanner-to-UI or checkout), linked to exact terminal scope/barcode; forget on edit, new request, quick scan, terminal/store/session/origin change, stale late response, unauthorized state. No barcode/token/body in diagnostics or logs; no extra network calls or dependencies.
 Tests: pure duration validation, light/dark success/failure and invalidation, pending old-session result. Exact PR head JS/TS/ESLint/Jest and Source Contracts SUCCESS required for SHA-locked squash. Android hardware, keyboard wedge, source/provider/staging and 200% TalkBack NOT RUN. Keep LEG-142 #162 OPEN.
+
+## IN_PROGRESS | code checkpoint
+
+Added `catalogLookupDurationModel.ts` (Performance API clock with safe Date fallback and bounded finite duration), `CatalogPanel.tsx` local timing only for already authorized read-only lookup, duration rendering tied to exact terminal epoch and barcode with lifecycle revocation. Added pure model regressions and light/dark/invalidation/stale-session component tests. Updated plan and status. No local RN run. Exact-head CI NOT YET VERIFIED; feature remains diagnostics only, no money/provider authority.
