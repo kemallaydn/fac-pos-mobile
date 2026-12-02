@@ -647,3 +647,50 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gor HTTP timing stays local and clears on barcode/terminal change',
+  async scheme => {
+    lookupCatalog.mockResolvedValue({status: 'NOT_FOUND'});
+    const {renderer, button} = mount(session, selection, scheme);
+    const duration = () => renderer.root.findAllByProps({testID: 'price-lookup-duration'});
+    const input = () => renderer.root.findByProps({testID: 'price-lookup-barcode'});
+    try {
+      expect(duration()).toHaveLength(0);
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().props.onChangeText(barcode);});
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(duration()).toHaveLength(1);
+      expect(duration()[0].props.accessibilityLabel)
+        .toContain('Okuyucu süresi dahil değil');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain(session.accessToken);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      act(() => {input().props.onChangeText('0869000000002');});
+      expect(duration()).toHaveLength(0);
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      expect(duration()).toHaveLength(0);
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('Fiyat Gor rejects a delayed previous-session timing observation', async () => {
+  let settle!: (result: {status: 'NOT_FOUND'}) => void;
+  lookupCatalog.mockImplementation(() => new Promise(resolve => {settle = resolve;}));
+  const {renderer, button} = mount();
+  const duration = () => renderer.root.findAllByProps({testID: 'price-lookup-duration'});
+  try {
+    await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+    act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+    act(() => {renderer.root.findByProps({testID: 'price-lookup-barcode'})
+      .props.onChangeText(barcode);});
+    act(() => {button('price-lookup-search')!.props.onPress();});
+    expect(duration()).toHaveLength(0);
+    act(() => {renderer.update(<PriceLookupPanel palette={palette}
+      baseUrl="https://pos.example.test" session={null} selectedStore={null}/>);});
+    await act(async () => {settle({status: 'NOT_FOUND'});});
+    expect(duration()).toHaveLength(0);
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+  } finally {act(() => renderer.unmount());}
+});
