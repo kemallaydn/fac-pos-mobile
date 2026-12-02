@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {space, type PosPalette} from '../../design-system/posTheme';
 import PosTextField from '../../design-system/components/PosTextField';
 import PosNotice, {type PosNoticeTone} from '../../design-system/components/PosNotice';
-import {createPosApiClient} from '../../infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure} from '../../infrastructure/http/PosApiClient';
 import {
   classifyPingError,
   describeConnectionStage,
@@ -56,7 +56,12 @@ export function getPingNoticeTone(stage: ConnectionStage): PosNoticeTone {
 }
 
 type PingScope = Readonly<{baseUrl: string; locked: boolean}>;
-type PingStatus = Readonly<{scope: PingScope; stage: ConnectionStage}>;
+type PingStatus = Readonly<{
+  scope: PingScope;
+  stage: ConnectionStage;
+  /** Only a validated backend-issued UUIDv4, never a sale or provider reference. */
+  diagnosticRequestId?: string;
+}>;
 
 /** No address or token persisted. Read-only ping is initiated only by touch. */
 export default function ConnectivityPanel({
@@ -75,6 +80,11 @@ export default function ConnectivityPanel({
   const mounted = useRef(true);
   // Never show the old origin's status before the scope-reset effect runs.
   const stage = status.scope === scope ? status.stage : 'idle';
+  // Scoped to one manually initiated GET. Old origins/locks and successful
+  // checks must never expose an unrelated or stale server diagnostic ID.
+  const supportCode = status.scope === scope && stage !== 'idle' &&
+    stage !== 'checking' && stage !== 'process-reachable'
+      ? status.diagnosticRequestId : undefined;
   const s = makeStyles(palette);
   const message = describeConnectionStage(stage);
   const disabled = !baseUrl.trim() || stage === 'checking';
@@ -116,7 +126,11 @@ export default function ConnectivityPanel({
     } catch (error: unknown) {
       if (mounted.current && scopeRef.current === scope &&
           current === generation.current) {
-        setStatus({scope, stage: classifyPingError(error)});
+        setStatus({
+          scope, stage: classifyPingError(error),
+          diagnosticRequestId: error instanceof PosApiFailure
+            ? error.diagnosticRequestId : undefined,
+        });
       }
     } finally {
       // An older result must never release a *new* origin's in-flight fence.
@@ -159,7 +173,11 @@ export default function ConnectivityPanel({
         accessibilityLabel="Servis ping kontrolü yap"
         accessibilityState={{disabled}}
         disabled={disabled}
-        onPress={() => {void check();}}
+        onPress={() => {
+          // Native may retain a handler captured while this button was
+          // disabled; it must not trigger a surprise ping after completion.
+          if (!disabled) void check();
+        }}
         style={[s.button, disabled && s.disabled]}>
         <Text style={s.buttonText}>Yalnızca ping kontrolü</Text>
       </Pressable>
@@ -169,7 +187,8 @@ export default function ConnectivityPanel({
           palette={palette}
           tone={getPingNoticeTone(stage)}
           title={message.title}
-          message={message.detail}
+          message={message.detail +
+            (supportCode ? ' Destek istek kodu: ' + supportCode : '')}
         />
       </View>
     </View>

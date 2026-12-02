@@ -1,3 +1,11 @@
+## POS-UX-063 | Settings manual backend ping support code
+
+- [x] Show strict server UUIDv4 from current manual ping HTTP errors only, with original URL+lock scope and A->B->A failure fence.
+- [x] Refuse old native callback captured while ping button disabled; no surprise GET after completion.
+- [x] Light/dark current error/success and stale/scope-change/disabled React Jest regressions.
+- [ ] Exact-head mobile TypeScript/ESLint/Jest + Source Contracts CI then SHA-locked clean squash.
+- [ ] Real Android ISP/TLS/captive portal, TalkBack and support logs retention, staging PSP/TMS/fiscal approval. LEG-139 #161, backend #146 remain OPEN.
+
 ## POS-UX-062 | Backend HTTP error diagnostic ID in Kasa
 
 - [x] Strict UUIDv4 response X-Request-Id on PosApiFailure only when real server HTTP response available; no token/body or provider IDs, no retry.
