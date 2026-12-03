@@ -18,6 +18,7 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
+import {useTerminalScopedNotice} from '../terminal/useTerminalScopedNotice';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
@@ -114,7 +115,7 @@ export default function PriceLookupPanel({
   const [barcode, setBarcode] = useState('');
   const barcodeIntent = useBarcodeReadIntent(barcode);
   const [found, setFound] = useState<FoundIdentity | null>(null);
-  const [notice, setNotice] = useState('');
+  const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);

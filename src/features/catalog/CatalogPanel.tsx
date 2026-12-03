@@ -32,6 +32,7 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
+import {useTerminalScopedNotice} from '../terminal/useTerminalScopedNotice';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {getLookupDurationMs, captureLookupClockMs} from './catalogLookupDurationModel';
@@ -125,7 +126,7 @@ export default function CatalogPanel({
   // A stale rendered add action must not consume a newer FOUND identity.
   const latestFoundRef = useRef<ScopedCatalogFound | null>(null);
   const consumedFoundRef = useRef<ScopedCatalogFound | null>(null);
-  const [notice, setNotice] = useState('');
+  const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   // A duration belongs to exactly one verified terminal + barcode read intent;
   // never reuse across operator, server, store or A -> B -> A epochs.
