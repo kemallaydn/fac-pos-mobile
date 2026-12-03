@@ -32,6 +32,7 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
+import {useTerminalScopedNotice} from '../terminal/useTerminalScopedNotice';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {getLookupDurationMs, captureLookupClockMs} from './catalogLookupDurationModel';
@@ -125,7 +126,6 @@ export default function CatalogPanel({
   // A stale rendered add action must not consume a newer FOUND identity.
   const latestFoundRef = useRef<ScopedCatalogFound | null>(null);
   const consumedFoundRef = useRef<ScopedCatalogFound | null>(null);
-  const [notice, setNotice] = useState('');
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   // A duration belongs to exactly one verified terminal + barcode read intent;
   // never reuse across operator, server, store or A -> B -> A epochs.
@@ -158,6 +158,7 @@ export default function CatalogPanel({
     merchantId: verifiedStore?.merchantId ?? null,
     storeId: verifiedStore?.storeId ?? null,
   });
+  const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const {
     isCurrent: inCurrentTerminalSelection,
     isInputCurrent: inCurrentTerminalInput,
@@ -228,7 +229,7 @@ export default function CatalogPanel({
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
-  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates]);
+  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates, setNotice]);
 
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.

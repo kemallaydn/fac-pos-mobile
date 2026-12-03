@@ -18,6 +18,7 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 import {createEligibleTerminalLoader} from '../terminal/eligibleTerminalUseCase';
 import {useEligibleTerminalState} from '../terminal/useEligibleTerminalState';
+import {useTerminalScopedNotice} from '../terminal/useTerminalScopedNotice';
 import {useTerminalSelectionEpoch} from '../terminal/useTerminalSelectionEpoch';
 import {useBarcodeReadIntent} from '../terminal/useBarcodeReadIntent';
 import {describeEligibleTerminalListFailure} from '../terminal/terminalListErrorModel';
@@ -114,7 +115,7 @@ export default function PriceLookupPanel({
   const [barcode, setBarcode] = useState('');
   const barcodeIntent = useBarcodeReadIntent(barcode);
   const [found, setFound] = useState<FoundIdentity | null>(null);
-  const [notice, setNotice] = useState('');
+  const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingTerminals, setLoadingTerminals] = useState(false);
@@ -145,7 +146,7 @@ export default function PriceLookupPanel({
     setBusy(false);
     setLoadingTerminals(false);
     return () => {versionRef.current++; loader.invalidate();};
-  }, [session, selectedStore?.merchantId, selectedStore?.storeId, baseUrl, clearTerminalCandidates]);
+  }, [session, selectedStore?.merchantId, selectedStore?.storeId, baseUrl, clearTerminalCandidates, setNotice]);
 
   function isCurrent(
     version: number, requestedSession: PosSessionSnapshot, requestedStore: PosStoreSelection,
