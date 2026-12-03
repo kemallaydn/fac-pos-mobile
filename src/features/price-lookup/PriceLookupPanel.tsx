@@ -146,7 +146,7 @@ export default function PriceLookupPanel({
     setBusy(false);
     setLoadingTerminals(false);
     return () => {versionRef.current++; loader.invalidate();};
-  }, [session, selectedStore?.merchantId, selectedStore?.storeId, baseUrl, clearTerminalCandidates]);
+  }, [session, selectedStore?.merchantId, selectedStore?.storeId, baseUrl, clearTerminalCandidates, setNotice]);
 
   function isCurrent(
     version: number, requestedSession: PosSessionSnapshot, requestedStore: PosStoreSelection,
