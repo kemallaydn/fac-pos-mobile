@@ -6,15 +6,24 @@
 export function captureLookupClockMs(): number {
   // RN's TypeScript lib can omit the DOM Performance global even when
   // Hermes/JSC supplies it. Read the optional native clock structurally.
-  const nativePerformance = (globalThis as unknown as {
-    performance?: {now?: () => number};
-  }).performance;
-  if (typeof nativePerformance?.now === 'function') {
-    return nativePerformance.now();
+  try {
+    const nativePerformance = (globalThis as unknown as {
+      performance?: {now?: () => number};
+    }).performance;
+    if (typeof nativePerformance?.now === 'function') {
+      const now = nativePerformance.now();
+      if (Number.isFinite(now)) return now;
+    }
+  } catch {
+    // Optional runtime diagnostics cannot prevent authorized catalog reads.
   }
-  // Fallback for runtimes without Performance API. Wall-clock jumps are
-  // rejected by the same duration bounds instead of producing fake timings.
-  return Date.now();
+  // Non-finite values and clock jumps will be rejected by the duration model.
+  try {
+    const now = Date.now();
+    return Number.isFinite(now) ? now : Number.NaN;
+  } catch {
+    return Number.NaN;
+  }
 }
 
 /** Return a bounded approximate millisecond duration, or no observation. */
