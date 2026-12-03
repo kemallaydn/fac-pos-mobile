@@ -22,3 +22,21 @@ test.each([
 test('monotonic or bounded-fallback clock produces a finite safe measurement', () => {
   expect(Number.isFinite(captureLookupClockMs())).toBe(true);
 });
+
+
+test('a failing optional native clock cannot break HTTP timing capture', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  try {
+    Object.defineProperty(globalThis, 'performance', {
+      configurable: true, value: {now: () => {throw new Error('broken clock');}},
+    });
+    expect(Number.isFinite(captureLookupClockMs())).toBe(true);
+    Object.defineProperty(globalThis, 'performance', {
+      configurable: true, value: {now: () => Number.NaN},
+    });
+    expect(Number.isFinite(captureLookupClockMs())).toBe(true);
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'performance', original);
+    else Reflect.deleteProperty(globalThis, 'performance');
+  }
+});
