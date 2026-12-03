@@ -229,7 +229,7 @@ export default function CatalogPanel({
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
-  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates]);
+  }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates, setNotice]);
 
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.
