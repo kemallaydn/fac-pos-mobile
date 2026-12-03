@@ -25,3 +25,9 @@ Goal: introduce a small shared scope-tagged notice state boundary and use it in 
 ## CHECKPOINT
 
 Work not yet committed beyond this START record.
+
+## Checkpoint 2026-12-03
+- Shared notice hook committed `d6a2b65c537e1e0c0f57ad5e1ba7b7a9cbc96eca`.
+- Kasa and Fiyat Gör integrations committed `768cf88bc05671e4473964c1af223e9e5ecd3f20`.
+- A-B-A/logout regression test committed `f37a6f31f20be5aeedba7baa76716b607720bf84`.
+- Local tests NOT RUN. Require exact-head PR CI before merge; #177 remains OPEN for real Android/staging/device acceptance.
