@@ -647,3 +647,77 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gor only displays validated diagnostic UUID on lookup failures',
+  async scheme => {
+    const id = 'A6C82CB4-9E30-4D64-92C9-1A1D73FC90AF';
+    const unsafe = 'TEST_TOKEN_NEVER_DISPLAY / <secret>';
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      lookupCatalog.mockRejectedValueOnce(new PosApiFailure('TIMEOUT', 504, id));
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      const notice = renderer.root.findByProps({testID: 'price-lookup-notice'});
+      expect(notice.props.children).toContain(
+        'Destek istek kodu: a6c82cb4-9e30-4d64-92c9-1a1d73fc90af');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain(unsafe);
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-found'}))
+        .toHaveLength(0);
+
+      // Scanner edits revoke an error's support ID, not just its message.
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText('0869000000002');
+      });
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'}))
+        .toHaveLength(0);
+      expect(JSON.stringify(renderer.toJSON())).not.toContain(id.toLowerCase());
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('Fiyat Gor hides invalid diagnostic headers and revokes old session failures',
+  async () => {
+    const badCode = 'TEST_TOKEN_NEVER_DISPLAY';
+    lookupCatalog.mockRejectedValueOnce(
+      new PosApiFailure('NETWORK_UNAVAILABLE', undefined, badCode),
+    );
+    const {renderer, button} = mount();
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {
+        renderer.root.findByProps({testID: 'price-lookup-barcode'})
+          .props.onChangeText(barcode);
+      });
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(renderer.root.findByProps({testID: 'price-lookup-notice'})
+        .props.children).not.toContain('Destek istek kodu');
+      expect(JSON.stringify(renderer.toJSON())).not.toContain(badCode);
+
+      let fail!: (error: Error) => void;
+      lookupCatalog.mockImplementationOnce(() => new Promise(
+        (_resolve, reject) => {fail = reject;},
+      ));
+      act(() => {button('price-lookup-search')!.props.onPress();});
+      act(() => {renderer.update(<PriceLookupPanel
+        palette={palette} baseUrl="https://pos.example.test"
+        session={null} selectedStore={null}/>);});
+      await act(async () => {
+        fail(new PosApiFailure('TIMEOUT', 504,
+          'a6c82cb4-9e30-4d64-92c9-1a1d73fc90af'));
+      });
+      expect(renderer.root.findAllByProps({testID: 'price-lookup-notice'}))
+        .toHaveLength(0);
+      expect(JSON.stringify(renderer.toJSON()))
+        .not.toContain('a6c82cb4-9e30-4d64-92c9-1a1d73fc90af');
+    } finally {act(() => renderer.unmount());}
+  },
+);
