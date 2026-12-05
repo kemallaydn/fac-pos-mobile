@@ -56,7 +56,7 @@ test('manager search encodes exact barcode and never creates price or stock auth
   expect(url).not.toMatch(/provider|pms|price|stock|tax/i);
 });
 
-test.each([' leading', 'trailing ', 'x'.repeat(65), 'line\\nfeed'])(
+test.each([' leading', 'trailing ', 'x'.repeat(65), 'line\nfeed'])(
   'invalid admin search %p is never transmitted', async query => {
     const {client, transport} = server(ok);
     await expect(client.listInternalProducts({...input, query}))
