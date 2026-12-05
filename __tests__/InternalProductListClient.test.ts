@@ -44,6 +44,27 @@ test('exact 200 scoped GET preserves all leading-zero aliases and never asks for
   expect(url).not.toMatch(/provider|pms|price|stock|tax/i);
 });
 
+
+test('manager search encodes exact barcode and never creates price or stock authority', async () => {
+  const {client, transport} = server(ok);
+  await expect(client.listInternalProducts({...input, query: '00000123'}))
+    .resolves.toEqual(ok);
+  const [url] = jest.mocked(transport).mock.calls[0];
+  expect(Object.fromEntries(new URL(url).searchParams)).toEqual({
+    merchantId, storeId, page: '0', limit: '2', query: '00000123',
+  });
+  expect(url).not.toMatch(/provider|pms|price|stock|tax/i);
+});
+
+test.each([' leading', 'trailing ', 'x'.repeat(65), 'line\\nfeed'])(
+  'invalid admin search %p is never transmitted', async query => {
+    const {client, transport} = server(ok);
+    await expect(client.listInternalProducts({...input, query}))
+      .rejects.toMatchObject({kind: 'CONFIGURATION'});
+    expect(transport).not.toHaveBeenCalled();
+  },
+);
+
 test('default page 0, limit 20 and verified empty list are distinct from errors', async () => {
   const page = {merchantId, storeId, page: 0, limit: 20,
     hasNext: false, products: []};
