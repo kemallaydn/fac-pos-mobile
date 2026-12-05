@@ -1,3 +1,10 @@
+## 2026-12-05 | External ERP/HYBRID direction withdrawn by user correction
+
+- The ERP continuation came from an unrelated conversation. Any EXTERNAL ERP/HYBRID routing, source-policy UIs, provider-authority switching and staging plans in older documents are **historical and NOT requirements** for FAC POS Mobile.
+- The active mobile ADR was replaced with a withdrawal notice; AGENTS/AI_HANDOFF/ARCHITECTURE/IMPLEMENTATION_PLAN no longer authorize ERP work. Internal product identity, basket, Kasa, price drafts, approved POS stock/payments/device security continue independently.
+- No mobile runtime code, API DTO, production setting or hardware integration was changed by this document-only correction. Related backend cleanup #235 merged and #236 is being CI-verified; historical backend Flyway V49–V51 remains preserved.
+- Exact-head mobile JavaScript and Source Contracts CI is required before merging the documentation change.
+
 ## POS-UX-065 | Native support-share disabled callback and StrictMode lifecycle fence (2026-12-03)
 
 - Partial [LEG-144 mobile #163](https://github.com/kemallaydn/fac-pos-mobile/issues/163) device support refinement: `DeviceDiagnosticsPanel` now refuses a retained native onPress captured while Share action was disabled, even after the prior system sheet has closed; fresh intentional share still allowed. Symmetric `mounted` effect setup/cleanup keeps share usable after React StrictMode effect replay while still disallowing post-unmount callbacks. Existing sanitized OS/viewport/font support payload and generic native error warning unchanged; no permissions, native SDK, bank, receipt, provider, network, price, stock or payment access. Light/dark StrictMode and disabled/recovery/unmount tests added.
