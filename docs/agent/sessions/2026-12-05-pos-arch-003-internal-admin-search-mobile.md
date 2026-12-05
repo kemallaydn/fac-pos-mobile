@@ -13,3 +13,11 @@
 - Non-goals: cashier sales, approved quote, stock, price, payment, ERP, device, production toggles.
 - Required: exact-head JS+Source Contracts CI, local runs NOT RUN; physical Android NOT RUN.
 - NEXT: implement client and UI, tests, open PR and monitor exact-head CI; no merge without success.
+
+## Checkpoint / PAUSED_CI — 2026-12-05
+- Changed: `PosApiClient.ts` optional bounded URL-encoded query, `InternalCatalogListPanel.tsx` manual manager search and stale in-flight result invalidation, `InternalProductListClient.test.ts`, `InternalCatalogListPanel.test.tsx`.
+- Prior branch commit: `96555f0f85f5493eca3949e5fca3f370123dde74`.
+- Backend dependency: PR #238 remains open; avoid showing a search result from stale scope. Blank query preserves previous GET params.
+- Tests: local TS/ESLint/Jest/Android NOT RUN. Exact-head mobile JavaScript + Source Contracts pending PR. Real scanner/device/staging NOT RUN.
+- Financial/default-off security: unchanged; unpriced admin identity only.
+- Next: open PR and verify exact-head CI, fix failures, merge only green and backend API confirmed. No claims of automatic background monitoring.
