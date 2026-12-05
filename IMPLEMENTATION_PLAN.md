@@ -61,12 +61,12 @@
 ## POS-ARCH-003 M4 | Strict admin-only INTERNAL price DRAFT (2026-12-02)
 
 - [ ] [Mobile #334](https://github.com/kemallaydn/fac-pos-mobile/issues/334): exact safe 64-bit decimal string typed create/find/get/revise client, admin-only form from existing product list, explicit currency/minor scale, confirmed lookup before writes, optimistic version and unknown outcome/callback lock, light/dark tests. [Detailed contract](docs/architecture/POS_ARCH_003_M4_INTERNAL_PRICE_DRAFT_ADMIN_MOBILE.md). Backend [B1.7 #192](https://github.com/kemallaydn/fac-pos-backend/pull/192) full Java25/Postgres CI green/merge and mobile exact-head JS + Source Contracts success required prior to merge.
-- [ ] Approved effective price/tax/rounding/currency/unit rules and signed server quote, store inventory ledger, EXTERNAL/HYBRID capability policy, real provider/terminal/staging tests. Do not source an unapproved price DRAFT into Kasa. Parent mobile #327/backend #178 remain OPEN.
+- [ ] Approved POS-internal price/tax/rounding/currency/unit rules, signed server quote, store inventory ledger and device/payment staging tests. Do not source an unapproved price DRAFT into Kasa. Withdrawn external ERP/HYBRID work is not part of this item.
 
 ## POS-ARCH-003 M3 | Voluntary owner-manager product metadata management (2026-12-02)
 
 - [ ] [Scoped mobile #332](https://github.com/kemallaydn/fac-pos-mobile/issues/332): strict unpriced versioned GET detail/PATCH description/POST disable client, safe current server version, confirmation and no repeat on uncertain outcome, no old session A→B→A, light/dark Jest tests, existing list compatibility. [M3 contract](docs/architecture/POS_ARCH_003_M3_VERSIONED_PRODUCT_ADMIN_MOBILE.md); backend #187 [PR #188](https://github.com/kemallaydn/fac-pos-backend/pull/188) SUCCESS/merged. Exact mobile PR HEAD JS/Jest/TS/ESLint/HTTPS and Source Contracts CI required before merge.
-- [ ] Provider approved internal pricebook, stock ledger and unit/tax authority; external PMS/hybrid policy and device/PSP/fiscal acceptance are future epics. Mobile #327 and backend #178 remain OPEN.
+- [ ] Approved POS-internal pricebook, stock ledger, unit/tax authority and device/PSP/fiscal acceptance are separate work. External ERP/HYBRID source policy has been withdrawn.
 
 ## POS-ARCH-003 M2 | OWNER/MANAGER internal products list (2026-12-01)
 
@@ -76,16 +76,9 @@
 
 - [ ] [Mobile #328](https://github.com/kemallaydn/fac-pos-mobile/issues/328): typed exact 201 POST, strictly scoped owner-manager voluntary product identity admin form, no-store, fail-closed after role/session A→B→A, no hidden retries on unknown outcome. [Doc](docs/architecture/POS_ARCH_003_M1_INTERNAL_PRODUCT_ADMIN_MOBILE.md). Exact PR HEAD JS/TS/ESLint/Jest/source-contract PASS and backend [#181/#182](https://github.com/kemallaydn/fac-pos-backend/pull/182) merge required before source acceptance; mobile epic #327 remains OPEN.
 
-## POS-ARCH-003 | Single Mobile for INTERNAL / EXTERNAL / HYBRID (2026-12-01)
+## POS-ARCH-003 | External ERP multi-source plan withdrawn (2026-12-05)
 
-**Accepted direction, not runtime-complete.** Implementation tracked by [mobile open epic #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and [backend open epic #178](https://github.com/kemallaydn/fac-pos-backend/issues/178). [Mobile issue #325](https://github.com/kemallaydn/fac-pos-mobile/issues/325), [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend issue #176](https://github.com/kemallaydn/fac-pos-backend/issues/176).
-
-- [ ] M1: one typed FAC POS API and explicit identity-only vs price/unavailable/expired/UNKNOWN/HOLD contracts; compatible current Catalog/Fiyat Gör tests.
-- [ ] M2: owner-authorized internal product, barcode, unit, tax/price and stock management UI only after backend B1 APIs and RBAC/migration gates.
-- [ ] M3: backend-issued immutable priced quote with source/version/line ordinal/expiry and safe pending/reservation UX only after backend B2 acceptance.
-- [ ] M4: privileged read-only source-policy/health settings for INTERNAL/EXTERNAL/HYBRID; no cashier provider switching or secrets in app (requires backend B3).
-- [ ] M5: identical Kasa screens for external/hybrid, no silent fallback, safe network errors, approved adapter/crosswalk/quote tests (requires backend B4/B5).
-- [ ] M6: actual Android scanner/scale/IME/TalkBack/200%/tablets and verified staging/PSP/TMS/fiscal operator acceptance before enabling payment.
+The user corrected the wrong conversation context: EXTERNAL ERP/HYBRID source switching, backend B3/B4/B5 integrations and related mobile source-policy UI proposals are **NOT** FAC POS acceptance requirements. This plan is retired, not pending implementation. Continue safe internal product, basket, quote, stock and terminal/payment work under their own approved contracts. Historical epics #327/#178 need separate backlog triage; do not reopen ERP tasks from them.
 
 ## POS-ARCH-002 | Kasa barkod girişini küçük güvenli bileşene ayır (2026-11-29)
 
