@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import InternalProductMutationPanel from './InternalProductMutationPanel';
 import InternalPriceDraftPanel from './InternalPriceDraftPanel';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type InternalProductListItem,
@@ -51,6 +51,8 @@ export default function InternalCatalogListPanel({
   const [view, setView] = useState<Page>(() => empty(bound));
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const searchRef = useRef('');
   const [selection, setSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const [priceSelection, setPriceSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const generation = useRef(0);
@@ -74,6 +76,8 @@ export default function InternalCatalogListPanel({
     setNotice(null);
     setSelection(null);
     setPriceSelection(null);
+    searchRef.current = '';
+    setSearchText('');
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
       session.user.id, baseUrl, merchantId, storeId, role]);
 
@@ -116,6 +120,10 @@ export default function InternalCatalogListPanel({
     itemTitle: {fontSize: 16, fontWeight: '700', color: palette.ink},
     barcode: {fontSize: 13, marginTop: space.xs, color: palette.muted, lineHeight: 20},
     notice: {color: palette.caution, lineHeight: 20, marginTop: space.md},
+    searchInput: {color: palette.ink, backgroundColor: palette.surfaceAlt,
+      borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      minHeight: layoutTokens.minTouchTarget, paddingHorizontal: space.md,
+      fontSize: 16, marginTop: space.md},
   });
 
   const describe = (error: unknown): string => {
@@ -138,6 +146,7 @@ export default function InternalCatalogListPanel({
     if (!isCurrent() || pending.current ||
         (more && (!page.loaded || !hasNext))) return;
     const requestedPage = more ? page.page + 1 : 0;
+    const requestedQuery = searchRef.current.trim();
     const epoch = ++generation.current;
     pending.current = true;
     setBusy(true);
@@ -152,6 +161,7 @@ export default function InternalCatalogListPanel({
         .listInternalProducts({
           accessToken: session.accessToken, merchantId, storeId,
           page: requestedPage, limit: 20,
+          ...(requestedQuery ? {query: requestedQuery} : {}),
         });
       if (epoch !== generation.current || !isCurrent()) return;
       // No duplicated or shifted product / barcode page may append.
@@ -192,6 +202,22 @@ export default function InternalCatalogListPanel({
         Yalnızca yetkili yönetici. Ürün adı, SKU ve barkod kimliği listelenir;
         güncel fiyat, stok, vergi ve satış onayı içermez.
       </Text>
+      <TextInput testID="internal-catalog-search" style={styles.searchInput}
+        accessibilityLabel="Dahili ürün SKU, açıklama veya tam barkod araması"
+        placeholder="Ürün adı, SKU veya tam barkod" placeholderTextColor={palette.muted}
+        autoCapitalize="none" autoCorrect={false} maxLength={64}
+        value={searchText} onChangeText={value => {
+          if (value === searchRef.current) return;
+          searchRef.current = value;
+          setSearchText(value);
+          generation.current++;
+          pending.current = false;
+          setBusy(false);
+          setView(empty(bound));
+          setNotice(null);
+          setSelection(null);
+          setPriceSelection(null);
+        }}/>
       <Pressable testID="internal-catalog-refresh" accessibilityRole="button"
         accessibilityLabel="Dahili ürün listesini yenile"
         accessibilityState={{disabled: busy}} disabled={busy}
