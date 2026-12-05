@@ -1315,7 +1315,7 @@ export function createPosApiClient(options: PosApiOptions) {
       if (input.query !== undefined &&
           (typeof input.query !== 'string' || input.query.length > 64 ||
             input.query !== input.query.trim() ||
-            /[\\u0000-\\u001f\\u007f]/.test(input.query))) {
+            /[\u0000-\u001f\u007f]/.test(input.query))) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const searchQuery = input.query && input.query.length > 0 ? input.query : undefined;
