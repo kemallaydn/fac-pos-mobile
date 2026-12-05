@@ -1,6 +1,8 @@
 # Agent development rules — FAC POS Mobile
 
-> **POS-ARCH-003 accepted product direction (2026-12-01):** One FAC POS Mobile app/one backend for INTERNAL, optional EXTERNAL ERP/PMS and approved HYBRID source policy. **Design only; priced internal stock/ERP and payment not implemented.** Read [mobile architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [canonical backend ADR](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md) before changing catalog, price, inventory, unit, Kasa or provider UI.
+> **2026-12-05 USER CORRECTION:** The EXTERNAL ERP/HYBRID source direction from the wrongly pasted conversation is WITHDRAWN. Do not revive it. Continue independent POS cashier, internal catalog, inventory and payments with verified contracts only.
+
+
 
 
 > **MANDATORY FIRST ACTION (POS-INT-009):** Read [AI_HANDOFF.md](AI_HANDOFF.md), then [SESSION_STATE.md](SESSION_STATE.md), then [docs/agent/SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) and the newest committed session/PR checkpoint **before** implementation. At work START, DURING milestones and END/PAUSE, commit a unique session record following [SESSION_TEMPLATE.md](docs/agent/SESSION_TEMPLATE.md). Verify both repos' live GitHub truth; old snapshots do not authorize merges or financial operations. For Claude/Gemini/Copilot/Cursor there are short project-specific pointer files; tools without auto-loading must be given this file explicitly.

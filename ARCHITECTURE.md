@@ -1,8 +1,8 @@
 # Mobile architecture v0
 
-## POS-ARCH-003 | One Kasa with optional external providers (2026-12-01)
+## POS-ARCH-003 | External ERP multi-source plan WITHDRAWN (2026-12-05)
 
-**Product direction approved, runtime work not implemented.** Mobile never connects directly to ERP/PMS or chooses its authority. Backend resolves merchant/store/capability INTERNAL, EXTERNAL or HYBRID policy; Kasa/Fiyat Gör and unpriced drafts share one backend client, with no silent fallback or locally inferred price/stock. See [mobile contract and phased plan](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend canonical design](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md). No payment/device/production access granted by this decision.
+The user corrected the wrongly pasted ERP continuation. EXTERNAL/HYBRID per-capability source routing is no longer an approved FAC POS product direction. Cashier, internal catalog, pricing, stock and payment safety remain independent POS work. See [withdrawal record](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md); do not implement provider-source selection from the withdrawn ADR.
 
 
 ## Target layers

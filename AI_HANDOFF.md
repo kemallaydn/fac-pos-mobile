@@ -1,6 +1,8 @@
 # FAC POS Mobile | AI handoff and start-here guide
 
-> **New durable product decision:** [POS-ARCH-003 multi-source cashier architecture](docs/architecture/POS_ARCH_003_MULTI_SOURCE_CASHIER_MOBILE.md) and [backend canonical ADR](https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/POS_ARCH_003_MULTI_SOURCE_CATALOG_PRICING_INVENTORY.md). INTERNAL store must not depend on third-party PMS; EXTERNAL/HYBRID routing only on backend. Current priced functions are NOT shipped.
+> **2026-12-05 USER CORRECTION:** The EXTERNAL ERP/HYBRID source direction from the wrongly pasted conversation is WITHDRAWN. Do not revive it. Continue independent POS cashier, internal catalog, inventory and payments with verified contracts only.
+
+
 
 
 > **START / RESUME BEFORE ANY WORK:** Read [SESSION_STATE.md](SESSION_STATE.md) (last verified snapshot), [docs/agent/SESSION_PROTOCOL.md](docs/agent/SESSION_PROTOCOL.md) (mandatory start/checkpoint/end protocol), newest committed `docs/agent/sessions/` note and GitHub PR/Issue comments. Verify exact live main/PR/CI before believing any snapshot. **At START commit a unique session record; during material work update it; at END or PAUSE push the exact outcome, tests and 1–3 next steps.** If no Git write access, leave the same evidence in the PR/Issue discussion and report persistence limits.
