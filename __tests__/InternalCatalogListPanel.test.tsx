@@ -73,6 +73,62 @@ test.each(['light','dark'] as const)(
   },
 );
 
+
+test('manager searches identities without adding a cashier price or automatic request', async () => {
+  const list = jest.fn().mockResolvedValue(page([product]));
+  setClient(list);
+  const view = render(session('MANAGER'));
+  try {
+    act(() => {
+      view.renderer.root.findByProps({testID: 'internal-catalog-search'})
+        .props.onChangeText('000123');
+    });
+    expect(list).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-catalog-refresh').props.onPress();
+    });
+    expect(list).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+      query: '000123',
+    });
+    expect(view.rows()).toHaveLength(1);
+    expect(JSON.stringify(view.renderer.toJSON())).not.toMatch(/Ödenecek: [0-9]/);
+  } finally {
+    act(() => view.renderer.unmount());
+  }
+});
+
+test('editing search while response pending invalidates old results and handlers', async () => {
+  let finish!: (v: ReturnType<typeof page>) => void;
+  const pending = new Promise<ReturnType<typeof page>>(r => {finish = r;});
+  const list = jest.fn().mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(page([product]));
+  setClient(list);
+  const view = render();
+  try {
+    act(() => {
+      view.renderer.root.findByProps({testID: 'internal-catalog-search'})
+        .props.onChangeText('apple');
+      view.button('internal-catalog-refresh').props.onPress();
+    });
+    expect(list).toHaveBeenCalledTimes(1);
+    act(() => {
+      view.renderer.root.findByProps({testID: 'internal-catalog-search'})
+        .props.onChangeText('pear');
+    });
+    await act(async () => {finish(page([product])); await pending;});
+    expect(view.rows()).toHaveLength(0);
+    await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+    expect(list).toHaveBeenNthCalledWith(2, {
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+      query: 'pear',
+    });
+    expect(view.rows()).toHaveLength(1);
+  } finally {
+    act(() => view.renderer.unmount());
+  }
+});
+
 test('MANAGER sees own store, CASHIER/AUDITOR cannot see or trigger product list', () => {
   const list=jest.fn();
   setClient(list);
