@@ -96,7 +96,7 @@ export default function InternalCatalogListPanel({
       setNotice(null);
       setSelection(null);
       setPriceSelection(null);
-    setCategorySelection(null);
+      setCategorySelection(null);
     });
     return () => subscription.remove();
   }, []);
@@ -160,7 +160,7 @@ export default function InternalCatalogListPanel({
       setView(empty(bound));
       setSelection(null);
       setPriceSelection(null);
-    setCategorySelection(null);
+      setCategorySelection(null);
     }
     try {
       const response = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -223,7 +223,7 @@ export default function InternalCatalogListPanel({
           setNotice(null);
           setSelection(null);
           setPriceSelection(null);
-    setCategorySelection(null);
+          setCategorySelection(null);
         }}/>
       <Pressable testID="internal-catalog-refresh" accessibilityRole="button"
         accessibilityLabel="Dahili ürün listesini yenile"
@@ -252,7 +252,7 @@ export default function InternalCatalogListPanel({
               if (!isCurrent() || pending.current) return;
               setSelection({scope: bound, productId: item.id});
               setPriceSelection(null);
-    setCategorySelection(null);
+              setCategorySelection(null);
               setNotice(null);
             }}>
             <Text style={styles.buttonLabel}>Ürünü yönet</Text>
@@ -310,7 +310,7 @@ export default function InternalCatalogListPanel({
             if (!isCurrent()) return;
             setSelection(null);
             setPriceSelection(null);
-    setCategorySelection(null);
+            setCategorySelection(null);
             setView(empty(bound));
             setNotice({scope:bound,text: action === 'disable'
               ? 'Ürün pasife alındı. Güncel ürün listesini yenile.'
