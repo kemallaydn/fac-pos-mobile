@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003 B1.14: manual product-category UNVERIFIED association
+
+- Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); backend companion [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178). Backend #240 provides the audited/default-OFF `POST /api/v1/internal-category-proposals/products/{productId}`; no backend change in this mobile source slice.
+- `PosApiClient.proposeInternalProductCategory` explicitly posts only `merchantId`, `storeId`, `categoryId` with product UUID in encoded route; strict 201 `PROPOSED_UNVERIFIED` receipt validation rejects cross merchant/store/product/category, `APPROVED`, monetary/stock/ERP fields; HTTP no-store; no auto retry.
+- `InternalCatalogListPanel` permits an OWNER/MANAGER to select only a **server-listed product identity** for an independent `InternalProductCategoryProposalPanel`. Category proposals are manually fetched from the authenticated merchant, then each unverified category has an explicit single-shot proposal action. Stale session/role/store, background, duplicated response page, double-press and unknown write outcomes invalidate/lock the interaction. Not a cashier category chooser.
+- Client + panel + parent integration Jest tests added. Local TypeScript/ESLint/Jest/Android NOT RUN. Exact PR HEAD JS and Source Contracts GitHub Actions are merge gates; Android physical/staging acceptance NOT RUN.
+- A proposal is **not published taxonomy**, stock evidence, priced quote, cashier lookup, fiscal authorization or payment. The server `FAC_POS_INTERNAL_CATEGORY_PROPOSAL_ENABLED` remains default OFF. No ERP/HYBRID.
+
 ## 2026-12-06 | POS-ARCH-003 manual UNVERIFIED category proposal form
 
 - Refs mobile #327, backend #178. Dependent on **backend PR #240** (default-OFF POST category proposal); do not merge this UI before backend #240 is source verified and merged.

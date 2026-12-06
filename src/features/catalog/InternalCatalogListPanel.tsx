@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import InternalProductMutationPanel from './InternalProductMutationPanel';
 import InternalPriceDraftPanel from './InternalPriceDraftPanel';
 import InternalCategoryProposalPanel from './InternalCategoryProposalPanel';
+import InternalProductCategoryProposalPanel from './InternalProductCategoryProposalPanel';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -56,6 +57,7 @@ export default function InternalCatalogListPanel({
   const searchRef = useRef('');
   const [selection, setSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const [priceSelection, setPriceSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
+  const [categorySelection, setCategorySelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const allowed = () => {
@@ -77,6 +79,7 @@ export default function InternalCatalogListPanel({
     setNotice(null);
     setSelection(null);
     setPriceSelection(null);
+    setCategorySelection(null);
     searchRef.current = '';
     setSearchText('');
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
@@ -93,6 +96,7 @@ export default function InternalCatalogListPanel({
       setNotice(null);
       setSelection(null);
       setPriceSelection(null);
+      setCategorySelection(null);
     });
     return () => subscription.remove();
   }, []);
@@ -156,6 +160,7 @@ export default function InternalCatalogListPanel({
       setView(empty(bound));
       setSelection(null);
       setPriceSelection(null);
+      setCategorySelection(null);
     }
     try {
       const response = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -218,6 +223,7 @@ export default function InternalCatalogListPanel({
           setNotice(null);
           setSelection(null);
           setPriceSelection(null);
+          setCategorySelection(null);
         }}/>
       <Pressable testID="internal-catalog-refresh" accessibilityRole="button"
         accessibilityLabel="Dahili ürün listesini yenile"
@@ -246,6 +252,7 @@ export default function InternalCatalogListPanel({
               if (!isCurrent() || pending.current) return;
               setSelection({scope: bound, productId: item.id});
               setPriceSelection(null);
+              setCategorySelection(null);
               setNotice(null);
             }}>
             <Text style={styles.buttonLabel}>Ürünü yönet</Text>
@@ -259,9 +266,24 @@ export default function InternalCatalogListPanel({
               if (!isCurrent() || pending.current) return;
               setPriceSelection({scope: bound, productId: item.id});
               setSelection(null);
+              setCategorySelection(null);
               setNotice(null);
             }}>
             <Text style={styles.buttonLabel}>ONAYSIZ fiyat taslağı</Text>
+          </Pressable>
+          <Pressable testID={'internal-catalog-category-propose-' + item.id}
+            accessibilityRole="button"
+            accessibilityLabel={item.sku + ' için ONAYSIZ kategori ilişkisi öner'}
+            accessibilityState={{disabled: busy}} disabled={busy}
+            style={[styles.button, busy && styles.disabled]}
+            onPress={() => {
+              if (!isCurrent() || pending.current) return;
+              setCategorySelection({scope: bound, productId: item.id});
+              setSelection(null);
+              setPriceSelection(null);
+              setNotice(null);
+            }}>
+            <Text style={styles.buttonLabel}>ONAYSIZ kategori eşleştirme öner</Text>
           </Pressable>
         </View>
       ))}
@@ -288,6 +310,7 @@ export default function InternalCatalogListPanel({
             if (!isCurrent()) return;
             setSelection(null);
             setPriceSelection(null);
+            setCategorySelection(null);
             setView(empty(bound));
             setNotice({scope:bound,text: action === 'disable'
               ? 'Ürün pasife alındı. Güncel ürün listesini yenile.'
@@ -303,6 +326,17 @@ export default function InternalCatalogListPanel({
           merchantId={merchantId} storeId={storeId}
           productId={priceSelection.productId}
           onCancel={() => {if (isCurrent()) setPriceSelection(null);}}
+        />
+      ) : null}
+      {categorySelection?.scope === bound &&
+       page.products.some(item => item.id === categorySelection.productId) ? (
+        <InternalProductCategoryProposalPanel
+          key={'category:' + bound.userId + ':' + bound.merchantId + ':' +
+            bound.storeId + ':' + categorySelection.productId}
+          palette={palette} baseUrl={baseUrl} session={session}
+          merchantId={merchantId} storeId={storeId}
+          productId={categorySelection.productId}
+          onCancel={() => {if (isCurrent()) setCategorySelection(null);}}
         />
       ) : null}
       <InternalCategoryProposalPanel
