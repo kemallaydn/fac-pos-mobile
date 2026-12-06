@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003 B1.16 manager historical UNVERIFIED stock observations (source)
+
+- Partial [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); depends on [backend PR #241](https://github.com/kemallaydn/fac-pos-backend/pull/241) default-OFF GET of store stock observations, NOT necessarily merged at creation.
+- New `PosApiClient.listInternalStockObservations`: only explicit authenticated GET for exact merchant/store; bounded page/limit and strict `PROPOSED_UNVERIFIED` response fields; `quantityAtoms` must be safe integer 0..1,000,000,000,000, ID and scope must match; rejects extra price/stock/sellable/approval/provider fields. No-store, no fallback and no synthetic balance.
+- `InternalStockObservationPanel` in OWNER/MANAGER `InternalCatalogListPanel`: manual load and pagination, onaysız warning, raw proposal unit ID and atom count shown explicitly as **NOT current stock**, stale bearer/store/background response invalidation and duplicate-page fail closed. No automatic HTTP, no cashier availability claim or write.
+- Jest client, panel and admin-list integration tests added for foreign store/role, malformed response, duplicates, 403/404/timeout, stale callbacks and no calculated stock. Local TS/ESLint/Jest/Android/staging NOT RUN at PR creation; exact-head CI JS + Source Contracts mandatory.
+- Server feature flag `FAC_POS_INTERNAL_STOCK_COUNT_PROPOSAL_ENABLED` remains default OFF. No stock ledger/reservation/price/tax/payment or category approval.
+
 ## 2026-12-06 | POS-ARCH-003 B1.14: manual product-category UNVERIFIED association
 
 - Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); backend companion [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178). Backend #240 provides the audited/default-OFF `POST /api/v1/internal-category-proposals/products/{productId}`; no backend change in this mobile source slice.
