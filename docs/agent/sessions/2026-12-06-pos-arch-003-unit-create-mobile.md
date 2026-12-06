@@ -8,3 +8,11 @@
 - Scope: manual OWNER/MANAGER proposal form with uppercase 1..16 code, COUNT/MASS/VOLUME choice, integer 0..6 proposed fractional digits, strict single-shot typed POST; client must reject other tenant/APPROVED/scale/price/stock fields. Stale session and duplicate/uncertain write protections.
 - Explicitly no approved scale, converted or sellable stock, pricing, checkout, fiscal/payment or provider/ERP activation. Default-OFF features unchanged. Local TypeScript/Jest/Android and device/staging NOT RUN.
 - Next: add typed client, UI and negative tests, update status, open PR, inspect exact-head CI and backend dependencies.
+
+## 2026-12-06 checkpoint | PAUSED_CI
+
+- Code: `src/infrastructure/http/PosApiClient.ts` new `proposeInternalUnit` strict one-shot POST/201/no-store and typed allowlist; new `src/features/catalog/InternalUnitProposalCreatePanel.tsx`, mounted inside `InternalUnitProposalPanel.tsx`. Existing admin list/GET unchanged.
+- Focused Jest tests: `__tests__/InternalUnitProposalCreateClient.test.ts` and `__tests__/InternalUnitProposalCreatePanel.test.tsx` cover malformed 5-field payload, forged APPROVED/tenant/scale/stock response, 401/403/409/timeout, duplicate press and stale A→B→A. `PROJECT_STATUS.md` updated.
+- Latest branch commit before checkpoint `bb187059d095697534e4d5bd407780845b64bd83`. Local JS/TS/ESLint/Jest and real Android/staging NOT RUN; exact-head mobile JS + Source Contracts must succeed before squash merge.
+- Backend PR #244 unit POST not merged, status CI QUEUED at [#47661966021](https://github.com/kemallaydn/fac-pos-backend/actions/runs/47661966021). Backend concurrent #242 stock observation branch HEAD `cca4e64a3a4fc73445b71bbf62640e698e9d052d` Verify #47661499060 QUEUED behind main test. No local production flag enabled.
+- NEXT: open mobile PR; inspect both exact-head mobile workflows, repair failures, then wait backend #244 green/merged before mobile merge. Do not infer available stock, certified units or cash register capability.
