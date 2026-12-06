@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import InternalProductMutationPanel from './InternalProductMutationPanel';
 import InternalPriceDraftPanel from './InternalPriceDraftPanel';
+import InternalCategoryProposalPanel from './InternalCategoryProposalPanel';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -304,6 +305,9 @@ export default function InternalCatalogListPanel({
           onCancel={() => {if (isCurrent()) setPriceSelection(null);}}
         />
       ) : null}
+      <InternalCategoryProposalPanel
+        palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId}/>
       {visibleNotice ? (
         <Text testID="internal-catalog-notice" accessibilityLiveRegion="polite"
           style={styles.notice}>{visibleNotice}</Text>
