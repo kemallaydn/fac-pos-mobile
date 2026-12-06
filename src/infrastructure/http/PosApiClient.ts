@@ -1138,7 +1138,7 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+  type GetPath = '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
@@ -1166,7 +1166,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'PATCH' && (path.startsWith('/api/v1/internal-price-drafts/') || path.startsWith('/api/v1/internal-catalog/products/'))) ||
         (method === 'POST' && (path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
