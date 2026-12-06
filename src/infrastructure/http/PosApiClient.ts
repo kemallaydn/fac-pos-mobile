@@ -104,7 +104,7 @@ export type InternalRegisteredProduct = Readonly<{
 
 export type InternalProductListQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
-  page?: number; limit?: number;
+  page?: number; limit?: number; query?: string;
 }>;
 export type InternalProductListItem = Readonly<{
   id: string; sku: string; description: string; barcodes: readonly string[];
@@ -1312,10 +1312,18 @@ export function createPosApiClient(options: PosApiOptions) {
           !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
         throw new PosApiFailure('CONFIGURATION');
       }
+      if (input.query !== undefined &&
+          (typeof input.query !== 'string' || input.query.length > 64 ||
+            input.query !== input.query.trim() ||
+            /[\u0000-\u001f\u007f]/.test(input.query))) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const searchQuery = input.query && input.query.length > 0 ? input.query : undefined;
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
         '&storeId=' + encodeURIComponent(input.storeId) +
         '&page=' + encodeURIComponent(String(page)) +
-        '&limit=' + encodeURIComponent(String(limit));
+        '&limit=' + encodeURIComponent(String(limit)) +
+        (searchQuery ? '&query=' + encodeURIComponent(searchQuery) : '');
       const value = await request('/api/v1/internal-catalog/products', 'GET',
         verifiedAccessToken(input.accessToken), undefined, 200, query);
       if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit', 'hasNext', 'products']) ||
