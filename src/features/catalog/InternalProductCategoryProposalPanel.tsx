@@ -134,7 +134,7 @@ export default function InternalProductCategoryProposalPanel({
   };
 
   async function load(more: boolean) {
-    if (!isCurrent() || !canFetch || (more && !hasNext)) return;
+    if (!isCurrent() || !canFetch || pending.current || (more && !hasNext)) return;
     const page = more ? view.page + 1 : 0;
     const ticket = ++generation.current;
     pending.current = true;
