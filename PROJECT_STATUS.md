@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003 manual UNVERIFIED category proposal form
+
+- Refs mobile #327, backend #178. Dependent on **backend PR #240** (default-OFF POST category proposal); do not merge this UI before backend #240 is source verified and merged.
+- Adds `PosApiClient.proposeInternalCategory`: strict explicit category code/name + merchant/store owner scope, single POST only, `Cache-Control: no-store`, schema-validated 201 receipt with **PROPOSED_UNVERIFIED** status. No actor, permission, price, stock, tax or approval field in client payload; authorization stays backend-only.
+- Adds `InternalCategoryProposalCreatePanel` inside privileged category proposal preview: user-entered code and name, manual send, rejected/cross-scope/invalid forms disabled, stale session callbacks invalidated, in-flight duplicate submissions prevented, unknown HTTP/network result locks further sends and requires manual server review; no automatic retry or list refresh.
+- Jest client and component tests added for bad DTOs, cross-tenant, invalid input, duplicate press, stale bearer A→B→A and timeout. GitHub exact-head TypeScript/ESLint/Jest + Source Contracts required, NOT RUN locally at source commit. Android device/staging/merchant approval NOT RUN.
+- Default-off category flag unchanged. An unapproved proposal is NOT published taxonomy, cashier category picker, sale/stock/price or fiscal/payment authorization.
+
 ## 2026-12-06 | POS-ARCH-003: manager-only UNVERIFIED category proposals preview (source slice)
 
 - **Backend dependency:** [backend PR #239](https://github.com/kemallaydn/fac-pos-backend/pull/239), two proposed category read-only GET endpoints gated by default-OFF `fac.pos.catalog.internal-category-proposal-enabled`. This frontend source slice assumes ONLY `GET /api/v1/internal-category-proposals`; does not activate the backend flag or convert a proposal to an approved category.
