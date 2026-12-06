@@ -356,6 +356,54 @@ test('OWNER chooses ONAYSIZ DRAFT from verified product list with manual lookup 
   act(()=>view.renderer.unmount());
 });
 
+
+test('MANAGER selects a listed product for a manual unapproved category association', async () => {
+  const categoryId = '1965a3c3-976b-4bb8-9393-55a277945841';
+  const listProducts = jest.fn().mockResolvedValue(page([product]));
+  const readCategories = jest.fn().mockResolvedValue({
+    merchantId, storeId, page: 0, limit: 20, hasNext: false,
+    categories: [{id: categoryId, merchantId, originStoreId: storeId,
+      code: 'FOOD', displayName: 'Gıda', status: 'PROPOSED_UNVERIFIED'}],
+  });
+  const writeLink = jest.fn().mockResolvedValue({
+    id: '78311567-b114-4bcf-a59a-bc13f2ec6d2a', merchantId,
+    originStoreId: storeId, productId, categoryId, status: 'PROPOSED_UNVERIFIED',
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts: listProducts,
+    listInternalCategoryProposals: readCategories,
+    proposeInternalProductCategory: writeLink,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render(session('MANAGER'));
+  try {
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-catalog-category-propose-' + productId,
+    })).toHaveLength(0);
+    await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+    act(() => {view.button('internal-catalog-category-propose-' + productId).props.onPress();});
+    expect(view.renderer.root.findAllByProps({testID: 'internal-product-category-panel'})
+      .length).toBeGreaterThan(0);
+    expect(readCategories).not.toHaveBeenCalled();
+    expect(writeLink).not.toHaveBeenCalled();
+    await act(async () => {view.button('internal-product-category-load').props.onPress();});
+    expect(readCategories).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+    });
+    await act(async () => {
+      view.button('internal-product-category-propose-' + categoryId).props.onPress();
+    });
+    expect(writeLink).toHaveBeenCalledTimes(1);
+    expect(writeLink).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, productId, categoryId,
+    });
+    act(() => {view.renderer.root.findByProps({testID: 'internal-catalog-search'})
+      .props.onChangeText('pear');});
+    expect(view.renderer.root.findAllByProps({testID: 'internal-product-category-panel'}))
+      .toHaveLength(0);
+    expect(writeLink).toHaveBeenCalledTimes(1);
+  } finally {act(() => view.renderer.unmount());}
+});
+
 test('role and store change revoke selected price DRAFT before any write',async()=>{
   const list=jest.fn().mockResolvedValue(page([product]));
   const create=jest.fn(),revise=jest.fn(),find=jest.fn();
