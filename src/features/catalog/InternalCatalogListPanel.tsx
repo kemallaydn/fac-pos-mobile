@@ -376,7 +376,7 @@ export default function InternalCatalogListPanel({
           onCancel={() => {
             if (!isCurrent()) return;
             setStockSelection(prev => prev?.scope === bound &&
-              prev.productId === stockSelection.productId ? null : prev);
+              prev.productId === stockSelection?.productId ? null : prev);
           }}
         />
       ) : null}
