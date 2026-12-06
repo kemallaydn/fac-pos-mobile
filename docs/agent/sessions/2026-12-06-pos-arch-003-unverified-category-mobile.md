@@ -12,3 +12,11 @@
 - Hard boundaries: no external ERP/HYBRID; do not claim approved categories, production/physical/device completion; keep flags OFF.
 - Tests: NOT RUN at start. Exact-head TypeScript/ESLint/Jest + Source Contracts required. Mobile Android physical/staging NOT RUN.
 - NEXT: implement/test UI and API client, open PR, inspect CI, merge only when backend #239 is ready.
+
+## Checkpoint | PAUSED_CI (2026-12-06)
+
+- Implemented `src/infrastructure/http/PosApiClient.ts` strict unverified category GET; new `src/features/catalog/InternalCategoryProposalPanel.tsx`; mounted from `InternalCatalogListPanel.tsx`; tests `__tests__/InternalCategoryProposalClient.test.ts` and `__tests__/InternalCategoryProposalPanel.test.tsx`; updated `PROJECT_STATUS.md`.
+- Latest code commit before this checkpoint: `42e0b9a5e8b8c5818c3388102049eb91eaedaf36`.
+- No local checkout; JS/TypeScript/Jest/Source Contracts/real Android tests NOT RUN locally. Exact PR-head Actions required; no automatic merge on pending/failed CI.
+- Backend #239 remains a prerequisite. No price, stock, sale, fiscal or provider exposure. Tests must prove role/tenant boundaries and stale response invalidation.
+- NEXT: create PR; verify exact-head JS and Source Contracts; fix failures; merge only after both mobile checks SUCCESS and backend #239 merged.
