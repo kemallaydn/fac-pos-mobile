@@ -404,6 +404,42 @@ test('MANAGER selects a listed product for a manual unapproved category associat
   } finally {act(() => view.renderer.unmount());}
 });
 
+
+test('stock observation history is a separate manual OWNER/MANAGER read, not cashier stock', async () => {
+  const listProducts = jest.fn().mockResolvedValue(page([product]));
+  const readStock = jest.fn().mockResolvedValue({
+    merchantId, storeId, page: 0, limit: 20, hasNext: false,
+    observations: [{
+      id: '65a94018-7b94-4a95-b5d3-ae15027ac3a9',
+      merchantId, storeId, productId,
+      unitProposalId: '1965a3c3-976b-4bb8-9393-55a277945841',
+      quantityAtoms: 3, status: 'PROPOSED_UNVERIFIED',
+    }],
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts: listProducts,
+    listInternalStockObservations: readStock,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render(session('MANAGER'));
+  try {
+    expect(view.renderer.root.findAllByProps({testID: 'internal-stock-observations-panel'})
+      .length).toBeGreaterThan(0);
+    expect(readStock).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-stock-observations-refresh').props.onPress();
+    });
+    expect(readStock).toHaveBeenCalledTimes(1);
+    expect(readStock).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+    });
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('STOK BAKİYESİ DEĞİL');
+    view.update(session('CASHIER'));
+    expect(view.renderer.root.findAllByProps({testID: 'internal-stock-observations-panel'}))
+      .toHaveLength(0);
+    expect(readStock).toHaveBeenCalledTimes(1);
+  } finally {act(() => view.renderer.unmount());}
+});
+
 test('role and store change revoke selected price DRAFT before any write',async()=>{
   const list=jest.fn().mockResolvedValue(page([product]));
   const create=jest.fn(),revise=jest.fn(),find=jest.fn();
