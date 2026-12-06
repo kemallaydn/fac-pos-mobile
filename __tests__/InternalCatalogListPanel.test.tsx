@@ -475,6 +475,68 @@ test('merchant unit proposals are manager-only manual history, not cashier measu
   } finally {act(() => view.renderer.unmount());}
 });
 
+
+test('only a server-listed manager product can open manual UNVERIFIED stock proposal', async () => {
+  const unitId = '1965a3c3-976b-4bb8-9393-55a277945841';
+  const getProducts = jest.fn().mockResolvedValue(page([product]));
+  const getUnits = jest.fn().mockResolvedValue({
+    merchantId, storeId, page: 0, limit: 20, hasNext: false,
+    units: [{
+      id: unitId, merchantId, originStoreId: storeId,
+      unitCode: 'EA', dimension: 'COUNT',
+      proposedFractionalDigits: 0, status: 'PROPOSED_UNVERIFIED',
+    }],
+  });
+  const write = jest.fn().mockResolvedValue({
+    id: '65a94018-7b94-4a95-b5d3-ae15027ac3a9',
+    merchantId, storeId, productId, unitProposalId: unitId,
+    quantityAtoms: 5, status: 'PROPOSED_UNVERIFIED',
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts: getProducts,
+    listInternalUnitProposals: getUnits,
+    proposeInternalStockObservation: write,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render(session('MANAGER'));
+  try {
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-catalog-stock-count-propose-' + productId,
+    })).toHaveLength(0);
+    expect(write).not.toHaveBeenCalled();
+    await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+    act(() => {
+      view.button('internal-catalog-stock-count-propose-' + productId).props.onPress();
+    });
+    expect(view.renderer.root.findAllByProps({testID: 'internal-stock-create-panel'})
+      .length).toBeGreaterThan(0);
+    expect(getUnits).not.toHaveBeenCalled();
+    await act(async () => {view.button('internal-stock-create-load-units').props.onPress();});
+    expect(getUnits).toHaveBeenCalledTimes(1);
+    expect(getUnits).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+    });
+    act(() => {view.button('internal-stock-create-select-' + unitId).props.onPress();});
+    act(() => {
+      view.renderer.root.findByProps({testID: 'internal-stock-create-quantity'})
+        .props.onChangeText('5');
+    });
+    await act(async () => {view.button('internal-stock-create-submit').props.onPress();});
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, productId,
+      unitProposalId: unitId, quantityAtoms: 5,
+    });
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('BU STOK BAKİYESİ DEĞİLDİR');
+    act(() => {
+      view.renderer.root.findByProps({testID: 'internal-catalog-search'})
+        .props.onChangeText('another');
+    });
+    expect(view.renderer.root.findAllByProps({testID: 'internal-stock-create-panel'}))
+      .toHaveLength(0);
+    expect(write).toHaveBeenCalledTimes(1);
+  } finally {act(() => view.renderer.unmount());}
+});
+
 test('role and store change revoke selected price DRAFT before any write',async()=>{
   const list=jest.fn().mockResolvedValue(page([product]));
   const create=jest.fn(),revise=jest.fn(),find=jest.fn();
