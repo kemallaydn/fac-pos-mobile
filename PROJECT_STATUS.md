@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003 B1.20 mobile manual UNVERIFIED unit proposal form
+
+- Partial [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and backend #178. Depends on **backend PR #244** authenticated `POST /api/v1/internal-unit-proposals` (must be green/merged; default OFF). B1.18 read-only admin preview already merged via mobile #351.
+- Adds strict `PosApiClient.proposeInternalUnit` with exactly `merchantId,storeId,unitCode,dimension,proposedFractionalDigits` JSON, one explicit POST, no-store and exact 201 `PROPOSED_UNVERIFIED` response with matching store+merchant/code/dimension/precision, rejecting approved/stock/scale/price/extra fields, no retries.
+- `InternalUnitProposalCreatePanel` in OWNER/MANAGER unit proposal history: uppercase 1–16 code, explicit COUNT/MASS/VOLUME selection, explicit integer 0..6 precision, double-tap/in-flight locks, stale session A→B→A and background guards, unknown result locks further POST until separate server verification. Does NOT automatically refresh list or grant unit use in checkout.
+- Client and UI Jest tests added for 201, invalid inputs, 401/403/409, cross-tenant reply, duplicate press, ambiguous timeout and forged approved receipt. Local TypeScript/ESLint/Jest/Android/staging NOT RUN; exact PR HEAD JS + Source Contracts SUCCESS required before merge.
+- Unit code/dimension/precision are **PROPOSED_UNVERIFIED, NOT certified conversion/scale**, not live stock or price authority. Server feature `fac.pos.catalog.internal-unit-proposal-enabled` remains default OFF; no production/store rollout.
+
 ## 2026-12-06 | POS-ARCH-003: read-only UNVERIFIED merchant unit history for managers
 
 - Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) with backend [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178). Dependent on backend **#243** merged in green CI as backend main `9ac01d0986bd984a2f7403bee08f1793d31d4760`.
