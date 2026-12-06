@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003 B1.21 manual UNVERIFIED stock count observation submission (source)
+
+- Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327), backend #178. Dependent on **backend #242** exact-head Java25/PostgreSQL16 successful merge (currently CI queued). Backend `POST /api/v1/internal-stock-count-proposals` remains default OFF. Existing read-only unit/observation previews mobile #351/#350 are already source merged.
+- `PosApiClient.proposeInternalStockObservation` appends one authenticated `PROPOSED_UNVERIFIED` store observation with strict 5-key body `merchantId,storeId,productId,unitProposalId,quantityAtoms` and strict scoped 201/no-store receipt. Rejects cross-tenant/product/unit, approved status, stock balance/availability/price fields, noninteger or out-of-range atoms; no automatic retry.
+- `InternalCatalogListPanel` adds OWNER/MANAGER-only action on a **server-listed active product**. `InternalStockObservationCreatePanel` explicitly loads merchant-wide unverified unit proposals (no automatic network), allows selecting only a verified candidate and entering canonical integer quantity `0..1000000000000`. No implicit approved unit, scale conversion, inventory balance or reservation. Failed/ambiguous append-only writes permanently lock replay until manual server review; session/scope/background and stale callback guards. Receipt does not update product state or financial amounts.
+- Adds client, UI and parent integration Jest tests for invalid DTO/quantity, 403/404/409, foreign unit/store, duplicate press, old bearer A→B→A and unknown write results. Local TypeScript/ESLint/Jest/Android/staging NOT RUN; exact PR-head JavaScript + Source Contracts SUCCESS and backend #242 merged are mandatory.
+- Production `FAC_POS_INTERNAL_STOCK_COUNT_PROPOSAL_ENABLED` remains OFF; **these are observations, not current/sellable stock or fiscal/payment authority**. No ERP/PSP/provider integration or device acceptance.
+
 ## 2026-12-06 | POS-ARCH-003: read-only UNVERIFIED merchant unit history for managers
 
 - Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) with backend [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178). Dependent on backend **#243** merged in green CI as backend main `9ac01d0986bd984a2f7403bee08f1793d31d4760`.
