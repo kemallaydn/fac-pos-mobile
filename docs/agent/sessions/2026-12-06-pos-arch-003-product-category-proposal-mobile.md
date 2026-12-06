@@ -13,3 +13,12 @@
 - NOT scope: approved taxonomy, cashier category browse, price, stock, VAT, sale, ERP/provider, flag activation or physical device certification.
 - Tests: local TS/ESLint/Jest/Android/staging NOT RUN; exact-head CI mandatory before merge.
 - NEXT: add client, GUI, negative tests; record checkpoint; open PR; validate CI.
+
+## Checkpoint | PAUSED_CI 2026-12-06
+- Source: `src/infrastructure/http/PosApiClient.ts` adds strict `proposeInternalProductCategory` single-shot POST/201; `src/features/catalog/InternalProductCategoryProposalPanel.tsx` guarded manual read/explicit product-category submit; `src/features/catalog/InternalCatalogListPanel.tsx` adds admin product row selector with invalidation on search, scope and product mutation.
+- Tests: `__tests__/InternalProductCategoryProposalClient.test.ts`, `__tests__/InternalProductCategoryProposalPanel.test.tsx`, and parent integration `__tests__/InternalCatalogListPanel.test.tsx`. `PROJECT_STATUS.md` updated.
+- Implementation branch head before checkpoint `77c46a008efef192a0d3de3edfc2a529a418d8f5`.
+- The first attempt to edit the API client had a JavaScript orchestration syntax error before any file write; successfully committed corrected content afterward. This was NOT a repository/CI failure.
+- Backend relevant #240 already merged and branch main `8dbc0fe5881cf4c3bb09774ea30dcc6ff1bfbcd1`; backend push CI was still running at start. Mobile base main `65cf608b5edd3f05fe9b30c4e48c863a069ab9ab`.
+- Tests local: NOT RUN. Exact-head mobile JS and Source Contracts required. Real Android/scanner/scale/provider and staging NOT RUN. No price, stock, tax, payment or category publication flag changed.
+- NEXT: create PR, inspect exact HEAD CI; fix any failures; squash merge after SUCCESS and diff/security review. If queued, leave a PR comment with exact SHA/CI.
