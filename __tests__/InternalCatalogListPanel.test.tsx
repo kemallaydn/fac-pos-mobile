@@ -440,6 +440,41 @@ test('stock observation history is a separate manual OWNER/MANAGER read, not cas
   } finally {act(() => view.renderer.unmount());}
 });
 
+
+test('merchant unit proposals are manager-only manual history, not cashier measurement', async () => {
+  const readUnits = jest.fn().mockResolvedValue({
+    merchantId, storeId, page: 0, limit: 20, hasNext: false,
+    units: [{
+      id: '2cfb8cbe-640e-4403-91c3-574e6c07c9c1',
+      merchantId, originStoreId: storeId,
+      unitCode: 'KG', dimension: 'MASS',
+      proposedFractionalDigits: 3, status: 'PROPOSED_UNVERIFIED',
+    }],
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalUnitProposals: readUnits,
+    listInternalProducts: jest.fn().mockResolvedValue(page([product])),
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render(session('MANAGER'));
+  try {
+    expect(view.renderer.root.findAllByProps({testID: 'internal-unit-proposals-panel'})
+      .length).toBeGreaterThan(0);
+    expect(readUnits).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-unit-proposals-refresh').props.onPress();
+    });
+    expect(readUnits).toHaveBeenCalledTimes(1);
+    expect(readUnits).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20,
+    });
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('Birim onayı yok');
+    view.update(session('CASHIER'));
+    expect(view.renderer.root.findAllByProps({testID: 'internal-unit-proposals-panel'}))
+      .toHaveLength(0);
+    expect(readUnits).toHaveBeenCalledTimes(1);
+  } finally {act(() => view.renderer.unmount());}
+});
+
 test('role and store change revoke selected price DRAFT before any write',async()=>{
   const list=jest.fn().mockResolvedValue(page([product]));
   const create=jest.fn(),revise=jest.fn(),find=jest.fn();

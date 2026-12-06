@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003: read-only UNVERIFIED merchant unit history for managers
+
+- Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) with backend [#178](https://github.com/kemallaydn/fac-pos-backend/issues/178). Dependent on backend **#243** merged in green CI as backend main `9ac01d0986bd984a2f7403bee08f1793d31d4760`.
+- New `PosApiClient.listInternalUnitProposals` uses manually triggered authenticated bounded GET `/api/v1/internal-unit-proposals` with no-store, strict merchant+requesting store/page/limit match and `PROPOSED_UNVERIFIED` rows only. Allows originStoreId to differ from requesting store **within same merchant**, rejects other tenant, wrong dimensions, precision outside 0..6, duplicate code/ID and extra conversion/approved/financial fields.
+- `InternalUnitProposalPanel` mounted only inside authorized OWNER/MANAGER `InternalCatalogListPanel`, no implicit HTTP, explicit refresh and bounded more, reset on session/store/role/background and late A→B→A callbacks. Displays unapproved unit code, suggested dimension and fractional digits **NOT certified scale or cashier unit**. No stock write or use in Kasa.
+- New transport, UI and parent integration Jest tests. Local TS/ESLint/Jest/Android/staging NOT RUN. Exact-head GitHub mobile JavaScript and Source Contracts SUCCESS mandatory before merge.
+- Existing `fac.pos.catalog.internal-unit-proposal-enabled` stays default OFF; production unit conversion/stock balance/availability, category approval, price/tax/quote, fiscal/PSP payments and ERP/HYBRID remain out of scope.
+
 ## 2026-12-06 | POS-ARCH-003 B1.16 manager historical UNVERIFIED stock observations (source)
 
 - Partial [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); depends on [backend PR #241](https://github.com/kemallaydn/fac-pos-backend/pull/241) default-OFF GET of store stock observations, NOT necessarily merged at creation.
