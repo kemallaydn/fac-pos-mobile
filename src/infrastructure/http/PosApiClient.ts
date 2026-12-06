@@ -114,6 +114,21 @@ export type InternalProductListPage = Readonly<{
   hasNext: boolean; products: readonly InternalProductListItem[];
 }>;
 
+
+/** Merchant taxonomy drafts are PROPOSED_UNVERIFIED, NEVER usable for checkout. */
+export type InternalCategoryProposalQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  page?: number; limit?: number;
+}>;
+export type InternalUnverifiedCategory = Readonly<{
+  id: string; merchantId: string; originStoreId: string;
+  code: string; displayName: string; status: 'PROPOSED_UNVERIFIED';
+}>;
+export type InternalCategoryProposalPage = Readonly<{
+  merchantId: string; storeId: string; page: number; limit: number;
+  hasNext: boolean; categories: readonly InternalUnverifiedCategory[];
+}>;
+
 /** Server-verified, versioned administrative INTERNAL identity, never price/stock. */
 export type InternalProductAdminQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; productId: string;
@@ -1362,6 +1377,68 @@ export function createPosApiClient(options: PosApiOptions) {
       });
       return {merchantId: input.merchantId, storeId: input.storeId,
         page, limit, hasNext: value.hasNext, products};
+    },
+
+
+    /**
+     * Explicit privileged admin read of merchant category PROPOSALS.
+     * Not an approved taxonomy, cashier product filter or stock/price source.
+     */
+    async listInternalCategoryProposals(
+      input: InternalCategoryProposalQuery,
+    ): Promise<InternalCategoryProposalPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request('/api/v1/internal-category-proposals', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit', 'hasNext', 'categories']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          value.page !== page || value.limit !== limit || typeof value.hasNext !== 'boolean' ||
+          !Array.isArray(value.categories) || value.categories.length > limit ||
+          (value.hasNext && (page === 1000 || value.categories.length !== limit))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const ids = new Set<string>();
+      const codes = new Set<string>();
+      const categories: InternalUnverifiedCategory[] = value.categories.map((item: unknown) => {
+        if (!strictObject(item, ['id', 'merchantId', 'originStoreId',
+            'code', 'displayName', 'status']) ||
+            typeof item.id !== 'string' || !UUID.test(item.id) ||
+            ids.has(item.id.toLowerCase()) ||
+            typeof item.merchantId !== 'string' || !UUID.test(item.merchantId) ||
+            item.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+            typeof item.originStoreId !== 'string' || !UUID.test(item.originStoreId) ||
+            typeof item.code !== 'string' || !/^[A-Z][A-Z0-9_-]{0,31}$/.test(item.code) ||
+            codes.has(item.code) ||
+            !validText(item.displayName, 120) ||
+            item.displayName !== item.displayName.trim() ||
+            /[\u0000-\u001f\u007f]/.test(item.displayName) ||
+            item.status !== 'PROPOSED_UNVERIFIED') {
+          throw new PosApiFailure('INVALID_RESPONSE');
+        }
+        ids.add(item.id.toLowerCase());
+        codes.add(item.code);
+        return {id: item.id, merchantId: input.merchantId,
+          originStoreId: item.originStoreId, code: item.code,
+          displayName: item.displayName, status: 'PROPOSED_UNVERIFIED'};
+      });
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        page, limit, hasNext: value.hasNext, categories};
     },
 
     /**
