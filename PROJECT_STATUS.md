@@ -1,3 +1,11 @@
+## 2026-12-06 | POS-ARCH-003: manager-only UNVERIFIED category proposals preview (source slice)
+
+- **Backend dependency:** [backend PR #239](https://github.com/kemallaydn/fac-pos-backend/pull/239), two proposed category read-only GET endpoints gated by default-OFF `fac.pos.catalog.internal-category-proposal-enabled`. This frontend source slice assumes ONLY `GET /api/v1/internal-category-proposals`; does not activate the backend flag or convert a proposal to an approved category.
+- **Mobile source:** bounded strict `PosApiClient.listInternalCategoryProposals` GET with verified bearer, merchant/store/page scope, deny extra keys and financial/stock data, `PROPOSED_UNVERIFIED` only; manual manager-only `InternalCategoryProposalPanel` mounted from `InternalCatalogListPanel`. Not shown to cashier/auditor; no HTTP until explicit request, no-store; stale session, background and duplicate-page protections.
+- **Tests:** new `InternalCategoryProposalClient.test.ts` and `InternalCategoryProposalPanel.test.tsx`: cross-merchant, malformed/approved/financial fields, 401/403/404, duplicate, paging, stale bearer, role/scope and no automatic access.
+- **Not done:** categories are not approved/published; not used in Kasa, basket, pricing, stock, tax, quote or payment. JavaScript/Source Contracts exact-head CI: **NOT RUN at PR creation**, Android device/provider/staging: **NOT RUN**.
+- **Tracking:** mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327), [session checkpoint](docs/agent/sessions/2026-12-06-pos-arch-003-unverified-category-mobile.md). Backend API #239 must merge with green CI BEFORE this UI can be considered integrated.
+
 ## 2026-12-05 | External ERP/HYBRID direction withdrawn by user correction
 
 - The ERP continuation came from an unrelated conversation. Any EXTERNAL ERP/HYBRID routing, source-policy UIs, provider-authority switching and staging plans in older documents are **historical and NOT requirements** for FAC POS Mobile.
