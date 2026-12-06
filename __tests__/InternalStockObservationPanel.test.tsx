@@ -102,8 +102,8 @@ test('retained refresh callback cannot issue duplicate in-flight reads', async (
   setClient(read);
   const view = render();
   try {
-    const press = view.button('internal-stock-observations-refresh').props.onPress
-      as () => void;
+    const press = view.button('internal-stock-observations-refresh')
+      .props.onPress as () => void;
     act(() => {press(); press(); press();});
     expect(read).toHaveBeenCalledTimes(1);
     await act(async () => {finish(page([item])); await pending;});
