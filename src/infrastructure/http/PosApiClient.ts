@@ -134,6 +134,15 @@ export type InternalCategoryProposalCreate = Readonly<{
   code: string; displayName: string;
 }>;
 
+export type InternalProductCategoryProposalCreate = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  productId: string; categoryId: string;
+}>;
+export type InternalProductCategoryProposalReceipt = Readonly<{
+  id: string; merchantId: string; originStoreId: string;
+  productId: string; categoryId: string; status: 'PROPOSED_UNVERIFIED';
+}>;
+
 /** Server-verified, versioned administrative INTERNAL identity, never price/stock. */
 export type InternalProductAdminQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; productId: string;
@@ -1150,7 +1159,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
-  type PostPath = '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
+  type PostPath = `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
     '/api/v1/internal-price-drafts' |
     `/api/v1/internal-catalog/products/${string}/disable` | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
@@ -1480,6 +1489,45 @@ export function createPosApiClient(options: PosApiOptions) {
       return {id: value.id, merchantId: input.merchantId,
         originStoreId: input.storeId, code: input.code,
         displayName: input.displayName, status: 'PROPOSED_UNVERIFIED'};
+    },
+
+    /**
+     * Explicit ADMIN-only product-category proposal, never published taxonomy.
+     * One HTTP POST; ambiguous writes have no automatic client replay.
+     */
+    async proposeInternalProductCategory(
+      input: InternalProductCategoryProposalCreate,
+    ): Promise<InternalProductCategoryProposalReceipt> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.productId !== 'string' || !UUID.test(input.productId) ||
+          typeof input.categoryId !== 'string' || !UUID.test(input.categoryId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const path = '/api/v1/internal-category-proposals/products/' +
+        encodeURIComponent(input.productId);
+      const payload = {merchantId: input.merchantId, storeId: input.storeId,
+        categoryId: input.categoryId};
+      const value = await request(
+        path as `/api/v1/internal-category-proposals/products/${string}`, 'POST',
+        verifiedAccessToken(input.accessToken), payload, 201);
+      if (!strictObject(value, ['id', 'merchantId', 'originStoreId',
+          'productId', 'categoryId', 'status']) ||
+          typeof value.id !== 'string' || !UUID.test(value.id) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.originStoreId !== 'string' || !UUID.test(value.originStoreId) ||
+          value.originStoreId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof value.productId !== 'string' || !UUID.test(value.productId) ||
+          value.productId.toLowerCase() !== input.productId.toLowerCase() ||
+          typeof value.categoryId !== 'string' || !UUID.test(value.categoryId) ||
+          value.categoryId.toLowerCase() !== input.categoryId.toLowerCase() ||
+          value.status !== 'PROPOSED_UNVERIFIED') {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {id: value.id, merchantId: input.merchantId,
+        originStoreId: input.storeId, productId: input.productId,
+        categoryId: input.categoryId, status: 'PROPOSED_UNVERIFIED'};
     },
 
     /**
