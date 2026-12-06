@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import InternalCategoryProposalCreatePanel from './InternalCategoryProposalCreatePanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -175,6 +176,9 @@ export default function InternalCategoryProposalPanel({
         Yalnızca yönetici incelemesi. Bunlar henüz onaylı veya satışta kullanılan
         kategoriler değildir; fiyat, KDV, stok ve ödeme belirlemez.
       </Text>
+      <InternalCategoryProposalCreatePanel
+        palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId}/>
       <Pressable testID="internal-category-proposal-refresh"
         accessibilityRole="button" accessibilityLabel="Onaysız kategori önerilerini görüntüle"
         accessibilityState={{disabled: busy}} disabled={busy}
