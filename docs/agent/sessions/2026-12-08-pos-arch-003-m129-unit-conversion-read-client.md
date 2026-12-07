@@ -13,3 +13,9 @@ NEXT implement typed HTTP decoding, tests, docs/PR then inspect exact head CI.
 - This commit adds Jest and Node24 synthetic transport contract, status, API_CONTRACTS, checkpoint. Does not grant approved conversion, unit, price, stock, fiscal/checkout/payment or Kasa UI.
 - Backend [#251](https://github.com/kemallaydn/fac-pos-backend/pull/251) current head `60a4b504f3b947f0d604a638914eac3addd0eb7f` is IN_PROGRESS in full Java25/PostgreSQL16 Verify #47922494091 at checkpoint. Do not merge mobile until backend successful and merged.
 - Local Node/TS/ESLint/Jest/Android/physical device/staging NOT RUN. Next: open mobile PR; verify exact current mobile HEAD two CI workflows and backend dependency.
+
+## First CI fix | 2026-12-08
+
+- Initial PR HEAD `ee15d1afa7bba69f2bb9153e44957f2fcbe1438d` mobile JavaScript workflow [#47922984239](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47922984239) **FAILURE** at `Verify free disk and npm lockfile`, but disk preflight PASSED (5.6 GiB free). Bundled Node24 actual-client source contracts 265/266 PASS, one NEW test expected HTTP `Cache-Control: no-store`, received `undefined`. It was a request-header GET whitelist omission, not runner/disk.
+- Fix: add exact new `/api/v1/internal-unit-conversion-proposals` prefix to GET-only no-store header allowlist in `PosApiClient`. Existing Node24 and Jest tests check that route; the POST whitelist and other behavior unchanged. No production feature switch or body POST. Old CI was NOT successful; Source Contracts initial run queued.
+- NEW exact-head both workflows SUCCESS required; backend #251 full Verify still dependency.
