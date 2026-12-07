@@ -6,6 +6,7 @@ import InternalProductCategoryProposalPanel from './InternalProductCategoryPropo
 import InternalStockObservationPanel from './InternalStockObservationPanel';
 import InternalStockObservationCreatePanel from './InternalStockObservationCreatePanel';
 import InternalUnitProposalPanel from './InternalUnitProposalPanel';
+import InternalUnitConversionProposalPanel from './InternalUnitConversionProposalPanel';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -387,6 +388,9 @@ export default function InternalCatalogListPanel({
         palette={palette} baseUrl={baseUrl} session={session}
         merchantId={merchantId} storeId={storeId}/>
       <InternalUnitProposalPanel
+        palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId}/>
+      <InternalUnitConversionProposalPanel
         palette={palette} baseUrl={baseUrl} session={session}
         merchantId={merchantId} storeId={storeId}/>
       {visibleNotice ? (
