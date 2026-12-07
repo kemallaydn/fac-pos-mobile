@@ -5,6 +5,7 @@ import {
   createPosApiClient, PosApiFailure, type InternalUnverifiedStockObservation,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
+import InternalStockObservationComparisonPanel from './InternalStockObservationComparisonPanel';
 
 type Props = Readonly<{
   palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
@@ -190,6 +191,12 @@ export default function InternalStockObservationPanel({
           </Text>
         </View>
       ))}
+      {view.loaded && view.observations.length >= 2 ? (
+        <InternalStockObservationComparisonPanel
+          palette={palette} baseUrl={baseUrl} session={session}
+          merchantId={merchantId} storeId={storeId}
+          observations={view.observations}/>
+      ) : null}
       {hasNext ? (
         <Pressable testID="internal-stock-observations-more"
           accessibilityRole="button" accessibilityLabel="Sonraki sayım gözlemi sayfası"
