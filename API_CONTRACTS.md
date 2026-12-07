@@ -1,3 +1,9 @@
+## POS-ARCH-003 M1.22 | Strict INTERNAL exact-barcode identity client (2026-12-07)
+
+**Source contract**: fac-pos-backend OpenAPI `src/main/resources/contracts/openapi/fac-pos-v1.yaml` at merged backend main `ad5b3ab191b6454c8f55bb7c972faa0af84437e7` (backend #245 feature, #246 synthetic-JWT/PostgreSQL regression). `GET /api/v1/internal-catalog/items/lookup`, bearerAuth and mandatory merchantId/storeId/terminalId UUID + exact barcode (ASCII 1..64, including leading zeros); backend conditional flag `fac.pos.catalog.internal-master-enabled` default OFF. Successful response is exactly `{status: FOUND|NOT_FOUND, item: {barcode, stockCode, description}|null}` with `Cache-Control: no-store`; authorization requires current independently trusted active terminal plus operator/merchant/store/SELL scope. Terminal UUID itself is not proof of physical ownership.
+
+Mobile's new opt-in `createPosApiClient.lookupInternalCatalog` is isolated from existing PMS `lookupCatalog`, Kasa and Fiyat Gör. `tests/pos-internal-catalog-contract.test.mjs` runs in **both Source Contracts and JavaScript** workflows and exercises the actual production HTTP client using **synthetic transport responses**, not a live backend, physical terminal or provider. It verifies exact four selectors and bearer/no-store GET, leading-zero FOUND, explicit NOT_FOUND, rejected UNKNOWN/foreign barcode/financial or extra response fields, invalid input, denied/feature-off/network and NO implicit retries/fallbacks. Separately, existing Jest strict-client tests and backend full Java25/PostgreSQL16 CI exercise their respective boundaries. No approved product price, VAT, stock, published units, quote, payment, fiscal state or production activation is implied; external staging and physical device are NOT RUN.
+
 # Mobile API contracts — migration baseline
 
 ## POS-INT-005
