@@ -10,3 +10,11 @@
 - Must NOT touch backend, approved pricing/tax/stock, checkout/quotes, payment, fiscal, provider, official unit conversion, flags or native devices. Verified catalog/provider and real hardware keyboard, tablet/accessibility/staging proof remains NOT RUN.
 - Local worktree/Node/Android NOT AVAILABLE in connected editor; exact new PR head JavaScript (TS/ESLint/Jest/HTTPS) and Source Contracts must both SUCCESS before SHA-locked squash.
 - NEXT: implement picker with unit+panel regression tests, update evidence+status, open PR, inspect exact-head CI, merge only if green.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-08
+
+- Committed read-only `src/features/catalog/InternalCatalogResultPicker.tsx`; mounted only under authenticated, manually loaded `InternalTerminalSearchPanel` verified rows. Local Turkish-aware filter + hardware arrow/Enter/escape and touch preview do not fire HTTP, basket or money calls.
+- New `__tests__/InternalCatalogResultPicker.test.tsx` (pure light/dark/filter/keyboard/touch/selection/stale callbacks) and extended `__tests__/InternalTerminalSearchPanel.test.tsx` (no additional GET, query/role/terminal revocations).
+- `docs/legacy-parity/BEHAVIOR_AND_CONTRACTS.md` records exact frozen legacy AutoCompleteModal's `options`, local `isDirectSelect`, callback/confirm/cancel, and explicitly notes **no observed old arrow-key handling**. `docs/legacy-parity/FEATURE_MATRIX.md` marks LEG-014 P (partial only); `PROJECT_STATUS.md` describes guardrails.
+- Committed change sequence through `25f833e24b4249cb78961c1cc745bf41c5465208`. No local Node, iOS, Android, hardware, staging or operator tests run.
+- NEXT: open PR; require JS/TS/ESLint/Jest/HTTPS and Source Contracts SUCCESS on exact PR HEAD before merging; keep LEG-014 #80 open for legacy caller/provider/hardware acceptance.
