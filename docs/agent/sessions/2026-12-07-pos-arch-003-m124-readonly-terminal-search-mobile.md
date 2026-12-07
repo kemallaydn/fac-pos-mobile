@@ -16,3 +16,9 @@ NEXT: implementation + Jest regression tests, PR, CI, only merge on completed gr
 - Explicit no-store GET via merged `searchInternalCatalog`, 20 max/page, bounded text, no pricing/stock/money. Query/session/token/terminal/background and stale callback fencing; negative denied/offline/disabled and duplicate page behavior; no auto-query.
 - Added `__tests__/InternalTerminalSearchPanel.test.tsx` tests. PROJECT_STATUS updated. Local tests NOT RUN; exact-head mobile JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS required before merge. No physical device/staging/provider/financial acceptance.
 - NEXT: open PR, inspect CI, fix any failure, SHA-locked squash only green.
+
+## CI repair | 2026-12-07
+
+- Old PR HEAD `08c739ff1aebed0d8be01ae64fe20d7ed03996ce`, JavaScript baseline [#47897323618](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47897323618) **FAILURE**: TypeScript PASS, ESLint PASS, Node source contracts PASS; Jest 99 suites, 98 PASS, 1 FAIL; 1265 tests, 1260 PASS, 5 FAIL. All 5 failures arose from 4 positive row-existence assertions (light/dark share one) using `findAllByProps` and expecting exactly one match; React Native test-renderer returns both the wrapper and host for one logical row.
+- Repaired ONLY four successful-display test expectations to require at least one matching UI node; exact zero-row negative assertions, failed scope and duplicate-product protections retained. No production code/flag or sale/financial authority changed.
+- Old failure is superseded: NEW exact PR HEAD JavaScript TypeScript/ESLint/Jest/HTTPS and Source Contracts BOTH completed SUCCESS mandatory before SHA-locked squash. Local Node/Android/staging/physical device/operator NOT RUN.
