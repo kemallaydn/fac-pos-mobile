@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import InternalCatalogResultPicker from './InternalCatalogResultPicker';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -192,9 +193,6 @@ export default function InternalTerminalSearchPanel({
       paddingHorizontal: space.lg},
     buttonLabel: {color: palette.ink, fontWeight: '800', fontSize: 15},
     disabled: {opacity: 0.45},
-    row: {borderTopColor: palette.border, borderTopWidth: 1,
-      paddingVertical: space.md, marginTop: space.sm},
-    name: {color: palette.ink, fontSize: 16, fontWeight: '700'},
     notice: {color: palette.caution, lineHeight: 20, marginTop: space.md},
   });
   const message = notice?.scope === scope && notice.query === query ? notice.text : '';
@@ -227,14 +225,11 @@ export default function InternalTerminalSearchPanel({
           Etkin ürün kimliği bulunamadı.
         </Text>
       ) : null}
-      {rows.map(product => (
-        <View key={product.id} testID={'internal-terminal-search-item-' + product.id}
-          style={styles.row}>
-          <Text style={styles.name}>{product.description}</Text>
-          <Text style={styles.hint}>{product.sku + ' · ' + product.barcodes.join(', ')}</Text>
-          <Text style={styles.hint}>Fiyat ve stok doğrulanmadı. Satış başlatılamaz.</Text>
-        </View>
-      ))}
+      {rows.length > 0 ? (
+        <InternalCatalogResultPicker
+          key={visiblePage.page + ':' + visiblePage.query}
+          palette={palette} products={rows}/>
+      ) : null}
       {canMore ? (
         <Pressable testID="internal-terminal-search-more"
           accessibilityRole="button" onPress={() => {void load(true);}}

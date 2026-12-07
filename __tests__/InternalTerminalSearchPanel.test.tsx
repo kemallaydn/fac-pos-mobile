@@ -237,3 +237,79 @@ test('terminal change invalidates retained callbacks and in-flight results', asy
     expect(view.rows()).toHaveLength(0);
   } finally {view.dispose();}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s result picker filters cached identities only, no second network GET or basket write', async scheme => {
+    const pear: InternalProductListItem = {
+      id: '1d2a5b4d-85ea-4057-8ed2-d304bc7f5682',
+      sku: 'SKU-PEAR', description: 'Armut', barcodes: ['003456'],
+    };
+    const fetch=jest.fn().mockResolvedValue(page([product,pear]));setClient(fetch);
+    const v=render(session(),scheme);
+    try {
+      v.type('Elma');
+      await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+      const filter=v.renderer.root.findAllByProps({testID:'internal-terminal-local-filter'})
+        .find(x=>typeof x.props.onChangeText==='function')!;
+      act(()=>filter.props.onChangeText('sku-pear'));
+      expect(v.rows()).toHaveLength(0);
+      expect(v.renderer.root.findAllByProps({
+        testID:'internal-terminal-search-item-'+pear.id,
+      }).length).toBeGreaterThan(0);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      act(()=>v.button('internal-terminal-local-select-'+pear.id).props.onPress());
+      const preview=v.renderer.root.findAllByProps({
+        testID:'internal-terminal-local-selection',
+      });
+      expect(preview.length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Sepete eklenmedi.');
+      expect(v.renderer.root.findAllByProps({testID:'catalog-add-button'}))
+        .toHaveLength(0);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {v.dispose();}
+  },
+);
+
+test('changing backend search query clears local preview and stale picker handlers', async () => {
+  const fetch=jest.fn().mockResolvedValueOnce(page([product]))
+    .mockResolvedValueOnce(page([]));setClient(fetch);
+  const v=render();
+  try {
+    v.type('Elma');
+    await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+    const oldTouch=v.button('internal-terminal-local-select-'+productId)
+      .props.onPress as ()=>void;
+    act(()=>oldTouch());
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'})
+      .length).toBeGreaterThan(0);
+    v.type('Armut');
+    act(()=>oldTouch());
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'}))
+      .toHaveLength(0);
+    expect(v.rows()).toHaveLength(0);
+    await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'}))
+      .toHaveLength(0);
+  } finally {v.dispose();}
+});
+
+test('role and terminal revocation remove previously selected local identity', async () => {
+  const fetch=jest.fn().mockResolvedValue(page([product]));setClient(fetch);
+  const v=render(session('CASHIER'));
+  try {
+    v.type('Elma');
+    await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+    act(()=>v.button('internal-terminal-local-select-'+productId).props.onPress());
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'})
+      .length).toBeGreaterThan(0);
+    v.update(session('AUDITOR'));
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'}))
+      .toHaveLength(0);
+    v.update(session('CASHIER'),store,'d907bd9f-8e0d-4ee2-9d68-bc242c8fbc48');
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'}))
+      .toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {v.dispose();}
+});
