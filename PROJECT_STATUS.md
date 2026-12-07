@@ -1,3 +1,9 @@
+## 2026-12-07 | POS-ARCH-003 M1.21: INTERNAL exact-barcode identity-only mobile client
+
+- Partial mobile [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327), requires backend [#245](https://github.com/kemallaydn/fac-pos-backend/pull/245) full exact-head green and merged FIRST. Adds optional `createPosApiClient.lookupInternalCatalog` with verified bearer and explicit `merchantId,storeId,terminalId,barcode`, no-store GET to default-OFF `/api/v1/internal-catalog/items/lookup`. Typed FOUND/NOT_FOUND only; exact matching barcode with leading zeros, strict SKU/description and no foreign/money/price/tax/stock/certified units or unknown response fields.
+- **No wiring to Kasa, Fiyat Gör, unpriced basket, quote, sale or PMS fallback.** Caller opt-in only; no automatic retry, no dynamic provider/source selection and no release flag changes. Negative Jest tests cover malformed scope/token, cross-barcode response, forged monetary fields/status, HTTP 401/403/404, network failure and no extra GET. Backend still owns attested-terminal and merchant/store authorization.
+- Local TS/ESLint/Jest/Android NOT RUN; both exact-head mobile JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts CI SUCCESS required before SHA-locked merge. Real scanner, Android, staging, merchant and provider acceptance NOT RUN. [Session](docs/agent/sessions/2026-12-07-pos-arch-003-m121-internal-barcode-client-mobile.md).
+
 ## 2026-12-06 | POS-ARCH-003 B1.20 mobile manual UNVERIFIED unit proposal form
 
 - Partial [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and backend #178. Depends on **backend PR #244** authenticated `POST /api/v1/internal-unit-proposals` (must be green/merged; default OFF). B1.18 read-only admin preview already merged via mobile #351.

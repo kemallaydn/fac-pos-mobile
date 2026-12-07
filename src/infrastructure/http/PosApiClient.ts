@@ -38,6 +38,11 @@ export type CatalogIdentityResult = Readonly<{
   status: 'FOUND' | 'NOT_FOUND' | 'UNKNOWN';
   item: CatalogIdentityItem | null;
 }>;
+/** Exact INTERNAL merchant product identity only. No PMS fallback or sale quote. */
+export type InternalCatalogIdentityResult =
+  | Readonly<{status: 'FOUND'; item: CatalogIdentityItem}>
+  | Readonly<{status: 'NOT_FOUND'; item: null}>;
+
 export type CatalogLookupQuery = Readonly<{
   accessToken: string;
   merchantId: string;
@@ -1196,7 +1201,8 @@ export function createPosApiClient(options: PosApiOptions) {
   type GetPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
-    '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
+    '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
+    '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
@@ -1221,7 +1227,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/internal-catalog/items/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'PATCH' && (path.startsWith('/api/v1/internal-price-drafts/') || path.startsWith('/api/v1/internal-catalog/products/'))) ||
         (method === 'POST' && (path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
@@ -2252,6 +2258,40 @@ export function createPosApiClient(options: PosApiOptions) {
       const value = await request('/api/v1/catalog/items/lookup', 'GET',
         verifiedAccessToken(input.accessToken), undefined, 200, query);
       return decodeCatalogIdentity(value);
+    },
+    /**
+     * Optional INTERNAL exact-barcode lookup. This does not change the active
+     * PMS-backed Kasa or Fiyat Gör paths. An active, attested terminal is
+     * independently reauthorized by the backend for each read.
+     */
+    async lookupInternalCatalog(
+      input: CatalogLookupQuery,
+    ): Promise<InternalCatalogIdentityResult> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.terminalId !== 'string' || !UUID.test(input.terminalId) ||
+          typeof input.barcode !== 'string' || !BARCODE.test(input.barcode)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId) +
+        '&barcode=' + encodeURIComponent(input.barcode);
+      const value = await request('/api/v1/internal-catalog/items/lookup', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      const result = decodeCatalogIdentity(value);
+      if (result.status === 'FOUND') {
+        if (result.item === null || result.item.barcode !== input.barcode ||
+            !BARCODE.test(result.item.stockCode) ||
+            result.item.description.length > 200 ||
+            result.item.description !== result.item.description.trim() ||
+            /[\u0000-\u001f\u007f]/.test(result.item.description)) {
+          throw new PosApiFailure('INVALID_RESPONSE');
+        }
+        return {status: 'FOUND', item: result.item};
+      }
+      if (result.status !== 'NOT_FOUND') throw new PosApiFailure('INVALID_RESPONSE');
+      return {status: 'NOT_FOUND', item: null};
     },
     /** Save identity-only draft. The initial UUID comes securely from backend. */
     async saveIdentityDraft(input: IdentityDraftSaveRequest): Promise<IdentityDraftSnapshot> {
