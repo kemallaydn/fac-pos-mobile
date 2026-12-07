@@ -11,3 +11,11 @@
 - No new backend API, no POST/approval/published unit, price, stock/ledger, quote, Kasa, payment, tax, fiscal, provider or production flag change.
 - Local Node/TypeScript/Jest/ESLint/Android/staging/merchant/device: NOT RUN at start; exact-head mobile workflows required before merge.
 - NEXT 1) component + administrative wiring 2) light/dark/security/pagination Jest tests 3) docs/PR + exact-head CI.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-08
+
+- Implemented new `src/features/catalog/InternalUnitConversionProposalPanel.tsx`: manual only, privileged scoped 20/page GET, exact decimal-string rational display, duplicate ID/pair checks across pages, error-clears, no approved unit or stock.
+- Wired panel into `src/features/catalog/InternalCatalogListPanel.tsx` without changing sales or pricing.
+- Added `__tests__/InternalUnitConversionProposalPanel.test.tsx` with OWNER/MANAGER / denied roles, 2 palettes, duplicate tap/page ratios, offline/invalid responses, A-B-A/expiry/unmount and baseURL guards; updated `PROJECT_STATUS.md`.
+- Work commits through `55b688be2ba82922a68f025879b36f5ec336b610`. Local tests NOT RUN: no local worktree / node tool. No hardware, staging, user data or provider access.
+- Next: open PR; require exact HEAD JavaScript baseline and Source Contracts PASS, inspect diff/CI, squash only after both.
