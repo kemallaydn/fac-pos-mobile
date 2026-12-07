@@ -234,6 +234,8 @@ test('replacing loaded history clears selection before stale comparison resolves
     expect(view.nodes('unverified-count-compare-result')).toHaveLength(0);
     expect(view.button('unverified-count-compare-submit').props.disabled).toBe(true);
   } finally {view.close();}
+});
+
 test('unmount retires a pending comparison without requesting a second action', async () => {
   let resolve!: (v: typeof compared) => void;
   const deferred = new Promise<typeof compared>(r => {resolve=r;});
@@ -246,6 +248,4 @@ test('unmount retires a pending comparison without requesting a second action', 
   view.close();
   await act(async () => {resolve(compared);await deferred;});
   expect(compare).toHaveBeenCalledTimes(1);
-});
-
 });
