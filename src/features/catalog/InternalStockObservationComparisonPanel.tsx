@@ -157,7 +157,8 @@ export default function InternalStockObservationComparisonPanel({
   }
 
   async function compare() {
-    if (!canCompare || !current() || renderedIntent !== intent.current ||
+    if (!canCompare || pending.current || !current() ||
+        renderedIntent !== intent.current ||
         !from || !to || scopeRef.current.observations !== observations) return;
     const first = from, second = to;
     const requestEpoch = ++epoch.current;
