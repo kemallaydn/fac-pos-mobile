@@ -14,3 +14,9 @@ NEXT: implement component and Jest, mount into existing manager list, status+ses
 - UI first commit `9991257c0e271b2043cf3d7343a8b223342f29aa`: `InternalStockObservationComparisonPanel.tsx`, mounted only after loaded privileged historical rows in existing `InternalStockObservationPanel.tsx`.
 - This commit adds new Jest component tests (light/dark, manual 200, cashier/auditor/expired, different product/unit, wrong response quantity/product/unit, A→B→A, stale selection/callback, duplicate press, feature OFF 404, denied 403, replaced history). Old callback selection intents checked. Updates PROJECT_STATUS with strict default-OFF boundaries.
 - No local Node/TS/ESLint/Jest/Android/staging/device tests RUN. Require exact HEAD full JavaScript and source contracts CI success before merge. Source-only static review performed; backend feature stays OFF.
+
+## CI repair | 2026-12-08
+
+- Old exact PR HEAD `60025ea09d4062f278af8b5b61a65cdc344e3d1d` JS workflow [#47919765893](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47919765893) **FAILURE**: TypeScript PASS; ESLint 2 errors, both local `react-hooks/exhaustive-deps` about mutating `epoch.current` / `intent.current` inside unmount cleanup. Jest and HTTPS skipped, so no test outcome. Source Contracts run #47919765830 queued at diagnosis.
+- Fixed ONLY unmount cleanup to revoke via `mounted.current=false` plus fresh `scopeRef.current`; stale callbacks and late async results check both and cannot repopulate any view. Removed nonessential cleanup counter mutations; normal selection/background/session epoch invalidations unchanged.
+- New Jest verifies pending promise resolving after unmount has no second request. No finance/provider/stock authority or backend changes. NEW exact-head both mobile full workflows SUCCESS required before merge. No local Android/staging/device acceptance.

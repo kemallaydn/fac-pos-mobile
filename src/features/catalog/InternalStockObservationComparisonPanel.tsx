@@ -116,9 +116,10 @@ export default function InternalStockObservationComparisonPanel({
   useEffect(() => {
     mounted.current = true;
     return () => {
+      // mounted=false and a fresh scope object revoke every captured request
+      // and retained callback, including StrictMode effect replay. No stale
+      // ref .current counter needs to be read during effect cleanup.
       mounted.current = false;
-      epoch.current++;
-      intent.current++;
       pending.current = false;
       scopeRef.current = {...scopeRef.current};
     };
