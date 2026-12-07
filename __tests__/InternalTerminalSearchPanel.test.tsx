@@ -1,0 +1,239 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import InternalTerminalSearchPanel from '../src/features/catalog/InternalTerminalSearchPanel';
+import {getPosPalette} from '../src/design-system/posTheme';
+import {createPosApiClient, PosApiFailure, type InternalProductListItem} from
+  '../src/infrastructure/http/PosApiClient';
+import type {PosSessionSnapshot, PosStoreSelection} from
+  '../src/features/session/posSessionModel';
+
+jest.mock('../src/infrastructure/http/PosApiClient', () => ({
+  ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
+  createPosApiClient: jest.fn(),
+}));
+
+const merchantId = 'e3064b99-cc11-480d-81fa-d624a496510a';
+const storeId = '7b53ef57-8ab1-4bea-bde4-94e5bddbaafd';
+const terminalId = '1ea22692-5965-42db-a6a1-b4e2b1e40a72';
+const userId = 'abecc344-226c-4a75-abf7-8f69e45686af';
+const productId = 'f99f1ed9-a3ab-4fb2-8f5d-6effc79c660d';
+const product: InternalProductListItem = {
+  id: productId, sku: 'SKU-APPLE', description: 'Elma', barcodes: ['0000123'],
+};
+const store: PosStoreSelection = {merchantId, storeId, merchantName: 'Market', storeName: 'Merkez'};
+const page = (products: readonly InternalProductListItem[], pageNo=0, hasNext=false) => ({
+  merchantId, storeId, page: pageNo, limit: 20, hasNext, products,
+});
+function session(role: 'OWNER'|'MANAGER'|'CASHIER'|'AUDITOR' = 'CASHIER'): PosSessionSnapshot {
+  return {
+    accessToken: 'MEMORY_A', accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+    user: {id: userId, displayName: 'Kasiyer'},
+    context: {userId, merchants: [
+      {id: merchantId, name: 'Market', role, stores: [{id: storeId, name: 'Merkez', code: '01'}]},
+    ]},
+  };
+}
+const setClient = (searchInternalCatalog: jest.Mock) =>
+  jest.mocked(createPosApiClient).mockReturnValue({
+    searchInternalCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+
+function render(start: PosSessionSnapshot = session(), scheme: 'light'|'dark'='light') {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const element = (
+    s: PosSessionSnapshot, selected: PosStoreSelection=store, terminal=terminalId,
+    baseUrl='https://pos.example.test',
+  ) => <InternalTerminalSearchPanel
+    palette={getPosPalette(scheme)} session={s} store={selected}
+    terminalId={terminal} baseUrl={baseUrl}/>;
+  act(() => {renderer = ReactTestRenderer.create(element(start));});
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(x => typeof x.props.onPress === 'function')!;
+  const rows = () => renderer.root.findAllByProps({
+    testID: 'internal-terminal-search-item-' + productId,
+  });
+  const notice = () => renderer.root.findAllByProps({testID: 'internal-terminal-search-notice'});
+  const type = (value: string) => act(() => {
+    renderer.root.findByProps({testID:'internal-terminal-search-input'})
+      .props.onChangeText(value);
+  });
+  return {renderer, button, rows, notice, type,
+    update: (s: PosSessionSnapshot, selected=store, terminal=terminalId,
+      baseUrl='https://pos.example.test') => act(() =>
+      renderer.update(element(s, selected, terminal, baseUrl))),
+    dispose: () => act(() => renderer.unmount()),
+  };
+}
+
+test.each(['light','dark'] as const)(
+  '%s cashier read-only search is voluntary, exact-scope and no finance UI', async scheme => {
+    const fetch = jest.fn().mockResolvedValue(page([product]));
+    setClient(fetch);
+    const view = render(session(), scheme);
+    try {
+      expect(fetch).not.toHaveBeenCalled();
+      view.type('Elma');
+      expect(fetch).not.toHaveBeenCalled();
+      await act(async () => {view.button('internal-terminal-search-submit').props.onPress();});
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith({
+        accessToken: 'MEMORY_A', merchantId, storeId, terminalId,
+        query: 'Elma', page: 0, limit: 20,
+      });
+      expect(view.rows().length).toBeGreaterThan(0);
+      const ui = JSON.stringify(view.renderer.toJSON());
+      expect(ui).toContain('0000123');
+      expect(ui).toContain('Fiyat ve stok doğrulanmadı');
+      expect(ui).not.toMatch(/Ödenecek: [0-9]|Satış tamamlandı|Ödeme onaylandı/);
+      expect(view.renderer.root.findAllByProps({testID:'catalog-add-button'})).toHaveLength(0);
+    } finally {view.dispose();}
+  },
+);
+
+test('auditor, expired token and foreign store never show the panel or issue reads', () => {
+  const fetch = jest.fn(); setClient(fetch);
+  const view = render(session('CASHIER'));
+  try {
+    view.update(session('AUDITOR'));
+    expect(view.renderer.root.findAllByProps({testID:'internal-terminal-search-panel'}))
+      .toHaveLength(0);
+    view.update({...session(), accessTokenExpiresAt:'2000-01-01T00:00:00Z'});
+    expect(view.renderer.root.findAllByProps({testID:'internal-terminal-search-panel'}))
+      .toHaveLength(0);
+    view.update(session(), {...store, storeId:'bc74d143-c394-4d6e-a98b-8b4d48d99753'});
+    expect(view.renderer.root.findAllByProps({testID:'internal-terminal-search-panel'}))
+      .toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {view.dispose();}
+});
+
+test('untrusted short or blank query cannot issue request', () => {
+  const fetch=jest.fn(); setClient(fetch);
+  const view=render();
+  try {
+    for (const q of ['', 'a', ' Elma', 'Elma ', 'El\nma']) {
+      view.type(q);
+      expect(view.button('internal-terminal-search-submit').props.disabled).toBe(true);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {view.dispose();}
+});
+
+test('editing query retires delayed result and old submit callback', async () => {
+  let resolve!: (response: ReturnType<typeof page>) => void;
+  const pending = new Promise<ReturnType<typeof page>>(r => {resolve=r;});
+  const fetch = jest.fn().mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(page([product]));
+  setClient(fetch);
+  const view=render();
+  try {
+    view.type('Elma');
+    const oldSubmit=view.button('internal-terminal-search-submit').props.onPress as ()=>void;
+    act(() => oldSubmit());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    view.type('Armut');
+    act(() => oldSubmit());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => {resolve(page([product])); await pending;});
+    expect(view.rows()).toHaveLength(0);
+    await act(async () => {view.button('internal-terminal-search-submit').props.onPress();});
+    expect(fetch).toHaveBeenNthCalledWith(2, {
+      accessToken:'MEMORY_A',merchantId,storeId,terminalId,
+      query:'Armut',page:0,limit:20,
+    });
+    expect(view.rows().length).toBeGreaterThan(0);
+  } finally {view.dispose();}
+});
+
+test('stale A to B to A session response cannot repopulate current search', async () => {
+  let resolve!: (result: ReturnType<typeof page>) => void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{resolve=r;});
+  const fetch=jest.fn().mockReturnValue(pending); setClient(fetch);
+  const original=session();
+  const view=render(original);
+  try {
+    view.type('Elma');
+    act(()=>view.button('internal-terminal-search-submit').props.onPress());
+    view.update({...original, accessToken:'MEMORY_B'});
+    view.update(original);
+    await act(async()=>{resolve(page([product]));await pending;});
+    expect(view.rows()).toHaveLength(0);
+    expect(view.notice()).toHaveLength(0);
+  } finally {view.dispose();}
+});
+
+test('foreign response/403/feature-off response cannot leave stale identity rows', async () => {
+  const fetch=jest.fn()
+    .mockResolvedValueOnce(page([product]))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN',403))
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR',404));
+  setClient(fetch);
+  const view=render();
+  try {
+    view.type('Elma');
+    await act(async()=>{view.button('internal-terminal-search-submit').props.onPress();});
+    expect(view.rows().length).toBeGreaterThan(0);
+    await act(async()=>{view.button('internal-terminal-search-submit').props.onPress();});
+    expect(view.rows()).toHaveLength(0);
+    expect(JSON.stringify(view.notice()[0].props.children)).toContain('yetkisi geçersiz');
+    await act(async()=>{view.button('internal-terminal-search-submit').props.onPress();});
+    expect(view.rows()).toHaveLength(0);
+    expect(JSON.stringify(view.notice()[0].props.children)).toContain('kapalı');
+  } finally {view.dispose();}
+});
+
+test('double press shares one in-flight request', async () => {
+  let resolve!: (result: ReturnType<typeof page>) => void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{resolve=r;});
+  const fetch=jest.fn().mockReturnValue(pending);setClient(fetch);
+  const view=render();
+  try {
+    view.type('Elma');
+    const press=view.button('internal-terminal-search-submit').props.onPress as ()=>void;
+    act(()=>{press();press();press();});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async()=>{resolve(page([product]));await pending;});
+    expect(view.rows().length).toBeGreaterThan(0);
+  } finally {view.dispose();}
+});
+
+test('page 1 duplicates invalidate prior read-only page', async () => {
+  const first:InternalProductListItem[]=Array.from({length:20},(_,i)=>({
+    id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
+    sku:'S'+i,description:'Elma '+i,barcodes:['00'+i],
+  }));
+  const fetch=jest.fn().mockResolvedValueOnce(page(first,0,true))
+    .mockResolvedValueOnce(page([first[0]],1,false));
+  setClient(fetch);
+  const view=render();
+  try {
+    view.type('Elma');
+    await act(async()=>{view.button('internal-terminal-search-submit').props.onPress();});
+    expect(view.button('internal-terminal-search-more')).toBeDefined();
+    await act(async()=>{view.button('internal-terminal-search-more').props.onPress();});
+    expect(fetch).toHaveBeenNthCalledWith(2,{
+      accessToken:'MEMORY_A',merchantId,storeId,terminalId,
+      query:'Elma',page:1,limit:20,
+    });
+    expect(view.renderer.root.findAllByProps({testID:'internal-terminal-search-item-'+first[0].id}))
+      .toHaveLength(0);
+    expect(JSON.stringify(view.notice()[0].props.children)).toContain('doğrulanamadı');
+  } finally {view.dispose();}
+});
+
+test('terminal change invalidates retained callbacks and in-flight results', async () => {
+  let resolve!: (result: ReturnType<typeof page>) => void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{resolve=r;});
+  const fetch=jest.fn().mockReturnValue(pending);setClient(fetch);
+  const view=render();
+  try {
+    view.type('Elma');
+    const stale=view.button('internal-terminal-search-submit').props.onPress as ()=>void;
+    act(()=>stale());
+    view.update(session(),store,'aaf57788-020e-47cb-81a3-5add05b50d1c');
+    act(()=>stale());
+    await act(async()=>{resolve(page([product]));await pending;});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(view.rows()).toHaveLength(0);
+  } finally {view.dispose();}
+});

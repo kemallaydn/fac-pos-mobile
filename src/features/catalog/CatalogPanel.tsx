@@ -4,6 +4,7 @@ import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import CatalogBasketLine from './CatalogBasketLine';
 import BulkBarcodePanel from './BulkBarcodePanel';
 import CatalogBarcodeInput from './CatalogBarcodeInput';
+import InternalTerminalSearchPanel from './InternalTerminalSearchPanel';
 import ReadOnlyIdentityNetworkNotice from '../network/ReadOnlyIdentityNetworkNotice';
 import {
   shouldOfferIdentityReadRetry, scopedIdentityRetryVisible,
@@ -756,6 +757,11 @@ export default function CatalogPanel({
        UUID.test(terminalId) && visibleTerminals.some(t =>
          t.id === terminalId && canSelectTerminal(t)) ? (
         <>
+        <InternalTerminalSearchPanel
+          key={'internal-search:' + session.user.id + ':' +
+            verifiedStore.merchantId + ':' + verifiedStore.storeId + ':' + terminalId}
+          palette={palette} baseUrl={baseUrl} session={session}
+          store={verifiedStore} terminalId={terminalId}/>
         <IdentityDraftPanel
           key={session.user.id + ':' + verifiedStore.merchantId + ':' +
             verifiedStore.storeId + ':' + terminalId}
