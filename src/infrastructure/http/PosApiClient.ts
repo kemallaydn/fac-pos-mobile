@@ -107,6 +107,17 @@ export type InternalRegisteredProduct = Readonly<{
   id: string; merchantId: string; sku: string; description: string; barcode: string;
 }>;
 
+/** Optional, terminal-verified, identity-only INTERNAL text search (not pricing). */
+export type InternalCatalogIdentitySearchQuery = Readonly<{
+  accessToken: string;
+  merchantId: string;
+  storeId: string;
+  terminalId: string;
+  query: string;
+  page?: number;
+  limit?: number;
+}>;
+
 export type InternalProductListQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
   page?: number; limit?: number; query?: string;
@@ -730,6 +741,50 @@ function decodeCatalogIdentity(value: unknown): CatalogIdentityResult {
   };
 }
 
+
+/** Shared strict identity-only page decoder for manager and terminal search. */
+function decodeInternalIdentityProductPage(
+  value: unknown, input: Readonly<{merchantId: string; storeId: string}>,
+  page: number, limit: number,
+): InternalProductListPage {
+  if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit', 'hasNext', 'products']) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+      typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+      value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+      value.page !== page || value.limit !== limit || typeof value.hasNext !== 'boolean' ||
+      !Array.isArray(value.products) || value.products.length > limit ||
+      (value.hasNext && (value.products.length !== limit || page === 1000))) {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  const ids = new Set<string>();
+  const codes = new Set<string>();
+  const products: InternalProductListItem[] = value.products.map((entry: unknown) => {
+    if (!strictObject(entry, ['id', 'sku', 'description', 'barcodes']) ||
+        typeof entry.id !== 'string' || !UUID.test(entry.id) ||
+        ids.has(entry.id.toLowerCase()) ||
+        typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) ||
+        !validText(entry.description, 200) ||
+        entry.description !== entry.description.trim() ||
+        /[\u0000-\u001f\u007f]/.test(entry.description) ||
+        !Array.isArray(entry.barcodes) ||
+        entry.barcodes.length < 1 || entry.barcodes.length > 200) {
+      throw new PosApiFailure('INVALID_RESPONSE');
+    }
+    ids.add(entry.id.toLowerCase());
+    const barcodes: string[] = entry.barcodes.map((barcode: unknown) => {
+      if (typeof barcode !== 'string' || !BARCODE.test(barcode) ||
+          codes.has(barcode)) throw new PosApiFailure('INVALID_RESPONSE');
+      codes.add(barcode);
+      return barcode;
+    });
+    return {id: entry.id, sku: entry.sku,
+      description: entry.description, barcodes};
+  });
+  return {merchantId: input.merchantId, storeId: input.storeId,
+    page, limit, hasNext: value.hasNext, products};
+}
+
 /** Refuse forged/ambiguous terminal choices or unexpected credentials. */
 function decodeEligibleTerminals(value: unknown): EligiblePosTerminalsResponse {
   if (!strictObject(value, ['terminals']) ||
@@ -1202,6 +1257,7 @@ export function createPosApiClient(options: PosApiOptions) {
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
+    '/api/v1/internal-catalog/items/search' |
     '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
@@ -1402,42 +1458,7 @@ export function createPosApiClient(options: PosApiOptions) {
         (searchQuery ? '&query=' + encodeURIComponent(searchQuery) : '');
       const value = await request('/api/v1/internal-catalog/products', 'GET',
         verifiedAccessToken(input.accessToken), undefined, 200, query);
-      if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit', 'hasNext', 'products']) ||
-          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
-          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
-          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
-          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
-          value.page !== page || value.limit !== limit || typeof value.hasNext !== 'boolean' ||
-          !Array.isArray(value.products) || value.products.length > limit ||
-          (value.hasNext && (value.products.length !== limit || page === 1000))) {
-        throw new PosApiFailure('INVALID_RESPONSE');
-      }
-      const ids = new Set<string>();
-      const codes = new Set<string>();
-      const products: InternalProductListItem[] = value.products.map((entry: unknown) => {
-        if (!strictObject(entry, ['id', 'sku', 'description', 'barcodes']) ||
-            typeof entry.id !== 'string' || !UUID.test(entry.id) ||
-            ids.has(entry.id.toLowerCase()) ||
-            typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) ||
-            !validText(entry.description, 200) ||
-            entry.description !== entry.description.trim() ||
-            /[\u0000-\u001f\u007f]/.test(entry.description) ||
-            !Array.isArray(entry.barcodes) ||
-            entry.barcodes.length < 1 || entry.barcodes.length > 200) {
-          throw new PosApiFailure('INVALID_RESPONSE');
-        }
-        ids.add(entry.id.toLowerCase());
-        const barcodes: string[] = entry.barcodes.map((barcode: unknown) => {
-          if (typeof barcode !== 'string' || !BARCODE.test(barcode) ||
-              codes.has(barcode)) throw new PosApiFailure('INVALID_RESPONSE');
-          codes.add(barcode);
-          return barcode;
-        });
-        return {id: entry.id, sku: entry.sku,
-          description: entry.description, barcodes};
-      });
-      return {merchantId: input.merchantId, storeId: input.storeId,
-        page, limit, hasNext: value.hasNext, products};
+      return decodeInternalIdentityProductPage(value, input, page, limit);
     },
 
 
@@ -2293,6 +2314,38 @@ export function createPosApiClient(options: PosApiOptions) {
       if (result.status !== 'NOT_FOUND') throw new PosApiFailure('INVALID_RESPONSE');
       return {status: 'NOT_FOUND', item: null};
     },
+    /**
+     * Optional INTERNAL terminal-scoped identity-only keyword search.
+     * Not wired to Kasa/PriceLookup and never a fallback to old PMS routing.
+     */
+    async searchInternalCatalog(
+      input: InternalCatalogIdentitySearchQuery,
+    ): Promise<InternalProductListPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.terminalId !== 'string' || !UUID.test(input.terminalId) ||
+          typeof input.query !== 'string' || input.query.length < 2 ||
+          input.query.length > 64 || input.query !== input.query.trim() ||
+          /[\u0000-\u001f\u007f]/.test(input.query)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 20) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&terminalId=' + encodeURIComponent(input.terminalId) +
+        '&query=' + encodeURIComponent(input.query) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request('/api/v1/internal-catalog/items/search', 'GET',
+        verifiedAccessToken(input.accessToken), undefined, 200, query);
+      return decodeInternalIdentityProductPage(value, input, page, limit);
+    },
+
     /** Save identity-only draft. The initial UUID comes securely from backend. */
     async saveIdentityDraft(input: IdentityDraftSaveRequest): Promise<IdentityDraftSnapshot> {
       const token = checkedDraftScope(input);
