@@ -10,3 +10,10 @@ Existing stock observation submit/list and Kasa/Basket remain unchanged. No fina
 
 Local TS/ESLint/Jest/Node/Android NOT RUN. Mobile both exact HEAD CI workflows SUCCESS and backend #248 full Java25/PostgreSQL16 CI SUCCESS and merged FIRST required before any merge.
 NEXT: code and Jest + Node24 source-contract tests, PR and exact head CI, merge only after backend dependency and both green.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-07
+
+- Commit `2eb4cf2e2797a99bb171dd97e622bf416e7b01a8`: opt-in `compareInternalStockObservations` API with strict scope and signed delta decoder, GET/no-store, no mutations or UI.
+- This commit adds Jest positive/negative and Node24 synthetic-transport source contract, API_CONTRACTS.md/PROJECT_STATUS.md, checkpoint. No Kasa, enabled stock, price, fiscal, payment or provider changes.
+- Backend #248 HEAD `f8d059b5068bcc7da91c7ffd074c5e80168da5b7` in full PostgreSQL CI at checkpoint, do not merge mobile until full green/backend merged.
+- Local tests NOT RUN. NEXT: open PR; check both exact HEAD CI, repair if needed, backend first.
