@@ -104,7 +104,6 @@ export default function InternalUnitConversionProposalPanel({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      epoch.current++;
       pending.current = false;
       scopeRef.current = {...scopeRef.current};
     };
