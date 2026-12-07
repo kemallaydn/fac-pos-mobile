@@ -18,3 +18,11 @@
 - `docs/legacy-parity/BEHAVIOR_AND_CONTRACTS.md` records exact frozen legacy AutoCompleteModal's `options`, local `isDirectSelect`, callback/confirm/cancel, and explicitly notes **no observed old arrow-key handling**. `docs/legacy-parity/FEATURE_MATRIX.md` marks LEG-014 P (partial only); `PROJECT_STATUS.md` describes guardrails.
 - Committed change sequence through `25f833e24b4249cb78961c1cc745bf41c5465208`. No local Node, iOS, Android, hardware, staging or operator tests run.
 - NEXT: open PR; require JS/TS/ESLint/Jest/HTTPS and Source Contracts SUCCESS on exact PR HEAD before merging; keep LEG-014 #80 open for legacy caller/provider/hardware acceptance.
+
+## CHECKPOINT | CI REPAIR | 2026-12-08
+
+- PR [#362](https://github.com/kemallaydn/fac-pos-mobile/pull/362), initial HEAD `e7adb96e6c6acd5823d35e94258c7738d51bad43`:
+  - [Source Contracts #47936582934](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47936582934) SUCCESS.
+  - [JavaScript #47936583159](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47936583159) TypeScript PASS, ESLint PASS, Jest **1377/1378 tests PASS**; 1 test failed only because `JSON.stringify(selected.props.children)` traversed circular React Fiber. No read-only picker behavior regression observed in those logs.
+- Fixed isolated test to assert `selected.props.children[0].props.children` strings rather than JSON-serializing React elements: commit `b9a780fbea691bcd5f4094a862ac1f6b788f452b`. Source components unchanged.
+- NEXT: exact **new** head both JavaScript/Jest/HTTPS and Source Contracts SUCCESS, patch review, SHA-locked squash. Real Android, scanner hardware, verified catalog and legacy modal caller acceptance NOT RUN and still issue #80 OPEN.
