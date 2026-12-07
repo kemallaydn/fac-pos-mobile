@@ -19,3 +19,11 @@
 - Added `__tests__/InternalUnitConversionProposalPanel.test.tsx` with OWNER/MANAGER / denied roles, 2 palettes, duplicate tap/page ratios, offline/invalid responses, A-B-A/expiry/unmount and baseURL guards; updated `PROJECT_STATUS.md`.
 - Work commits through `55b688be2ba82922a68f025879b36f5ec336b610`. Local tests NOT RUN: no local worktree / node tool. No hardware, staging, user data or provider access.
 - Next: open PR; require exact HEAD JavaScript baseline and Source Contracts PASS, inspect diff/CI, squash only after both.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-08 follow-up after operator freed disk
+
+- PR #361 was blocked by [POS-CI-003 #309](https://github.com/kemallaydn/fac-pos-mobile/issues/309), Mac runner under strict 4 GiB preflight. Operator reported freed space; exact-head `2dd99bf395390ebeb8bdd73749592244eafd2ab5` JS workflow #47932549937 attempt 2 **passed the >=4 GiB disk gate, TypeScript and ESLint**, but Jest had **1365/1367 PASS**, only two assertions in new manager panel test failed. Source Contracts on that head #47932549729 SUCCESS.
+- Root cause: `react-test-renderer.toJSON()` serializes each RN Text child into a separate array entry; the exact ratio string existed but the old assertion searched for one flat serialized substring. Updated `__tests__/InternalUnitConversionProposalPanel.test.tsx` to assert the exact four-child sequence `["Önerilen tam oran: ","1000000000000"," / ","3"]`. No production code or financial authorization changes.
+- Test expectation fix commit `2cd681dc7eca4bb6df3b962687051600a53f5cc9`; **new exact-head CI pending**. Do not treat previous JS failures or previous-head Source Contracts as proof for the latest head.
+- Local Android/device/staging not run. Keep #309 open until full exact-head JS success; #327 and backend #178/#207 remain open for broader scope and approvals.
+- NEXT: check new exact-head JS (TypeScript, ESLint, Jest, HTTPS) and Source Contracts; inspect mergeability; SHA-locked squash ONLY if both succeed. Note latest pass/fail and final merge SHA in PR #361/issue #309.
