@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import InternalUnitProposalCreatePanel from './InternalUnitProposalCreatePanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -167,6 +168,9 @@ export default function InternalUnitProposalPanel({
         Bu kayıtlar yalnızca işletmenin önerdiği birim tanımlarıdır.
         Onaylı dönüşüm, kalibreli tartı, fiyat veya stok yetkisi değildir.
       </Text>
+      <InternalUnitProposalCreatePanel
+        palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId}/>
       <Pressable testID="internal-unit-proposals-refresh"
         accessibilityRole="button" accessibilityLabel="Onaysız birim önerilerini görüntüle"
         accessibilityState={{disabled: busy}} disabled={busy}
