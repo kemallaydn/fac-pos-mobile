@@ -1,0 +1,135 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import InternalCatalogResultPicker from '../src/features/catalog/InternalCatalogResultPicker';
+import {getPosPalette} from '../src/design-system/posTheme';
+import type {InternalProductListItem} from '../src/infrastructure/http/PosApiClient';
+
+const apple: InternalProductListItem = {
+  id: 'b09fb0c9-e7b3-4af9-b5cf-50f7e86e0d10',
+  description: 'Elma', sku: 'SKU-APPLE', barcodes: ['00123'],
+};
+const pear: InternalProductListItem = {
+  id: '8d053e76-4cb6-4077-a856-743b826b9a6f',
+  description: 'Armut', sku: 'SKU-PEAR', barcodes: ['00456'],
+};
+const fig: InternalProductListItem = {
+  id: '0d7e900d-065e-4b42-9d39-f33e6c933c31',
+  description: 'İncir', sku: 'SKU-FIG', barcodes: ['00789'],
+};
+
+function render(products: readonly InternalProductListItem[] = [apple, pear, fig],
+  scheme: 'light'|'dark'='light') {
+  let view!: ReactTestRenderer.ReactTestRenderer;
+  const element=(rows: readonly InternalProductListItem[]) => (
+    <InternalCatalogResultPicker
+      products={rows} palette={getPosPalette(scheme)}/>
+  );
+  act(() => {view = ReactTestRenderer.create(element(products));});
+  const nodes=(testID:string)=>view.root.findAllByProps({testID});
+  const input=()=>nodes('internal-terminal-local-filter')
+    .find(x=>typeof x.props.onChangeText === 'function')!;
+  const type=(s:string)=>act(()=>input().props.onChangeText(s));
+  const key=(name:string)=>act(()=>input().props.onKeyPress({nativeEvent:{key:name}}));
+  const button=(id:string)=>nodes('internal-terminal-local-select-'+id)
+    .find(x=>typeof x.props.onPress === 'function')!;
+  const rows=(id:string)=>nodes('internal-terminal-search-item-'+id);
+  return {view,nodes,button,input,type,key,rows,
+    update:(p:readonly InternalProductListItem[])=>act(()=>view.update(element(p))),
+    close:()=>act(()=>view.unmount())};
+}
+
+test.each(['light','dark'] as const)(
+  '%s local suggestions filter name, SKU, barcode and Turkish case without network', scheme => {
+    const v=render(undefined,scheme);
+    try {
+      expect(v.rows(apple.id).length).toBeGreaterThan(0);
+      expect(v.rows(pear.id).length).toBeGreaterThan(0);
+      v.type('sKu-PeAr');
+      expect(v.rows(pear.id).length).toBeGreaterThan(0);
+      expect(v.rows(apple.id)).toHaveLength(0);
+      v.type('00789');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      v.type('incir');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.view.toJSON())).not.toMatch(
+        /Ödeme onaylandı|Satış tamamlandı|Ödenecek: [0-9]/);
+    } finally {v.close();}
+  },
+);
+
+test('ArrowDown/Up highlight, Enter previews only explicit chosen identity', () => {
+  const v=render([apple,pear]);
+  try {
+    v.key('Enter');
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    v.key('ArrowDown');
+    v.key('Enter');
+    expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    expect(JSON.stringify(v.view.toJSON())).toContain(apple.id);
+    expect(JSON.stringify(v.view.toJSON())).toContain('Sepete eklenmedi');
+    v.key('ArrowDown');
+    v.key('Enter');
+    const selected=v.nodes('internal-terminal-local-selection')
+      .find(x=>x.props.testID === 'internal-terminal-local-selection')!;
+    expect(JSON.stringify(selected.props.children)).toContain('Armut');
+    v.key('Esc');
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    v.key('ArrowUp');
+    v.key('Enter');
+    const again=v.nodes('internal-terminal-local-selection')[0];
+    expect(JSON.stringify(again.props.children)).toContain('Armut');
+  } finally {v.close();}
+});
+
+test('touch selection and local filter changes clear old preview', () => {
+  const v=render();
+  try {
+    act(()=>v.button(pear.id).props.onPress());
+    expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    v.type('SKU-APPLE');
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    expect(v.rows(pear.id)).toHaveLength(0);
+    act(()=>v.button(apple.id).props.onPress());
+    expect(JSON.stringify(v.view.toJSON())).toContain('Sepete eklenmedi');
+    v.type('abc-nonexistent');
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    expect(v.nodes('internal-terminal-local-empty').length).toBeGreaterThan(0);
+  } finally {v.close();}
+});
+
+test('retained old touch/Enter callbacks cannot select after local filter epoch', () => {
+  const v=render([apple,pear]);
+  try {
+    const old=v.button(apple.id).props.onPress as ()=>void;
+    const oldKey=v.input().props.onKeyPress as (event:unknown)=>void;
+    v.type('Armut');
+    act(()=>{old();oldKey({nativeEvent:{key:'Enter'}});});
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    expect(v.rows(apple.id)).toHaveLength(0);
+    act(()=>v.button(pear.id).props.onPress());
+    expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+  } finally {v.close();}
+});
+
+test('invalid control input is ignored, empty match cannot confirm selection', () => {
+  const v=render();
+  try {
+    v.type('Elma');
+    v.type('foo\nbar');
+    expect(v.input().props.value).toBe('Elma');
+    v.type('not-there');
+    v.key('ArrowDown');
+    v.key('Enter');
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+  } finally {v.close();}
+});
+
+test('list replacement does not expose absent previously selected identity', () => {
+  const v=render([apple,pear]);
+  try {
+    act(()=>v.button(apple.id).props.onPress());
+    v.update([pear]);
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+    expect(v.rows(apple.id)).toHaveLength(0);
+  } finally {v.close();}
+});
