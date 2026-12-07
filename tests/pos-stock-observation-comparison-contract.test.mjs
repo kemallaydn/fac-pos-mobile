@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPosApiClient, PosApiFailure} from '../src/infrastructure/http/PosApiClient.ts';
 
-// SAMPLE transport against pending backend #248; NOT live HTTP or approved stock.
+// SAMPLE transport against merged backend #248; NOT live HTTP or approved stock.
 const input = {
   accessToken: 'memory-only',
   merchantId: '47b92363-b8a2-4cc3-8dc1-a27782a282c1',
@@ -46,6 +46,33 @@ test('comparison-only scoped GET has no-store bearer and exact four selectors', 
   assert.equal(options.headers['Cache-Control'], 'no-store');
   assert.equal(options.headers.Authorization, 'Bearer memory-only');
   assert.equal('body' in options,false);
+});
+
+test('reverse ordering and edge delta are valid comparisons, not stock movements', async () => {
+  const inverted = {
+    ...comparison,
+    fromId: input.toId,
+    toId: input.fromId,
+    fromCountAtoms: 4,
+    toCountAtoms: 30,
+    deltaCountAtoms: 26,
+  };
+  assert.deepEqual(
+    await make(async () => res(inverted)).compareInternalStockObservations({
+      ...input, fromId: input.toId, toId: input.fromId,
+    }),
+    inverted,
+  );
+  const extreme = {
+    ...comparison,
+    fromCountAtoms: 1000000000000,
+    toCountAtoms: 0,
+    deltaCountAtoms: -1000000000000,
+  };
+  assert.deepEqual(
+    await make(async () => res(extreme)).compareInternalStockObservations(input),
+    extreme,
+  );
 });
 
 test('rejects invalid scope, same IDs, invalid delta and invented stock', async () => {

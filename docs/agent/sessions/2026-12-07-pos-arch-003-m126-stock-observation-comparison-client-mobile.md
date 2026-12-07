@@ -26,3 +26,10 @@ NEXT: code and Jest + Node24 source-contract tests, PR and exact head CI, merge 
 - NEXT 1: Verify new PR HEAD both mobile JavaScript baseline and Source Contracts completed SUCCESS; inspect failing logs and repair if necessary.
 - NEXT 2: Recheck mobile main/base and PR conflicts; only SHA-locked squash merge if both CI green.
 - NEXT 3: Check postmerge main CI and leave completed handoff PR comment. Keep backend #178/mobile #327/issuer #207 open.
+
+## Additional source-contract tests + CI retrigger | 2026-12-07
+
+- Previous current PR head `95a70016c1b51b521bd9f5a417459ede778c57db`: GitHub Actions returned no workflow runs/check-runs for this SHA. Old initial-head JavaScript run [#47899671988](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47899671988) remained QUEUED without jobs; neither a success nor a test failure. Workflows both enabled and still target self-hosted `macOS, ARM64, fac-pos-mobile`; connected GitHub access cannot read runner administration.
+- Extended independent Node24 actual-client synthetic transport contract with positive **reversed signed difference** and exact -1e12 boundary. No change to request/response runtime code or business financial behavior. Also corrected stale status in API_CONTRACTS.md for previously merged backend #247 and the Node test header for merged #248.
+- This source-and-doc commit retriggers `pull_request.synchronize` if GitHub processes workflow events. Require NEW exact-head JavaScript baseline with TypeScript/ESLint/Jest/HTTPS and Source Contracts completed SUCCESS before squash; do not treat old green main runs as this PR proof.
+- Backend #248 merged; independent backend test-only PR #249 had a 0-job startup_failure and has a follow-up test commit. No live inventory/approved unit/category/price/payment/physical device evidence.
