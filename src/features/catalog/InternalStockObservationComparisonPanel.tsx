@@ -142,7 +142,8 @@ export default function InternalStockObservationComparisonPanel({
   const message = notice?.scope === scope ? notice.message : '';
 
   function choose(kind: 'fromId' | 'toId', id: string) {
-    if (!current() || scopeRef.current.observations !== observations ||
+    if (!current() || renderedIntent !== intent.current ||
+        scopeRef.current.observations !== observations ||
         !rows.some(x => same(x.id, id))) return;
     epoch.current++;
     intent.current++;
