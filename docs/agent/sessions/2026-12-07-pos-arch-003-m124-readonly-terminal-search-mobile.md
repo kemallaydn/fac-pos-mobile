@@ -9,3 +9,10 @@ Acceptable implementation: small read-only child panel under CatalogPanel verifi
 Keep backend catalog feature default OFF; if 404 show unavailable and do not infer pricing or show stale rows. No new API provider/feature flags, no transactional/financial rights, no fiscal/Android/scanner/staging approval.
 Local TS/ESLint/Jest/Android NOT RUN; exact-head mobile JS (TS/ESLint/Jest/HTTPS), Source Contracts CI and code review mandatory before squash. Real Android/device/operator/staging NOT RUN.
 NEXT: implementation + Jest regression tests, PR, CI, only merge on completed green.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-07
+
+- New `InternalTerminalSearchPanel.tsx` voluntary, read-only identity search in existing Kasa only with server-selected eligible terminal; backend still re-authorizes. Mounted in `CatalogPanel.tsx` next to separate identity draft operations (no basket callback).
+- Explicit no-store GET via merged `searchInternalCatalog`, 20 max/page, bounded text, no pricing/stock/money. Query/session/token/terminal/background and stale callback fencing; negative denied/offline/disabled and duplicate page behavior; no auto-query.
+- Added `__tests__/InternalTerminalSearchPanel.test.tsx` tests. PROJECT_STATUS updated. Local tests NOT RUN; exact-head mobile JS/TypeScript/ESLint/Jest/HTTPS and Source Contracts SUCCESS required before merge. No physical device/staging/provider/financial acceptance.
+- NEXT: open PR, inspect CI, fix any failure, SHA-locked squash only green.

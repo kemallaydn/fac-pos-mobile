@@ -79,6 +79,7 @@ export default function InternalTerminalSearchPanel({
   const allowed = () => {
     const verified = resolveVerifiedTerminalStore(session, store);
     return !!verified && sessionHasValidScope(session) && UUID.test(terminalId) &&
+      (scope.role === 'OWNER' || scope.role === 'MANAGER' || scope.role === 'CASHIER') &&
       verified.merchantId === scope.merchantId &&
       verified.storeId === scope.storeId &&
       session.accessToken === scope.bearer &&
