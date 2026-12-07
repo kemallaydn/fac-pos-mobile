@@ -174,6 +174,18 @@ export type InternalStockObservationPage = Readonly<{
   hasNext: boolean; observations: readonly InternalUnverifiedStockObservation[];
 }>;
 
+/** Historical UNVERIFIED observation difference, never an inventory ledger entry. */
+export type InternalStockObservationComparisonQuery = Readonly<{
+  accessToken: string;
+  merchantId: string; storeId: string; fromId: string; toId: string;
+}>;
+export type InternalStockObservationComparison = Readonly<{
+  merchantId: string; storeId: string; productId: string; unitProposalId: string;
+  fromId: string; toId: string; fromCountAtoms: number;
+  toCountAtoms: number; deltaCountAtoms: number;
+  status: 'COMPARISON_ONLY_UNVERIFIED';
+}>;
+
 /** Unverified unit definitions are never approved conversion or scale authority. */
 export type InternalUnitProposalQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
@@ -1253,7 +1265,7 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+  type GetPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
@@ -1571,6 +1583,62 @@ export function createPosApiClient(options: PosApiOptions) {
       return {id: value.id, merchantId: input.merchantId, storeId: input.storeId,
         productId: input.productId, unitProposalId: input.unitProposalId,
         quantityAtoms: input.quantityAtoms, status: 'PROPOSED_UNVERIFIED'};
+    },
+
+    /**
+     * Opt-in manager read of TWO historical, same-dimension UNVERIFIED counts.
+     * It cannot reserve, adjust, reconcile, sell or approve live inventory.
+     */
+    async compareInternalStockObservations(
+      input: InternalStockObservationComparisonQuery,
+    ): Promise<InternalStockObservationComparison> {
+      if (!input || typeof input.merchantId !== 'string' ||
+          !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.fromId !== 'string' || !UUID.test(input.fromId) ||
+          typeof input.toId !== 'string' || !UUID.test(input.toId) ||
+          input.fromId.toLowerCase() === input.toId.toLowerCase()) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&fromId=' + encodeURIComponent(input.fromId) +
+        '&toId=' + encodeURIComponent(input.toId);
+      const value = await request('/api/v1/internal-stock-count-proposals/compare',
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'productId',
+          'unitProposalId', 'fromId', 'toId', 'fromCountAtoms', 'toCountAtoms',
+          'deltaCountAtoms', 'status']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof value.fromId !== 'string' || !UUID.test(value.fromId) ||
+          value.fromId.toLowerCase() !== input.fromId.toLowerCase() ||
+          typeof value.toId !== 'string' || !UUID.test(value.toId) ||
+          value.toId.toLowerCase() !== input.toId.toLowerCase() ||
+          typeof value.productId !== 'string' || !UUID.test(value.productId) ||
+          typeof value.unitProposalId !== 'string' || !UUID.test(value.unitProposalId) ||
+          typeof value.fromCountAtoms !== 'number' ||
+          !Number.isSafeInteger(value.fromCountAtoms) ||
+          value.fromCountAtoms < 0 || value.fromCountAtoms > 1000000000000 ||
+          typeof value.toCountAtoms !== 'number' ||
+          !Number.isSafeInteger(value.toCountAtoms) ||
+          value.toCountAtoms < 0 || value.toCountAtoms > 1000000000000 ||
+          typeof value.deltaCountAtoms !== 'number' ||
+          !Number.isSafeInteger(value.deltaCountAtoms) ||
+          value.deltaCountAtoms < -1000000000000 ||
+          value.deltaCountAtoms > 1000000000000 ||
+          value.deltaCountAtoms !== value.toCountAtoms - value.fromCountAtoms ||
+          value.status !== 'COMPARISON_ONLY_UNVERIFIED') {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        productId: value.productId, unitProposalId: value.unitProposalId,
+        fromId: input.fromId, toId: input.toId,
+        fromCountAtoms: value.fromCountAtoms, toCountAtoms: value.toCountAtoms,
+        deltaCountAtoms: value.deltaCountAtoms,
+        status: 'COMPARISON_ONLY_UNVERIFIED'};
     },
 
     /**
