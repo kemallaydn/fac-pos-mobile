@@ -1,6 +1,6 @@
 # POS-ARCH-003 M1.26 | Unverified store count observation comparison mobile client
 
-State STARTED, UTC 2026-12-07. Agent ChatGPT GitHub connected editor, no local checkout.
+State PAUSED_CI, UTC 2026-12-07. Agent ChatGPT GitHub connected editor, no local checkout.
 Repository: kemallaydn/fac-pos-mobile; branch feat/pos-arch-003-m126-unverified-stock-count-comparison-client; main at start a65ebeb078000b38587ad0ad112a8221820c5c66.
 Backend main at start 1ce04384c525fa4f6425ffaf6a1b408b4d72f764.
 Open PRs mobile 0; backend #248 HEAD f8d059b5068bcc7da91c7ffd074c5e80168da5b7 in full PostgreSQL16/Testcontainers CI. Linked issues mobile #327 / backend #178; outside issuer/tax policy #207 OPEN.
@@ -17,3 +17,12 @@ NEXT: code and Jest + Node24 source-contract tests, PR and exact head CI, merge 
 - This commit adds Jest positive/negative and Node24 synthetic-transport source contract, API_CONTRACTS.md/PROJECT_STATUS.md, checkpoint. No Kasa, enabled stock, price, fiscal, payment or provider changes.
 - Backend #248 HEAD `f8d059b5068bcc7da91c7ffd074c5e80168da5b7` in full PostgreSQL CI at checkpoint, do not merge mobile until full green/backend merged.
 - Local tests NOT RUN. NEXT: open PR; check both exact HEAD CI, repair if needed, backend first.
+
+## PAUSED_CI | 2026-12-07
+
+- Backend #248 exact head `f8d059b5068bcc7da91c7ffd074c5e80168da5b7` full FAC POS Backend Verify [#47899182329](https://github.com/kemallaydn/fac-pos-backend/actions/runs/47899182329) completed SUCCESS (Java25, pure unit, PostgreSQL16 Testcontainers), SHA-locked squash MERGED to backend main `5604cd921a77aa824fe1932b3c08c604509a42ce`. Dependency gate satisfied; feature remains default OFF.
+- Mobile initial PR HEAD `2fa8e722e7a62dbe44bfc4eccb3770b1b9c1d850` [#358](https://github.com/kemallaydn/fac-pos-mobile/pull/358), mergeable, JS baseline [#47899671988](https://github.com/kemallaydn/fac-pos-mobile/actions/runs/47899671988) QUEUED, source contracts workflow NOT TRIGGERED when checked; NO SUCCESS may be inferred. This documentation checkpoint updates backend merged status, so use the NEW HEAD and its NEW exact-head workflows after commit.
+- Changed: opt-in typed strict comparison client, Jest and Node24 synthetic HTTP response tests; no UI, price, available stock, inventory writes, reservations, payment, external provider or production flag. Real Android/physical device/staging/operator and local tests NOT RUN.
+- NEXT 1: Verify new PR HEAD both mobile JavaScript baseline and Source Contracts completed SUCCESS; inspect failing logs and repair if necessary.
+- NEXT 2: Recheck mobile main/base and PR conflicts; only SHA-locked squash merge if both CI green.
+- NEXT 3: Check postmerge main CI and leave completed handoff PR comment. Keep backend #178/mobile #327/issuer #207 open.
