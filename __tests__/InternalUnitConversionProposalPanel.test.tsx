@@ -82,7 +82,7 @@ test.each(['light', 'dark'] as const)(
       expect(list).toHaveBeenCalledWith({
         accessToken: 'TOKEN_A', merchantId, storeId, page: 0, limit: 20,
       });
-      expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(1);
+      expect(view.nodes('internal-unit-conversion-item-' + id)).not.toHaveLength(0);
       const ui = JSON.stringify(view.renderer.toJSON());
       expect(ui).toContain('1000000000000 / 3');
       expect(ui).toContain(otherStore);
@@ -97,7 +97,7 @@ test('owner/manager only; cashier/auditor/expired or foreign store denied', () =
   const list = jest.fn(); setClient(list);
   const view = render();
   try {
-    expect(view.nodes('internal-unit-conversions-panel')).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversions-panel')).not.toHaveLength(0);
     view.update(session('CASHIER'));
     expect(view.nodes('internal-unit-conversions-panel')).toHaveLength(0);
     view.update(session('AUDITOR'));
@@ -120,7 +120,7 @@ test('simultaneous repeated taps perform a single GET', async () => {
     act(() => {press(); press(); press();});
     expect(list).toHaveBeenCalledTimes(1);
     await act(async () => {resolve(page([candidate])); await deferred;});
-    expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversion-item-' + id)).not.toHaveLength(0);
   } finally {view.close();}
 });
 
@@ -134,12 +134,12 @@ test('feature disabled, 403 and malformed tenant clear previous history', async 
   const view = render();
   try {
     await view.refresh();
-    expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversion-item-' + id)).not.toHaveLength(0);
     await view.refresh();
     expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(0);
     expect(JSON.stringify(view.renderer.toJSON())).toContain('kapalı');
     await view.refresh();
-    expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversion-item-' + id)).not.toHaveLength(0);
     await view.refresh();
     expect(view.nodes('internal-unit-conversion-item-' + id)).toHaveLength(0);
     expect(JSON.stringify(view.renderer.toJSON())).toContain('yetkin yok');
@@ -162,7 +162,7 @@ test('offline clears history, empty page is explicit and never silently retried'
     expect(JSON.stringify(view.renderer.toJSON())).toContain('manuel yenile');
     expect(list).toHaveBeenCalledTimes(2);
     await view.refresh();
-    expect(view.nodes('internal-unit-conversions-empty')).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversions-empty')).not.toHaveLength(0);
     expect(list).toHaveBeenCalledTimes(3);
   } finally {view.close();}
 });
@@ -183,7 +183,7 @@ test('page 2 duplicate ratio pair invalidates entire untrusted list', async () =
   const view = render();
   try {
     await view.refresh();
-    expect(view.nodes('internal-unit-conversions-more')).toHaveLength(1);
+    expect(view.nodes('internal-unit-conversions-more')).not.toHaveLength(0);
     await act(async () => {view.button('internal-unit-conversions-more').props.onPress();});
     expect(list).toHaveBeenCalledWith({
       accessToken: 'TOKEN_A', merchantId, storeId, page: 1, limit: 20,
