@@ -186,6 +186,24 @@ export type InternalStockObservationComparison = Readonly<{
   status: 'COMPARISON_ONLY_UNVERIFIED';
 }>;
 
+/** Unverified merchant-wide candidate ratio; never checkout/scale conversion authority. */
+export type InternalUnitConversionQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  page?: number; limit?: number;
+}>;
+export type InternalUnitConversionDetailQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; id: string;
+}>;
+export type InternalUnverifiedUnitConversionCandidate = Readonly<{
+  id: string; merchantId: string; originStoreId: string;
+  lowerUnitId: string; upperUnitId: string;
+  numerator: string; denominator: string; status: 'PROPOSED_UNVERIFIED';
+}>;
+export type InternalUnitConversionPage = Readonly<{
+  merchantId: string; storeId: string; page: number; limit: number;
+  hasNext: boolean; candidates: readonly InternalUnverifiedUnitConversionCandidate[];
+}>;
+
 /** Unverified unit definitions are never approved conversion or scale authority. */
 export type InternalUnitProposalQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
@@ -960,6 +978,43 @@ function strictObject(value: unknown, keys: readonly string[]): value is Record<
     Object.keys(value).length === keys.length && keys.every(k => Object.prototype.hasOwnProperty.call(value, k));
 }
 
+/** V45/V46 proposed ratio parts are exact canonical decimal strings 1..1e12. */
+const UNVERIFIED_RATIO_PART = /^(?:[1-9][0-9]{0,11}|1000000000000)$/;
+function decodeUnverifiedUnitConversion(value: unknown,
+    requestedMerchant: string): InternalUnverifiedUnitConversionCandidate {
+  if (!strictObject(value, ['id', 'merchantId', 'originStoreId', 'lowerUnitId',
+      'upperUnitId', 'numerator', 'denominator', 'status']) ||
+      typeof value.id !== 'string' || !UUID.test(value.id) ||
+      typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+      value.merchantId.toLowerCase() !== requestedMerchant.toLowerCase() ||
+      typeof value.originStoreId !== 'string' || !UUID.test(value.originStoreId) ||
+      typeof value.lowerUnitId !== 'string' || !UUID.test(value.lowerUnitId) ||
+      typeof value.upperUnitId !== 'string' || !UUID.test(value.upperUnitId) ||
+      value.lowerUnitId.toLowerCase() >= value.upperUnitId.toLowerCase() ||
+      typeof value.numerator !== 'string' ||
+      !UNVERIFIED_RATIO_PART.test(value.numerator) ||
+      typeof value.denominator !== 'string' ||
+      !UNVERIFIED_RATIO_PART.test(value.denominator) ||
+      value.status !== 'PROPOSED_UNVERIFIED') {
+    throw new PosApiFailure('INVALID_RESPONSE');
+  }
+  // Every part is at most 1e12, safely below JS MAX_SAFE_INTEGER.
+  // Use bounded integer remainder for validation ONLY; never convert the
+  // public decimal-string ratio into a floating-point quantity/price.
+  let a = Number(value.numerator), b = Number(value.denominator);
+  while (b !== 0) {
+    const remainder = a % b;
+    a = b;
+    b = remainder;
+  }
+  if (a !== 1) throw new PosApiFailure('INVALID_RESPONSE');
+  return {id: value.id, merchantId: requestedMerchant,
+    originStoreId: value.originStoreId,
+    lowerUnitId: value.lowerUnitId, upperUnitId: value.upperUnitId,
+    numerator: value.numerator, denominator: value.denominator,
+    status: 'PROPOSED_UNVERIFIED'};
+}
+
 function decodeReconciliationReview(value: unknown, input: ReconciliationReviewQuery,
     page: number, limit: number): ReconciliationReviewPage {
   if (!strictObject(value, ['merchantId', 'storeId', 'page', 'hasNext', 'entries']) ||
@@ -1265,7 +1320,9 @@ export function createPosApiClient(options: PosApiOptions) {
   }
   const transport: HttpTransport = options.transport ?? fetch;
 
-  type GetPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+  type GetPath = '/api/v1/internal-unit-conversion-proposals' |
+    `/api/v1/internal-unit-conversion-proposals/${string}` |
+    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
@@ -1473,6 +1530,81 @@ export function createPosApiClient(options: PosApiOptions) {
       return decodeInternalIdentityProductPage(value, input, page, limit);
     },
 
+
+    /**
+     * Manual manager-only GET of historical, unverified rational proposals.
+     * Originating store may differ under the same merchant, never approved.
+     */
+    async listInternalUnitConversionProposals(
+      input: InternalUnitConversionQuery,
+    ): Promise<InternalUnitConversionPage> {
+      if (!input || typeof input.merchantId !== 'string' ||
+          !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request('/api/v1/internal-unit-conversion-proposals',
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit',
+          'hasNext', 'candidates']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          value.page !== page || value.limit !== limit ||
+          typeof value.hasNext !== 'boolean' ||
+          !Array.isArray(value.candidates) || value.candidates.length > limit ||
+          (value.hasNext && (page === 1000 || value.candidates.length !== limit))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const ids = new Set<string>();
+      const pairs = new Set<string>();
+      const candidates: InternalUnverifiedUnitConversionCandidate[] =
+        value.candidates.map((item: unknown) => {
+          const decoded = decodeUnverifiedUnitConversion(item, input.merchantId);
+          const id = decoded.id.toLowerCase();
+          const pair = decoded.lowerUnitId.toLowerCase() + '/' +
+            decoded.upperUnitId.toLowerCase();
+          if (ids.has(id) || pairs.has(pair)) throw new PosApiFailure('INVALID_RESPONSE');
+          ids.add(id);
+          pairs.add(pair);
+          return decoded;
+        });
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        page, limit, hasNext: value.hasNext, candidates};
+    },
+
+    /** Voluntary one-record read, never a conversion action. */
+    async getInternalUnitConversionProposal(
+      input: InternalUnitConversionDetailQuery,
+    ): Promise<InternalUnverifiedUnitConversionCandidate> {
+      if (!input || typeof input.merchantId !== 'string' ||
+          !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.id !== 'string' || !UUID.test(input.id)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId);
+      const value = await request(
+        `/api/v1/internal-unit-conversion-proposals/${encodeURIComponent(input.id)}`,
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      const decoded = decodeUnverifiedUnitConversion(value, input.merchantId);
+      if (decoded.id.toLowerCase() !== input.id.toLowerCase()) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return decoded;
+    },
 
     /**
      * Explicit privileged read of merchant-wide UNVERIFIED unit definitions.
