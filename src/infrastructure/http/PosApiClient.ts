@@ -173,6 +173,11 @@ export type InternalUnitProposalPage = Readonly<{
   hasNext: boolean; units: readonly InternalUnverifiedUnitProposal[];
 }>;
 
+export type InternalStockObservationCreate = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  productId: string; unitProposalId: string; quantityAtoms: number;
+}>;
+
 export type InternalUnitProposalCreate = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
   unitCode: string; dimension: 'COUNT' | 'MASS' | 'VOLUME';
@@ -1195,7 +1200,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
-  type PostPath = '/api/v1/internal-unit-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
+  type PostPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
     '/api/v1/internal-price-drafts' |
     `/api/v1/internal-catalog/products/${string}/disable` | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
@@ -1218,7 +1223,7 @@ export function createPosApiClient(options: PosApiOptions) {
     // The server independently returns Cache-Control: no-store as well.
     if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'PATCH' && (path.startsWith('/api/v1/internal-price-drafts/') || path.startsWith('/api/v1/internal-catalog/products/'))) ||
-        (method === 'POST' && (path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
+        (method === 'POST' && (path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
     }
     if (token !== undefined) headers.Authorization = 'Bearer ' + verifiedAccessToken(token);
@@ -1498,6 +1503,47 @@ export function createPosApiClient(options: PosApiOptions) {
         });
       return {merchantId: input.merchantId, storeId: input.storeId,
         page, limit, hasNext: value.hasNext, units};
+    },
+
+    /**
+     * One manual UNVERIFIED stock count OBSERVATION, not an inventory balance.
+     * Never auto-retry an uncertain append-only write.
+     */
+    async proposeInternalStockObservation(
+      input: InternalStockObservationCreate,
+    ): Promise<InternalUnverifiedStockObservation> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.productId !== 'string' || !UUID.test(input.productId) ||
+          typeof input.unitProposalId !== 'string' || !UUID.test(input.unitProposalId) ||
+          typeof input.quantityAtoms !== 'number' ||
+          !Number.isSafeInteger(input.quantityAtoms) ||
+          input.quantityAtoms < 0 || input.quantityAtoms > 1000000000000) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const body = {merchantId: input.merchantId, storeId: input.storeId,
+        productId: input.productId, unitProposalId: input.unitProposalId,
+        quantityAtoms: input.quantityAtoms};
+      const value = await request('/api/v1/internal-stock-count-proposals', 'POST',
+        verifiedAccessToken(input.accessToken), body, 201);
+      if (!strictObject(value, ['id', 'merchantId', 'storeId',
+          'productId', 'unitProposalId', 'quantityAtoms', 'status']) ||
+          typeof value.id !== 'string' || !UUID.test(value.id) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof value.productId !== 'string' || !UUID.test(value.productId) ||
+          value.productId.toLowerCase() !== input.productId.toLowerCase() ||
+          typeof value.unitProposalId !== 'string' || !UUID.test(value.unitProposalId) ||
+          value.unitProposalId.toLowerCase() !== input.unitProposalId.toLowerCase() ||
+          value.quantityAtoms !== input.quantityAtoms ||
+          value.status !== 'PROPOSED_UNVERIFIED') {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {id: value.id, merchantId: input.merchantId, storeId: input.storeId,
+        productId: input.productId, unitProposalId: input.unitProposalId,
+        quantityAtoms: input.quantityAtoms, status: 'PROPOSED_UNVERIFIED'};
     },
 
     /**

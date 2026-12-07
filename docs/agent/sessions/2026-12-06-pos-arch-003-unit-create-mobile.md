@@ -16,3 +16,7 @@
 - Latest branch commit before checkpoint `bb187059d095697534e4d5bd407780845b64bd83`. Local JS/TS/ESLint/Jest and real Android/staging NOT RUN; exact-head mobile JS + Source Contracts must succeed before squash merge.
 - Backend PR #244 unit POST not merged, status CI QUEUED at [#47661966021](https://github.com/kemallaydn/fac-pos-backend/actions/runs/47661966021). Backend concurrent #242 stock observation branch HEAD `cca4e64a3a4fc73445b71bbf62640e698e9d052d` Verify #47661499060 QUEUED behind main test. No local production flag enabled.
 - NEXT: open mobile PR; inspect both exact-head mobile workflows, repair failures, then wait backend #244 green/merged before mobile merge. Do not infer available stock, certified units or cash register capability.
+
+## Reconciliation | 2026-12-07
+- Mobile #353 merged after full successful exact-head JS/Contracts as `c1284d166654939375fbf13ae1848222a829fd8a`. Combined its stock observation POST with this unit proposal POST into the same HTTP client, retaining both. Prior #352 TypeScript failed, original job logs expired in GitHub; new head CI mandatory.
+- Backend #244 unit proposal POST still open and its prior compile failed; do not merge mobile before backend confirmed success and merged.
