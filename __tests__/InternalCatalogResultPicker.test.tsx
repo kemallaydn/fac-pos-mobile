@@ -71,13 +71,13 @@ test('ArrowDown/Up highlight, Enter previews only explicit chosen identity', () 
     v.key('Enter');
     const selected=v.nodes('internal-terminal-local-selection')
       .find(x=>x.props.testID === 'internal-terminal-local-selection')!;
-    expect(JSON.stringify(selected.props.children)).toContain('Armut');
+    expect(String(selected.props.children[0].props.children)).toContain('Armut');
     v.key('Esc');
     expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
     v.key('ArrowUp');
     v.key('Enter');
     const again=v.nodes('internal-terminal-local-selection')[0];
-    expect(JSON.stringify(again.props.children)).toContain('Armut');
+    expect(String(again.props.children[0].props.children)).toContain('Armut');
   } finally {v.close();}
 });
 
