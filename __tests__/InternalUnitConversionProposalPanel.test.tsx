@@ -84,7 +84,7 @@ test.each(['light', 'dark'] as const)(
       });
       expect(view.nodes('internal-unit-conversion-item-' + id)).not.toHaveLength(0);
       const ui = JSON.stringify(view.renderer.toJSON());
-      expect(ui).toContain('1000000000000 / 3');
+      expect(ui).toContain('"children":["Önerilen tam oran: ","1000000000000"," / ","3"]');
       expect(ui).toContain(otherStore);
       expect(ui).toContain('ONAYSIZ');
       expect(ui).toContain('Satışta veya stokta uygulanmaz.');
