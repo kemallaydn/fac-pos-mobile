@@ -560,3 +560,76 @@ test('role and store change revoke selected price DRAFT before any write',async(
   expect(revise).not.toHaveBeenCalled();
   act(()=>view.renderer.unmount());
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: MANAGER keyboard Enter searches scoped identities only after explicit submit',
+  async scheme => {
+    const list = jest.fn().mockResolvedValue(page([product]));
+    setClient(list);
+    const view = render(session('MANAGER'), scheme);
+    try {
+      const input = view.renderer.root.findByProps({testID: 'internal-catalog-search'});
+      expect(input.props.returnKeyType).toBe('search');
+      act(() => {input.props.onChangeText('000123');});
+      expect(list).not.toHaveBeenCalled();
+      await act(async () => {input.props.onSubmitEditing();});
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenCalledWith({
+        accessToken: 'MEMORY_A', merchantId, storeId,
+        page: 0, limit: 20, query: '000123',
+      });
+      expect(view.rows().length).toBeGreaterThan(0);
+      const ui = JSON.stringify(view.renderer.toJSON());
+      expect(ui).toContain('000123');
+      expect(ui).not.toMatch(/Ödenecek: [0-9]|Stok: [0-9]|Ödeme onaylandı/);
+    } finally {
+      act(() => view.renderer.unmount());
+    }
+  },
+);
+
+test('admin Enter deduplicates pending GET and ignores stale response after query edit', async () => {
+  let resolveOld!: (value: ReturnType<typeof page>) => void;
+  const old = new Promise<ReturnType<typeof page>>(r => {resolveOld = r;});
+  const list = jest.fn().mockReturnValueOnce(old)
+    .mockResolvedValueOnce(page([product]));
+  setClient(list);
+  const view = render(session('OWNER'));
+  try {
+    const input = view.renderer.root.findByProps({testID: 'internal-catalog-search'});
+    act(() => {
+      input.props.onChangeText('old-code');
+      input.props.onSubmitEditing();
+      input.props.onSubmitEditing();
+      input.props.onSubmitEditing();
+    });
+    expect(list).toHaveBeenCalledTimes(1);
+    act(() => {input.props.onChangeText('new-code');});
+    await act(async () => {resolveOld(page([product])); await old;});
+    expect(view.rows()).toHaveLength(0);
+    await act(async () => {input.props.onSubmitEditing();});
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(list).toHaveBeenNthCalledWith(2, {
+      accessToken: 'MEMORY_A', merchantId, storeId,
+      page: 0, limit: 20, query: 'new-code',
+    });
+    expect(view.rows().length).toBeGreaterThan(0);
+  } finally {
+    act(() => view.renderer.unmount());
+  }
+});
+
+test('cashier role cannot retain administrator Enter search callback after scope revocation', () => {
+  const list = jest.fn().mockResolvedValue(page([product]));
+  setClient(list);
+  const view = render(session('MANAGER'));
+  const input = view.renderer.root.findByProps({testID: 'internal-catalog-search'});
+  const staleEnter = input.props.onSubmitEditing as () => void;
+  view.update(session('CASHIER'));
+  expect(view.renderer.root.findAllByProps({testID: 'internal-catalog-search'}))
+    .toHaveLength(0);
+  act(() => {staleEnter();});
+  expect(list).not.toHaveBeenCalled();
+  act(() => view.renderer.unmount());
+});

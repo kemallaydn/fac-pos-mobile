@@ -1,3 +1,9 @@
+## 2026-12-08 | LEG-013 partial | OWNER/MANAGER identity list keyboard submit
+
+- Admin read-only `InternalCatalogListPanel` accepts Enter/Search on the already-manual SKU/description/barcode input, reusing `load(false)` and existing role/store/session, pending-request and stale callback protections. No automatic keypress network queries.
+- React Native Jest tests cover light/dark explicit Enter, in-flight multiple Enter, stale query response and cashier role revocation. No price/stock/quote/cart/payment output.
+- Real Android IME, scanner hardware, TalkBack, device/staging and legacy caller parity NOT RUN/NOT ACCEPTED; #79 and epic #327 remain OPEN. Local JS tests NOT RUN; require exact-head JavaScript baseline + Source Contracts CI SUCCESS before merge.
+
 ## 2026-12-08 | LEG-014 internal terminal search keyboard Enter (PARTIAL)
 
 - [Mobile PR #367](https://github.com/kemallaydn/fac-pos-mobile/pull/367), refs LEG-014 [#80](https://github.com/kemallaydn/fac-pos-mobile/issues/80), LEG-013 #79 and backend #178. Existing attested-terminal internal product search is already wired, so no duplicate API/client/finance route was created.

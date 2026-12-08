@@ -220,6 +220,8 @@ export default function InternalCatalogListPanel({
         accessibilityLabel="Dahili ürün SKU, açıklama veya tam barkod araması"
         placeholder="Ürün adı, SKU veya tam barkod" placeholderTextColor={palette.muted}
         autoCapitalize="none" autoCorrect={false} maxLength={64}
+        returnKeyType="search"
+        onSubmitEditing={() => {void load(false);}}
         value={searchText} onChangeText={value => {
           if (value === searchRef.current) return;
           searchRef.current = value;
