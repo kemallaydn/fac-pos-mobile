@@ -32,10 +32,15 @@ function session(role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'AUDITOR' = 'OWNER'): P
     }]},
   };
 }
-function setClient(listInternalCategoryProposals: jest.Mock) {
+function setClient(listInternalCategoryProposals: jest.Mock,
+    listInternalCategoryProposalProducts = jest.fn().mockResolvedValue({
+      merchantId, storeId, categoryId, status: 'PROPOSED_UNVERIFIED',
+      page: 0, limit: 20, hasNext: false, products: [],
+    })) {
   jest.mocked(createPosApiClient).mockReturnValue({
-    listInternalCategoryProposals,
+    listInternalCategoryProposals, listInternalCategoryProposalProducts,
   } as unknown as ReturnType<typeof createPosApiClient>);
+  return listInternalCategoryProposalProducts;
 }
 function render(initial: PosSessionSnapshot = session()) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -184,5 +189,62 @@ test('403 and 404 clear old category proposal list and do not synthesize live ca
     await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
     expect(view.rows()).toHaveLength(0);
     expect(JSON.stringify(view.renderer.toJSON())).toContain('kapalı');
+  } finally {view.close();}
+});
+
+
+test('loaded category opens manual-only unverified products panel, no automatic GET', async () => {
+  const list = jest.fn().mockResolvedValue(page([category]));
+  const products = jest.fn().mockResolvedValue({
+    merchantId, storeId, categoryId, status: 'PROPOSED_UNVERIFIED',
+    page: 0, limit: 20, hasNext: false, products: [],
+  });
+  setClient(list, products);
+  const view = render(session('MANAGER'));
+  try {
+    expect(products).not.toHaveBeenCalled();
+    await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+    expect(view.rows().length).toBeGreaterThan(0);
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-proposal-products-panel',
+    })).toHaveLength(0);
+    act(() => {view.button('internal-category-proposal-products-open-' + categoryId)
+      .props.onPress();});
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-proposal-products-panel',
+    }).length).toBeGreaterThan(0);
+    expect(products).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-category-proposal-products-refresh').props.onPress();
+    });
+    expect(products).toHaveBeenCalledTimes(1);
+    expect(products).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, categoryId, page: 0, limit: 20,
+    });
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-proposal-products-empty',
+    }).length).toBeGreaterThan(0);
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('ONAYSIZ');
+  } finally {view.close();}
+});
+
+test('scope revocation removes opened product preview and stale callbacks', async () => {
+  const list = jest.fn().mockResolvedValue(page([category]));
+  const products = setClient(list);
+  const original = session(), view = render(original);
+  try {
+    await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+    const oldOpen = view.button('internal-category-proposal-products-open-' + categoryId)
+      .props.onPress as () => void;
+    act(() => oldOpen());
+    const staleRead = view.button('internal-category-proposal-products-refresh')
+      .props.onPress as () => void;
+    view.update({...original, accessToken: 'TOKEN_B'});
+    view.update(original);
+    act(() => {oldOpen(); staleRead();});
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-proposal-products-panel',
+    })).toHaveLength(0);
+    expect(products).not.toHaveBeenCalled();
   } finally {view.close();}
 });
