@@ -1,6 +1,6 @@
 # FAC POS session | LEG-014 terminal search Enter
 
-State: STARTED
+State: IN_PROGRESS
 Date: 2026-12-08 UTC
 Tool: GitHub connected editor
 Repo: kemallaydn/fac-pos-mobile
@@ -18,6 +18,11 @@ No new API, native SDK, search autocomplete, approved taxonomy, money, inventory
 
 ## Baseline
 Both prior main workflows green: mobile JavaScript #48047639218 and contracts #48047639197; backend verify #48047612740. Two prior PRs (#366/#253) merged and no other PRs open at session start.
+
+## Implemented
+- `src/features/catalog/InternalTerminalSearchPanel.tsx`: `onSubmitEditing` invokes existing guarded `load(false)`, `returnKeyType=search`.
+- `__tests__/InternalTerminalSearchPanel.test.tsx`: light/dark Enter proof; invalid input, stale callback after query edit and triple Enter in-flight.
+- Local Node/Jest, Android, physical scanner, staging: NOT RUN. Exact-head CI pending.
 
 ## Next
 1. Implement minimal TextInput onSubmitEditing with guarded load(false).
