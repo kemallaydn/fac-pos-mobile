@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import InternalCategoryProposalCreatePanel from './InternalCategoryProposalCreatePanel';
 import InternalCategoryProposalProductPanel from './InternalCategoryProposalProductPanel';
+import InternalCategoryOwnerReviewHistoryPanel from './InternalCategoryOwnerReviewHistoryPanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -219,18 +220,26 @@ export default function InternalCategoryProposalPanel({
                   item.merchantId.toLowerCase() !== merchantId.toLowerCase()) return;
               setSelected({scope: bound, categoryId: item.id});
             }}>
-            <Text style={styles.buttonText}>Bağlı ürünleri incele (ONAYSIZ)</Text>
+            <Text style={styles.buttonText}>Ürün ve inceleme geçmişi (ONAYSIZ)</Text>
           </Pressable>
         </View>
       ))}
       {selected?.scope === bound &&
        view.categories.some(item => item.id === selected.categoryId) ? (
-        <InternalCategoryProposalProductPanel
-          key={'category-product:' + bound.userId + ':' + bound.merchantId +
-            ':' + bound.storeId + ':' + selected.categoryId}
-          palette={palette} baseUrl={baseUrl} session={session}
-          merchantId={merchantId} storeId={storeId}
-          category={view.categories.find(item => item.id === selected.categoryId)!}/>
+        <View testID="internal-category-proposal-selected-previews">
+          <InternalCategoryProposalProductPanel
+            key={'category-product:' + bound.userId + ':' + bound.merchantId +
+              ':' + bound.storeId + ':' + selected.categoryId}
+            palette={palette} baseUrl={baseUrl} session={session}
+            merchantId={merchantId} storeId={storeId}
+            category={view.categories.find(item => item.id === selected.categoryId)!}/>
+          <InternalCategoryOwnerReviewHistoryPanel
+            key={'category-review:' + bound.userId + ':' + bound.merchantId +
+              ':' + bound.storeId + ':' + selected.categoryId}
+            palette={palette} baseUrl={baseUrl} session={session}
+            merchantId={merchantId} storeId={storeId}
+            category={view.categories.find(item => item.id === selected.categoryId)!}/>
+        </View>
       ) : null}
       {hasNext ? (
         <Pressable testID="internal-category-proposal-more"
