@@ -180,6 +180,22 @@ export type InternalCategoryProposalProductPage = Readonly<{
   status: 'PROPOSED_UNVERIFIED'; page: number; limit: number; hasNext: boolean;
   products: readonly InternalCategoryProposalProductIdentity[];
 }>;
+export type InternalCategoryReviewQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  categoryId: string; page?: number; limit?: number;
+}>;
+export type InternalCategoryReviewEvidence = Readonly<{
+  requestId: string; merchantId: string; storeId: string; categoryId: string;
+  version: string; decision: 'READY_FOR_FURTHER_VERIFICATION' | 'NEEDS_REVISION';
+  status: 'REVIEW_ONLY_UNVERIFIED'; recordedAt: string;
+}>;
+export type InternalCategoryReviewPage = Readonly<{
+  merchantId: string; storeId: string; categoryId: string;
+  categoryStatus: 'PROPOSED_UNVERIFIED';
+  page: number; limit: number; hasNext: boolean;
+  reviews: readonly InternalCategoryReviewEvidence[];
+}>;
+
 
 /** Historical count OBSERVATIONS are NOT sellable stock or approved units. */
 export type InternalStockObservationQuery = Readonly<{
@@ -1344,7 +1360,7 @@ export function createPosApiClient(options: PosApiOptions) {
 
   type GetPath = '/api/v1/internal-unit-conversion-proposals' |
     `/api/v1/internal-unit-conversion-proposals/${string}` |
-    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | `/api/v1/internal-category-proposals/products/${string}` | `/api/v1/internal-category-proposals/${string}/products` | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | `/api/v1/internal-category-proposals/products/${string}` | `/api/v1/internal-category-proposals/${string}/products` | `/api/v1/internal-category-proposals/${string}/reviews` | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
@@ -1988,6 +2004,88 @@ export function createPosApiClient(options: PosApiOptions) {
       return {merchantId: input.merchantId, storeId: input.storeId,
         productId: input.productId, page, limit, hasNext: value.hasNext,
         assignments};
+    },
+
+    /**
+     * Manager read-only OWNER review EVIDENCE for a PROPOSED_UNVERIFIED category.
+     * No accepted/approved taxonomy, checkout or financial right may be inferred.
+     */
+    async listInternalCategoryOwnerReviews(
+      input: InternalCategoryReviewQuery,
+    ): Promise<InternalCategoryReviewPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.categoryId !== 'string' || !UUID.test(input.categoryId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const path = '/api/v1/internal-category-proposals/' +
+        encodeURIComponent(input.categoryId) + '/reviews';
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request(
+        path as `/api/v1/internal-category-proposals/${string}/reviews`,
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'categoryId', 'categoryStatus',
+          'page', 'limit', 'hasNext', 'reviews']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof value.categoryId !== 'string' || !UUID.test(value.categoryId) ||
+          value.categoryId.toLowerCase() !== input.categoryId.toLowerCase() ||
+          value.categoryStatus !== 'PROPOSED_UNVERIFIED' ||
+          value.page !== page || value.limit !== limit ||
+          typeof value.hasNext !== 'boolean' ||
+          !Array.isArray(value.reviews) || value.reviews.length > limit ||
+          (value.hasNext && (page === 1000 || value.reviews.length !== limit))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const requestIds = new Set<string>();
+      const versions = new Set<string>();
+      let lastVersion = 1_000_000_000_001;
+      const reviews: InternalCategoryReviewEvidence[] = value.reviews.map(
+        (item: unknown) => {
+          if (!strictObject(item, ['requestId', 'merchantId', 'storeId',
+              'categoryId', 'version', 'decision', 'status', 'recordedAt']) ||
+              typeof item.requestId !== 'string' || !UUID.test(item.requestId) ||
+              requestIds.has(item.requestId.toLowerCase()) ||
+              typeof item.merchantId !== 'string' || !UUID.test(item.merchantId) ||
+              item.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+              typeof item.storeId !== 'string' || !UUID.test(item.storeId) ||
+              typeof item.categoryId !== 'string' || !UUID.test(item.categoryId) ||
+              item.categoryId.toLowerCase() !== input.categoryId.toLowerCase() ||
+              typeof item.version !== 'string' ||
+              !/^[1-9][0-9]{0,12}$/.test(item.version) ||
+              !Number.isSafeInteger(Number(item.version)) ||
+              Number(item.version) > 1_000_000_000_000 ||
+              Number(item.version) >= lastVersion ||
+              versions.has(item.version) ||
+              (item.decision !== 'READY_FOR_FURTHER_VERIFICATION' &&
+               item.decision !== 'NEEDS_REVISION') ||
+              item.status !== 'REVIEW_ONLY_UNVERIFIED' ||
+              typeof item.recordedAt !== 'string' ||
+              !Number.isFinite(Date.parse(item.recordedAt))) {
+            throw new PosApiFailure('INVALID_RESPONSE');
+          }
+          lastVersion = Number(item.version);
+          requestIds.add(item.requestId.toLowerCase());
+          versions.add(item.version);
+          return {requestId: item.requestId, merchantId: input.merchantId,
+            storeId: item.storeId, categoryId: input.categoryId,
+            version: item.version, decision: item.decision,
+            status: 'REVIEW_ONLY_UNVERIFIED', recordedAt: item.recordedAt};
+        });
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        categoryId: input.categoryId, categoryStatus: 'PROPOSED_UNVERIFIED',
+        page, limit, hasNext: value.hasNext, reviews};
     },
 
     /**
