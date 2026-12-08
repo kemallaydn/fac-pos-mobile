@@ -10,3 +10,11 @@
 - Code target: new `InternalProductSearchDialog` and its Jest tests; mount in `CatalogPanel`, record observed-vs-safe details in source matrix/behavior catalog, PROJECT_STATUS and this session. Preserve old read-only GET/paging tests and disabled sale/payment.
 - Verification: local tests, Android device, provider staging, fiscal and vendor NOT RUN in connected GitHub editor. Require exact-current PR head JS (TypeScript/ESLint/Jest/HTTPS) and Source Contracts SUCCESS before any squash. Keep #79 OPEN for legacy caller/price/provider/staging/device acceptance.
 - Next: create read-only scoped dialog, tests, PR; inspect exact-head CI and merge only on verified green.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-08
+
+- Created `src/features/catalog/InternalProductSearchDialog.tsx` with typed current-session/role/store/terminal/bearer/expiry/baseURL admission and explicit open; Android back and close are guarded by a unique intent serial. App background and unmount retire dialog. Inner `InternalTerminalSearchPanel` only mounts while dialog is open; existing manual identity-only GET remains unchanged.
+- `CatalogPanel.tsx` now mounts `InternalProductSearchDialog` instead of always-visible read-only `InternalTerminalSearchPanel` on exactly its existing eligible-terminal branch.
+- Added `__tests__/InternalProductSearchDialog.test.tsx` for light/dark, no auto GET, true read-only selection, denied role/scope, old close vs new open, A→B→A, terminal change, old pending fetch result. Updated frozen legacy behavior catalog, 145-row matrix LEG-013 N→P (partial), and PROJECT_STATUS.
+- Commit checkpoint through `71fd325558b6741ecbdd82aa515e3e486c424499`; local Node/Android/physical/staging tests NOT RUN.
+- NEXT 1) create PR 2) require both exact-head mobile CI workflows SUCCESS 3) if clean, SHA-locked squash and record remaining evidence on issue #79.
