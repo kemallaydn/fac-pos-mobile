@@ -2044,10 +2044,10 @@ export function createPosApiClient(options: PosApiOptions) {
               typeof item.productId !== 'string' || !UUID.test(item.productId) ||
               productIds.has(item.productId.toLowerCase()) ||
               !validText(item.sku, 64) || item.sku !== item.sku.trim() ||
-              /[\\u0000-\\u001f\\u007f]/.test(item.sku) ||
+              /[\u0000-\u001f\u007f]/.test(item.sku) ||
               !validText(item.description, 200) ||
               item.description !== item.description.trim() ||
-              /[\\u0000-\\u001f\\u007f]/.test(item.description) ||
+              /[\u0000-\u001f\u007f]/.test(item.description) ||
               item.status !== 'PROPOSED_UNVERIFIED') {
             throw new PosApiFailure('INVALID_RESPONSE');
           }
