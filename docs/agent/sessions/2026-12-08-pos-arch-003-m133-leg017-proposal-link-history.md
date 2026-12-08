@@ -11,3 +11,12 @@
 - No backend changes; no approved category, cashier category navigation, financial sale, basket, tax, price, stock, quote, payment, fiscal, native vendor or feature flag activation.
 - Local TS/ESLint/Jest/Android/staging/device NOT RUN; require both exact-current PR head JavaScript baseline (TS/ESLint/Jest/HTTPS) and Source Contracts SUCCESS before SHA-locked squash.
 - NEXT: implement client, UI/test, project/status and evidence documentation, open PR then evaluate exact-head CI; keep #81 OPEN for real category API and device/provider/operator acceptance.
+
+## CHECKPOINT | IN_PROGRESS | 2026-12-08
+
+- Added `src/infrastructure/http/PosApiClient.ts` strict explicit `listInternalProductCategoryProposalHistory` using **existing** authorized backend GET; duplicate category/ID, foreign merchant/store/product, unknown status, malformed and financial field fail-closed.
+- Added `src/features/catalog/InternalProductCategoryHistoryPanel.tsx` and wired it under existing selected-product `InternalProductCategoryProposalPanel.tsx`. Manual read only, 20/page, local category history filter over returned IDs, OWNER/MANAGER role, expire/role/store/token/product/baseURL and lifecycle guards. No new backend fetch per row, no writes or retail taxonomy activation.
+- Jest: new `__tests__/InternalProductCategoryHistoryClient.test.ts` (strict synthetic HTTP), `__tests__/InternalProductCategoryHistoryPanel.test.tsx` (light/dark, paging, stale/denied and local filtering), and existing product-category panel mount/no-autofetch regression.
+- Docs: `API_CONTRACTS.md`, `PROJECT_STATUS.md`, legacy observed-vs-proposed source evidence and LEG-017 matrix N→P **only for partial admin foundation**.
+- Latest staged commit `539b6a6cada7af578ab0461f7f249ff3fa774e6a`. Local TypeScript, ESLint, Jest, Node, Android, staging and devices are **NOT RUN**.
+- NEXT: PR and exact-head CI: JavaScript (TypeScript/ESLint/Jest/HTTPS) + Source Contracts must both SUCCESS; if not, fix and re-run new SHA. Keep #81 OPEN for real cashier category browse and approved catalog/provider/device proof.
