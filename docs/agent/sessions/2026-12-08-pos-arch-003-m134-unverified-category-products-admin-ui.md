@@ -1,0 +1,11 @@
+# POS-ARCH-003 M1.34 | LEG-017 partial manager category -> product identity preview
+
+## START | 2026-12-08T10:01:10.166Z | STARTED
+
+- Actor: ChatGPT connected GitHub editor (no local checkout, Node24/Android or physical device).
+- Mobile `kemallaydn/fac-pos-mobile` branch `feat/leg-017-unverified-category-products-admin-ui` from exact main `108ca9e900915143bf5ca221d39140ee6ca415ca`, 0 open mobile PR. Backend `kemallaydn/fac-pos-backend` main `657499133b823ce84a64bd59aeaf4b8cc4bafa89`, active prerequisite [backend PR #252](https://github.com/kemallaydn/fac-pos-backend/pull/252) HEAD `37401ceed897c42f5c8f9aa4410cd0450d4b5168`, full Java25/PostgreSQL16 Verify #48035144835 IN PROGRESS at start. Backend not yet merged; **mobile cannot merge until backend exact-head CI+merge**.
+- Issues: mobile [LEG-017 #81](https://github.com/kemallaydn/fac-pos-mobile/issues/81) and epic #327, backend #178 and legal issuer #207 OPEN. Frozen legacy `mobile-sales-new@6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Home/Small/index.js` observed getItemCategories/getProductList/categoryNo cache, not a trusted present catalog.
+- Backend proposed exact default-OFF GET `/api/v1/internal-category-proposals/{categoryId}/products?merchantId&storeId&page&limit` OWNER/MANAGER only with `{merchantId,storeId,categoryId,status:'PROPOSED_UNVERIFIED',page,limit,hasNext,products:[{proposalId,originStoreId,productId,sku,description,status:'PROPOSED_UNVERIFIED'}]}`. No price, stock, tax, approved taxonomy, sale, fiscal or device authority.
+- Goal: strict opt-in mobile typed read-only GET and explicit preview under already privileged `InternalCategoryProposalPanel` after category proposal list is manually loaded, with bounded pagination and scope/callback invalidation. No auto HTTP, basket, payment or sale. Do not turn proposal into cashier category. Light/dark and negative Jest/HTTP synthetic transport.
+- Expected files: `PosApiClient.ts`, `InternalCategoryProposalProductPanel.tsx`, parent panel, Jest, API_CONTRACTS/PROJECT_STATUS/legacy evidence, session. Local test/device/staging NOT RUN; require backend #252 merged after Verify success and then both exact current PR-head mobile CI workflows SUCCESS before mobile SHA-locked merge.
+- First next action: add typed client and tests while backend CI runs; keep all epic/LEG acceptance issues OPEN.
