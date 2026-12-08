@@ -206,6 +206,8 @@ export default function InternalTerminalSearchPanel({
       <TextInput testID="internal-terminal-search-input"
         accessibilityLabel="Ürün adı, SKU veya barkod ara"
         value={query} onChangeText={edit} maxLength={64}
+        onSubmitEditing={() => {void load(false);}}
+        returnKeyType="search"
         autoCapitalize="none" autoCorrect={false}
         placeholder="Ürün adı, SKU veya barkod"
         placeholderTextColor={palette.muted} style={styles.input}/>

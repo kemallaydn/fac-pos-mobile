@@ -313,3 +313,60 @@ test('role and terminal revocation remove previously selected local identity', a
     expect(fetch).toHaveBeenCalledTimes(1);
   } finally {v.dispose();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s hardware keyboard Enter performs only one explicit identity-only lookup', async scheme => {
+    const fetch = jest.fn().mockResolvedValue(page([product]));
+    setClient(fetch);
+    const view = render(session(), scheme);
+    try {
+      const input = () => view.renderer.root.findByProps({
+        testID: 'internal-terminal-search-input',
+      });
+      expect(input().props.returnKeyType).toBe('search');
+      expect(fetch).not.toHaveBeenCalled();
+      view.type('Elma');
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith({
+        accessToken: 'MEMORY_A', merchantId, storeId, terminalId,
+        query: 'Elma', page: 0, limit: 20,
+      });
+      expect(view.rows().length).toBeGreaterThan(0);
+      expect(view.renderer.root.findAllByProps({testID:'catalog-add-button'}))
+        .toHaveLength(0);
+    } finally {view.dispose();}
+  },
+);
+
+test('invalid, stale and repeated Enter cannot bypass query or pending-request fences', async () => {
+  let resolve!: (response: ReturnType<typeof page>) => void;
+  const pending = new Promise<ReturnType<typeof page>>(r => {resolve = r;});
+  const fetch = jest.fn().mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(page([]));
+  setClient(fetch);
+  const view = render();
+  try {
+    const input = () => view.renderer.root.findByProps({
+      testID: 'internal-terminal-search-input',
+    });
+    view.type('a');
+    act(() => input().props.onSubmitEditing());
+    expect(fetch).not.toHaveBeenCalled();
+    view.type('Elma');
+    const oldEnter = input().props.onSubmitEditing as () => void;
+    act(() => {oldEnter(); oldEnter(); oldEnter();});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    view.type('Armut');
+    act(() => oldEnter());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => {resolve(page([product])); await pending;});
+    expect(view.rows()).toHaveLength(0);
+    await act(async () => {input().props.onSubmitEditing();});
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(2, {
+      accessToken:'MEMORY_A', merchantId, storeId, terminalId,
+      query:'Armut', page:0, limit:20,
+    });
+  } finally {view.dispose();}
+});
