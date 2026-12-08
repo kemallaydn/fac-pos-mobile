@@ -1,3 +1,10 @@
+## 2026-12-08 | LEG-014 internal terminal search keyboard Enter (PARTIAL)
+
+- [Mobile PR #367](https://github.com/kemallaydn/fac-pos-mobile/pull/367), refs LEG-014 [#80](https://github.com/kemallaydn/fac-pos-mobile/issues/80), LEG-013 #79 and backend #178. Existing attested-terminal internal product search is already wired, so no duplicate API/client/finance route was created.
+- Added `returnKeyType="search"` and `onSubmitEditing` on the controlled INTERNAL identity-only search TextInput; the Enter event reuses the existing user-initiated `load(false)` with verified terminal, session, query, in-flight and stale callback guards. No automatic requests on typing, no cart/price/stock/checkout.
+- New light/dark Jest regressions: Enter on valid query, invalid/whitespace query denial, triple Enter single-flight, stale Enter after editing query; existing no-finance assertions retained.
+- PR-head TypeScript/ESLint/Jest and Source Contracts: PENDING at submission; local Node/Android, real keyboard wedge, TalkBack, staging and operator E2E NOT RUN. Keep LEG-014 open until physical keyboard and approved catalog/hardware evidence. No production flag enabled.
+
 ## 2026-12-08 | POS-ARCH-003 M1.35 / LEG-017: manager read-only owner-category review history
 
 - Partial mobile [#81](https://github.com/kemallaydn/fac-pos-mobile/issues/81), epic #327, backend #178; depends on [backend PR #253](https://github.com/kemallaydn/fac-pos-backend/pull/253) full CI success+merge first. Proposed backend V53 category owner review **observations** are `READY_FOR_FURTHER_VERIFICATION|NEEDS_REVISION`, always `REVIEW_ONLY_UNVERIFIED` and source category remains `PROPOSED_UNVERIFIED`. **Not approved/published taxonomy, price, tax, unit, stock, checkout or certified issuer.**
