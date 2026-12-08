@@ -50,8 +50,9 @@ export default function InternalProductSearchDialog({
   const [intent, setIntent] = useState<OpenIntent | null>(null);
   const intentRef = useRef<OpenIntent | null>(null);
   const serialRef = useRef(0);
+  // A serial in state forces fresh button handlers after every open/close.
+  const [renderSerial, setRenderSerial] = useState(0);
   const mounted = useRef(true);
-  const renderSerial = serialRef.current;
 
   const current = () => {
     const verified = resolveVerifiedTerminalStore(session, store);
@@ -77,6 +78,7 @@ export default function InternalProductSearchDialog({
     serialRef.current++;
     intentRef.current = null;
     setIntent(null);
+    setRenderSerial(serialRef.current);
   }
 
   useEffect(() => {
@@ -105,6 +107,7 @@ export default function InternalProductSearchDialog({
     const next: OpenIntent = {scope, serial: ++serialRef.current};
     intentRef.current = next;
     setIntent(next);
+    setRenderSerial(serialRef.current);
   }
   function close(opened: OpenIntent) {
     // Old Android back or old Close callback must not close a newly opened dialog.
