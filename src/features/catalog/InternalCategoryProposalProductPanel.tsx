@@ -111,8 +111,9 @@ export default function InternalCategoryProposalProductPanel({
     return () => {
       mounted.current = false;
       pending.current = false;
+      // Replacing the scope reference and setting mounted=false already retire
+      // every pending response. No render generation is read in this cleanup.
       scopeRef.current = {...scopeRef.current};
-      generation.current++;
     };
   }, []);
 
