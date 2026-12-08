@@ -158,6 +158,15 @@ export type InternalProductCategoryProposalReceipt = Readonly<{
   id: string; merchantId: string; originStoreId: string;
   productId: string; categoryId: string; status: 'PROPOSED_UNVERIFIED';
 }>;
+export type InternalProductCategoryProposalHistoryQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string;
+  productId: string; page?: number; limit?: number;
+}>;
+export type InternalProductCategoryProposalHistoryPage = Readonly<{
+  merchantId: string; storeId: string; productId: string;
+  page: number; limit: number; hasNext: boolean;
+  assignments: readonly InternalProductCategoryProposalReceipt[];
+}>;
 
 /** Historical count OBSERVATIONS are NOT sellable stock or approved units. */
 export type InternalStockObservationQuery = Readonly<{
@@ -1322,7 +1331,7 @@ export function createPosApiClient(options: PosApiOptions) {
 
   type GetPath = '/api/v1/internal-unit-conversion-proposals' |
     `/api/v1/internal-unit-conversion-proposals/${string}` |
-    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
@@ -1896,6 +1905,76 @@ export function createPosApiClient(options: PosApiOptions) {
       });
       return {merchantId: input.merchantId, storeId: input.storeId,
         page, limit, hasNext: value.hasNext, categories};
+    },
+
+    /**
+     * Explicit read-only, manager-scoped historical product/category proposals.
+     * Never promotes a proposed association to live cashier navigation.
+     */
+    async listInternalProductCategoryProposalHistory(
+      input: InternalProductCategoryProposalHistoryQuery,
+    ): Promise<InternalProductCategoryProposalHistoryPage> {
+      if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
+          typeof input.productId !== 'string' || !UUID.test(input.productId)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const page = input.page ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
+          !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const path = '/api/v1/internal-category-proposals/products/' +
+        encodeURIComponent(input.productId);
+      const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
+        '&storeId=' + encodeURIComponent(input.storeId) +
+        '&page=' + encodeURIComponent(String(page)) +
+        '&limit=' + encodeURIComponent(String(limit));
+      const value = await request(
+        path as `/api/v1/internal-category-proposals/products/${string}`,
+        'GET', verifiedAccessToken(input.accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'productId',
+          'page', 'limit', 'hasNext', 'assignments']) ||
+          typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
+          value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
+          value.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof value.productId !== 'string' || !UUID.test(value.productId) ||
+          value.productId.toLowerCase() !== input.productId.toLowerCase() ||
+          value.page !== page || value.limit !== limit ||
+          typeof value.hasNext !== 'boolean' ||
+          !Array.isArray(value.assignments) || value.assignments.length > limit ||
+          (value.hasNext && (page === 1000 || value.assignments.length !== limit))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const ids = new Set<string>();
+      const categoryIds = new Set<string>();
+      const assignments: InternalProductCategoryProposalReceipt[] =
+        value.assignments.map((item: unknown) => {
+          if (!strictObject(item, ['id', 'merchantId', 'originStoreId',
+              'productId', 'categoryId', 'status']) ||
+              typeof item.id !== 'string' || !UUID.test(item.id) ||
+              ids.has(item.id.toLowerCase()) ||
+              typeof item.merchantId !== 'string' || !UUID.test(item.merchantId) ||
+              item.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+              typeof item.originStoreId !== 'string' || !UUID.test(item.originStoreId) ||
+              typeof item.productId !== 'string' || !UUID.test(item.productId) ||
+              item.productId.toLowerCase() !== input.productId.toLowerCase() ||
+              typeof item.categoryId !== 'string' || !UUID.test(item.categoryId) ||
+              categoryIds.has(item.categoryId.toLowerCase()) ||
+              item.status !== 'PROPOSED_UNVERIFIED') {
+            throw new PosApiFailure('INVALID_RESPONSE');
+          }
+          ids.add(item.id.toLowerCase());
+          categoryIds.add(item.categoryId.toLowerCase());
+          return {id: item.id, merchantId: input.merchantId,
+            originStoreId: item.originStoreId, productId: input.productId,
+            categoryId: item.categoryId, status: 'PROPOSED_UNVERIFIED'};
+        });
+      return {merchantId: input.merchantId, storeId: input.storeId,
+        productId: input.productId, page, limit, hasNext: value.hasNext,
+        assignments};
     },
 
     /**
