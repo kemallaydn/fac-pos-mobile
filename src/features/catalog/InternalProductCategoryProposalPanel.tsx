@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import InternalProductCategoryHistoryPanel from './InternalProductCategoryHistoryPanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -227,6 +228,10 @@ export default function InternalProductCategoryProposalPanel({
         Bu işlem yalnızca yönetici önerisidir. Kategori onaylamaz; fiyat, stok,
         KDV veya kasa işlemlerini değiştirmez.
       </Text>
+      <InternalProductCategoryHistoryPanel
+        palette={palette} baseUrl={baseUrl} session={session}
+        merchantId={merchantId} storeId={storeId} productId={productId}
+        categories={view.categories}/>
       <Pressable testID="internal-product-category-load"
         accessibilityRole="button"
         accessibilityLabel="Onaysız kategori seçeneklerini getir"
