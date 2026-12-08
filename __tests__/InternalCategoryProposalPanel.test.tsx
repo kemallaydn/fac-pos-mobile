@@ -36,9 +36,14 @@ function setClient(listInternalCategoryProposals: jest.Mock,
     listInternalCategoryProposalProducts = jest.fn().mockResolvedValue({
       merchantId, storeId, categoryId, status: 'PROPOSED_UNVERIFIED',
       page: 0, limit: 20, hasNext: false, products: [],
+    }),
+    listInternalCategoryOwnerReviews = jest.fn().mockResolvedValue({
+      merchantId, storeId, categoryId, categoryStatus: 'PROPOSED_UNVERIFIED',
+      page: 0, limit: 20, hasNext: false, reviews: [],
     })) {
   jest.mocked(createPosApiClient).mockReturnValue({
     listInternalCategoryProposals, listInternalCategoryProposalProducts,
+    listInternalCategoryOwnerReviews,
   } as unknown as ReturnType<typeof createPosApiClient>);
   return listInternalCategoryProposalProducts;
 }
@@ -246,5 +251,61 @@ test('scope revocation removes opened product preview and stale callbacks', asyn
       testID: 'internal-category-proposal-products-panel',
     })).toHaveLength(0);
     expect(products).not.toHaveBeenCalled();
+  } finally {view.close();}
+});
+
+test('opened manager category has manual owner-review history without auto GET', async () => {
+  const list = jest.fn().mockResolvedValue(page([category]));
+  const products = jest.fn(), reviews = jest.fn().mockResolvedValue({
+    merchantId, storeId, categoryId, categoryStatus: 'PROPOSED_UNVERIFIED',
+    page: 0, limit: 20, hasNext: false, reviews: [],
+  });
+  setClient(list, products, reviews);
+  const view = render(session('MANAGER'));
+  try {
+    expect(reviews).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-category-proposal-refresh').props.onPress();
+    });
+    act(() => {view.button('internal-category-proposal-products-open-' + categoryId)
+      .props.onPress();});
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-review-history-panel',
+    }).length).toBeGreaterThan(0);
+    expect(reviews).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-category-review-history-refresh').props.onPress();
+    });
+    expect(reviews).toHaveBeenCalledTimes(1);
+    expect(reviews).toHaveBeenCalledWith({
+      accessToken: 'MEMORY_A', merchantId, storeId, categoryId, page: 0, limit: 20,
+    });
+    expect(products).not.toHaveBeenCalled();
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-review-history-empty',
+    }).length).toBeGreaterThan(0);
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('ONAYSIZ');
+  } finally {view.close();}
+});
+
+test('old category review-history press is rejected after cashier switch', async () => {
+  const list = jest.fn().mockResolvedValue(page([category]));
+  const reviews = jest.fn();
+  setClient(list, jest.fn(), reviews);
+  const view = render(session());
+  try {
+    await act(async () => {
+      view.button('internal-category-proposal-refresh').props.onPress();
+    });
+    act(() => {view.button('internal-category-proposal-products-open-' + categoryId)
+      .props.onPress();});
+    const stale = view.button('internal-category-review-history-refresh')
+      .props.onPress as () => void;
+    view.update(session('CASHIER'));
+    act(() => stale());
+    expect(view.renderer.root.findAllByProps({
+      testID: 'internal-category-review-history-panel',
+    })).toHaveLength(0);
+    expect(reviews).not.toHaveBeenCalled();
   } finally {view.close();}
 });
