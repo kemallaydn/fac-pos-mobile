@@ -40,11 +40,16 @@ function session(role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'AUDITOR' = 'OWNER'):
   };
 }
 function client(read = jest.fn().mockResolvedValue(list()),
-    write = jest.fn().mockResolvedValue(receipt)) {
+    write = jest.fn().mockResolvedValue(receipt),
+    history = jest.fn().mockResolvedValue({
+      merchantId, storeId, productId, page: 0, limit: 20,
+      hasNext: false, assignments: [],
+    })) {
   jest.mocked(createPosApiClient).mockReturnValue({
     listInternalCategoryProposals: read, proposeInternalProductCategory: write,
+    listInternalProductCategoryProposalHistory: history,
   } as unknown as ReturnType<typeof createPosApiClient>);
-  return {read, write};
+  return {read, write, history};
 }
 function render(initial: PosSessionSnapshot = session()) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -208,5 +213,27 @@ test('confirmed duplicate 409 prohibits re-submit and requires server review', a
     expect(JSON.stringify(view.renderer.toJSON())).toContain('zaten önerilmiş');
     expect(view.button('internal-product-category-propose-' + categoryId)
       .props.disabled).toBe(true);
+  } finally {view.close();}
+});
+
+test('admin product proposal panel mounts history but never auto-fetches it', async () => {
+  const {read, write, history} = client();
+  const view = render(session('MANAGER'));
+  try {
+    expect(view.nodes('internal-product-category-history').length).toBeGreaterThan(0);
+    expect(history).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    await act(async () => {
+      view.button('internal-product-category-history-refresh').props.onPress();
+    });
+    expect(history).toHaveBeenCalledTimes(1);
+    expect(history).toHaveBeenCalledWith({
+      accessToken: 'TOKEN_A', merchantId, storeId, productId, page: 0, limit: 20,
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(view.nodes('internal-product-category-history-empty').length)
+      .toBeGreaterThan(0);
   } finally {view.close();}
 });
