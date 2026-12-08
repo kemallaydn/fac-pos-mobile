@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import InternalCategoryProposalCreatePanel from './InternalCategoryProposalCreatePanel';
+import InternalCategoryProposalProductPanel from './InternalCategoryProposalProductPanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -48,6 +49,9 @@ export default function InternalCategoryProposalPanel({
   const [snapshot, setSnapshot] = useState<CategoryState>(() => empty(bound));
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<Readonly<{
+    scope: Scope; categoryId: string;
+  }> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
 
@@ -69,6 +73,7 @@ export default function InternalCategoryProposalPanel({
     setSnapshot(empty(scopeRef.current));
     setNotice(null);
     setBusy(false);
+    setSelected(null);
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
     session.user.id, baseUrl, merchantId, storeId, role]);
 
@@ -81,6 +86,7 @@ export default function InternalCategoryProposalPanel({
       setSnapshot(empty(scopeRef.current));
       setNotice(null);
       setBusy(false);
+      setSelected(null);
     });
     return () => subscription.remove();
   }, []);
@@ -135,7 +141,10 @@ export default function InternalCategoryProposalPanel({
     pending.current = true;
     setBusy(true);
     setNotice(null);
-    if (!more) setSnapshot(empty(bound));
+    if (!more) {
+      setSnapshot(empty(bound));
+      setSelected(null);
+    }
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .listInternalCategoryProposals({
@@ -160,6 +169,7 @@ export default function InternalCategoryProposalPanel({
       if (epoch !== generation.current || !isCurrent()) return;
       // Fail closed. Never display an old proposal page after denied/invalid/network.
       setSnapshot(empty(bound));
+      setSelected(null);
       setNotice({scope: bound, text: describe(error)});
     } finally {
       if (epoch === generation.current && isCurrent()) {
@@ -196,8 +206,32 @@ export default function InternalCategoryProposalPanel({
           style={styles.item}>
           <Text style={styles.itemTitle}>{item.displayName} · {item.code}</Text>
           <Text style={styles.hint}>Durum: ONAYSIZ ÖNERİ · Satışta kullanılmaz</Text>
+          <Pressable testID={'internal-category-proposal-products-open-' + item.id}
+            accessibilityRole="button"
+            accessibilityLabel={item.displayName + ' için ONAYSIZ bağlı ürün kimliklerini görüntüle'}
+            accessibilityState={{disabled: busy}} disabled={busy}
+            style={[styles.button, busy && styles.disabled]}
+            onPress={() => {
+              if (!isCurrent() || pending.current ||
+                  !view.categories.some(row => row.id === item.id &&
+                    row.code === item.code &&
+                    row.status === 'PROPOSED_UNVERIFIED') ||
+                  item.merchantId.toLowerCase() !== merchantId.toLowerCase()) return;
+              setSelected({scope: bound, categoryId: item.id});
+            }}>
+            <Text style={styles.buttonText}>Bağlı ürünleri incele (ONAYSIZ)</Text>
+          </Pressable>
         </View>
       ))}
+      {selected?.scope === bound &&
+       view.categories.some(item => item.id === selected.categoryId) ? (
+        <InternalCategoryProposalProductPanel
+          key={'category-product:' + bound.userId + ':' + bound.merchantId +
+            ':' + bound.storeId + ':' + selected.categoryId}
+          palette={palette} baseUrl={baseUrl} session={session}
+          merchantId={merchantId} storeId={storeId}
+          category={view.categories.find(item => item.id === selected.categoryId)!}/>
+      ) : null}
       {hasNext ? (
         <Pressable testID="internal-category-proposal-more"
           accessibilityRole="button" accessibilityLabel="Sonraki kategori önerisi sayfası"
