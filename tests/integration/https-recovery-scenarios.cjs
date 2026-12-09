@@ -194,9 +194,17 @@ async function withSampleServer(options, run) {
     }
     handle().catch(error => {errors.push(error); res.destroy();});
   });
-  // Count only connection events, never log network addresses or certificates.
+  // Track every disposable TLS/TCP socket, including aborted requests whose
+  // response intentionally remains open. Closing the HTTP server alone may
+  // otherwise wait indefinitely for these sockets on a busy macOS runner.
+  // Never inspect or print peer addresses, tokens, or certificate material.
+  const sockets = new Set();
   const serverTls = {tcp: 0, secure: 0, rejected: 0};
-  server.on('connection', () => {serverTls.tcp++;});
+  server.on('connection', socket => {
+    serverTls.tcp++;
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  });
   server.on('secureConnection', () => {serverTls.secure++;});
   server.on('tlsClientError', () => {serverTls.rejected++;});
   server.listen(0, '127.0.0.1');
@@ -316,8 +324,14 @@ async function withSampleServer(options, run) {
     }
     assert.deepEqual(errors, [], 'SAMPLE server wire assertions');
   } finally {
+    // Force-close only sockets owned by this ephemeral localhost SAMPLE peer.
+    // This also releases deliberately unanswered timeout requests after the
+    // production client has already demonstrated its own bounded deadline.
+    for (const socket of sockets) socket.destroy();
     server.closeAllConnections();
-    await new Promise(resolveClosed => server.close(resolveClosed));
+    await new Promise((resolveClosed, rejectClosed) => {
+      server.close(error => error ? rejectClosed(error) : resolveClosed());
+    });
   }
 }
 
