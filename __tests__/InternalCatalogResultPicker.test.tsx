@@ -133,3 +133,49 @@ test('list replacement does not expose absent previously selected identity', () 
     expect(v.rows(apple.id)).toHaveLength(0);
   } finally {v.close();}
 });
+
+test.each(['light', 'dark'] as const)(
+  '%s new product rows revoke same-ID selection and captured native callbacks', scheme => {
+    const first = [apple, pear];
+    const v = render(first, scheme);
+    try {
+      v.key('ArrowDown');
+      v.key('Enter');
+      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma');
+      const oldTouch = v.button(apple.id).props.onPress as () => void;
+      const oldEnter = v.input().props.onSubmitEditing as () => void;
+      const oldMove = v.input().props.onKeyPress as
+        (event: {nativeEvent: {key: string}}) => void;
+
+      // The same UUID can have refreshed descriptive fields; existing selection
+      // must never silently rebind to the new row without an explicit action.
+      v.update([{...apple, description: 'Güncel Elma'}, pear]);
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      v.key('Enter');
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      act(() => {
+        oldTouch();
+        oldMove({nativeEvent: {key: 'ArrowDown'}});
+        oldEnter();
+      });
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      v.key('Enter');
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+
+      // A newly captured keyboard action can still select only new visible rows.
+      v.key('ArrowDown');
+      v.key('Enter');
+      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Güncel Elma');
+
+      // Restoring the old array identity (A->B->A) does not resurrect A's
+      // original selection or its previously captured touch/Enter handlers.
+      v.update(first);
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      act(() => {oldTouch(); oldEnter();});
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      v.key('ArrowDown');
+      v.key('Enter');
+      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma');
+    } finally {v.close();}
+  },
+);
