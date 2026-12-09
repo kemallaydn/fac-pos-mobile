@@ -24,3 +24,11 @@ No hardware scanner SDK, barcode price source, inventory, VAT, payment, fiscal, 
 Local Node/Jest/TypeScript NOT RUN through GitHub editor. Require exact PR-head JS (TS/ESLint/Jest/HTTPS) and Source Contracts SUCCESS before SHA-locked squash merge, plus backend #262 merged/source contract availability.
 
 NEXT: 1) source+tests; 2) PR+CI; 3) merge only after backend contract + current mobile workflows successful, otherwise PAUSED_CI.
+
+## CHECKPOINT | 2026-12-09T14:01:51.421Z | PAUSED_CI
+
+- Added strict `PosApiClient.addInternalProductBarcode` POST with exact version+1 active ID response, no automatic retry and leading-zero identity preservation. Updated `InternalProductMutationPanel` with verified-detail OWNER/MANAGER "Ek ürün barkodu", stale/current-scope and in-flight protections, terminal AppState reset, 409 manual reload gate; parent list is invalidated on successful add.
+- Jest expanded in `InternalProductMutationClient.test.ts` and `InternalProductMutationPanel.test.tsx`: valid POST, invalid barcode/version/response, explicit single call on network failure, light/dark, duplicate retained callback, 409 read refresh and session switch.
+- PROJECT_STATUS and IMPLEMENTATION_PLAN updated. No local Node/Jest/Android testing; exact-head JS and Source Contracts still required. Backend companion #262 under full Java25/PostgreSQL CI and cannot be presumed merged.
+- External stock concurrency requirement from user acknowledged and recorded in backend issue #178. This mobile alias UI does NOT implement database stock holds or sale checkout.
+- Next: open scoped PR, exact-head JS + Source Contracts; fix only evidence-backed failures. Merge only with full SUCCESS and compatible backend code, and keep #327 open.
