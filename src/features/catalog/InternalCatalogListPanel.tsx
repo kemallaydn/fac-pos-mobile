@@ -343,7 +343,9 @@ export default function InternalCatalogListPanel({
             setView(empty(bound));
             setNotice({scope:bound,text: action === 'disable'
               ? 'Ürün pasife alındı. Güncel ürün listesini yenile.'
-              : 'Ürün açıklaması güncellendi. Güncel listeyi yenile.'});
+              : action === 'barcode'
+                ? 'Ek barkod eklendi. Güncel ürün listesini yenile.'
+                : 'Ürün açıklaması güncellendi. Güncel listeyi yenile.'});
           }}
         />
       ) : null}

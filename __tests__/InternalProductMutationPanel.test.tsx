@@ -28,9 +28,10 @@ function session(role:'OWNER'|'MANAGER'|'CASHIER'|'AUDITOR'='OWNER'):PosSessionS
       stores:[{id:storeId,name:'Merkez',code:'01'}]}]},
   };
 }
-function client(get:jest.Mock,rename=jest.fn(),disable=jest.fn()){
+function client(get:jest.Mock,rename=jest.fn(),disable=jest.fn(),add=jest.fn()){
   jest.mocked(createPosApiClient).mockReturnValue({
     getInternalProductAdmin:get,renameInternalProduct:rename,disableInternalProduct:disable,
+    addInternalProductBarcode:add,
   } as unknown as ReturnType<typeof createPosApiClient>);
 }
 function render(initial:PosSessionSnapshot=session(),theme:'light'|'dark'='light'){
@@ -232,4 +233,92 @@ test('stale 409 invalidates local version until explicit verified refresh',async
   expect(view.elements('internal-product-rename-submit')).toHaveLength(0);
   expect(rename).toHaveBeenCalledTimes(1);
   view.close();
+});
+
+test.each(['light','dark'] as const)(
+  '%s: manager adds one additional barcode only after fetching exact product version',async theme=>{
+    const get=jest.fn().mockResolvedValue(original),add=jest.fn().mockResolvedValue({
+      ...original,version:4,
+    });
+    client(get,jest.fn(),jest.fn(),add);
+    const view=render(session('MANAGER'),theme);
+    try {
+      expect(view.elements('internal-product-add-barcode-input')).toHaveLength(0);
+      await load(view);
+      expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
+      act(()=>view.renderer.root.findByProps({
+        testID:'internal-product-add-barcode-input',
+      }).props.onChangeText('0000045678'));
+      expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(false);
+      await act(async()=>view.button('internal-product-add-barcode-submit').props.onPress());
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith({
+        accessToken:'TOKEN_A',merchantId,storeId,productId,
+        expectedVersion:3,barcode:'0000045678',
+      });
+      expect(view.applied).toHaveBeenCalledWith('barcode');
+      expect(view.elements('internal-product-mutation-notice').length).toBeGreaterThan(0);
+      expect(JSON.stringify(view.renderer.toJSON())).not.toContain('Fiyat:');
+    } finally {view.close();}
+  },
+);
+
+test('an invalid alias is blocked and native duplicate submit never sends twice',async()=>{
+  let resolve!:(v:InternalProductAdminDetail)=>void;
+  const pending=new Promise<InternalProductAdminDetail>(r=>{resolve=r;});
+  const get=jest.fn().mockResolvedValue(original),add=jest.fn().mockReturnValue(pending);
+  client(get,jest.fn(),jest.fn(),add);
+  const view=render();
+  try{
+    await load(view);
+    act(()=>view.renderer.root.findByProps({
+      testID:'internal-product-add-barcode-input',
+    }).props.onChangeText('not valid'));
+    expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
+    act(()=>view.renderer.root.findByProps({
+      testID:'internal-product-add-barcode-input',
+    }).props.onChangeText('00000123'));
+    const saved=view.button('internal-product-add-barcode-submit').props.onPress as ()=>void;
+    act(()=>{saved();saved();saved();});
+    expect(add).toHaveBeenCalledTimes(1);
+    await act(async()=>{resolve({...original,version:4});await pending;});
+    expect(view.applied).toHaveBeenCalledTimes(1);
+  }finally{view.close();}
+});
+
+test('new alias 409 forces an explicit verified reload before any further write',async()=>{
+  const get=jest.fn().mockResolvedValue(original);
+  const add=jest.fn().mockRejectedValue(new PosApiFailure('HTTP_ERROR',409));
+  client(get,jest.fn(),jest.fn(),add);
+  const view=render();
+  try{
+    await load(view);
+    act(()=>view.renderer.root.findByProps({
+      testID:'internal-product-add-barcode-input',
+    }).props.onChangeText('00000123'));
+    await act(async()=>view.button('internal-product-add-barcode-submit').props.onPress());
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(view.elements('internal-product-add-barcode-submit')).toHaveLength(0);
+    expect(view.elements('internal-product-mutation-notice').length).toBeGreaterThan(0);
+    await load(view);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
+  }finally{view.close();}
+});
+
+test('an old barcode submit callback cannot write after session scope changes',async()=>{
+  const get=jest.fn().mockResolvedValue(original),add=jest.fn();
+  client(get,jest.fn(),jest.fn(),add);
+  const a=session(),view=render(a);
+  try{
+    await load(view);
+    act(()=>view.renderer.root.findByProps({
+      testID:'internal-product-add-barcode-input',
+    }).props.onChangeText('00000123'));
+    const saved=view.button('internal-product-add-barcode-submit').props.onPress as ()=>void;
+    view.update({...a,accessToken:'TOKEN_B'});
+    act(()=>saved());
+    expect(add).not.toHaveBeenCalled();
+    expect(view.elements('internal-product-add-barcode-submit')).toHaveLength(0);
+  }finally{view.close();}
 });

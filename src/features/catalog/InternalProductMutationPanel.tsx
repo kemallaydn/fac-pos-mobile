@@ -14,7 +14,7 @@ type Props = Readonly<{
   storeId: string;
   productId: string;
   onCancel?: () => void;
-  onApplied?: (action: 'rename' | 'disable') => void;
+  onApplied?: (action: 'rename' | 'disable' | 'barcode') => void;
 }>;
 type Scope = Readonly<{
   bearer: string; expiresAt: string; userId: string;
@@ -47,6 +47,7 @@ export default function InternalProductMutationPanel({
   const bound = scopeRef.current;
   const [detail, setDetail] = useState<Current<InternalProductAdminDetail> | null>(null);
   const [draft, setDraft] = useState<Current<string> | null>(null);
+  const [barcodeDraft, setBarcodeDraft] = useState<Current<string> | null>(null);
   const [notice, setNotice] = useState<Current<string> | null>(null);
   const [confirmation, setConfirmation] = useState<Current<number> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +72,7 @@ export default function InternalProductMutationPanel({
     unknownOutcome.current = false;
     setDetail(null);
     setDraft(null);
+    setBarcodeDraft(null);
     setNotice(null);
     setConfirmation(null);
     setBusy(false);
@@ -96,6 +98,8 @@ export default function InternalProductMutationPanel({
   if (!allowed()) return null;
   const visibleDetail = detail?.scope === bound ? detail.value : null;
   const editedText = draft?.scope === bound ? draft.value : '';
+  const newBarcode = barcodeDraft?.scope === bound ? barcodeDraft.value : '';
+  const validBarcode = /^[A-Za-z0-9._-]{1,64}$/.test(newBarcode);
   const visibleNotice = notice?.scope === bound ? notice.value : '';
   const confirmedVersion = confirmation?.scope === bound ? confirmation.value : null;
   const validName = editedText.length > 0 && editedText.length <= 200 &&
@@ -105,6 +109,7 @@ export default function InternalProductMutationPanel({
     editedText !== visibleDetail.description;
   const canDisable = !busy && !pending.current && !unknownOutcome.current &&
     visibleDetail !== null && visibleDetail.active;
+  const canAddBarcode = canDisable && validBarcode;
   const styles = StyleSheet.create({
     box: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.md},
@@ -161,6 +166,7 @@ export default function InternalProductMutationPanel({
       unknownOutcome.current = false;
       setDetail({scope: ticket, value});
       setDraft({scope: ticket, value: value.description});
+      setBarcodeDraft(null);
     } catch (error) {
       if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
       // A read-only request may be retried manually, but never unlock a
@@ -181,14 +187,23 @@ export default function InternalProductMutationPanel({
     setNotice(null);
   }
 
-  async function mutate(action: 'rename' | 'disable') {
+  function editBarcode(value: string) {
+    if (!current() || !visibleDetail || pending.current || unknownOutcome.current) return;
+    setBarcodeDraft({scope: bound, value});
+    setConfirmation(null);
+    setNotice(null);
+  }
+
+  async function mutate(action: 'rename' | 'disable' | 'barcode') {
     if (!current() || pending.current || unknownOutcome.current || !visibleDetail ||
         (action === 'rename' && !canRename) ||
+        (action === 'barcode' && !canAddBarcode) ||
         (action === 'disable' && (!canDisable ||
           confirmedVersion !== visibleDetail.version))) return;
     const ticket = bound;
     const target = visibleDetail;
     const description = editedText;
+    const barcode = newBarcode;
     const task = ++epoch.current;
     pending.current = true;
     setBusy(true);
@@ -201,14 +216,19 @@ export default function InternalProductMutationPanel({
       };
       const result = action === 'rename'
         ? await client().renameInternalProduct({...payload, description})
-        : await client().disableInternalProduct(payload);
+        : action === 'barcode'
+          ? await client().addInternalProductBarcode({...payload, barcode})
+          : await client().disableInternalProduct(payload);
       if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
       unknownOutcome.current = false;
       setDetail({scope: ticket, value: result});
       setDraft({scope: ticket, value: result.description});
+      setBarcodeDraft(null);
       setNotice({scope: ticket, value: action === 'rename'
         ? 'Açıklama güncellendi; fiyat ve stok değişmedi.'
-        : 'Ürün pasife alındı. SKU ve barkod başka ürüne atanamaz.'});
+        : action === 'barcode'
+          ? 'Yeni barkod eklendi; ürün listesini yeniden getir.'
+          : 'Ürün pasife alındı. SKU ve barkod başka ürüne atanamaz.'});
       onApplied?.(action);
     } catch (error) {
       if (task !== epoch.current || !current() || scopeRef.current !== ticket) return;
@@ -254,6 +274,18 @@ export default function InternalProductMutationPanel({
             style={[styles.button,!canRename && styles.disabled]}
             onPress={() => {void mutate('rename');}}>
             <Text style={styles.labelButton}>Açıklamayı kaydet</Text>
+          </Pressable>
+          <Text style={styles.label}>Ek ürün barkodu</Text>
+          <TextInput testID="internal-product-add-barcode-input"
+            accessibilityLabel="Mevcut ürüne yeni barkod"
+            autoCapitalize="none" autoCorrect={false} maxLength={64}
+            value={newBarcode} onChangeText={editBarcode} style={styles.input}/>
+          <Pressable testID="internal-product-add-barcode-submit"
+            accessibilityRole="button" accessibilityLabel="Ürüne ek barkod kaydet"
+            accessibilityState={{disabled:!canAddBarcode}} disabled={!canAddBarcode}
+            style={[styles.button,!canAddBarcode && styles.disabled]}
+            onPress={() => {void mutate('barcode');}}>
+            <Text style={styles.labelButton}>Ek barkodu kaydet</Text>
           </Pressable>
           <Pressable testID="internal-product-disable-ask"
             accessibilityRole="button" accessibilityLabel="Ürünü pasife alma işlemini başlat"

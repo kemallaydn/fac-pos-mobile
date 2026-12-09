@@ -1,3 +1,10 @@
+## 2026-12-09 | POS-ARCH-003 mobile manager extra barcode administration (SOURCE ONLY)
+
+- Companion to [backend PR #262](https://github.com/kemallaydn/fac-pos-backend/pull/262), partially advances [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and backend #178. Existing product manager screen could only rename/disable; barcode identity table already supports multiple merchant-scoped immutable aliases.
+- Adds strict `PosApiClient.addInternalProductBarcode` as one explicit, scoped, version-checked POST of `{merchantId,storeId,expectedVersion,barcode}` to `/api/v1/internal-catalog/products/{productId}/barcodes`, preserving leading zero identities and verifying exact active response/version+1. Never retries UNKNOWN, network or 409.
+- OWNER/MANAGER `InternalProductMutationPanel` gains an extra barcode input and disabled-by-default action; a verified product detail and current session are required. Pending/in-flight native reentry, role/store/actor/scope changes and stale retained handlers cannot submit writes. After success, parent list invalidates and requires manual refresh; old SKU/barcode unchanged. Synthetic Jest cover light/dark, duplicate callback, stale scope, invalid body/result and 409 fresh read.
+- Feature stays internal-master default/prod OFF; no price/KDV/approved inventory, payment, fiscal/PSP/TMS, scanner SDK or device testing. Local Node/Android NOT RUN; require both exact-head mobile JS+source-contract CI SUCCESS before merge, plus deployed backend compatible contract.
+
 ## 2026-12-09 | LEG-014 M1.36 | revoke stale same-ID autocomplete result previews (PARTIAL)
 
 - [LEG-014 #80](https://github.com/kemallaydn/fac-pos-mobile/issues/80) **remains OPEN**. The modern local identity-only `InternalCatalogResultPicker` previously retained focused/selected UUIDs after the `products` array changed. A same-UUID refreshed item could silently inherit an older preview, and captured callbacks were guarded only against local filter edits.

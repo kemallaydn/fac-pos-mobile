@@ -1,3 +1,10 @@
+## POS-ARCH-003 mobile | Additional barcode for an existing active product
+
+- [x] Add strict no-retry `PosApiClient.addInternalProductBarcode` and secure OWNER/MANAGER manual edit UI after explicit server product version GET; client rejects malformed and stale responses, old callbacks and duplicate in-flight writes. Existing list refresh invalidates stale aliases.
+- [x] Jest for light/dark UI, 409/manual recheck, duplicate native callbacks and stale session, strict HTTP request/response and leading zeros. Source-only, not Android hardware acceptance.
+- [ ] Exact PR HEAD JS baseline (TS/ESLint/Jest/HTTPS) + Source Contracts SUCCESS; backend #262 must also reach main and publish compatible contract before production use.
+- [ ] Real scanner/IME/TalkBack, Android 360-1280dp, production flag and merchant approval; live price/stock/quote/PSP/fiscal remain BLOCKED. No native scanner SDK.
+
 ## POS-UX-065 | Read-only device support Share safety
 
 - [x] Captured disabled native Share callback remains inert after the first share sheet resolves.

@@ -278,6 +278,10 @@ export type InternalProductRename = InternalProductAdminQuery & Readonly<{
 export type InternalProductDisable = InternalProductAdminQuery & Readonly<{
   expectedVersion: number;
 }>;
+/** Explicit extra barcode identity, never a price, inventory or sale action. */
+export type InternalProductBarcodeAlias = InternalProductAdminQuery & Readonly<{
+  expectedVersion: number; barcode: string;
+}>;
 export type InternalProductAdminDetail = Readonly<{
   id: string; merchantId: string; sku: string; description: string;
   active: boolean; version: number;
@@ -2313,6 +2317,33 @@ export function createPosApiClient(options: PosApiOptions) {
       const detail = decodeInternalAdminDetail(value, input);
       if (!detail.active || detail.description !== input.description ||
           detail.version !== input.expectedVersion + 1) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return detail;
+    },
+
+    /**
+     * Versioned additional barcode for an existing active INTERNAL product.
+     * No implicit retry after uncertain write; never reassigns old aliases,
+     * infers price/stock, or uses a cached unversioned list-row version.
+     */
+    async addInternalProductBarcode(
+      input: InternalProductBarcodeAlias,
+    ): Promise<InternalProductAdminDetail> {
+      checkedInternalAdminScope(input);
+      if (!validInternalVersion(input.expectedVersion) ||
+          input.expectedVersion === Number.MAX_SAFE_INTEGER ||
+          typeof input.barcode !== 'string' || !BARCODE.test(input.barcode)) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const value = await request(
+        `/api/v1/internal-catalog/products/${input.productId}/barcodes`,
+        'POST', input.accessToken, {
+          merchantId: input.merchantId, storeId: input.storeId,
+          expectedVersion: input.expectedVersion, barcode: input.barcode,
+        }, 200);
+      const detail = decodeInternalAdminDetail(value, input);
+      if (!detail.active || detail.version !== input.expectedVersion + 1) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return detail;

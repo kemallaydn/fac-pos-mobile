@@ -170,3 +170,62 @@ test('read detail rejects a successful status with wrong structure',async()=>{
   await expect(client.getInternalProductAdmin(query)).rejects
     .toMatchObject({kind:'INVALID_RESPONSE'});
 });
+
+test('extra barcode POST preserves leading zeros and returns exact incremented version', async()=>{
+  const {client,transport}=server({...original,version:3});
+  await expect(client.addInternalProductBarcode({
+    ...query,expectedVersion:2,barcode:'0000012345678',
+  })).resolves.toEqual({...original,version:3});
+  expect(transport).toHaveBeenCalledTimes(1);
+  const [url,opts]=jest.mocked(transport).mock.calls[0];
+  expect(url).toBe(href('/api/v1/internal-catalog/products/'+productId+'/barcodes'));
+  expect(opts.method).toBe('POST');
+  expect(opts.headers['Cache-Control']).toBe('no-store');
+  expect(opts.headers.Authorization).toBe('Bearer ACTIVE_ADMIN_MEMORY_ONLY');
+  expect(JSON.parse(opts.body!)).toEqual({
+    merchantId,storeId,expectedVersion:2,barcode:'0000012345678',
+  });
+  expect(opts.body).not.toMatch(/price|stock|tax|sku|actor|provider|payment/i);
+});
+
+test.each(['',' leading','a b','invalid\\n', '0'.repeat(65)])(
+  'invalid new barcode %s is denied before HTTP',async barcode=>{
+    const {client,transport}=server(original);
+    await expect(client.addInternalProductBarcode({
+      ...query,expectedVersion:2,barcode,
+    })).rejects.toMatchObject({kind:'CONFIGURATION'});
+    expect(transport).not.toHaveBeenCalled();
+  },
+);
+
+test.each([-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER])(
+  'invalid alias expectedVersion %s is not sent',async expectedVersion=>{
+    const {client,transport}=server(original);
+    await expect(client.addInternalProductBarcode({
+      ...query,expectedVersion,barcode:'000123',
+    })).rejects.toMatchObject({kind:'CONFIGURATION'});
+    expect(transport).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  {...original,version:2},
+  {...original,version:4},
+  {...original,active:false,version:3},
+  {...original,version:3,stock:5},
+  {...original,version:3,merchantId:storeId},
+])('unverified extra barcode response is always rejected: %#',async result=>{
+  const {client}=server(result);
+  await expect(client.addInternalProductBarcode({
+    ...query,expectedVersion:2,barcode:'000123',
+  })).rejects.toMatchObject({kind:'INVALID_RESPONSE'});
+});
+
+test('failed extra barcode POST is never automatically repeated',async()=>{
+  const transport:HttpTransport=jest.fn(async()=>{throw new Error('offline');});
+  const client=createPosApiClient({baseUrl:'https://pos.example.test',transport});
+  await expect(client.addInternalProductBarcode({
+    ...query,expectedVersion:2,barcode:'000123',
+  })).rejects.toMatchObject({kind:'NETWORK_UNAVAILABLE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
