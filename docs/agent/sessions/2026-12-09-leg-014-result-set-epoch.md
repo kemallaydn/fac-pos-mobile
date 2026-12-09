@@ -32,3 +32,10 @@ Resumed from: merged mobile PR #369, successful exact-main workflows #4830539916
 - Local Node/Android and staging NOT RUN; exact-head TypeScript/ESLint/Jest/HTTPS and Source Contracts MUST complete SUCCESS before merge.
 - This scoped work changes only local display/keyboard state and tests, not auth, backend, finance, stock or provider code.
 - Next: open PR, verify current PR head and full CI results, safe squash only after success.
+
+## CHECKPOINT 2026-12-09T13:24:44.962Z | TEST ASSERTION REPAIR / PAUSED_CI
+- PR: https://github.com/kemallaydn/fac-pos-mobile/pull/370.
+- Previous exact-head source-contract run #48311570543 SUCCESS. JS run #48311570345: TypeScript PASS, ESLint PASS, Jest 1539 PASS / 2 FAIL. Both failures came from the NEW light/dark test assertion searching for `Yalnız kimlik önizlemesi: Elma` in JSON-stringified React rendered Text; the renderer stores prefix and product name as separate child strings. This does **not** establish a product behavior failure.
+- Corrected NEW test to join actual `Text.props.children` fragments before comparing the precise selection caption: test fix commit `367bc0159c8584f9fd4c4433ab7fc94224662b10`. Production picker code unchanged since `defbe12264724f48adf0f4a8d6067aa378bd7086`.
+- Prior JS result was FAILURE and is not a merge authorization. New exact PR HEAD after this checkpoint requires both JavaScript/HTTPS and Source Contracts SUCCESS before SHA-locked squash.
+- Android hardware/terminal staging and payment/price/stock/PSP/fiscal gates remain NOT RUN / NOT APPROVED. LEG-014 #80 stays OPEN.
