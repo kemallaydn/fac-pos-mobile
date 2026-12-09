@@ -138,10 +138,15 @@ test.each(['light', 'dark'] as const)(
   '%s new product rows revoke same-ID selection and captured native callbacks', scheme => {
     const first = [apple, pear];
     const v = render(first, scheme);
+    const selectedLabel = () => {
+      const panel = v.nodes('internal-terminal-local-selection')
+        .find(x => x.props.testID === 'internal-terminal-local-selection')!;
+      return (panel.props.children[0].props.children as string[]).join('');
+    };
     try {
       v.key('ArrowDown');
       v.key('Enter');
-      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma');
+      expect(selectedLabel()).toBe('Yalnız kimlik önizlemesi: Elma');
       const oldTouch = v.button(apple.id).props.onPress as () => void;
       const oldEnter = v.input().props.onSubmitEditing as () => void;
       const oldMove = v.input().props.onKeyPress as
@@ -165,7 +170,7 @@ test.each(['light', 'dark'] as const)(
       // A newly captured keyboard action can still select only new visible rows.
       v.key('ArrowDown');
       v.key('Enter');
-      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Güncel Elma');
+      expect(selectedLabel()).toBe('Yalnız kimlik önizlemesi: Güncel Elma');
 
       // Restoring the old array identity (A->B->A) does not resurrect A's
       // original selection or its previously captured touch/Enter handlers.
@@ -175,7 +180,7 @@ test.each(['light', 'dark'] as const)(
       expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
       v.key('ArrowDown');
       v.key('Enter');
-      expect(JSON.stringify(v.view.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma');
+      expect(selectedLabel()).toBe('Yalnız kimlik önizlemesi: Elma');
     } finally {v.close();}
   },
 );
