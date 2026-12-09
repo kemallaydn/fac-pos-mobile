@@ -24,3 +24,11 @@ Resumed from: merged mobile PR #369, successful exact-main workflows #4830539916
 1. Implement result-set epoch and stale callback guards.
 2. Add regression tests for same-ID content substitution and A→B→A results; document partial acceptance.
 3. Open PR, verify exact-head workflows and merge only after success.
+
+## CHECKPOINT 2026-12-09T13:22:14.891Z | PAUSED_CI
+- Code `src/features/catalog/InternalCatalogResultPicker.tsx` commit `defbe12264724f48adf0f4a8d6067aa378bd7086`: monotonic result-array epoch, focus/selection bound to current epoch, older native event callbacks invalidated.
+- React regression `__tests__/InternalCatalogResultPicker.test.tsx` commit `49ba7fa85a3ef081d6f077b000ba30a1018ff263`: light/dark same-ID content revision, captured Enter/touch/arrow events, A→B→A restoration and fresh selection.
+- Documents: `docs/legacy-parity/BEHAVIOR_AND_CONTRACTS.md` commit `aa6cc7709a83cb74913048bad9a4a8f56d1f5bc6`, `PROJECT_STATUS.md` commit `3c46c377e1b0bdada5ffb756d55d729d7db8e4a1`; LEG-014 stays partial/open.
+- Local Node/Android and staging NOT RUN; exact-head TypeScript/ESLint/Jest/HTTPS and Source Contracts MUST complete SUCCESS before merge.
+- This scoped work changes only local display/keyboard state and tests, not auth, backend, finance, stock or provider code.
+- Next: open PR, verify current PR head and full CI results, safe squash only after success.
