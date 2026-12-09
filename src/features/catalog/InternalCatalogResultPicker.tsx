@@ -7,29 +7,39 @@ type Props = Readonly<{
   palette: PosPalette;
   products: readonly InternalProductListItem[];
 }>;
+type Choice = Readonly<{id: string; epoch: number}>;
 
 /** Local identity-only suggestions: no network, basket, stock or price authority. */
 export default function InternalCatalogResultPicker({palette, products}: Props) {
   const [filter, setFilter] = useState('');
-  const [focusedId, setFocusedId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focused, setFocused] = useState<Choice | null>(null);
+  const [selection, setSelection] = useState<Choice | null>(null);
   const generation = useRef(0);
+  const priorProducts = useRef(products);
+  // Fresh verified rows revoke even a same-ID old selection. Monotonic epochs
+  // also prevent A->B->A result sets from resurrecting stale native callbacks.
+  if (priorProducts.current !== products) {
+    priorProducts.current = products;
+    generation.current++;
+  }
   const renderedGeneration = generation.current;
   const lower = (value: string) => value.toLocaleLowerCase('tr-TR');
   const needle = lower(filter.trim());
   const visible = needle.length === 0 ? products :
     products.filter(product => [product.description, product.sku,
       ...product.barcodes].some(value => lower(value).includes(needle)));
-  const currentFocused = visible.find(p => p.id === focusedId) ?? null;
-  const selected = visible.find(p => p.id === selectedId) ?? null;
+  const currentFocused = focused?.epoch === renderedGeneration
+    ? visible.find(p => p.id === focused.id) ?? null : null;
+  const selected = selection?.epoch === renderedGeneration
+    ? visible.find(p => p.id === selection.id) ?? null : null;
 
   function edit(value: string) {
     // Input is local to already verified page rows, never sent over HTTP.
     if (value.length > 64 || /[\u0000-\u001f\u007f]/.test(value)) return;
     generation.current++;
     setFilter(value);
-    setFocusedId(null);
-    setSelectedId(null);
+    setFocused(null);
+    setSelection(null);
   }
 
   function move(delta: 1 | -1) {
@@ -37,16 +47,16 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
     const index = currentFocused === null ? (delta === 1 ? -1 : 0) :
       visible.findIndex(p => p.id === currentFocused.id);
     const next = (index + delta + visible.length) % visible.length;
-    setFocusedId(visible[next].id);
-    setSelectedId(null);
+    setFocused({id: visible[next].id, epoch: renderedGeneration});
+    setSelection(null);
   }
 
   function choose(id: string) {
     // A stale press/Enter callback cannot select after local filter changed.
     if (generation.current !== renderedGeneration ||
         !visible.some(p => p.id === id)) return;
-    setFocusedId(id);
-    setSelectedId(id);
+    setFocused({id, epoch: renderedGeneration});
+    setSelection({id, epoch: renderedGeneration});
   }
 
   function key(keyName: string) {
@@ -56,8 +66,8 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
       if (currentFocused) choose(currentFocused.id);
     } else if (keyName === 'Escape' || keyName === 'Esc') {
       if (generation.current !== renderedGeneration) return;
-      setFocusedId(null);
-      setSelectedId(null);
+      setFocused(null);
+      setSelection(null);
     }
   }
 

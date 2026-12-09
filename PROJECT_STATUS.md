@@ -1,3 +1,9 @@
+## 2026-12-09 | LEG-014 M1.36 | revoke stale same-ID autocomplete result previews (PARTIAL)
+
+- [LEG-014 #80](https://github.com/kemallaydn/fac-pos-mobile/issues/80) **remains OPEN**. The modern local identity-only `InternalCatalogResultPicker` previously retained focused/selected UUIDs after the `products` array changed. A same-UUID refreshed item could silently inherit an older preview, and captured callbacks were guarded only against local filter edits.
+- Bind keyboard focus and selected preview to monotonically increasing result-set epochs. Every different verified `products` array identity invalidates existing preview/focus and previously captured native touch/Enter/arrow handlers; A→B→A restoring the original array cannot resurrect stale selections. A fresh explicit action can still preview only current verified rows. Local text filter and server terminal-scoped identity-only search are unchanged. No implicit new GET, basket mutation, approved price/stock/tax, sale/payment or device flag.
+- Add light/dark Jest regressions for same-ID description replacement, old touch/Enter/arrow events, no implicit selection, successful new-key selection, and A→B→A. Exact-head mobile JS (TS/ESLint/Jest/HTTPS) and Source Contracts CI **NOT RUN at authoring**, required SUCCESS before SHA-locked squash. Real Android/keyboard wedge/TalkBack/200% font, partner verified catalog, staging and provider/fiscal acceptance **NOT RUN**. Source semantics recorded in `docs/legacy-parity/BEHAVIOR_AND_CONTRACTS.md`; session `docs/agent/sessions/2026-12-09-leg-014-result-set-epoch.md`.
+
 ## 2026-12-08 | LEG-013 partial | OWNER/MANAGER identity list keyboard submit
 
 - Admin read-only `InternalCatalogListPanel` accepts Enter/Search on the already-manual SKU/description/barcode input, reusing `load(false)` and existing role/store/session, pending-request and stale callback protections. No automatic keypress network queries.
