@@ -18,3 +18,9 @@ Observed backend main after PR #260: 4f025cbad053b70dd3f4f837a9eeea402f996369
 - Inspect/adjust the sample HTTPS test server's bounded socket teardown and preserve assertions.
 - Publish test-only PR, require exact-head JavaScript and Source Contracts SUCCESS before merge.
 - Record results and blockers in this file/PR.
+
+## Implementation checkpoint
+- Added per-connection Set lifecycle to local HTTPS SAMPLE server; force-destroy only locally accepted sockets before server close. Existing production client behavior, TLS verification, timeout assertions, request counts, and no-retry semantics unchanged.
+- Commit: `143983a304c5deab94358733401c5962dc7cd9f1`.
+- Exact branch-head CI NOT RUN at authoring; no local Node/macOS runtime available through GitHub connector.
+- State: PAUSED_CI pending GitHub workflows. Root cause beyond retained local SAMPLE sockets remains a hypothesis until test results.
