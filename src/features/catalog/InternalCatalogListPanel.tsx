@@ -331,6 +331,7 @@ export default function InternalCatalogListPanel({
           palette={palette} baseUrl={baseUrl} session={session}
           merchantId={merchantId} storeId={storeId}
           productId={selection.productId}
+          knownBarcodes={page.products.find(item => item.id === selection.productId)?.barcodes}
           onCancel={() => {
             if (isCurrent()) setSelection(null);
           }}
