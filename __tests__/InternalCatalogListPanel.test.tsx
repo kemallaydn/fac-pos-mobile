@@ -633,3 +633,25 @@ test('cashier role cannot retain administrator Enter search callback after scope
   expect(list).not.toHaveBeenCalled();
   act(() => view.renderer.unmount());
 });
+
+test('selected catalog row passes known aliases to versioned manager form',async()=>{
+  const aliases=Array.from({length:200},(_,i)=>'ALIAS-'+i);
+  const list=jest.fn().mockResolvedValue(page([{...product,barcodes:aliases}]));
+  const get=jest.fn().mockResolvedValue({
+    id:productId,merchantId,sku:product.sku,description:product.description,active:true,version:3,
+  });
+  const add=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,getInternalProductAdmin:get,addInternalProductBarcode:add,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  try{
+    await act(async()=>view.button('internal-catalog-refresh').props.onPress());
+    act(()=>view.button('internal-catalog-manage-'+productId).props.onPress());
+    await act(async()=>view.button('internal-product-version-refresh').props.onPress());
+    expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
+    expect(view.renderer.root.findAllByProps({testID:'internal-product-barcode-limit'}).length).toBeGreaterThan(0);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(add).not.toHaveBeenCalled();
+  }finally{act(()=>view.renderer.unmount());}
+});
