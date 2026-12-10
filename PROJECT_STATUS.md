@@ -1964,3 +1964,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-020 #84 bounded scale observation (SOURCE ONLY)
 
 - Observed frozen WeightModal USB callback and resolve-only getWeight flow; add separate unavailable scale port, strict normalized kg-to-grams observation, bounded timeout/cancellation and late completion isolation. Six Node source tests authored. No native hardware read, raw vendor protocol, basket binding or approved weight policy; #84 remains open. Local tests NOT RUN; exact-head CI required.
+
+## 2026-12-10 | LEG-013 #79 product search foreground guard
+
+- Existing live read-only search launcher requires confirmed active AppState; foreground/background transitions retire native callbacks and close the old dialog. Inner manual/Enter GET checks actual foreground even before the event. Seven regression cases authored; existing tests explicitly model foreground. No sale or price/stock authority. Local tests NOT RUN; both exact-head CI checks required. #79 remains open.
