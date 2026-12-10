@@ -159,6 +159,12 @@ export default function CatalogPanel({
     merchantId: verifiedStore?.merchantId ?? null,
     storeId: verifiedStore?.storeId ?? null,
   });
+  // Remount row editors when the authenticated terminal-list scope changes.
+  // Old uncommitted keypad drafts must not survive a store/session A-B-A.
+  const basketEditorEpoch = useRef({scope: terminalViewScope, serial: 0});
+  if (basketEditorEpoch.current.scope !== terminalViewScope) {
+    basketEditorEpoch.current = {scope: terminalViewScope, serial: basketEditorEpoch.current.serial + 1};
+  }
   const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const {
     isCurrent: inCurrentTerminalSelection,
@@ -677,7 +683,7 @@ export default function CatalogPanel({
         </Text>
         {visibleLines.map(line => (
           <CatalogBasketLine
-            key={line.barcode}
+            key={basketEditorEpoch.current.serial + ':' + line.barcode}
             palette={palette}
             line={line}
             onQuantity={(barcode, quantity) => {
