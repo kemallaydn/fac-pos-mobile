@@ -1973,3 +1973,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-132 #155 scoped native recovery deadline
 
 - Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
+
+## 2026-12-10 | LEG-024 #88 live quantity keypad
+
+- Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.
