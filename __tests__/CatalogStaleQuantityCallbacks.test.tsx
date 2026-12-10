@@ -124,3 +124,33 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test('an open quantity keypad is retired across origin A-B-A, including new confirm',()=>{
+  const onQuantity=jest.fn();
+  const props={
+    palette:getPosPalette('light'),baseUrl:'https://pos.example.test',
+    session,selectedStore:store,lines:[line],
+    onAdd:jest.fn(),onBatchAdd:jest.fn(),onQuantity,
+    onClear:jest.fn(),onReplace:jest.fn(),
+  };
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+  const press=(id:string)=>renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  const prefix='basket-qty-keypad-',key='basket-qty-key-'+barcode+'-';
+  try {
+    act(()=>press(prefix+'open-'+barcode)());
+    act(()=>press(key+'9')());
+    const stale=press(prefix+'confirm-'+barcode);
+    act(()=>{renderer.update(<CatalogPanel {...props} baseUrl="https://other.example.test"/>);});
+    act(()=>{renderer.update(<CatalogPanel {...props}/>);});
+    act(()=>stale());
+    expect(onQuantity).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByProps({testID:prefix+barcode})).toHaveLength(0);
+    expect(renderer.root.findByProps({testID:'basket-qty-input-'+barcode}).props.value).toBe('3');
+    act(()=>press(prefix+'open-'+barcode)());
+    act(()=>press(key+'8')());
+    act(()=>press(prefix+'confirm-'+barcode)());
+    expect(onQuantity.mock.calls).toEqual([[barcode,8]]);
+  }finally{act(()=>renderer.unmount());}
+});

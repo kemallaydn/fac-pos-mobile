@@ -1,3 +1,8 @@
+## 2026-12-10 | LEG-024 #88 live quantity keypad
+
+- Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.
+
+
 ## 2026-12-10 | LEG-132 #155 live recovery indicator deadline
 
 - #373 merged as `8a0332829add5cd3965c0a0536e3e3c5b689daa4` and backend #273 merged as `7e9ec3dea62765a2e69052187d19d769e0714622` after full exact-head CI. Main CI pending at branch start.
