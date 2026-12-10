@@ -9,3 +9,7 @@ New direct Jest covers two color schemes, IDs, native roles, touch size, callbac
 ## LEG-024 #88 | Optional touch quantity keypad
 
 The current 1..999 integer-only quantity editor retains its existing typed input and Enter action. An explicit keypad button opens a local scratch count with digits, 00, clear and backspace; apply commits only a valid integer through the existing row callback, cancel restores the previous typed draft. Touch pad and old typed events are mutually exclusive; closing/reopening retires callbacks, changing committed count or authenticated scope retires the editor. Existing parent row identity and scope checks are retained. This is an identity-only basket count, not a money/weight input, stock hold or sale authorization. Six Jest cases added; real Android scanner/TalkBack/layout still requires acceptance.
+
+## LEG-024 #88 | Exclusive quantity input
+
+A rejected typed paste (decimal, signed, oversized, or non-digit) blocks both typed Enter and Apply until valid input replaces it; the last accepted draft is not silently committed. Opening the touch keypad creates independent scratch input; cancellation restores the preceding draft and rejection state. Only the active input mode exposes its apply action, and retired typed callbacks cannot apply keypad scratch input. Three Jest cases (including light/dark) added; exact-head CI and physical Android acceptance still required.
