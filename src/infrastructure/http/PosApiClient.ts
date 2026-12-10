@@ -2229,11 +2229,6 @@ export function createPosApiClient(options: PosApiOptions) {
       }};
     },
 
-    /**
-     * Explicit original-owner receipt recovery for a durable review intent.
-     * Missing evidence does not prove a failed submission. Never resubmit,
-     * infer approval, or use the general review history as recovery proof.
-     */
     /** Read-only independent OWNER preflight; never reserves a review or grants approval. */
     async getInternalCategoryReviewReadiness(
       input: InternalCategoryReviewReadinessQuery,
@@ -2266,6 +2261,11 @@ export function createPosApiClient(options: PosApiOptions) {
         status: 'REVIEW_ONLY_UNVERIFIED'};
     },
 
+    /**
+     * Explicit original-owner receipt recovery for a durable review intent.
+     * Missing evidence does not prove a failed submission. Never resubmit,
+     * infer approval, or use the general review history as recovery proof.
+     */
     async getOwnInternalCategoryReviewReceipt(
       input: InternalCategoryReviewSubmission,
     ): Promise<InternalCategoryReviewEvidence> {
