@@ -53,6 +53,9 @@ export default function InternalProductSearchDialog({
   // A serial in state forces fresh button handlers after every open/close.
   const [renderSerial, setRenderSerial] = useState(0);
   const mounted = useRef(true);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const foregroundRef = useRef(foreground);
+  const inForeground = () => foregroundRef.current && AppState.currentState === 'active';
 
   const current = () => {
     const verified = resolveVerifiedTerminalStore(session, store);
@@ -71,7 +74,7 @@ export default function InternalProductSearchDialog({
       baseUrl === scope.baseUrl && terminalId === scope.terminalId;
   };
   const allowed = current();
-  const active = allowed && intent?.scope === scope && intentRef.current === intent
+  const active = allowed && foreground && inForeground() && intent?.scope === scope && intentRef.current === intent
     ? intent : null;
 
   function dismiss() {
@@ -88,9 +91,17 @@ export default function InternalProductSearchDialog({
     session.accessToken, session.accessTokenExpiresAt, role,
     store.merchantId, store.storeId, terminalId, baseUrl]);
   useEffect(() => {
+    const updateForeground = (isActive: boolean) => {
+      if (!mounted.current || foregroundRef.current === isActive) return;
+      foregroundRef.current = isActive;
+      setForeground(isActive);
+      // Both edges retire old native handlers. Foreground never auto-opens.
+      dismiss();
+    };
     const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') dismiss();
+      updateForeground(state === 'active');
     });
+    updateForeground(AppState.currentState === 'active');
     return () => subscription.remove();
   }, []);
   useEffect(() => {
@@ -103,7 +114,7 @@ export default function InternalProductSearchDialog({
   }, []);
 
   function open() {
-    if (!current() || intentRef.current || renderSerial !== serialRef.current) return;
+    if (!current() || !inForeground() || intentRef.current || renderSerial !== serialRef.current) return;
     const next: OpenIntent = {scope, serial: ++serialRef.current};
     intentRef.current = next;
     setIntent(next);
@@ -138,7 +149,9 @@ export default function InternalProductSearchDialog({
       <Pressable testID="internal-product-search-open"
         accessibilityRole="button"
         accessibilityLabel="Ürün arama penceresini aç"
-        onPress={open} style={s.trigger}>
+        disabled={!foreground || !inForeground()}
+        accessibilityState={{disabled: !foreground || !inForeground()}}
+        onPress={open} style={[s.trigger, !foreground && {opacity: 0.45}]}>
         <Text style={s.triggerText}>Ürün ara (kimlik önizlemesi)</Text>
       </Pressable>
       {active ? (
