@@ -49,3 +49,7 @@ npx tsc --noEmit
 ```
 
 Local verification: focused Node 38/38, full source-contract suite 175/175, TypeScript and changed-code ESLint PASS. The existing source-contract Actions workflow automatically includes the new `*.test.mjs` file. Exact-head CI, native/vendor build compatibility and physical device certification must be recorded independently; they are not claimed here.
+
+## LEG-020 | Bounded scale observations (2026-12-10)
+
+Frozen `WeightModal/index.js` reads USB serial data, invokes the callback with decoded payload, and hides the modal; disconnect/error/hide do not consistently resolve the resolve-only `getWeight()` promise in `utils/index.js`. Global `removeAllListeners()` is not copied. `SalesMain/helper.js:64–144` contains weighted barcode, typed amount and scale paths; its multiplication/truncation and fallback behavior are not adopted as quantity policy. The separate `ScaleReadPort` is default unavailable. A future certified adapter must normalize the complete vendor frame into the exact SAMPLE `{kind:'READ',unit:'KG',kilograms:'1.025'}` projection; no native TEM/CAS raw protocol is inferred. Exact positive grams are returned with quantityAuthority NONE. Timeout, caller cancellation, disconnect, errors and malformed responses return UNKNOWN, with no retry. Abort scopes one read; a future real port must remove only its own subscriptions. No SDK, live basket mutation or weight policy is enabled.
