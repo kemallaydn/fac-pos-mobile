@@ -403,6 +403,14 @@ export type DayRefundCurrencyTotals = Readonly<{
 export type DaySalesRefundReport = Readonly<{
   sales: DaySalesReport; refunds: readonly DayRefundCurrencyTotals[];
 }>;
+export type DayCashCurrencyTotals = Readonly<{
+  currency:string; minorDigits:number; bucket:'COMPLETED'|'PENDING'|'RECONCILIATION';
+  recordedCount:number; missingCount:number; recordedAppliedMinor:string; missingAppliedMinor:string;
+  recordedReceivedMinor:string; recordedChangeMinor:string; detailComplete:boolean;
+}>;
+export type DaySalesCashReport = DaySalesRefundReport & Readonly<{
+  cashFunding:readonly DayCashCurrencyTotals[];
+}>;
 export type DaySalesReportQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; day: string;
 }>;
@@ -1198,6 +1206,52 @@ function decodeDaySalesRefundReport(value:unknown,input:DaySalesReportQuery):Day
     return t;
   });
   return {sales,refunds};
+}
+
+const CASH_REPORT_AMOUNTS=['recordedAppliedMinor','missingAppliedMinor','recordedReceivedMinor','recordedChangeMinor'] as const;
+function decodeDaySalesCashReport(value:unknown,input:DaySalesReportQuery):DaySalesCashReport {
+  if(!strictObject(value,['sales','refunds','cashFunding']) || !Array.isArray(value.cashFunding) ||
+      value.cashFunding.length>600) throw new PosApiFailure('INVALID_RESPONSE');
+  const base=decodeDaySalesRefundReport({sales:value.sales,refunds:value.refunds},input);
+  const seen=new Set<string>();
+  const completed=new Set<string>();
+  const cashFunding:DayCashCurrencyTotals[]=[];
+  for(const raw of value.cashFunding) {
+    if(!strictObject(raw,['currency','minorDigits','bucket','recordedCount','missingCount','detailComplete',...CASH_REPORT_AMOUNTS]) ||
+        typeof raw.currency!=='string' || !Number.isInteger(raw.minorDigits) ||
+        (raw.bucket!=='COMPLETED' && raw.bucket!=='PENDING' && raw.bucket!=='RECONCILIATION') ||
+        typeof raw.detailComplete!=='boolean' ||
+        ![raw.recordedCount,raw.missingCount].every(n=>typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=4000) ||
+        !CASH_REPORT_AMOUNTS.every(k=>nonnegativeLong(raw[k]))) throw new PosApiFailure('INVALID_RESPONSE');
+    const row=raw as unknown as DayCashCurrencyTotals;
+    const unit=row.currency+':'+row.minorDigits;
+    const key=unit+':'+row.bucket;
+    const original=base.sales.currencies.find(s=>s.currency===row.currency && s.minorDigits===row.minorDigits);
+    if(!original || seen.has(key))throw new PosApiFailure('INVALID_RESPONSE');
+    const count=row.bucket==='COMPLETED'?original.completedCount:
+      row.bucket==='PENDING'?original.pendingCount:original.reconciliationCount;
+    const limit=row.bucket==='COMPLETED'?original.completedCashMinor:
+      row.bucket==='PENDING'?original.pendingConfirmedMinor:original.reconciliationConfirmedMinor;
+    const applied=exactDecimalSum(row.recordedAppliedMinor,row.missingAppliedMinor);
+    const attempts=row.recordedCount+row.missingCount;
+    if(attempts===0 || attempts>count*20 || row.detailComplete!==(row.missingCount===0) ||
+        !decimalAtMost(String(row.recordedCount),row.recordedAppliedMinor) ||
+        !decimalAtMost(String(row.missingCount),row.missingAppliedMinor) ||
+        (row.recordedCount===0 && (row.recordedAppliedMinor!=='0' || row.recordedReceivedMinor!=='0' || row.recordedChangeMinor!=='0')) ||
+        (row.missingCount===0 && row.missingAppliedMinor!=='0') ||
+        exactDecimalSum(row.recordedAppliedMinor,row.recordedChangeMinor)!==row.recordedReceivedMinor ||
+        !decimalAtMost(applied,limit) || (row.bucket==='COMPLETED' && applied!==limit))
+      throw new PosApiFailure('INVALID_RESPONSE');
+    seen.add(key);
+    if(row.bucket==='COMPLETED')completed.add(unit);
+    cashFunding.push(Object.freeze({currency:row.currency,minorDigits:row.minorDigits,bucket:row.bucket,
+      recordedCount:row.recordedCount,missingCount:row.missingCount,detailComplete:row.detailComplete,
+      recordedAppliedMinor:row.recordedAppliedMinor,missingAppliedMinor:row.missingAppliedMinor,
+      recordedReceivedMinor:row.recordedReceivedMinor,recordedChangeMinor:row.recordedChangeMinor}));
+  }
+  if(base.sales.currencies.some(s=>s.completedCashMinor!=='0' && !completed.has(s.currency+':'+s.minorDigits)))
+    throw new PosApiFailure('INVALID_RESPONSE');
+  return Object.freeze({...base,cashFunding:Object.freeze(cashFunding)});
 }
 
 function decodeFinancialReview(value: unknown,input: FinancialReviewQuery,page:number,limit:number):FinancialReviewPage {
@@ -2476,6 +2530,17 @@ export function createPosApiClient(options: PosApiOptions) {
       const value=await request('/api/v1/reports/day-sales-with-refunds','GET',
         verifiedAccessToken(input.accessToken),undefined,200,query);
       return decodeDaySalesRefundReport(value,input);
+    },
+    /** Read-only recorded cash details, no fallback to invented totals. */
+    async daySalesCashReport(input:DaySalesReportQuery):Promise<DaySalesCashReport> {
+      if(!input || typeof input.merchantId!=='string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId!=='string' || !UUID.test(input.storeId) || !validReportDay(input.day))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?merchantId='+encodeURIComponent(input.merchantId)+
+        '&storeId='+encodeURIComponent(input.storeId)+'&day='+encodeURIComponent(input.day);
+      const value=await request('/api/v1/reports/day-sales-with-refunds-and-cash','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeDaySalesCashReport(value,input);
     },
     /** Bounded reservation-day report, not settlement or fiscal closing. */
     async daySalesReport(input: DaySalesReportQuery): Promise<DaySalesReport> {
