@@ -52,8 +52,8 @@ const refreshButton=(r:ReactTestRenderer.ReactTestRenderer)=>
 
 test('silent native read becomes unavailable, permits manual read, and never publishes late EMPTY',async()=>{
   jest.useFakeTimers();
-  const scheduled=jest.spyOn(global,'setTimeout');
-  const cleared=jest.spyOn(global,'clearTimeout');
+  const scheduled=jest.spyOn(globalThis,'setTimeout');
+  const cleared=jest.spyOn(globalThis,'clearTimeout');
   const old=deferred<'EMPTY'>();
   jest.mocked(readSaleRecovery).mockReturnValueOnce(old.promise).mockResolvedValueOnce('BLOCKED');
   let renderer!:ReactTestRenderer.ReactTestRenderer;
@@ -90,8 +90,8 @@ test.each<AppStateStatus|null>(['background','inactive','unknown',null])('initia
 
 test('foreground epoch invalidates late read, background handler and unmounted handler',async()=>{
   jest.useFakeTimers();
-  const scheduled=jest.spyOn(global,'setTimeout');
-  const cleared=jest.spyOn(global,'clearTimeout');
+  const scheduled=jest.spyOn(globalThis,'setTimeout');
+  const cleared=jest.spyOn(globalThis,'clearTimeout');
   let emit!:(state:AppStateStatus)=>void;
   const remove=jest.fn();
   jest.spyOn(AppState,'addEventListener').mockImplementation((_name,listener)=>{
@@ -137,8 +137,8 @@ test('native error and actual background before app event cannot produce EMPTY',
 
 test('unmount cancels an outstanding five-second deadline even when native never replies',async()=>{
   jest.useFakeTimers();
-  const scheduled=jest.spyOn(global,'setTimeout');
-  const cleared=jest.spyOn(global,'clearTimeout');
+  const scheduled=jest.spyOn(globalThis,'setTimeout');
+  const cleared=jest.spyOn(globalThis,'clearTimeout');
   const old=deferred<'EMPTY'>();
   jest.mocked(readSaleRecovery).mockReturnValueOnce(old.promise);
   let renderer!:ReactTestRenderer.ReactTestRenderer;
