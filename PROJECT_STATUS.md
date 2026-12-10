@@ -1998,3 +1998,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-024 exclusive quantity input
 
 - Block accidental commit after malformed paste, restore rejected input state on keypad cancel, expose one apply action for the active input mode. Three Jest cases; local tests NOT RUN. Exact-head CI and physical Android acceptance pending. No financial, inventory or hardware authority change. #88 remains open.
+
+## 2026-12-10 | LEG-013 #79 consumed search/pagination action fence
+
+- #383 merged `ded80ad4` after 1605/1605 Jest, TypeScript, ESLint, HTTPS recovery and Source Contracts SUCCESS. Post-merge main CI pending.
+- Consume each accepted search/page action before HTTP dispatch; stale Submit/Enter/More callbacks and callbacks captured in disabled renders cannot replay older result pages or reset newer results. Fresh intentional search/retry remains available. Three Jest cases authored (light/dark multipage, timeout recovery); local/device tests NOT RUN. Require exact-head CI before merge. Identity-only; no new network contract or cart/payment behavior.
