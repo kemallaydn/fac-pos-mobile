@@ -34,6 +34,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const generation=useRef(0);
+  const [renderedGeneration,setRenderedGeneration]=useState(0);
   const pending=useRef(false);
   const foregroundRef=useRef(foreground);
   const localGeneration=useRef(0);
@@ -47,7 +48,8 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
     if(localTimer.current!==null){clearTimeout(localTimer.current);localTimer.current=null;}
   },[]);
   const invalidate=useCallback(()=>{
-    generation.current++;pending.current=false;loadedIdentity.current=null;cancelLocal();
+    setRenderedGeneration(++generation.current);
+    pending.current=false;loadedIdentity.current=null;cancelLocal();
     setReport(null);setCashReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setBusy(false);setNotice('');
   },[cancelLocal]);
 
@@ -86,11 +88,16 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
     try{readSaleRecovery().then(finish,()=>finish('UNAVAILABLE'));}
     catch{finish('UNAVAILABLE');}
   }
+  const renderedRequest:RequestIdentity={token:renderedGeneration,baseUrl,session,
+    accessToken:session.accessToken,expiresAt:session.accessTokenExpiresAt,actorId:session.user.id,
+    context:session.context,merchantId,storeId,day};
   async function load(withCash=false) {
-    if(pending.current||!authorized()||!foregroundRef.current||AppState.currentState!=='active')return;
+    // Admission is bound to the render that offered this enabled action.
+    // An old native callback must not start a read or clear a newer report.
+    if(busy||!foreground||pending.current||!isCurrent(renderedRequest))return;
     const token=++generation.current;
-    const request:RequestIdentity={token,baseUrl,session,accessToken:session.accessToken,
-      expiresAt:session.accessTokenExpiresAt,actorId:session.user.id,context:session.context,merchantId,storeId,day};
+    const request:RequestIdentity={...renderedRequest,token};
+    setRenderedGeneration(token);
     cancelLocal();loadedIdentity.current=null;
     pending.current=true;
     setReport(null);setCashReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setNotice('');setBusy(true);
