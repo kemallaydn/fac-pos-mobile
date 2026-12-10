@@ -52,6 +52,8 @@ const refreshButton=(r:ReactTestRenderer.ReactTestRenderer)=>
 
 test('silent native read becomes unavailable, permits manual read, and never publishes late EMPTY',async()=>{
   jest.useFakeTimers();
+  const scheduled=jest.spyOn(global,'setTimeout');
+  const cleared=jest.spyOn(global,'clearTimeout');
   const old=deferred<'EMPTY'>();
   jest.mocked(readSaleRecovery).mockReturnValueOnce(old.promise).mockResolvedValueOnce('BLOCKED');
   let renderer!:ReactTestRenderer.ReactTestRenderer;
@@ -69,7 +71,10 @@ test('silent native read becomes unavailable, permits manual read, and never pub
   await act(async()=>{old.resolve('EMPTY');});
   expect(message(renderer)).toContain('çözümlenmemiş satış');
   act(()=>renderer.unmount());
-  expect(jest.getTimerCount()).toBe(0);
+  const deadlines=scheduled.mock.calls.flatMap((args,index)=>
+    args[1]===5000?[scheduled.mock.results[index].value]:[]);
+  expect(deadlines).toHaveLength(2);
+  for(const deadline of deadlines)expect(cleared).toHaveBeenCalledWith(deadline);
 });
 
 test.each<AppStateStatus|null>(['background','inactive','unknown',null])('initial %s does not read native storage or allow manual refresh',async state=>{
@@ -85,6 +90,8 @@ test.each<AppStateStatus|null>(['background','inactive','unknown',null])('initia
 
 test('foreground epoch invalidates late read, background handler and unmounted handler',async()=>{
   jest.useFakeTimers();
+  const scheduled=jest.spyOn(global,'setTimeout');
+  const cleared=jest.spyOn(global,'clearTimeout');
   let emit!:(state:AppStateStatus)=>void;
   const remove=jest.fn();
   jest.spyOn(AppState,'addEventListener').mockImplementation((_name,listener)=>{
@@ -109,7 +116,10 @@ test('foreground epoch invalidates late read, background handler and unmounted h
   act(()=>{press();emit('active');});
   expect(readSaleRecovery).toHaveBeenCalledTimes(2);
   expect(remove).toHaveBeenCalledTimes(1);
-  expect(jest.getTimerCount()).toBe(0);
+  const deadlines=scheduled.mock.calls.flatMap((args,index)=>
+    args[1]===5000?[scheduled.mock.results[index].value]:[]);
+  expect(deadlines).toHaveLength(2);
+  for(const deadline of deadlines)expect(cleared).toHaveBeenCalledWith(deadline);
 });
 
 test('native error and actual background before app event cannot produce EMPTY',async()=>{
@@ -123,4 +133,21 @@ test('native error and actual background before app event cannot produce EMPTY',
   await act(async()=>{pending.resolve('EMPTY');});
   expect(message(renderer)).toContain('doğrulanamadı');
   act(()=>renderer.unmount());
+});
+
+test('unmount cancels an outstanding five-second deadline even when native never replies',async()=>{
+  jest.useFakeTimers();
+  const scheduled=jest.spyOn(global,'setTimeout');
+  const cleared=jest.spyOn(global,'clearTimeout');
+  const old=deferred<'EMPTY'>();
+  jest.mocked(readSaleRecovery).mockReturnValueOnce(old.promise);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(<SaleRecoveryIndicator palette={getPosPalette('light')}/>);});
+  const deadlines=scheduled.mock.calls.flatMap((args,index)=>
+    args[1]===5000?[scheduled.mock.results[index].value]:[]);
+  expect(deadlines).toHaveLength(1);
+  act(()=>renderer.unmount());
+  expect(cleared).toHaveBeenCalledWith(deadlines[0]);
+  await act(async()=>{old.resolve('EMPTY');jest.advanceTimersByTime(5000);});
+  expect(readSaleRecovery).toHaveBeenCalledTimes(1);
 });
