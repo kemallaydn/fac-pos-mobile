@@ -82,3 +82,7 @@ Untrusted legacy logs can expose payloads; raw HTTP legacy URLs must not be copi
 ### LEG-013 | Foreground-only identity search (2026-12-10)
 
 The frozen ProductSearchModal issues an explicit description search and invokes a priced product callback. The existing read-only replacement does not adopt pricing or sale authority. The launcher now requires confirmed foreground; both foreground edges retire dialog intents, and native Enter/manual GET checks actual AppState even before the dismissal event. Background closes/unmounts the results; delayed old responses and callbacks cannot reopen or repopulate a new dialog. No automatic GET, basket write, vendor fallback or financial authority. Android device and verified catalog acceptance remain open.
+
+### LEG-013 | Readable multiple-barcode identity preview (2026-12-10)
+
+Frozen ProductSearchModal displays a single barcode beside the product name. The modern INTERNAL read-only result picker accepts up to 200 verified aliases per product. Compact result rows now display a representative matching barcode and exact alias count; only an explicitly selected current product displays individually selectable exact barcode strings, prioritizing a matched alias and revealing 20 at a time. No alias is discarded, parsed as a number, or copied into a sale. Selection/filter/result-set epochs remain; no new HTTP or basket callback. Two light/dark Jest regressions authored; physical Android and exact-head CI still required. #79 remains OPEN.
