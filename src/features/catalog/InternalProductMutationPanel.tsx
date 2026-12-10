@@ -13,6 +13,9 @@ type Props = Readonly<{
   merchantId: string;
   storeId: string;
   productId: string;
+  /** Immutable aliases already known from the selected authorized list row.
+   * Negative-only guard, not current authoritative count or permission. */
+  knownBarcodes?: readonly string[];
   onCancel?: () => void;
   onApplied?: (action: 'rename' | 'disable' | 'barcode') => void;
 }>;
@@ -27,7 +30,7 @@ type Current<T> = Readonly<{scope: Scope; value: T}>;
 /** An identity-only admin editor. Current server version is mandatory for writes. */
 export default function InternalProductMutationPanel({
   palette, baseUrl, session, merchantId, storeId, productId,
-  onCancel, onApplied,
+  knownBarcodes, onCancel, onApplied,
 }: Props) {
   const role = session.context.merchants.find(m => m.id === merchantId)?.role ?? 'UNKNOWN';
   const next: Scope = {
@@ -109,7 +112,9 @@ export default function InternalProductMutationPanel({
     editedText !== visibleDetail.description;
   const canDisable = !busy && !pending.current && !unknownOutcome.current &&
     visibleDetail !== null && visibleDetail.active;
-  const canAddBarcode = canDisable && validBarcode;
+  const barcodeLimitReached = (knownBarcodes?.length ?? 0) >= 200;
+  const duplicateBarcode = knownBarcodes?.includes(newBarcode) ?? false;
+  const canAddBarcode = canDisable && validBarcode && !barcodeLimitReached && !duplicateBarcode;
   const styles = StyleSheet.create({
     box: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.md},
@@ -131,12 +136,14 @@ export default function InternalProductMutationPanel({
   function client() {
     return createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
   }
-  function message(error: unknown): string {
+  function message(error: unknown, action?: 'rename' | 'disable' | 'barcode'): string {
     if (!(error instanceof PosApiFailure)) return 'İşlem sonucu doğrulanamadı; sunucudan yeniden kontrol et.';
     if (error.kind === 'UNAUTHORIZED') return 'Oturum sona erdi, yeniden giriş gerekiyor.';
     if (error.kind === 'FORBIDDEN') return 'Bu ürün için yönetici yetkin yok.';
     if (error.kind === 'HTTP_ERROR' && error.status === 409) {
-      return 'Ürün başka bir oturumda değişmiş. Yeniden sürüm getir.';
+      return action === 'barcode'
+        ? 'Barkod zaten kullanımda, ürün değişmiş veya barkod sınırı dolmuş olabilir. Ürün listesini ve güncel sürümü yeniden getir.'
+        : 'Ürün başka bir oturumda değişmiş. Yeniden sürüm getir.';
     }
     if (error.kind === 'HTTP_ERROR' && error.status === 404) {
       return 'Ürün artık aktif değil veya dahili yönetim sunucuda kapalı.';
@@ -188,7 +195,7 @@ export default function InternalProductMutationPanel({
   }
 
   function editBarcode(value: string) {
-    if (!current() || !visibleDetail || pending.current || unknownOutcome.current) return;
+    if (!current() || !visibleDetail || pending.current || unknownOutcome.current || barcodeLimitReached) return;
     setBarcodeDraft({scope: bound, value});
     setConfirmation(null);
     setNotice(null);
@@ -235,7 +242,7 @@ export default function InternalProductMutationPanel({
       unknownOutcome.current = true;
       setDetail(null);
       setDraft(null);
-      setNotice({scope: ticket, value: message(error)});
+      setNotice({scope: ticket, value: message(error, action)});
     } finally {
       if (task === epoch.current && current() && scopeRef.current === ticket) {
         pending.current = false;
@@ -276,9 +283,24 @@ export default function InternalProductMutationPanel({
             <Text style={styles.labelButton}>Açıklamayı kaydet</Text>
           </Pressable>
           <Text style={styles.label}>Ek ürün barkodu</Text>
+          {knownBarcodes !== undefined ? (
+            <Text testID="internal-product-barcode-count" style={styles.info}>
+              {'Son listede: ' + knownBarcodes.length + ' / 200 barkod. Güncel sınırı sunucu denetler.'}
+            </Text>
+          ) : null}
+          {barcodeLimitReached ? (
+            <Text testID="internal-product-barcode-limit" style={styles.notice}>
+              Barkod sınırı dolu. Yeni barkod eklenemez.
+            </Text>
+          ) : duplicateBarcode ? (
+            <Text testID="internal-product-barcode-duplicate" style={styles.notice}>
+              Bu barkod zaten bu üründe kayıtlı.
+            </Text>
+          ) : null}
           <TextInput testID="internal-product-add-barcode-input"
             accessibilityLabel="Mevcut ürüne yeni barkod"
             autoCapitalize="none" autoCorrect={false} maxLength={64}
+            editable={!barcodeLimitReached && !busy}
             value={newBarcode} onChangeText={editBarcode} style={styles.input}/>
           <Pressable testID="internal-product-add-barcode-submit"
             accessibilityRole="button" accessibilityLabel="Ürüne ek barkod kaydet"
