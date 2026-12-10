@@ -109,10 +109,13 @@ test('cash detail load shows missing evidence and clears on date change',async()
   act(()=>renderer.unmount());
 });
 
-const emptyReport=(day:string)=>({sales:{merchantId,storeId,day,
-  zone:'Europe/Istanbul',start:'2026-11-23T21:00:00Z',endExclusive:'2026-11-24T21:00:00Z',
-  asOf:'2026-11-24T12:00:00Z',basis:'QUOTE_BOUND_RESERVATION_DAY',
-  unboundReservationCount:'0',currencies:[]},refunds:[]});
+const emptyReport=(day:string)=>{
+  const start=Date.parse(day+'T00:00:00+03:00');
+  return {sales:{merchantId,storeId,day,zone:'Europe/Istanbul',
+    start:new Date(start).toISOString(),endExclusive:new Date(start+86400000).toISOString(),
+    asOf:new Date(start+15*3600000).toISOString(),basis:'QUOTE_BOUND_RESERVATION_DAY',
+    unboundReservationCount:'0',currencies:[]},refunds:[]};
+};
 
 test.each(['light','dark'] as const)(
   '%s consumed, disabled and prior-scope report callbacks cannot replace current results',
