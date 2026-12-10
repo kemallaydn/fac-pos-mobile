@@ -1,0 +1,3 @@
+# LEG-017 #81 | CI review gate hardening
+
+STARTED 2026-12-11 Istanbul. Mobile main bf20a167e9ce3d07148048c1cf21f6987c319489; backend main 1473c65d6df88d73e5147c319d77756f592812ea. #399 exact head 4f0c45cb0dca967ae621a86782fe5f81daf0a4da, JS/source/Android queued at initial observation. Preserve its head and existing CI. Separate branch: explicitly pin both debug review properties false, wire existing three direct native category journal tests into the manual isolated emulator workflow and require all three passes. No bridge activation, product or backend changes. No local checkout. Real device and staging acceptance remain separate. #81 stays open.
