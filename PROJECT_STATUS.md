@@ -1,3 +1,8 @@
+## 2026-12-10 | LEG-132 #155 live recovery indicator deadline
+
+- #373 merged as `8a0332829add5cd3965c0a0536e3e3c5b689daa4` and backend #273 merged as `7e9ec3dea62765a2e69052187d19d769e0714622` after full exact-head CI. Main CI pending at branch start.
+- Existing device-wide recovery indicator now uses a five-second local read deadline, confirmed foreground, per-read generation invalidation and duplicate callback guard. Seven regression cases added; native module errors and late EMPTY cannot fabricate available status. No payment, native mutation or per-sale lifecycle authority; #155 remains open. Local tests NOT RUN, exact-head CI pending.
+
 ## 2026-12-10 | LEG-102 cash funding report companion (SOURCE ONLY)
 
 - Backend #272 merged as `9dbc5301cb42c667f3e0106f5be39858db5467c5`, main CI #48557840879 SUCCESS. Backend #273 repaired OpenAPI CI failure; exact-head CI #48561977255 in progress. Companion adds `daySalesCashReport` GET, strict currency/bucket/amount and missing detail validation, explicit report action and evidence labels, preserving original report action. Three contract regressions and one Jest panel test authored. Local tests NOT RUN; both required CI and backend dependency must pass before merge. No physical drawer, fiscal X/Z, payout or live sale authority.
@@ -1964,6 +1969,10 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-020 #84 bounded scale observation (SOURCE ONLY)
 
 - Observed frozen WeightModal USB callback and resolve-only getWeight flow; add separate unavailable scale port, strict normalized kg-to-grams observation, bounded timeout/cancellation and late completion isolation. Six Node source tests authored. No native hardware read, raw vendor protocol, basket binding or approved weight policy; #84 remains open. Local tests NOT RUN; exact-head CI required.
+
+## 2026-12-10 | LEG-132 #155 scoped native recovery deadline
+
+- Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
 
 ## 2026-12-10 | LEG-013 #79 product search foreground guard
 

@@ -1,3 +1,7 @@
 # POS-MOB-034 | Device-wide sale recovery indicator
 
 Read existing native LocalSaleRecoveryJournal via separate ReactPackage exposing read() only. Any PREPARED/DISPATCHING/UNKNOWN row is BLOCKED; errors/missing module/malformed response are UNAVAILABLE, not EMPTY. No IDs cross the bridge; global banner stays outside tenant/navigation screens, refreshes on foreground and explicit user request, ignores stale responses. EMPTY never grants financial authority. No preparation, clear, retry, provider I/O or public backend status endpoint: existing SaleStatusInquiryService is internal-only. Native compilation, React Native interop, Android process death and storage-loss tests remain open. No changes to payment feature flags. Jest source tests staged.
+
+## 2026-12-10 | LEG-132 bounded read
+
+The live indicator now starts its local read only in confirmed foreground (`AppState.currentState === 'active'`). One in-flight read per mounted indicator is allowed; a five-second UI deadline returns UNAVAILABLE and restores manual read access in foreground. A native read cannot necessarily be cancelled, so generation invalidation discards late completion, including late EMPTY after timeout/background/unmount. Native failure and unexpected values remain UNAVAILABLE. No new native method, automatic payment retry, storage mutation or authority. Jest covers timeout/manual refresh, background and unknown app state, duplicate callbacks and late completion; physical Android acceptance remains pending.

@@ -97,3 +97,62 @@ test('expired session cannot perform even the initial GET',async()=>{
   expect(deps.client.context).not.toHaveBeenCalled();
   expect(deps.read).not.toHaveBeenCalled();
 });
+
+test('silent scoped native read rejects at deadline and never forwards a late UUID',async()=>{
+  jest.useFakeTimers();
+  try {
+    let resolve!:(value:string)=>void;
+    const pendingFor=jest.fn().mockImplementation(()=>new Promise<string>(yes=>{resolve=yes;}));
+    const deps=dependencies();
+    const read=createScopedSaleRecoveryRead(()=>({pendingFor}));
+    const result=queryScopedSaleRecovery(input,{...deps,read});
+    const rejected=expect(result).rejects.toThrow('Local recovery unavailable');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(pendingFor).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(4999);
+    expect(deps.client.saleRecoveryStatus).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await rejected;
+    resolve(clientTransactionId);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(deps.client.saleRecoveryStatus).not.toHaveBeenCalled();
+    expect(pendingFor).toHaveBeenCalledTimes(1);
+  } finally {jest.useRealTimers();}
+});
+
+test('late native rejection is handled, while real empty remains distinct from timeout',async()=>{
+  jest.useFakeTimers();
+  try {
+    let fail!:(error:Error)=>void;
+    const pendingFor=jest.fn().mockImplementation(()=>new Promise<unknown>((_,reject)=>{fail=reject;}));
+    const read=createScopedSaleRecoveryRead(()=>({pendingFor}));
+    const result=read(scope);
+    const rejected=expect(result).rejects.toThrow('Local recovery unavailable');
+    await jest.advanceTimersByTimeAsync(5000);
+    await rejected;
+    fail(new Error('private native diagnostic'));
+    await jest.advanceTimersByTimeAsync(0);
+    pendingFor.mockResolvedValueOnce(null);
+    await expect(read(scope)).resolves.toBeNull();
+    expect(pendingFor).toHaveBeenCalledTimes(2);
+  } finally {jest.useRealTimers();}
+});
+
+test('successful and rejected scoped reads clear their own deadline',async()=>{
+  jest.useFakeTimers();
+  const scheduled=jest.spyOn(globalThis,'setTimeout');
+  const cleared=jest.spyOn(globalThis,'clearTimeout');
+  try {
+    const pendingFor=jest.fn().mockResolvedValueOnce(clientTransactionId)
+      .mockRejectedValueOnce(new Error('private native diagnostic'));
+    const read=createScopedSaleRecoveryRead(()=>({pendingFor}));
+    await expect(read(scope)).resolves.toBe(clientTransactionId);
+    await expect(read(scope)).rejects.toThrow('Local recovery unavailable');
+    const deadlines=scheduled.mock.calls.flatMap((args,index)=>
+      args[1]===5000?[scheduled.mock.results[index].value]:[]);
+    expect(deadlines).toHaveLength(2);
+    for(const handle of deadlines)expect(cleared).toHaveBeenCalledWith(handle);
+  } finally {
+    scheduled.mockRestore();cleared.mockRestore();jest.useRealTimers();
+  }
+});
