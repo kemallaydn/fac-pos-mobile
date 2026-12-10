@@ -69,3 +69,52 @@ test('refund response rejects missing currency, inconsistent totals and missing 
     await assert.rejects(client(async()=>json(value)).daySalesRefundReport(input),invalid('INVALID_RESPONSE'));
   }
 });
+
+const cashSale={...row,completedNetMinor:'10000',completedTaxMinor:'2000',completedGrossMinor:'12000',
+  completedCashMinor:'7000',completedCardMinor:'5000'};
+const cashRefund={...refundRow,confirmedRefundMinor:'0',refundedCardMinor:'0',retainedCompletedMinor:'12000',
+  unresolvedRefundRequestedMinor:'0',refundReviewSaleCount:0};
+const cashRow={currency:'TRY',minorDigits:2,bucket:'COMPLETED',recordedCount:1,missingCount:1,
+  recordedAppliedMinor:'5000',missingAppliedMinor:'2000',recordedReceivedMinor:'7000',recordedChangeMinor:'2000',detailComplete:false};
+const cashBody={sales:{...body,currencies:[cashSale]},refunds:[cashRefund],cashFunding:[cashRow]};
+test('cash report GET preserves recorded versus missing evidence and existing sales/refund contracts',async()=>{
+  let call;
+  const result=await client(async(url,init)=>{call={url,init};return json(cashBody);}).daySalesCashReport(input);
+  assert.deepEqual(result,cashBody);
+  assert.equal(new URL(call.url).pathname,'/api/v1/reports/day-sales-with-refunds-and-cash');
+  assert.equal(new URL(call.url).searchParams.get('storeId'),input.storeId);
+  assert.equal(call.init.method,'GET');assert.equal(call.init.body,undefined);
+  assert.equal(call.init.headers.Authorization,'Bearer verified-token');
+  assert.equal(call.init.headers['Cache-Control'],'no-store');
+  assert.equal(Object.isFrozen(result.cashFunding[0]),true);
+});
+test('cash report rejects absent, duplicate, foreign, malformed and inconsistent detail',async()=>{
+  for(const value of [
+    {sales:cashBody.sales,refunds:cashBody.refunds},
+    {...cashBody,cashFunding:[]},
+    {...cashBody,cashFunding:[cashRow,cashRow]},
+    {...cashBody,cashFunding:[{...cashRow,currency:'USD'}]},
+    {...cashBody,cashFunding:[{...cashRow,detailComplete:true}]},
+    {...cashBody,cashFunding:[{...cashRow,recordedReceivedMinor:'7001'}]},
+    {...cashBody,cashFunding:[{...cashRow,missingAppliedMinor:'2001'}]},
+    {...cashBody,cashFunding:[{...cashRow,recordedCount:20}]},
+    {...cashBody,cashFunding:[{...cashRow,recordedChangeMinor:'-1'}]},
+    {...cashBody,cashFunding:[{...cashRow,received:7000}]},
+    {...cashBody,cashFunding:[cashRow,{...cashRow,bucket:'PENDING'}]},
+  ])await assert.rejects(client(async()=>json(value)).daySalesCashReport(input),invalid('INVALID_RESPONSE'));
+});
+test('cash report preserves max int64 and rejects overflow without falling back',async()=>{
+  const sale={...row,completedCashMinor:row.completedGrossMinor,completedCardMinor:'0'};
+  const refund={...cashRefund,retainedCompletedMinor:row.completedGrossMinor};
+  const detail={...cashRow,recordedCount:1,missingCount:0,missingAppliedMinor:'0',
+    recordedAppliedMinor:'9223372036854775807',recordedReceivedMinor:'9223372036854775807',recordedChangeMinor:'0',detailComplete:true};
+  const response={sales:{...body,currencies:[sale]},refunds:[refund],cashFunding:[detail]};
+  const result=await client(async()=>json(response)).daySalesCashReport(input);
+  assert.equal(result.cashFunding[0].recordedReceivedMinor,'9223372036854775807');
+  await assert.rejects(client(async()=>json({...response,cashFunding:[{...detail,recordedChangeMinor:'1'}]}))
+    .daySalesCashReport(input),invalid('INVALID_RESPONSE'));
+  let calls=0;
+  await assert.rejects(client(async()=>{calls++;return {ok:false,status:403,json:async()=>null};})
+    .daySalesCashReport(input),invalid('FORBIDDEN'));
+  assert.equal(calls,1);
+});

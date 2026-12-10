@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
-import {createPosApiClient, PosApiFailure, type DaySalesRefundReport} from '../../infrastructure/http/PosApiClient';
+import {createPosApiClient, PosApiFailure, type DaySalesRefundReport, type DaySalesCashReport} from '../../infrastructure/http/PosApiClient';
 import {readSaleRecovery} from '../../infrastructure/sqlite/SaleRecoveryRead';
 import DayCloseChecklist,{type DayCloseLocalState} from './DayCloseChecklist';
 import {assessDayClose,type DayCloseAssessment} from './dayCloseAssessment';
@@ -27,6 +27,7 @@ const today=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
 export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,storeId}:Props) {
   const [day,setDay]=useState(today);
   const [storedReport,setReport]=useState<DaySalesRefundReport|null>(null);
+  const [cashReport,setCashReport]=useState<DaySalesCashReport|null>(null);
   const [assessment,setAssessment]=useState<DayCloseAssessment|null>(null);
   const [localState,setLocalState]=useState<DayCloseLocalState>('UNAVAILABLE');
   const [foreground,setForeground]=useState(AppState.currentState==='active');
@@ -47,7 +48,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
   },[]);
   const invalidate=useCallback(()=>{
     generation.current++;pending.current=false;loadedIdentity.current=null;cancelLocal();
-    setReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setBusy(false);setNotice('');
+    setReport(null);setCashReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setBusy(false);setNotice('');
   },[cancelLocal]);
 
   useEffect(()=>{
@@ -85,24 +86,26 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
     try{readSaleRecovery().then(finish,()=>finish('UNAVAILABLE'));}
     catch{finish('UNAVAILABLE');}
   }
-  async function load() {
+  async function load(withCash=false) {
     if(pending.current||!authorized()||!foregroundRef.current||AppState.currentState!=='active')return;
     const token=++generation.current;
     const request:RequestIdentity={token,baseUrl,session,accessToken:session.accessToken,
       expiresAt:session.accessTokenExpiresAt,actorId:session.user.id,context:session.context,merchantId,storeId,day};
     cancelLocal();loadedIdentity.current=null;
     pending.current=true;
-    setReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setNotice('');setBusy(true);
+    setReport(null);setCashReport(null);setAssessment(null);setLocalState('UNAVAILABLE');setNotice('');setBusy(true);
     try {
-      const result=await createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:20000})
-        .daySalesRefundReport({accessToken:request.accessToken,merchantId:request.merchantId,storeId:request.storeId,day:request.day});
+      const client=createPosApiClient({baseUrl:baseUrl.trim(),timeoutMs:20000});
+      const query={accessToken:request.accessToken,merchantId:request.merchantId,storeId:request.storeId,day:request.day};
+      const detail=withCash?await client.daySalesCashReport(query):null;
+      const result=detail?{sales:detail.sales,refunds:detail.refunds}:await client.daySalesRefundReport(query);
       if(!isCurrent(request))return;
       const review=assessDayClose(result);
       if(result.sales.merchantId.toLowerCase()!==merchantId.toLowerCase()||
         result.sales.storeId.toLowerCase()!==storeId.toLowerCase()||result.sales.day!==request.day)
         throw new PosApiFailure('INVALID_RESPONSE');
       loadedIdentity.current=request;
-      setReport(result);setAssessment(review);setLocalState('CHECKING');
+      setReport(result);setCashReport(detail);setAssessment(review);setLocalState('CHECKING');
       readLocal(request);
     } catch(error) {
       if(!isCurrent(request))return;
@@ -143,6 +146,10 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
       accessibilityState={{disabled:busy||!foreground}} style={s.control} onPress={()=>{load();}}>
       <Text style={s.buttonText}>{busy?'Yükleniyor…':'Raporu getir'}</Text>
     </Pressable>
+    <Pressable testID="day-sales-cash-load" accessibilityRole="button" disabled={busy||!foreground}
+      accessibilityState={{disabled:busy||!foreground}} style={s.control} onPress={()=>{load(true);}}>
+      <Text style={s.buttonText}>Nakit detaylı raporu getir</Text>
+    </Pressable>
     {report?<View testID="day-sales-result">
       <Text style={s.hint}>{'Rapor günü: '+report.sales.day+' · Veri zamanı: '+report.sales.asOf}</Text>
       <Text style={s.warning}>{'Parasal toplamlara dahil edilmeyen rezervasyon: '+report.sales.unboundReservationCount}</Text>
@@ -156,6 +163,23 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
           <Text style={s.line}>{'KDV: '+money(row.completedTaxMinor)}</Text>
           <Text style={s.line}>{'Nakit: '+money(row.completedCashMinor)}</Text>
           <Text style={s.line}>{'Kart: '+money(row.completedCardMinor)}</Text>
+          {cashReport?<View testID="day-sales-cash-detail">
+            <Text style={s.hint}>Kayıtlı nakit hareketleri · İade ve kasa bakiyesi değildir.</Text>
+            {cashReport.cashFunding.filter(f=>f.currency===row.currency&&f.minorDigits===row.minorDigits).length===0
+              ?<Text style={s.hint}>Bu kayıt grubunda doğrulanmış nakit detayı yok.</Text>:null}
+            {cashReport.cashFunding.filter(f=>f.currency===row.currency&&f.minorDigits===row.minorDigits).map(f=>
+              <View key={f.bucket} style={s.group}>
+                <Text style={s.title}>{f.bucket==='COMPLETED'?'Tamamlanan nakit':
+                  f.bucket==='PENDING'?'Bekleyen satış nakdi':'Mutabakat gereken satış nakdi'}</Text>
+                <Text style={s.line}>{'Kayıtlı alınan: '+money(f.recordedReceivedMinor)}</Text>
+                <Text style={s.line}>{'Kayıtlı uygulanan: '+money(f.recordedAppliedMinor)}</Text>
+                <Text style={s.line}>{'Kayıtlı para üstü: '+money(f.recordedChangeMinor)}</Text>
+                <Text style={s.hint}>{'Detaylı işlem: '+f.recordedCount}</Text>
+                {!f.detailComplete?<Text testID="day-sales-cash-missing" style={s.warning}>
+                  {'Detayı eksik işlem: '+f.missingCount+' · Uygulanan: '+money(f.missingAppliedMinor)+
+                    ' · Alınan ve para üstü bilinmiyor.'}</Text>:null}
+              </View>)}
+          </View>:null}
           <Text style={s.line}>{'Doğrulanmış iade: '+money(refund.confirmedRefundMinor)}</Text>
           <Text style={s.line}>{'Nakit iade: '+money(refund.refundedCashMinor)}</Text>
           <Text style={s.line}>{'Kart iade: '+money(refund.refundedCardMinor)}</Text>

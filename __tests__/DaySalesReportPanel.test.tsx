@@ -74,3 +74,37 @@ test('cashier cannot see or call report',()=>{
   expect(createPosApiClient).not.toHaveBeenCalled();
   act(()=>renderer.unmount());
 });
+
+test('cash detail load shows missing evidence and clears on date change',async()=>{
+  const report=jest.fn().mockResolvedValue({sales:{merchantId,storeId,day:'2026-11-24',
+    zone:'Europe/Istanbul',start:'2026-11-23T21:00:00Z',endExclusive:'2026-11-24T21:00:00Z',
+    asOf:'2026-11-24T12:00:00Z',basis:'QUOTE_BOUND_RESERVATION_DAY',unboundReservationCount:'0',
+    currencies:[{currency:'TRY',minorDigits:2,completedCount:1,pendingCount:0,reconciliationCount:0,
+      completedNetMinor:'10000',completedTaxMinor:'2000',completedGrossMinor:'12000',completedCashMinor:'7000',
+      completedCardMinor:'5000',pendingConfirmedMinor:'0',reconciliationConfirmedMinor:'0',unresolvedRequestedMinor:'0'}]},
+    refunds:[{currency:'TRY',minorDigits:2,confirmedRefundMinor:'0',refundedCashMinor:'0',refundedCardMinor:'0',
+      retainedCompletedMinor:'12000',unresolvedRefundRequestedMinor:'0',refundReviewSaleCount:0,
+      excludedConfirmedRefundMinor:'0',excludedUnresolvedRefundMinor:'0',excludedReviewSaleCount:0}],
+    cashFunding:[{currency:'TRY',minorDigits:2,bucket:'COMPLETED',recordedCount:1,missingCount:1,
+      recordedAppliedMinor:'5000',missingAppliedMinor:'2000',recordedReceivedMinor:'7000',
+      recordedChangeMinor:'2000',detailComplete:false}]});
+  const legacy=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {daySalesCashReport:report,daySalesRefundReport:legacy} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const date=()=>renderer.root.findAllByProps({testID:'day-sales-date'})
+    .find(node=>typeof node.props.onChangeText==='function')!;
+  act(()=>{date().props.onChangeText('2026-11-24');});
+  const load=renderer.root.findAllByProps({testID:'day-sales-cash-load'})
+    .find(node=>typeof node.props.onPress==='function')!;
+  await act(async()=>{load.props.onPress();});
+  expect(report).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,day:'2026-11-24'});
+  expect(legacy).not.toHaveBeenCalled();
+  expect(renderer.root.findAllByProps({testID:'day-sales-cash-detail'}).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByProps({testID:'day-sales-cash-missing'})[0].props.children).toContain('Alınan ve para üstü bilinmiyor.');
+  act(()=>{date().props.onChangeText('2026-11-25');});
+  expect(renderer.root.findAllByProps({testID:'day-sales-cash-detail'})).toHaveLength(0);
+  act(()=>renderer.unmount());
+});

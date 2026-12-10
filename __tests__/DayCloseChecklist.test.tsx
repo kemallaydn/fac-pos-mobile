@@ -75,7 +75,7 @@ test('manual report load adds separate currency exceptions and device-wide recov
   expect(node(renderer,'day-close-exception-TRY-2-UNRESOLVED_REFUND_REQUESTS').props.children).toContain('4,00 TRY');
   expect(node(renderer,'day-close-currency-JPY-0')).toBeDefined();
   expect(node(renderer,'day-close-no-authority').props.children).toContain('Bu ekrandan gün sonu kapatılamaz');
-  expect(actions(renderer)).toEqual(['day-sales-load']);
+  expect(actions(renderer)).toEqual(['day-sales-load','day-sales-cash-load']);
   act(()=>renderer.unmount());
 });
 
@@ -98,7 +98,7 @@ test('zero exceptions with an empty local journal still provide no closing autho
   expect(node(renderer,'day-close-no-exceptions')).toBeDefined();
   expect(node(renderer,'day-close-local-state').props.children).toContain('bulunmadı');
   expect(node(renderer,'day-close-no-authority').props.children).toContain('sıfır olması kapatma onayı vermez');
-  expect(actions(renderer)).toEqual(['day-sales-load']);
+  expect(actions(renderer)).toEqual(['day-sales-load','day-sales-cash-load']);
   act(()=>renderer.unmount());
 });
 

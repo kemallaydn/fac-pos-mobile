@@ -403,6 +403,14 @@ export type DayRefundCurrencyTotals = Readonly<{
 export type DaySalesRefundReport = Readonly<{
   sales: DaySalesReport; refunds: readonly DayRefundCurrencyTotals[];
 }>;
+export type DayCashCurrencyTotals = Readonly<{
+  currency:string; minorDigits:number; bucket:'COMPLETED'|'PENDING'|'RECONCILIATION';
+  recordedCount:number; missingCount:number; recordedAppliedMinor:string; missingAppliedMinor:string;
+  recordedReceivedMinor:string; recordedChangeMinor:string; detailComplete:boolean;
+}>;
+export type DaySalesCashReport = DaySalesRefundReport & Readonly<{
+  cashFunding:readonly DayCashCurrencyTotals[];
+}>;
 export type DaySalesReportQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string; day: string;
 }>;
@@ -1200,6 +1208,52 @@ function decodeDaySalesRefundReport(value:unknown,input:DaySalesReportQuery):Day
   return {sales,refunds};
 }
 
+const CASH_REPORT_AMOUNTS=['recordedAppliedMinor','missingAppliedMinor','recordedReceivedMinor','recordedChangeMinor'] as const;
+function decodeDaySalesCashReport(value:unknown,input:DaySalesReportQuery):DaySalesCashReport {
+  if(!strictObject(value,['sales','refunds','cashFunding']) || !Array.isArray(value.cashFunding) ||
+      value.cashFunding.length>600) throw new PosApiFailure('INVALID_RESPONSE');
+  const base=decodeDaySalesRefundReport({sales:value.sales,refunds:value.refunds},input);
+  const seen=new Set<string>();
+  const completed=new Set<string>();
+  const cashFunding:DayCashCurrencyTotals[]=[];
+  for(const raw of value.cashFunding) {
+    if(!strictObject(raw,['currency','minorDigits','bucket','recordedCount','missingCount','detailComplete',...CASH_REPORT_AMOUNTS]) ||
+        typeof raw.currency!=='string' || !Number.isInteger(raw.minorDigits) ||
+        (raw.bucket!=='COMPLETED' && raw.bucket!=='PENDING' && raw.bucket!=='RECONCILIATION') ||
+        typeof raw.detailComplete!=='boolean' ||
+        ![raw.recordedCount,raw.missingCount].every(n=>typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=4000) ||
+        !CASH_REPORT_AMOUNTS.every(k=>nonnegativeLong(raw[k]))) throw new PosApiFailure('INVALID_RESPONSE');
+    const row=raw as unknown as DayCashCurrencyTotals;
+    const unit=row.currency+':'+row.minorDigits;
+    const key=unit+':'+row.bucket;
+    const original=base.sales.currencies.find(s=>s.currency===row.currency && s.minorDigits===row.minorDigits);
+    if(!original || seen.has(key))throw new PosApiFailure('INVALID_RESPONSE');
+    const count=row.bucket==='COMPLETED'?original.completedCount:
+      row.bucket==='PENDING'?original.pendingCount:original.reconciliationCount;
+    const limit=row.bucket==='COMPLETED'?original.completedCashMinor:
+      row.bucket==='PENDING'?original.pendingConfirmedMinor:original.reconciliationConfirmedMinor;
+    const applied=exactDecimalSum(row.recordedAppliedMinor,row.missingAppliedMinor);
+    const attempts=row.recordedCount+row.missingCount;
+    if(attempts===0 || attempts>count*20 || row.detailComplete!==(row.missingCount===0) ||
+        !decimalAtMost(String(row.recordedCount),row.recordedAppliedMinor) ||
+        !decimalAtMost(String(row.missingCount),row.missingAppliedMinor) ||
+        (row.recordedCount===0 && (row.recordedAppliedMinor!=='0' || row.recordedReceivedMinor!=='0' || row.recordedChangeMinor!=='0')) ||
+        (row.missingCount===0 && row.missingAppliedMinor!=='0') ||
+        exactDecimalSum(row.recordedAppliedMinor,row.recordedChangeMinor)!==row.recordedReceivedMinor ||
+        !decimalAtMost(applied,limit) || (row.bucket==='COMPLETED' && applied!==limit))
+      throw new PosApiFailure('INVALID_RESPONSE');
+    seen.add(key);
+    if(row.bucket==='COMPLETED')completed.add(unit);
+    cashFunding.push(Object.freeze({currency:row.currency,minorDigits:row.minorDigits,bucket:row.bucket,
+      recordedCount:row.recordedCount,missingCount:row.missingCount,detailComplete:row.detailComplete,
+      recordedAppliedMinor:row.recordedAppliedMinor,missingAppliedMinor:row.missingAppliedMinor,
+      recordedReceivedMinor:row.recordedReceivedMinor,recordedChangeMinor:row.recordedChangeMinor}));
+  }
+  if(base.sales.currencies.some(s=>s.completedCashMinor!=='0' && !completed.has(s.currency+':'+s.minorDigits)))
+    throw new PosApiFailure('INVALID_RESPONSE');
+  return Object.freeze({...base,cashFunding:Object.freeze(cashFunding)});
+}
+
 function decodeFinancialReview(value: unknown,input: FinancialReviewQuery,page:number,limit:number):FinancialReviewPage {
   if(!strictObject(value,['merchantId','storeId','page','hasNext','entries']) ||
       typeof value.merchantId!=='string' || !UUID.test(value.merchantId) ||
@@ -1372,7 +1426,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/internal-catalog/products' | '/api/v1/terminals/eligible' |
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
-    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
+    `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/reports/day-sales-with-refunds-and-cash' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
   type PostPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
     '/api/v1/internal-price-drafts' |
@@ -1394,7 +1448,7 @@ export function createPosApiClient(options: PosApiOptions) {
     const headers: Record<string, string> = {Accept: 'application/json'};
     // OWNER roster and audit data must never be stored by HTTP intermediaries.
     // The server independently returns Cache-Control: no-store as well.
-    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-unit-conversion-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/internal-catalog/items/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
+    if (method === 'GET' && (path.startsWith('/api/v1/merchants/') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-unit-conversion-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/internal-catalog/items/') || path === '/api/v1/reports/day-sales' || path === '/api/v1/reports/day-sales-with-refunds' || path === '/api/v1/reports/day-sales-with-refunds-and-cash' || path.startsWith('/api/v1/sale-recovery/') || path === '/api/v1/financial-actions/history' || path === '/api/v1/financial-actions/pending' || path.startsWith('/api/v1/financial-actions/pending/')) ||
         (method === 'PATCH' && (path.startsWith('/api/v1/internal-price-drafts/') || path.startsWith('/api/v1/internal-catalog/products/'))) ||
         (method === 'POST' && (path.startsWith('/api/v1/internal-unit-proposals') || path.startsWith('/api/v1/internal-stock-count-proposals') || path.startsWith('/api/v1/internal-category-proposals') || path.startsWith('/api/v1/internal-price-drafts') || path.startsWith('/api/v1/internal-catalog/products') || path.startsWith('/api/v1/financial-actions/pending/') || path.startsWith('/api/v1/sale-recovery/review-requests/')))) {
       headers['Cache-Control'] = 'no-store';
@@ -2476,6 +2530,17 @@ export function createPosApiClient(options: PosApiOptions) {
       const value=await request('/api/v1/reports/day-sales-with-refunds','GET',
         verifiedAccessToken(input.accessToken),undefined,200,query);
       return decodeDaySalesRefundReport(value,input);
+    },
+    /** Read-only recorded cash details, no fallback to invented totals. */
+    async daySalesCashReport(input:DaySalesReportQuery):Promise<DaySalesCashReport> {
+      if(!input || typeof input.merchantId!=='string' || !UUID.test(input.merchantId) ||
+          typeof input.storeId!=='string' || !UUID.test(input.storeId) || !validReportDay(input.day))
+        throw new PosApiFailure('CONFIGURATION');
+      const query='?merchantId='+encodeURIComponent(input.merchantId)+
+        '&storeId='+encodeURIComponent(input.storeId)+'&day='+encodeURIComponent(input.day);
+      const value=await request('/api/v1/reports/day-sales-with-refunds-and-cash','GET',
+        verifiedAccessToken(input.accessToken),undefined,200,query);
+      return decodeDaySalesCashReport(value,input);
     },
     /** Bounded reservation-day report, not settlement or fiscal closing. */
     async daySalesReport(input: DaySalesReportQuery): Promise<DaySalesReport> {
