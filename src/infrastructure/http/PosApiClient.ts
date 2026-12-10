@@ -189,6 +189,14 @@ export type InternalCategoryReviewEvidence = Readonly<{
   version: string; decision: 'READY_FOR_FURTHER_VERIFICATION' | 'NEEDS_REVISION';
   status: 'REVIEW_ONLY_UNVERIFIED'; recordedAt: string;
 }>;
+export type InternalCategoryReviewSubmission = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; categoryId: string;
+  requestId: string; expectedVersion: string;
+  decision: InternalCategoryReviewEvidence['decision'];
+}>;
+export type InternalCategoryReviewSubmissionReceipt = Readonly<{
+  review: InternalCategoryReviewEvidence; replayed: boolean;
+}>;
 export type InternalCategoryReviewPage = Readonly<{
   merchantId: string; storeId: string; categoryId: string;
   categoryStatus: 'PROPOSED_UNVERIFIED';
@@ -1427,7 +1435,7 @@ export function createPosApiClient(options: PosApiOptions) {
     '/api/v1/identity-drafts' | '/api/v1/identity-drafts/recent' |
     `/api/v1/identity-drafts/${string}` | `/api/v1/merchants/${string}/operators` |
     `/api/v1/merchants/${string}/audit-events` | '/api/v1/reconciliation/open-cases' | '/api/v1/reports/day-sales' | '/api/v1/reports/day-sales-with-refunds' | '/api/v1/reports/day-sales-with-refunds-and-cash' | '/api/v1/sale-recovery/status' | '/api/v1/sale-recovery/reconciliation' | '/api/v1/sale-recovery/evidence' | '/api/v1/sale-recovery/review-requests' | `/api/v1/sale-recovery/review-requests/${string}` | '/api/v1/financial-actions/history' | '/api/v1/financial-actions/pending' | `/api/v1/financial-actions/pending/${string}`;
-  type PostPath = '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
+  type PostPath = `/api/v1/internal-category-proposals/${string}/reviews` | '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | `/api/v1/internal-category-proposals/products/${string}` | '/api/v1/internal-category-proposals' | '/api/v1/auth/password-login' | '/api/v1/auth/logout' |
     '/api/v1/identity-drafts' | '/api/v1/internal-catalog/products' |
     '/api/v1/internal-price-drafts' |
     `/api/v1/internal-catalog/products/${string}/disable` | `/api/v1/financial-actions/pending/${string}/reject` | `/api/v1/sale-recovery/review-requests/${string}/submit`;
@@ -1440,7 +1448,10 @@ export function createPosApiClient(options: PosApiOptions) {
     path: GetPath | PostPath | PatchPath | PutPath | DeletePath,
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     token?: string, payload?: unknown,
-    expectedStatus: 200 | 201 | 204 = 200,
+    expectedStatus: 200 | 201 | 204 | Readonly<{
+      statuses: readonly (200 | 201)[];
+      matches: (status: number, value: unknown) => boolean;
+    }> = 200,
     query = '',
   ): Promise<unknown> {
     // Build/validate headers before creating a timer. Invalid synchronous
@@ -1482,7 +1493,9 @@ export function createPosApiClient(options: PosApiOptions) {
       if (response.status === 403) {
         throw new PosApiFailure('FORBIDDEN', 403, diagnosticRequestId);
       }
-      if (!response.ok || response.status !== expectedStatus) {
+      if (!response.ok || (typeof expectedStatus === 'number'
+        ? response.status !== expectedStatus
+        : !expectedStatus.statuses.some(status => status === response.status))) {
         throw new PosApiFailure('HTTP_ERROR', response.status, diagnosticRequestId);
       }
       if (expectedStatus === 204) return undefined;
@@ -1490,6 +1503,10 @@ export function createPosApiClient(options: PosApiOptions) {
         const result = await Promise.race([response.json(), deadline]);
         if (controller.signal.aborted) {
           throw new PosApiFailure('TIMEOUT', undefined, diagnosticRequestId);
+        }
+        if (typeof expectedStatus !== 'number' &&
+            !expectedStatus.matches(response.status, result)) {
+          throw new PosApiFailure('INVALID_RESPONSE', undefined, diagnosticRequestId);
         }
         return result;
       } catch (error) {
@@ -2144,6 +2161,67 @@ export function createPosApiClient(options: PosApiOptions) {
       return {merchantId: input.merchantId, storeId: input.storeId,
         categoryId: input.categoryId, categoryStatus: 'PROPOSED_UNVERIFIED',
         page, limit, hasNext: value.hasNext, reviews};
+    },
+
+    /**
+     * Dormant explicit OWNER review EVIDENCE submission. A future caller must
+     * retain the same durable request ID and exact version across uncertainty.
+     * No generation, implicit retry, publication, approval or UI action here.
+     * The server enforces OWNER, independent reviewer and tenant permissions.
+     */
+    async submitInternalCategoryOwnerReview(
+      input: InternalCategoryReviewSubmission,
+    ): Promise<InternalCategoryReviewSubmissionReceipt> {
+      if (!input || ![input.merchantId, input.storeId, input.categoryId, input.requestId]
+          .every(id => typeof id === 'string' && id.length === 36 && UUID.test(id)) ||
+          typeof input.expectedVersion !== 'string' ||
+          !/^(0|[1-9][0-9]{0,11})$/.test(input.expectedVersion) ||
+          String(Number(input.expectedVersion)) !== input.expectedVersion ||
+          (input.decision !== 'READY_FOR_FURTHER_VERIFICATION' &&
+           input.decision !== 'NEEDS_REVISION')) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const expectedNextVersion = String(Number(input.expectedVersion) + 1);
+      const value = await request(
+        `/api/v1/internal-category-proposals/${input.categoryId}/reviews`,
+        'POST', verifiedAccessToken(input.accessToken), {
+          merchantId: input.merchantId, storeId: input.storeId,
+          requestId: input.requestId, expectedVersion: input.expectedVersion,
+          decision: input.decision,
+        }, {
+          statuses: [200, 201],
+          matches: (status, result) =>
+            strictObject(result, ['review', 'replayed']) &&
+            result.replayed === (status === 200),
+        });
+      if (!strictObject(value, ['review', 'replayed']) ||
+          typeof value.replayed !== 'boolean' ||
+          !strictObject(value.review, ['requestId', 'merchantId', 'storeId',
+            'categoryId', 'version', 'decision', 'status', 'recordedAt'])) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      const review = value.review;
+      if (typeof review.requestId !== 'string' ||
+          review.requestId.toLowerCase() !== input.requestId.toLowerCase() ||
+          typeof review.merchantId !== 'string' ||
+          review.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          typeof review.storeId !== 'string' ||
+          review.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          typeof review.categoryId !== 'string' ||
+          review.categoryId.toLowerCase() !== input.categoryId.toLowerCase() ||
+          review.version !== expectedNextVersion ||
+          review.decision !== input.decision ||
+          review.status !== 'REVIEW_ONLY_UNVERIFIED' ||
+          typeof review.recordedAt !== 'string' ||
+          !Number.isFinite(Date.parse(review.recordedAt))) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {replayed: value.replayed, review: {
+        requestId: review.requestId, merchantId: input.merchantId,
+        storeId: input.storeId, categoryId: input.categoryId,
+        version: expectedNextVersion, decision: input.decision,
+        status: 'REVIEW_ONLY_UNVERIFIED', recordedAt: review.recordedAt,
+      }};
     },
 
     /**
