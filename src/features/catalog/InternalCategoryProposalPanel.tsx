@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import InternalCategoryProposalCreatePanel from './InternalCategoryProposalCreatePanel';
 import InternalCategoryProposalProductPanel from './InternalCategoryProposalProductPanel';
 import InternalCategoryOwnerReviewHistoryPanel from './InternalCategoryOwnerReviewHistoryPanel';
+import InternalCategoryReviewSubmissionPanel, {type CategoryReviewOperatorRuntime} from './InternalCategoryReviewSubmissionPanel';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -12,6 +13,7 @@ import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessi
 type Props = Readonly<{
   palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
   merchantId: string; storeId: string;
+  categoryReviewRuntime?: CategoryReviewOperatorRuntime;
 }>;
 type Scope = Readonly<{
   bearer: string; expiresAt: string; userId: string;
@@ -28,7 +30,7 @@ function empty(scope: Scope): CategoryState {
 
 /** Merchant category PROPOSALS only; never an approved cashier taxonomy. */
 export default function InternalCategoryProposalPanel({
-  palette, baseUrl, session, merchantId, storeId,
+  palette, baseUrl, session, merchantId, storeId, categoryReviewRuntime,
 }: Props) {
   const merchant = session.context.merchants.find(m => m.id === merchantId);
   const role = merchant?.role ?? 'UNKNOWN';
@@ -252,6 +254,12 @@ export default function InternalCategoryProposalPanel({
             category={view.categories.find(item => item.id === selected.categoryId)!}/>
         </View>
       ) : null}
+      {categoryReviewRuntime ? <InternalCategoryReviewSubmissionPanel
+        palette={palette} baseUrl={baseUrl} session={session} merchantId={merchantId}
+        storeId={storeId} runtime={categoryReviewRuntime}
+        category={selected?.scope === bound ?
+          view.categories.find(item => item.id === selected.categoryId) ?? null : null}/>
+        : null}
       {hasNext ? (
         <Pressable testID="internal-category-proposal-more"
           accessibilityRole="button" accessibilityLabel="Sonraki kategori önerisi sayfası"
