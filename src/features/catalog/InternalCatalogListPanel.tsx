@@ -25,12 +25,12 @@ type Scope = Readonly<{
   session: PosSessionSnapshot;
 }>;
 type Page = Readonly<{
-  scope: Scope; loaded: boolean; page: number;
+  scope: Scope; query: string; loaded: boolean; page: number;
   hasNext: boolean; products: readonly InternalProductListItem[];
 }>;
 
 function empty(scope: Scope): Page {
-  return {scope, loaded: false, page: 0, hasNext: false, products: []};
+  return {scope, query: '', loaded: false, page: 0, hasNext: false, products: []};
 }
 
 /** Voluntary administrative read-only identities; never trusted price/stock. */
@@ -64,6 +64,9 @@ export default function InternalCatalogListPanel({
   const [categorySelection, setCategorySelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const [stockSelection, setStockSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const generation = useRef(0);
+  const actionEpoch = useRef(0);
+  const renderedGeneration = generation.current;
+  const renderedAction = actionEpoch.current;
   const pending = useRef(false);
   const allowed = () => {
     const currentMerchant = session.context.merchants.find(m => m.id === merchantId);
@@ -78,6 +81,7 @@ export default function InternalCatalogListPanel({
 
   useEffect(() => {
     generation.current++;
+    actionEpoch.current++;
     pending.current = false;
     setView(empty(scopeRef.current));
     setBusy(false);
@@ -96,6 +100,7 @@ export default function InternalCatalogListPanel({
       if (state === 'active') return;
       scopeRef.current = {...scopeRef.current};
       generation.current++;
+      actionEpoch.current++;
       pending.current = false;
       setView(empty(scopeRef.current));
       setBusy(false);
@@ -109,6 +114,7 @@ export default function InternalCatalogListPanel({
   }, []);
   useEffect(() => () => {
     generation.current++;
+    actionEpoch.current++;
     scopeRef.current = {...scopeRef.current};
   }, []);
 
@@ -116,6 +122,9 @@ export default function InternalCatalogListPanel({
   const page = view.scope === bound ? view : empty(bound);
   const visibleNotice = notice?.scope === bound ? notice.text : '';
   const hasNext = page.loaded && page.hasNext && page.page < 1000;
+  const canUsePage = () => isCurrent() && !busy && !pending.current &&
+    renderedGeneration === generation.current && page.loaded &&
+    page.query === searchRef.current.trim();
   const styles = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.lg},
@@ -155,10 +164,14 @@ export default function InternalCatalogListPanel({
   };
 
   async function load(more: boolean) {
-    if (!isCurrent() || pending.current ||
-        (more && (!page.loaded || !hasNext))) return;
+    if (!isCurrent() || busy || pending.current ||
+        renderedAction !== actionEpoch.current ||
+        (more && (!hasNext || !canUsePage()))) return;
+    // Page zero may consume the latest text before React renders the input
+    // update (scanner/Enter). Pagination must use its admitted page snapshot.
+    const requestedQuery = more ? page.query : searchRef.current.trim();
     const requestedPage = more ? page.page + 1 : 0;
-    const requestedQuery = searchRef.current.trim();
+    actionEpoch.current++;
     const epoch = ++generation.current;
     pending.current = true;
     setBusy(true);
@@ -191,7 +204,7 @@ export default function InternalCatalogListPanel({
         row.barcodes.forEach(barcode => barcodes.add(barcode));
       }
       setView({
-        scope: bound, loaded: true, page: requestedPage,
+        scope: bound, query: requestedQuery, loaded: true, page: requestedPage,
         hasNext: response.hasNext, products: [...prior, ...response.products],
       });
     } catch (error) {
@@ -223,7 +236,7 @@ export default function InternalCatalogListPanel({
         returnKeyType="search"
         onSubmitEditing={() => {void load(false);}}
         value={searchText} onChangeText={value => {
-          if (value === searchRef.current) return;
+          if (!isCurrent() || value === searchRef.current) return;
           searchRef.current = value;
           setSearchText(value);
           generation.current++;
@@ -260,7 +273,7 @@ export default function InternalCatalogListPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!isCurrent() || pending.current) return;
+              if (!canUsePage()) return;
               setSelection({scope: bound, productId: item.id});
               setPriceSelection(null);
               setCategorySelection(null);
@@ -275,7 +288,7 @@ export default function InternalCatalogListPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!isCurrent() || pending.current) return;
+              if (!canUsePage()) return;
               setPriceSelection({scope: bound, productId: item.id});
               setSelection(null);
               setCategorySelection(null);
@@ -290,7 +303,7 @@ export default function InternalCatalogListPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!isCurrent() || pending.current) return;
+              if (!canUsePage()) return;
               setCategorySelection({scope: bound, productId: item.id});
               setSelection(null);
               setPriceSelection(null);
@@ -304,7 +317,7 @@ export default function InternalCatalogListPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!isCurrent() || pending.current) return;
+              if (!canUsePage()) return;
               setStockSelection({scope: bound, productId: item.id});
               setSelection(null);
               setPriceSelection(null);
@@ -337,6 +350,11 @@ export default function InternalCatalogListPanel({
           }}
           onApplied={action => {
             if (!isCurrent()) return;
+            // Confirmed mutation invalidates any outstanding read snapshot.
+            generation.current++;
+            actionEpoch.current++;
+            pending.current = false;
+            setBusy(false);
             setSelection(null);
             setPriceSelection(null);
             setCategorySelection(null);
