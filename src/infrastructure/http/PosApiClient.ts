@@ -1426,7 +1426,7 @@ export function createPosApiClient(options: PosApiOptions) {
 
   type GetPath = '/api/v1/internal-unit-conversion-proposals' |
     `/api/v1/internal-unit-conversion-proposals/${string}` |
-    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | `/api/v1/internal-category-proposals/products/${string}` | `/api/v1/internal-category-proposals/${string}/products` | `/api/v1/internal-category-proposals/${string}/reviews` | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
+    '/api/v1/internal-unit-proposals' | '/api/v1/internal-stock-count-proposals' | '/api/v1/internal-stock-count-proposals/compare' | '/api/v1/internal-category-proposals' | `/api/v1/internal-category-proposals/products/${string}` | `/api/v1/internal-category-proposals/${string}/products` | `/api/v1/internal-category-proposals/${string}/reviews` | `/api/v1/internal-category-proposals/${string}/reviews/${string}` | '/api/v1/internal-price-drafts' | `/api/v1/internal-price-drafts/${string}` |
     `/api/v1/internal-catalog/products/${string}` |
     '/api/v1/system/ping' | '/api/v1/auth/me' | '/api/v1/auth/context' |
     '/api/v1/catalog/items/lookup' | '/api/v1/internal-catalog/items/lookup' |
@@ -2220,6 +2220,50 @@ export function createPosApiClient(options: PosApiOptions) {
         version: expectedNextVersion, decision,
         status: 'REVIEW_ONLY_UNVERIFIED', recordedAt: review.recordedAt,
       }};
+    },
+
+    /**
+     * Explicit original-owner receipt recovery for a durable review intent.
+     * Missing evidence does not prove a failed submission. Never resubmit,
+     * infer approval, or use the general review history as recovery proof.
+     */
+    async getOwnInternalCategoryReviewReceipt(
+      input: InternalCategoryReviewSubmission,
+    ): Promise<InternalCategoryReviewEvidence> {
+      if (!input) throw new PosApiFailure('CONFIGURATION');
+      const {accessToken, merchantId, storeId, categoryId, requestId, expectedVersion, decision} = input;
+      if (![merchantId, storeId, categoryId, requestId]
+          .every(id => typeof id === 'string' && id.length === 36 && UUID.test(id)) ||
+          typeof expectedVersion !== 'string' ||
+          !/^(0|[1-9][0-9]{0,11})$/.test(expectedVersion) ||
+          String(Number(expectedVersion)) !== expectedVersion ||
+          (decision !== 'READY_FOR_FURTHER_VERIFICATION' &&
+           decision !== 'NEEDS_REVISION')) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const nextVersion = String(Number(expectedVersion) + 1);
+      const query = '?merchantId=' + encodeURIComponent(merchantId) +
+        '&storeId=' + encodeURIComponent(storeId);
+      const value = await request(
+        `/api/v1/internal-category-proposals/${categoryId}/reviews/${requestId}`,
+        'GET', verifiedAccessToken(accessToken), undefined, 200, query);
+      if (!strictObject(value, ['requestId', 'merchantId', 'storeId', 'categoryId',
+          'version', 'decision', 'status', 'recordedAt']) ||
+          typeof value.requestId !== 'string' ||
+          value.requestId.toLowerCase() !== requestId.toLowerCase() ||
+          typeof value.merchantId !== 'string' ||
+          value.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' ||
+          value.storeId.toLowerCase() !== storeId.toLowerCase() ||
+          typeof value.categoryId !== 'string' ||
+          value.categoryId.toLowerCase() !== categoryId.toLowerCase() ||
+          value.version !== nextVersion || value.decision !== decision ||
+          value.status !== 'REVIEW_ONLY_UNVERIFIED' || !validIsoDate(value.recordedAt)) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {requestId: value.requestId, merchantId, storeId, categoryId,
+        version: nextVersion, decision, status: 'REVIEW_ONLY_UNVERIFIED',
+        recordedAt: value.recordedAt};
     },
 
     /**
