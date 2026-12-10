@@ -26,7 +26,8 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
   const [warning, setWarning] = useState('');
   const [padOpen, setPadOpen] = useState(false);
   const draftRef = useRef(draft);
-  const beforePad = useRef(draft);
+  const rejectedInput = useRef(false);
+  const beforePad = useRef({draft, rejected: false, warning: ''});
   const active = useRef(false);
   const epoch = useRef(0);
   const lastApplied = useRef<number|null>(null);
@@ -39,15 +40,23 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
 
   function write(value: string) {
     draftRef.current=value;
+    rejectedInput.current=false;
     setDraft(value);
     setWarning('');
   }
   function change(value: string) {
-    if (current() && !padOpen && /^\d{0,3}$/.test(value)) write(value);
+    if (!current() || padOpen) return;
+    if (/^\d{0,3}$/.test(value)) {
+      write(value);
+    } else {
+      // A refused paste must not authorize the last accepted draft.
+      rejectedInput.current=true;
+      setWarning('Adet 1 ile 999 arasında olmalı.');
+    }
   }
   function openPad() {
     if (!current() || padOpen) return;
-    beforePad.current=draftRef.current;
+    beforePad.current={draft:draftRef.current,rejected:rejectedInput.current,warning};
     epoch.current++;
     setPadOpen(true);
     write('');
@@ -56,7 +65,10 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
     if (!current() || !padOpen) return;
     epoch.current++;
     setPadOpen(false);
-    write(beforePad.current);
+    const previous=beforePad.current;
+    write(previous.draft);
+    rejectedInput.current=previous.rejected;
+    setWarning(previous.warning);
   }
   function pressKey(key: Key) {
     if (!current() || !padOpen) return;
@@ -70,7 +82,7 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
     if (!current()) return;
     const value=draftRef.current;
     const next=Number(value);
-    if (!/^\d{1,3}$/.test(value) || !Number.isSafeInteger(next) ||
+    if (rejectedInput.current || !/^\d{1,3}$/.test(value) || !Number.isSafeInteger(next) ||
         next < 1 || next > 999) {
       setWarning('Adet 1 ile 999 arasında olmalı.');
       return;
@@ -128,14 +140,14 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
           selectTextOnFocus={true}
           style={s.input}
         />
-        <Pressable
+        {!padOpen ? <Pressable
           testID={'basket-qty-apply-' + barcode}
           accessibilityRole="button"
           accessibilityLabel={description + ' adedini uygula'}
-          onPress={apply}
+          onPress={() => {if (!padOpen) apply();}}
           style={s.button}>
           <Text style={s.buttonText}>Uygula</Text>
-        </Pressable>
+        </Pressable> : null}
         {!padOpen ? <PosActionButton palette={palette}
           testID={'basket-qty-keypad-open-'+barcode} label="Tuş takımı"
           accessibilityLabel={description+' adet tuş takımını aç'} onPress={openPad}/> : null}
