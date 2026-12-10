@@ -171,3 +171,44 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+test.each([
+  ['light', false], ['dark', false], ['light', true], ['dark', true],
+] as const)(
+  '%s: used enabled share action stays consumed after native settlement (failure=%s)',
+  async (scheme, fails) => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.dismissedAction, activityType: undefined,
+    });
+    if (fails) share.mockRejectedValueOnce(new Error('synthetic native failure'));
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <DeviceDiagnosticsPanel palette={getPosPalette(scheme)}/>,
+    );});
+    const button = () => renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+      .find(node => typeof node.props.onPress === 'function')!;
+    try {
+      const used = button().props.onPress as () => void;
+      await act(async () => {used();});
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(button().props.disabled).toBe(false);
+      // A late duplicate of the previously admitted enabled native action
+      // is not a new explicit operator gesture, even after settlement.
+      await act(async () => {used(); used();});
+      expect(share).toHaveBeenCalledTimes(1);
+      if (fails) {
+        expect(renderer.root.findAllByProps({
+          testID: 'device-diagnostics-share-error',
+        }).length).toBeGreaterThan(0);
+      }
+      const fresh = button().props.onPress as () => void;
+      await act(async () => {fresh();});
+      expect(share).toHaveBeenCalledTimes(2);
+      await act(async () => {fresh(); used();});
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(renderer.root.findAllByProps({
+        testID: 'device-diagnostics-share-error',
+      })).toHaveLength(0);
+    } finally {act(() => renderer.unmount());}
+  },
+);
