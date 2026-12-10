@@ -55,3 +55,7 @@ No HTTP/native read is started by mounting this panel or returning to foreground
 - TypeScript and changed-code/test ESLint pass locally.
 
 Sample report data is explicitly labelled SAMPLE and uses the existing backend contract. No real operator, merchant or payment data is included. Exact-head Actions, native UI/device acceptance and enabled authenticated staging remain separate evidence; no production fiscal or provider operation is enabled.
+
+## 2026-12-10 | Manual read action admission
+
+Both standard and cash-detail report buttons require their rendered scope, date, foreground and generation to remain current, in addition to the existing pending-read and response checks. An accepted action consumes that generation synchronously. A callback captured from a disabled/busy render or from a prior date/session/foreground epoch cannot start a GET or clear newer verified report rows. Explicit fresh actions can still load and retry, including the initially empty screen. Three targeted Jest regressions authored; exact-head JS/source CI pending. No API, monetary calculation, fiscal closing, settlement or native journal mutation changes.
