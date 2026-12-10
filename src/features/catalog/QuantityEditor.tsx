@@ -30,8 +30,6 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
   const active = useRef(false);
   const epoch = useRef(0);
   const lastApplied = useRef<number|null>(null);
-  const accept = useRef(onQuantity);
-  useLayoutEffect(() => {accept.current=onQuantity;}, [onQuantity]);
   useLayoutEffect(() => {
     active.current=true;
     return () => {active.current=false;};
@@ -84,7 +82,7 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
     write(String(next));
     if (next !== quantity && next !== lastApplied.current) {
       lastApplied.current=next;
-      accept.current(next);
+      onQuantity(next);
     }
   }
 
