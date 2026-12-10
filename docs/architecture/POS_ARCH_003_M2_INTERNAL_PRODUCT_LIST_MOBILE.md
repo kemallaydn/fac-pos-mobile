@@ -14,3 +14,7 @@
 - `__tests__/InternalProductListClient.test.ts`: strict URL, JWT, no-store GET, exact response, leading-zero and alias preservation, default page/limit, malformed/cross-tenant/price/stock/duplicate rejection, 401/403/404/500 and offline one-shot.
 - `__tests__/InternalCatalogListPanel.test.tsx`: both themes, manual fetch, owner/manager visibility, cashier/auditor and foreign/expired hide, bounded multi-pages, duplicate-page clear, rapid taps, A→B→A old response, in-place bearer mutation, 403 revoke.
 - Full same-HEAD mobile TS/ESLint/Jest/HTTPS and source-contract CI required for merge. Device/TalkBack/physical scanner, real provider, PSP/TMS/fiscal, production onboarding/activation **NOT RUN**; parent mobile #327 and backend #178 remain OPEN.
+
+## 2026-12-10 | Verified query/page action fence
+
+Each accepted admin page stores the admitted search query. Pagination and row actions require the current rendered page generation and matching query; disabled or consumed load actions cannot replay a prior page, even if the same product ID appears in a newer result. An explicit first-page search can still use the latest text before React commits the input update (native Enter/scanner case), but it never appends old products. A confirmed product edit retires outstanding list reads and requires manual refresh. Three targeted Jest regressions authored; existing native input+Enter coverage retained. Exact-head JS/source CI required; physical-device testing not run. Historical #330 remains closed and parent #327 remains open.

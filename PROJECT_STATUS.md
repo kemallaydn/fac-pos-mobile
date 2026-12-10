@@ -1998,3 +1998,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-024 exclusive quantity input
 
 - Block accidental commit after malformed paste, restore rejected input state on keypad cancel, expose one apply action for the active input mode. Three Jest cases; local tests NOT RUN. Exact-head CI and physical Android acceptance pending. No financial, inventory or hardware authority change. #88 remains open.
+
+## 2026-12-10 | POS-ARCH-003 M2 verified admin page snapshot fence
+
+- Parent #327 remains open; historical M2 #330 closed. Bind accepted manager list page to its exact query and retire consumed read actions. Reject obsolete More and row callbacks across query/refresh/page generations and disabled renders; preserve same-batch native input + Enter for page zero only. Confirmed edit invalidates outstanding read. Three Jest regressions authored (light/dark query/page/action fencing, confirmed edit vs delayed page). Local/device tests NOT RUN; require both exact-head CI workflows before merge. No API, live pricing, stock, payment or production changes.
