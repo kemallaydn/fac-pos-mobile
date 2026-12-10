@@ -4,6 +4,8 @@ import {createCategoryReviewJournal,
   type NativeCategoryReviewJournal} from '../../infrastructure/sqlite/CategoryReviewJournal';
 import {getRuntimeCategoryReviewJournal} from '../../infrastructure/sqlite/RuntimeCategoryReviewJournal';
 import type {CategoryReviewOperatorRuntime} from './InternalCategoryReviewSubmissionPanel';
+import type {CategoryReviewScope, CategoryReviewTarget, PendingCategoryReview}
+  from './createCategoryReviewSubmission';
 
 /** An absent, revoked or throwing native module is not an available journal. */
 export function currentCategoryReviewNative(): NativeCategoryReviewJournal | undefined {
@@ -22,25 +24,25 @@ export function currentCategoryReviewNative(): NativeCategoryReviewJournal | und
  */
 export function createRuntimeCategoryReviewOperator(
     port: NativeCategoryReviewJournal): CategoryReviewOperatorRuntime {
-  const available = () => currentCategoryReviewNative() === port;
+  const available = () => port !== undefined && currentCategoryReviewNative() === port;
   const requireAvailable = () => {
     if (!available()) throw new Error('Category review runtime unavailable');
   };
   const adapter = createCategoryReviewJournal(() => available() ? port : undefined);
   const journal: CategoryReviewOperatorRuntime['journal'] = Object.freeze({
-    async pending(scope) {
+    async pending(scope: CategoryReviewScope) {
       requireAvailable();
       const result = await adapter.pending(scope);
       requireAvailable();
       return result;
     },
-    async prepare(scope, target) {
+    async prepare(scope: CategoryReviewScope, target: CategoryReviewTarget) {
       requireAvailable();
       const result = await adapter.prepare(scope, target);
       requireAvailable();
       return result;
     },
-    async observe(scope, pending) {
+    async observe(scope: CategoryReviewScope, pending: PendingCategoryReview) {
       requireAvailable();
       await adapter.observe(scope, pending);
       requireAvailable();
@@ -49,7 +51,8 @@ export function createRuntimeCategoryReviewOperator(
   return Object.freeze({
     available,
     journal,
-    async readReadiness({baseUrl, accessToken, merchantId, storeId, categoryId}):
+    async readReadiness({baseUrl, accessToken, merchantId, storeId, categoryId}:
+        Parameters<CategoryReviewOperatorRuntime['readReadiness']>[0]):
         Promise<InternalCategoryReviewReadiness> {
       requireAvailable();
       const origin = canonicalPosApiOrigin(baseUrl);
