@@ -38,7 +38,24 @@ export function createScopedSaleRecoveryRead(getNative: () => NativeScopedRead |
     if (origin !== scope.origin || ids.some(id => typeof id !== 'string' || !UUID.test(id)))
       throw new Error('Invalid recovery scope');
     const [actor, merchant, store, terminal] = ids.map(id => id.toLowerCase());
-    const result = await native.pendingFor(origin, actor, merchant, store, terminal);
+    // A silent Android bridge is unavailable, never an empty journal.
+    // Bound the read without retrying or mutating native state. A late
+    // transaction UUID cannot escape this already-settled Promise.race.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let result: unknown;
+    try {
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Local recovery unavailable')), 5000);
+      });
+      result = await Promise.race([
+        deadline,
+        Promise.resolve().then(() => native.pendingFor(origin, actor, merchant, store, terminal)),
+      ]);
+    } catch {
+      throw new Error('Local recovery unavailable');
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
     if (result === null) return null;
     if (typeof result !== 'string' || !UUID.test(result) || result !== result.toLowerCase())
       throw new Error('Invalid recovery response');
