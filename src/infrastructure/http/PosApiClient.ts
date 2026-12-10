@@ -2181,13 +2181,12 @@ export function createPosApiClient(options: PosApiOptions) {
            input.decision !== 'NEEDS_REVISION')) {
         throw new PosApiFailure('CONFIGURATION');
       }
-      const expectedNextVersion = String(Number(input.expectedVersion) + 1);
+      const {accessToken, merchantId, storeId, categoryId, requestId, expectedVersion, decision} = input;
+      const expectedNextVersion = String(Number(expectedVersion) + 1);
       const value = await request(
-        `/api/v1/internal-category-proposals/${input.categoryId}/reviews`,
-        'POST', verifiedAccessToken(input.accessToken), {
-          merchantId: input.merchantId, storeId: input.storeId,
-          requestId: input.requestId, expectedVersion: input.expectedVersion,
-          decision: input.decision,
+        `/api/v1/internal-category-proposals/${categoryId}/reviews`,
+        'POST', verifiedAccessToken(accessToken), {
+          merchantId, storeId, requestId, expectedVersion, decision,
         }, {
           statuses: [200, 201],
           matches: (status, result) =>
@@ -2202,24 +2201,23 @@ export function createPosApiClient(options: PosApiOptions) {
       }
       const review = value.review;
       if (typeof review.requestId !== 'string' ||
-          review.requestId.toLowerCase() !== input.requestId.toLowerCase() ||
+          review.requestId.toLowerCase() !== requestId.toLowerCase() ||
           typeof review.merchantId !== 'string' ||
-          review.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
+          review.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
           typeof review.storeId !== 'string' ||
-          review.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
+          review.storeId.toLowerCase() !== storeId.toLowerCase() ||
           typeof review.categoryId !== 'string' ||
-          review.categoryId.toLowerCase() !== input.categoryId.toLowerCase() ||
+          review.categoryId.toLowerCase() !== categoryId.toLowerCase() ||
           review.version !== expectedNextVersion ||
-          review.decision !== input.decision ||
+          review.decision !== decision ||
           review.status !== 'REVIEW_ONLY_UNVERIFIED' ||
           typeof review.recordedAt !== 'string' ||
           !Number.isFinite(Date.parse(review.recordedAt))) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return {replayed: value.replayed, review: {
-        requestId: review.requestId, merchantId: input.merchantId,
-        storeId: input.storeId, categoryId: input.categoryId,
-        version: expectedNextVersion, decision: input.decision,
+        requestId: review.requestId, merchantId, storeId, categoryId,
+        version: expectedNextVersion, decision,
         status: 'REVIEW_ONLY_UNVERIFIED', recordedAt: review.recordedAt,
       }};
     },
