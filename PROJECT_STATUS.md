@@ -740,6 +740,10 @@ For the cross-repository gate matrix see [POS-INT-007](docs/POS_INT_007_CROSS_RE
 - Backend #66 is pending/default-off. Node/Jest tests staged, exact-head CI NOT RUN. Physical device and authenticated enabled staging E2E OPEN. See `docs/POS_MOB_026_DAY_SALES_REPORT.md`.
 
 
+## 2026-12-10 | POS-MOB-025 reconciliation review current-scope action admission
+
+- Bind manual initial and next-page reconciliation reads to the current rendered scope and generation. Require actual active AppState at dispatch and completion, reject consumed, disabled or stale callbacks, and hide old scope results/notices before invalidation effects. Preserve explicit fresh reads, role restrictions and read-only metadata. Three targeted Jest cases authored; local/device tests NOT RUN. Exact-head JS/source CI required before merge. No settlement, approval, refund, payment or provider changes.
+
 ## POS-MOB-025: Store reconciliation review panel (2026-11-24)
 
 - Explicit read-only OPEN case list for currently authorized OWNER/MANAGER/assigned AUDITOR scope; CASHIER hidden, strict typed GET verifies store/merchant and allowlisted metadata. Page controls, background/session invalidation and generic denial states. No local storage, resolution, retry or payment. Backend PR #54 required; flag default-off and production-off.
