@@ -1,0 +1,12 @@
+# LEG-017 #81 | Durable category review intent (native source only)
+
+Companion mobile #392 supplies the dormant typed client for backend #253's independent OWNER review evidence. A transient React state UUID cannot safely survive process death after a request with uncertain outcome.
+
+CategoryReviewSubmissionJournal is a native-only, unregistered SQLiteOpenHelper. It commits a native UUIDv4 and the exact original HTTPS-origin hash/actor/merchant/store/category/expected version/decision before returning an intent. No bearer token, actual URL, customer, amount, provider response or financial information is retained. The expected version is an exact integer from zero through 999999999999; the only decisions are READY_FOR_FURTHER_VERIFICATION and NEEDS_REVISION.
+
+- One UNRESOLVED intent per origin/actor/merchant across stores. A different store cannot adopt the existing request or prepare another one for that scope while unresolved.
+- The category/version identity is unique in the same origin/actor/merchant even after observation; changing decision/store or using INSERT OR REPLACE cannot overwrite history. A later version may be prepared only once the previous intent is observed.
+- Only exact scope/target/request compare-and-set UNRESOLVED -> OBSERVED is allowed; all identity fields and history are immutable. No cancellation/timeout reset, delete or auto-resend. Uncertainty remains unresolved, including when no server evidence can be located.
+- The future authenticated coordinator must check the original actor, scope, request, category, version+1 and decision against trusted backend evidence before calling observe. This source class itself does not fetch or verify a server response and is not an authorization decision. OBSERVED is not a published or approved category.
+
+Eight Python SQLite schema/source tests exercise restart, uniqueness, cross-store/actor/origin isolation, exact compare-and-set, malformed states/versions, immutability and commit-before-return. Existing CI discovers sqlite_*_test.py; no native compilation/instrumentation or Android runtime evidence at authoring. The UI, bridge, secure origin-hash construction, session gate, explicit submit/reconciliation workflow and policy for unrecoverable denials still require separate implementation/acceptance. No money, price, stock, vendor SDK, production flags or category approval changes. #81 remains open.
