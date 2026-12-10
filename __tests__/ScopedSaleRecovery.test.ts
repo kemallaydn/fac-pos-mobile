@@ -140,8 +140,8 @@ test('late native rejection is handled, while real empty remains distinct from t
 
 test('successful and rejected scoped reads clear their own deadline',async()=>{
   jest.useFakeTimers();
-  const scheduled=jest.spyOn(global,'setTimeout');
-  const cleared=jest.spyOn(global,'clearTimeout');
+  const scheduled=jest.spyOn(globalThis,'setTimeout');
+  const cleared=jest.spyOn(globalThis,'clearTimeout');
   try {
     const pendingFor=jest.fn().mockResolvedValueOnce(clientTransactionId)
       .mockRejectedValueOnce(new Error('private native diagnostic'));
