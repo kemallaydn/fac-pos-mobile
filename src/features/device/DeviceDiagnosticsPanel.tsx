@@ -24,6 +24,8 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
   const latestSummary = useRef('');
   latestSummary.current = buildPublicDeviceSupportSummary(runtimeMetrics);
   const sharing = useRef(false);
+  const actionGeneration = useRef(0);
+  const [renderedActionGeneration, setRenderedActionGeneration] = useState(0);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
@@ -36,8 +38,13 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
 
   async function shareSummary() {
     // Native share-sheet callbacks may be retained after unmount or re-render.
-    if (!mounted.current || sharing.current) return;
-    sharing.current = true; // Synchronous double-tap gate before React re-render.
+    if (!mounted.current || sharing.current || busy ||
+        renderedActionGeneration !== actionGeneration.current) return;
+    // Consume this enabled action before invoking the native sheet. A fresh
+    // generation renders even when a resolved promise batches busy true/false.
+    const nextGeneration = ++actionGeneration.current;
+    sharing.current = true;
+    setRenderedActionGeneration(nextGeneration);
     setBusy(true);
     setShareFailed(false);
     try {
