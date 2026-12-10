@@ -184,3 +184,50 @@ test.each(['light', 'dark'] as const)(
     } finally {v.close();}
   },
 );
+
+test.each(['light','dark'] as const)(
+  '%s multiple aliases stay compact until selected and exact matching barcode is visible first',
+  scheme => {
+    const aliases=Array.from({length:200},(_,i)=>'00'+String(i).padStart(4,'0'));
+    const product={...apple,barcodes:aliases};
+    const v=render([product,pear],scheme);
+    const count=()=>String(v.nodes('internal-terminal-alias-count')[0].props.children);
+    const more=()=>v.nodes('internal-terminal-alias-more')
+      .find(n=>typeof n.props.onPress==='function')!;
+    try{
+      expect(JSON.stringify(v.view.toJSON())).toContain('200 barkod');
+      expect(JSON.stringify(v.view.toJSON())).not.toContain(aliases[199]);
+      expect(v.nodes('internal-terminal-alias-preview')).toHaveLength(0);
+      v.type(aliases[199]);
+      expect(JSON.stringify(v.view.toJSON())).toContain(aliases[199]);
+      act(()=>v.button(product.id).props.onPress());
+      expect(count()).toBe('Barkodlar: 20 / 200');
+      const matched=v.nodes('internal-terminal-alias-'+aliases[199])[0];
+      expect(matched.props.children).toBe(aliases[199]);
+      expect(matched.props.selectable).toBe(true);
+      expect(v.nodes('internal-terminal-alias-'+aliases[198])).toHaveLength(0);
+      const firstMore=more().props.onPress;
+      act(()=>{firstMore();firstMore();});
+      expect(count()).toBe('Barkodlar: 40 / 200');
+      for(let step=0;step<8;step++)act(()=>more().props.onPress());
+      expect(count()).toBe('Barkodlar: 200 / 200');
+      expect(v.nodes('internal-terminal-alias-more')).toHaveLength(0);
+      expect(v.nodes('internal-terminal-alias-'+aliases[198]).length).toBeGreaterThan(0);
+      v.type('');
+      expect(v.nodes('internal-terminal-alias-preview')).toHaveLength(0);
+      act(()=>v.button(product.id).props.onPress());
+      expect(count()).toBe('Barkodlar: 20 / 200');
+      act(()=>v.button(pear.id).props.onPress());
+      expect(count()).toBe('Barkodlar: 1 / 1');
+      expect(v.nodes('internal-terminal-alias-'+aliases[0])).toHaveLength(0);
+      act(()=>v.button(product.id).props.onPress());
+      expect(count()).toBe('Barkodlar: 20 / 200');
+      v.update([{...product,barcodes:['00077']},pear]);
+      expect(v.nodes('internal-terminal-alias-preview')).toHaveLength(0);
+      act(()=>v.button(product.id).props.onPress());
+      expect(count()).toBe('Barkodlar: 1 / 1');
+      expect(v.nodes('internal-terminal-alias-00077').length).toBeGreaterThan(0);
+      expect(v.nodes('internal-terminal-alias-'+aliases[0])).toHaveLength(0);
+    }finally{v.close();}
+  },
+);
