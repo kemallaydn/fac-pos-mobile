@@ -34,7 +34,7 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
   useLayoutEffect(() => {accept.current=onQuantity;}, [onQuantity]);
   useLayoutEffect(() => {
     active.current=true;
-    return () => {active.current=false;epoch.current++;};
+    return () => {active.current=false;};
   }, []);
   const renderEpoch = epoch.current;
   const current = () => active.current && renderEpoch===epoch.current;
