@@ -40,7 +40,8 @@ internal class RecoveryTestContext(base: Context, private val prefix: String) : 
         const val SALE_DB = "fac_pos_sale_recovery_v1.db"
         const val DECISION_DB = "fac_pos_financial_decision_recovery_v1.db"
         const val OUTBOX_DB = "fac_pos_status_read_outbox_v1.db"
-        private val DATABASES = listOf(HOLD_DB, SALE_DB, DECISION_DB, OUTBOX_DB)
+        const val CATEGORY_DB = "fac_pos_category_review_submission_v1.db"
+        private val DATABASES = listOf(HOLD_DB, SALE_DB, DECISION_DB, OUTBOX_DB, CATEGORY_DB)
     }
 }
 

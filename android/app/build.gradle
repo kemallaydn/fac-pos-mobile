@@ -91,6 +91,7 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Release and ordinary debug builds retain the read-only HOLD flow.
         buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED", "false"
+        buildConfigField "boolean", "CATEGORY_REVIEW_SUBMISSION_ENABLED", "false"
     }
     signingConfigs {
         debug {
@@ -104,6 +105,8 @@ android {
         debug {
             buildConfigField "boolean", "HOLD_REVIEW_SUBMISSION_ENABLED",
                 (project.findProperty("facPosHoldReviewSubmission") == "true").toString()
+            buildConfigField "boolean", "CATEGORY_REVIEW_SUBMISSION_ENABLED",
+                (project.findProperty("facPosCategoryReviewSubmission") == "true").toString()
             signingConfig signingConfigs.debug
         }
         release {
