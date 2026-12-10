@@ -48,11 +48,12 @@ export default function FinancialReviewPanel({
   const [renderedGeneration,setRenderedGeneration]=useState(0);
   const pending=useRef(false);
   const [foreground,setForeground]=useState(AppState.currentState==='active');
+  // Capture the individual identity values as well as the session object.
+  const {accessToken,accessTokenExpiresAt:expiresAt,context}=session;
+  const actorId=session.user.id;
   const viewIdentity=useMemo<ViewIdentity>(()=>({baseUrl,session,
-    accessToken:session.accessToken,expiresAt:session.accessTokenExpiresAt,
-    actorId:session.user.id,context:session.context,merchantId,storeId,scopeKey,recoveryRefresh,
-  }),[baseUrl,session,session.accessToken,session.accessTokenExpiresAt,session.user.id,
-    session.context,merchantId,storeId,scopeKey,recoveryRefresh]);
+    accessToken,expiresAt,actorId,context,merchantId,storeId,scopeKey,recoveryRefresh,
+  }),[baseUrl,session,accessToken,expiresAt,actorId,context,merchantId,storeId,scopeKey,recoveryRefresh]);
   const liveIdentity=useRef<ViewIdentity|null>(viewIdentity);
   liveIdentity.current=viewIdentity;
   const [shownIdentity,setShownIdentity]=useState<ViewIdentity|null>(null);
