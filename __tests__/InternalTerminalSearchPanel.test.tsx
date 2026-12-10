@@ -476,7 +476,15 @@ test.each(['light','dark'] as const)(
       expect(rows(first[0].id).length).toBeGreaterThan(0);
       expect(rows(second[0].id).length).toBeGreaterThan(0);
       expect(rows(last[0].id).length).toBeGreaterThan(0);
-      expect(JSON.stringify(v.renderer.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma 41');
+      expect(v.button('internal-terminal-local-select-'+last[0].id)
+        .props.accessibilityState.selected).toBe(true);
+      const preview=v.renderer.root.findAllByProps({
+        testID:'internal-terminal-local-selection',
+      })[0];
+      expect(preview).toBeDefined();
+      expect(preview.findAll(node=>Array.isArray(node.props.children) &&
+        node.props.children.join('') === 'Yalnız kimlik önizlemesi: Elma 41').length)
+        .toBeGreaterThan(0);
       await act(async()=>{submit()();});
       expect(fetch.mock.calls.map(args=>args[0].page)).toEqual([0,1,2,0]);
       expect(v.rows().length).toBeGreaterThan(0);
