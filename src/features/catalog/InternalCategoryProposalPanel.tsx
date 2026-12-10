@@ -55,6 +55,7 @@ export default function InternalCategoryProposalPanel({
   }> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
+  const renderedGeneration = generation.current;
 
   const allowed = () => {
     const current = session.context.merchants.find(m => m.id === merchantId);
@@ -134,9 +135,11 @@ export default function InternalCategoryProposalPanel({
     return 'Kategori önerileri alınamadı.';
   }
 
+  const canUseRenderedAction = () => isCurrent() && !busy && !pending.current &&
+    generation.current === renderedGeneration;
+
   async function load(more: boolean) {
-    if (!isCurrent() || pending.current ||
-        (more && (!view.loaded || !hasNext))) return;
+    if (!canUseRenderedAction() || (more && (!view.loaded || !hasNext))) return;
     const requestedPage = more ? view.page + 1 : 0;
     const epoch = ++generation.current;
     pending.current = true;
@@ -153,11 +156,19 @@ export default function InternalCategoryProposalPanel({
           page: requestedPage, limit: 20,
         });
       if (epoch !== generation.current || !isCurrent()) return;
+      if (result.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
+          result.storeId.toLowerCase() !== storeId.toLowerCase() ||
+          result.page !== requestedPage || result.limit !== 20 ||
+          result.categories.length > 20 ||
+          (result.hasNext && result.categories.length !== 20)) {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
       const prior = more ? view.categories : [];
       const ids = new Set(prior.map(x => x.id.toLowerCase()));
       const codes = new Set(prior.map(x => x.code));
       for (const row of result.categories) {
         if (row.status !== 'PROPOSED_UNVERIFIED' ||
+            row.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
             ids.has(row.id.toLowerCase()) || codes.has(row.code)) {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
@@ -213,7 +224,7 @@ export default function InternalCategoryProposalPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!isCurrent() || pending.current ||
+              if (!canUseRenderedAction() ||
                   !view.categories.some(row => row.id === item.id &&
                     row.code === item.code &&
                     row.status === 'PROPOSED_UNVERIFIED') ||
