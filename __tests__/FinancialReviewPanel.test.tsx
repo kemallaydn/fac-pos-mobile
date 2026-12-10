@@ -210,8 +210,7 @@ function intentFixture() {
   const history=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[]});
   const decision=jest.fn().mockResolvedValue({merchantId,storeId,requestId:userId,state:'PENDING'});
   jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
-    rejectFinancialAction:reject,financialHistory:history,financialDecisionStatus:decision}
-    as unknown as ReturnType<typeof createPosApiClient>);
+    rejectFinancialAction:reject,financialHistory:history,financialDecisionStatus:decision} as unknown as ReturnType<typeof createPosApiClient>);
   return {review,detail,reject,history,decision};
 }
 
