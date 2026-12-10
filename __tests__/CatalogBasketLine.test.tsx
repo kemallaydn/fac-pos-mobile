@@ -106,3 +106,14 @@ test('last item decrement announces deletion without changing callback', () => {
   expect(onQuantity).toHaveBeenCalledWith(id, 0);
   act(() => renderer.unmount());
 });
+
+test('live basket line keypad applies only its own barcode',()=>{
+  const {renderer,onQuantity,button}=mount(3);
+  try {
+    act(()=>button('basket-qty-keypad-open-'+id)!.props.onPress());
+    act(()=>button('basket-qty-key-'+id+'-2')!.props.onPress());
+    act(()=>button('basket-qty-key-'+id+'-5')!.props.onPress());
+    act(()=>button('basket-qty-keypad-confirm-'+id)!.props.onPress());
+    expect(onQuantity.mock.calls).toEqual([[id,25]]);
+  }finally{act(()=>renderer.unmount());}
+});
