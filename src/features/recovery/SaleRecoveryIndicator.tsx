@@ -6,25 +6,58 @@ import {readSaleRecovery, type SaleRecoveryState} from '../../infrastructure/sql
 type State = SaleRecoveryState | 'CHECKING';
 
 export default function SaleRecoveryIndicator({palette}:Readonly<{palette:PosPalette}>) {
-  const [state,setState]=useState<State>('CHECKING');
+  const [state,setState]=useState<State>('UNAVAILABLE');
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
   const generation=useRef(0);
-  const refresh=useCallback(async()=>{
-    const token=++generation.current;
-    setState('CHECKING');
-    const result=await readSaleRecovery();
-    if(token===generation.current)setState(result);
+  const mounted=useRef(false);
+  const foregroundRef=useRef(false);
+  const pending=useRef(false);
+  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const invalidate=useCallback(()=>{
+    generation.current++;
+    pending.current=false;
+    if(timer.current!==null){clearTimeout(timer.current);timer.current=null;}
   },[]);
+  const refresh=useCallback(()=>{
+    if(!mounted.current||!foregroundRef.current||AppState.currentState!=='active'||pending.current)return;
+    const token=++generation.current;
+    pending.current=true;
+    setState('CHECKING');
+    const finish=(result:unknown)=>{
+      if(!mounted.current||token!==generation.current)return;
+      invalidate();
+      if(foregroundRef.current&&AppState.currentState==='active'){
+        setState(result==='EMPTY'||result==='BLOCKED'?result:'UNAVAILABLE');
+      }else{
+        setState('UNAVAILABLE');
+      }
+    };
+    // Bound the read, not the native operation. A silent native bridge cannot
+    // hold the UI forever or publish a late EMPTY after the deadline.
+    timer.current=setTimeout(()=>finish('UNAVAILABLE'),5000);
+    try {Promise.resolve(readSaleRecovery()).then(finish,()=>finish('UNAVAILABLE'));}
+    catch {finish('UNAVAILABLE');}
+  },[invalidate]);
   useEffect(()=>{
-    if(AppState.currentState===null || AppState.currentState==='active' || AppState.currentState==='unknown') {
-      void refresh();
-    }
-    const sub=AppState.addEventListener('change',next=>{
-      if(next==='active'){void refresh();}
-      else {generation.current++;setState('CHECKING');}
-    });
-    const invalidateRequests=()=>{generation.current++;};
-    return ()=>{invalidateRequests();sub.remove();};
-  },[refresh]);
+    mounted.current=true;
+    const applyForeground=(active:boolean)=>{
+      if(!mounted.current)return;
+      if(active===foregroundRef.current)return;
+      foregroundRef.current=active;
+      setForeground(active);
+      if(active){refresh();}
+      else {invalidate();setState('UNAVAILABLE');}
+    };
+    const sub=AppState.addEventListener('change',next=>applyForeground(next==='active'));
+    applyForeground(AppState.currentState==='active');
+    return ()=>{
+      mounted.current=false;
+      foregroundRef.current=false;
+      invalidate();
+      sub.remove();
+    };
+  },[invalidate,refresh]);
+  const disabled=!foreground||state==='CHECKING';
   const s=StyleSheet.create({
     box:{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:space.md,
       marginBottom:space.lg,backgroundColor:palette.surface},
@@ -42,8 +75,8 @@ export default function SaleRecoveryIndicator({palette}:Readonly<{palette:PosPal
     <Text style={s.title}>Satış kurtarma durumu</Text>
     <Text testID="sale-recovery-message" style={s.message} accessibilityLiveRegion="polite">{message[state]}</Text>
     <Pressable testID="sale-recovery-refresh" accessibilityRole="button"
-      disabled={state==='CHECKING'} accessibilityState={{disabled:state==='CHECKING'}}
-      onPress={()=>{void refresh();}} style={s.button}>
+      disabled={disabled} accessibilityState={{disabled}}
+      onPress={refresh} style={s.button}>
       <Text style={s.title}>Yerel kaydı yeniden kontrol et</Text>
     </Pressable>
   </View>;
