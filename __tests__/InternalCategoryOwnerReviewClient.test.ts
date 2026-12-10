@@ -245,3 +245,113 @@ test('review submission hard deadline leaves remote outcome unknown and sends on
     .rejects.toMatchObject({kind: 'TIMEOUT'});
   expect(transport).toHaveBeenCalledTimes(1);
 });
+
+test('exact own review receipt uses one authenticated no-store GET with no body', async () => {
+  const {client, transport} = server(createdReview);
+  await expect(client.getOwnInternalCategoryReviewReceipt(submission)).resolves.toEqual(createdReview);
+  expect(transport).toHaveBeenCalledTimes(1);
+  const [url, opts] = jest.mocked(transport).mock.calls[0];
+  expect(new URL(url).pathname).toBe(
+    '/api/v1/internal-category-proposals/' + categoryId + '/reviews/' + requestId);
+  expect(Object.fromEntries(new URL(url).searchParams)).toEqual({merchantId, storeId});
+  expect(opts.method).toBe('GET');
+  expect(opts.body).toBeUndefined();
+  expect(opts.redirect).toBe('error');
+  expect(opts.headers.Authorization).toBe('Bearer MEMORY_TOKEN');
+  expect(opts.headers['Cache-Control']).toBe('no-store');
+});
+
+test.each([['0', '1'], ['999999999999', '1000000000000']] as const)(
+  'exact recovery version boundary %s', async (expectedVersion, version) => {
+    const evidence = {...createdReview, version, decision: 'NEEDS_REVISION',
+      recordedAt: '2026-12-08T12:00:00.123456789Z'};
+    await expect(server(evidence).client.getOwnInternalCategoryReviewReceipt({
+      ...submission, expectedVersion, decision: 'NEEDS_REVISION',
+    })).resolves.toEqual(evidence);
+  },
+);
+
+test.each([
+  {...submission, merchantId: 'bad'}, {...submission, storeId: 'bad'},
+  {...submission, categoryId: 'bad'}, {...submission, requestId: 'bad'},
+  {...submission, requestId: requestId + '\n'},
+  {...submission, expectedVersion: '01'}, {...submission, expectedVersion: '-1'},
+  {...submission, expectedVersion: '1.0'}, {...submission, expectedVersion: '1\n'},
+  {...submission, expectedVersion: '1000000000000'},
+  {...submission, expectedVersion: 1}, {...submission, decision: 'APPROVED'},
+  {...submission, accessToken: 'bad\nAuthorization: injected'},
+])('malformed recovery intent never reaches the transport %#', async invalid => {
+  const {client, transport} = server(createdReview);
+  await expect(client.getOwnInternalCategoryReviewReceipt(
+    invalid as InternalCategoryReviewSubmission,
+  )).rejects.toMatchObject({kind: 'CONFIGURATION'});
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test.each([
+  {...createdReview, requestId: secondId}, {...createdReview, merchantId: storeId},
+  {...createdReview, storeId: otherStore}, {...createdReview, categoryId: otherCategory},
+  {...createdReview, version: '1'}, {...createdReview, version: '02'},
+  {...createdReview, decision: 'NEEDS_REVISION'}, {...createdReview, status: 'APPROVED'},
+  {...createdReview, recordedAt: '2026-02-30T12:00:00Z'},
+  {...createdReview, recordedAt: '2026-12-08T24:00:00Z'},
+  {...createdReview, recordedAt: '2026-12-08'},
+  {...createdReview, recordedAt: 'BAD'},
+  {...createdReview, approved: true}, {...createdReview, reviewerId: secondId},
+  {review: createdReview, replayed: true}, page, null,
+])('nonmatching or malformed evidence cannot resolve the original intent %#', async evidence => {
+  const {client, transport} = server(evidence);
+  await expect(client.getOwnInternalCategoryReviewReceipt(submission))
+    .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test.each([[401, 'UNAUTHORIZED'], [403, 'FORBIDDEN'], [404, 'HTTP_ERROR'],
+  [409, 'HTTP_ERROR'], [500, 'HTTP_ERROR'], [201, 'HTTP_ERROR']] as const)(
+  'recovery HTTP %d never infers failure or resends the original mutation', async (status, kind) => {
+    const {client, transport} = server(createdReview, status);
+    await expect(client.getOwnInternalCategoryReviewReceipt(submission))
+      .rejects.toMatchObject({kind, status});
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(transport).mock.calls[0][1].method).toBe('GET');
+  },
+);
+
+test('exact receipt check uses the original dispatched fields after caller edits', async () => {
+  let complete!: (body: unknown) => void;
+  const body = new Promise<unknown>(resolve => {complete = resolve;});
+  const transport: HttpTransport = jest.fn(async () => ({
+    status: 200, ok: true, json: () => body,
+  }));
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000,
+  });
+  const mutable = {...submission};
+  const pending = client.getOwnInternalCategoryReviewReceipt(mutable);
+  mutable.storeId = otherStore;
+  mutable.expectedVersion = '4';
+  mutable.decision = 'NEEDS_REVISION';
+  complete(createdReview);
+  await expect(pending).resolves.toEqual(createdReview);
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('offline recovery leaves intent unresolved without fallback', async () => {
+  const transport: HttpTransport = jest.fn(async () => {throw new Error('offline');});
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000,
+  });
+  await expect(client.getOwnInternalCategoryReviewReceipt(submission))
+    .rejects.toMatchObject({kind: 'NETWORK_UNAVAILABLE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('exact receipt recovery timeout never triggers a POST or retry', async () => {
+  const transport: HttpTransport = jest.fn(async () => new Promise<never>(() => {}));
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 100,
+  });
+  await expect(client.getOwnInternalCategoryReviewReceipt(submission))
+    .rejects.toMatchObject({kind: 'TIMEOUT'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
