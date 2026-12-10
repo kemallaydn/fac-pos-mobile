@@ -6,14 +6,19 @@ import type {InternalProductListItem} from '../../infrastructure/http/PosApiClie
 type Props = Readonly<{
   palette: PosPalette;
   products: readonly InternalProductListItem[];
+  serverQuery?: string;
 }>;
 type Choice = Readonly<{id: string; epoch: number}>;
 const ALIAS_PREVIEW_STEP = 20;
 
-function primaryBarcode(barcodes: readonly string[], needle: string): string {
-  return (needle ? barcodes.find(code => code.toLocaleLowerCase('tr-TR') === needle) ??
+function primaryBarcode(barcodes: readonly string[], filter: string,
+  serverQuery: string): string {
+  const exact = filter.trim();
+  const needle = exact.toLocaleLowerCase('tr-TR');
+  return (needle ? barcodes.find(code => code === exact) ??
+    barcodes.find(code => code.toLocaleLowerCase('tr-TR') === needle) ??
     barcodes.find(code => code.toLocaleLowerCase('tr-TR').includes(needle)) : undefined) ??
-    barcodes[0] ?? '';
+    barcodes.find(code => code === serverQuery) ?? barcodes[0] ?? '';
 }
 
 /** Explicitly selected identity only; exact strings, never parsed as numbers. */
@@ -50,16 +55,18 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
 }
 
 /** Local identity-only suggestions: no network, basket, stock or price authority. */
-export default function InternalCatalogResultPicker({palette, products}: Props) {
+export default function InternalCatalogResultPicker({palette, products, serverQuery = ''}: Props) {
   const [filter, setFilter] = useState('');
   const [focused, setFocused] = useState<Choice | null>(null);
   const [selection, setSelection] = useState<Choice | null>(null);
   const generation = useRef(0);
   const priorProducts = useRef(products);
+  const priorQuery = useRef(serverQuery);
   // Fresh verified rows revoke even a same-ID old selection. Monotonic epochs
   // also prevent A->B->A result sets from resurrecting stale native callbacks.
-  if (priorProducts.current !== products) {
+  if (priorProducts.current !== products || priorQuery.current !== serverQuery) {
     priorProducts.current = products;
+    priorQuery.current = serverQuery;
     generation.current++;
   }
   const renderedGeneration = generation.current;
@@ -150,14 +157,14 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
       {visible.map(product => {
         const isFocused = product.id === currentFocused?.id;
         const isSelected = product.id === selected?.id;
-        const representative = primaryBarcode(product.barcodes, needle);
+        const representative = primaryBarcode(product.barcodes, filter, serverQuery);
         return (
           <View key={product.id}
             testID={'internal-terminal-search-item-' + product.id}>
             <Pressable testID={'internal-terminal-local-select-' + product.id}
               accessibilityRole="button"
               accessibilityLabel={'Onaysız ürün kimliğini önizle: ' +
-                product.description + ', ' + product.sku}
+                product.description + ', ' + product.sku + ', ' + representative}
               accessibilityState={{selected: isSelected}}
               onPress={() => choose(product.id)}
               style={[s.row, (isFocused || isSelected) && s.focused]}>
@@ -179,7 +186,7 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
           <Text style={s.hint}>SKU: {selected.sku}</Text>
           <Text style={s.hint}>Ürün ID: {selected.id}</Text>
           <BarcodeAliasPreview key={selected.id + ':' + renderedGeneration}
-            barcodes={selected.barcodes} first={primaryBarcode(selected.barcodes, needle)}
+            barcodes={selected.barcodes} first={primaryBarcode(selected.barcodes, filter, serverQuery)}
             palette={palette}/>
           <Text style={s.hint}>
             Sepete eklenmedi. Onaylı fiyat, stok, vergi veya satış yetkisi yok.
