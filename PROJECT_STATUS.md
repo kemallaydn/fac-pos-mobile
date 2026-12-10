@@ -1,3 +1,8 @@
+## 2026-12-11 | LEG-017 #81 | Current category proposal page actions
+
+- Revoke retained refresh, next-page and category-preview callbacks after a new request generation, including callbacks captured while disabled. Validate exact response merchant/store/page/limit, bounded page shape and category merchant before displaying rows. Fail closed on inconsistency. Preserve manual-only unverified category/product/review reads; no API, basket, price, stock, payment or production authority change.
+- Nine Jest cases authored (two themes for stale page actions, one disabled callback, six inconsistent responses). Local tests NOT RUN; exact-head JS/Source Contracts required. Physical device and approved taxonomy acceptance remain open; #81 is partial. Session: [checkpoint](docs/agent/sessions/2026-12-11-leg-017-current-category-page-actions.md).
+
 ## 2026-12-11 | LEG-014 #80 | Local identity filter native event generation
 
 - Fix duplicate native text events and batched A→B→A local edits leaving the current result picker action generation stale after React state bailout; unchanged text is a no-op, real edits render a fresh state object. Independent result-set epoch rejects captured text callbacks from replaced result pages (including A→B→A) while admitting rapid legitimate typing within the current result set.
