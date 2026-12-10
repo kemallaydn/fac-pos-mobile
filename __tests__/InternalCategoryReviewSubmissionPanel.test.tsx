@@ -284,3 +284,32 @@ test('existing category panel without injected runtime never exposes operator ac
   expect(client.context).not.toHaveBeenCalled();
   expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
 });
+
+test('explicit injected parent panel carries the selected category and permits scoped empty recovery', async () => {
+  const {runtime, client, journal} = setup();
+  const list = jest.fn().mockResolvedValue({merchantId, storeId, page: 0, limit: 20,
+    hasNext: false, categories: [category]});
+  jest.mocked(createPosApiClient).mockReturnValue({...client,
+    listInternalCategoryProposals: list} as unknown as ReturnType<typeof createPosApiClient>);
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {tree = ReactTestRenderer.create(<InternalCategoryProposalPanel
+    palette={getPosPalette('light')} baseUrl={origin} session={session}
+    merchantId={merchantId} storeId={storeId} categoryReviewRuntime={runtime}/>);});
+  renderers.push(tree);
+  const nodes = (id: string) => tree.root.findAllByProps({testID: id});
+  const press = async (id: string) => {await act(async () => {
+    nodes(id).find(node => typeof node.props.onPress === 'function')!.props.onPress();
+  });};
+  expect(nodes('category-review-operator-preview')).toHaveLength(0);
+  await press('category-review-operator-recover');
+  expect(nodes('category-review-operator-empty').length).toBeGreaterThan(0);
+  expect(client.getOwnInternalCategoryReviewReceipt).not.toHaveBeenCalled();
+  await press('internal-category-proposal-refresh');
+  await press('internal-category-proposal-products-open-' + categoryId);
+  await press('category-review-operator-preview');
+  expect(runtime.readReadiness).toHaveBeenCalledWith({
+    baseUrl: origin, accessToken: session.accessToken, merchantId, storeId, categoryId,
+  });
+  expect(nodes('category-review-operator-version').length).toBeGreaterThan(0);
+  expect(journal.prepare).not.toHaveBeenCalled();
+});
