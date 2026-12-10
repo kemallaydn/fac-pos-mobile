@@ -1,7 +1,8 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import InternalProductMutationPanel from './InternalProductMutationPanel';
 import InternalPriceDraftPanel from './InternalPriceDraftPanel';
 import InternalCategoryProposalPanel from './InternalCategoryProposalPanel';
+import {currentCategoryReviewNative, createRuntimeCategoryReviewOperator} from './createRuntimeCategoryReviewOperator';
 import InternalProductCategoryProposalPanel from './InternalProductCategoryProposalPanel';
 import InternalStockObservationPanel from './InternalStockObservationPanel';
 import InternalStockObservationCreatePanel from './InternalStockObservationCreatePanel';
@@ -39,6 +40,10 @@ export default function InternalCatalogListPanel({
 }: Props) {
   const merchant = session.context.merchants.find(m => m.id === merchantId);
   const role = merchant?.role ?? 'UNKNOWN';
+  const categoryReviewNative = role === 'OWNER' && sessionHasValidScope(session) &&
+    merchant?.stores.some(store => store.id === storeId) ? currentCategoryReviewNative() : undefined;
+  const categoryReviewRuntime = useMemo(() => categoryReviewNative === undefined ? undefined :
+    createRuntimeCategoryReviewOperator(categoryReviewNative), [categoryReviewNative]);
   const next: Scope = {
     bearer: session.accessToken, expiresAt: session.accessTokenExpiresAt,
     userId: session.user.id, merchantId, storeId, baseUrl, role,
@@ -406,7 +411,7 @@ export default function InternalCatalogListPanel({
       ) : null}
       <InternalCategoryProposalPanel
         palette={palette} baseUrl={baseUrl} session={session}
-        merchantId={merchantId} storeId={storeId}/>
+        merchantId={merchantId} storeId={storeId} categoryReviewRuntime={categoryReviewRuntime}/>
       <InternalStockObservationPanel
         palette={palette} baseUrl={baseUrl} session={session}
         merchantId={merchantId} storeId={storeId}/>
