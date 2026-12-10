@@ -142,6 +142,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
     });
     const readPending = async () => {
       try {
+        current();
         const value = await deps.journal.pending(scope);
         if (value !== null) blocked = true;
         current();
@@ -165,6 +166,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
         const {scope, accessToken, client, current, verifyOwner, query, readPending} = environment(input);
         await verifyOwner();
         if (await readPending() !== null) throw new Error('Category review recovery required');
+        current();
         const page = await client.listInternalCategoryOwnerReviews({
           accessToken, merchantId: scope.merchantId, storeId: scope.storeId,
           categoryId: target.categoryId, page: 0, limit: 1,
@@ -178,6 +180,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
           throw new Error('Category review version unavailable');
         }
         const latest = page.reviews[0];
+        if (page.reviews.length === 1 && !latest) throw new Error('Category review version unavailable');
         if (latest && (id(latest.merchantId) !== scope.merchantId ||
             id(latest.categoryId) !== target.categoryId || latest.status !== 'REVIEW_ONLY_UNVERIFIED' ||
             !/^[1-9][0-9]{0,12}$/.test(latest.version) ||
@@ -188,6 +191,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
           throw new Error('Category review version changed');
         }
         await verifyOwner();
+        current();
         // Latch before any durable write. A lost write response is not failure.
         blocked = true;
         const prepared = pendingOf(await deps.journal.prepare(scope, target));
@@ -198,6 +202,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
           throw new Error('Category review intent not verified');
         }
         await verifyOwner();
+        current();
         const receipt = await client.submitInternalCategoryOwnerReview(query(prepared));
         current();
         if (!receipt || Object.keys(receipt).length !== 2 || typeof receipt.replayed !== 'boolean') {
@@ -215,6 +220,7 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
         const {scope, client, current, verifyOwner, query, readPending} = environment(input);
         await verifyOwner();
         const pending = await readPending();
+        current();
         if (pending === null) {
           if (blocked) throw new Error('Category review obligation unavailable');
           return null;
@@ -223,10 +229,12 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
           scope, pending);
         current();
         await verifyOwner();
+        current();
         await deps.journal.observe(scope, pending);
         current();
-        // A missing or unreadable readback after observation cannot clear the latch.
+        // A remaining or unreadable intent cannot clear the latch.
         if (await readPending() !== null) throw new Error('Category review observation unavailable');
+        current();
         blocked = false;
         return evidence;
       } finally {
