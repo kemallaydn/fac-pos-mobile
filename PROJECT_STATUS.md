@@ -1,3 +1,9 @@
+## 2026-12-11 | LEG-014 #80 | Local identity filter native event generation
+
+- Fix duplicate native text events and batched A→B→A local edits leaving the current result picker action generation stale after React state bailout; unchanged text is a no-op, real edits render a fresh state object. Independent result-set epoch rejects captured text callbacks from replaced result pages (including A→B→A) while admitting rapid legitimate typing within the current result set.
+- Six light/dark Jest regression cases authored covering repeated empty/nonempty text, retained selection, batched round trip, rapid typing, and obsolete result-set callbacks. Local tests NOT RUN; exact-head JavaScript and Source Contracts CI required. No network, basket, price, stock, payment or production authority changes. Physical Android/IME/scanner, accessibility and verified catalog acceptance remain open; #80 is partial.
+- Session: [2026-12-11 LEG-014 filter event generation](docs/agent/sessions/2026-12-11-leg-014-filter-event-generation.md).
+
 ## 2026-12-10 | LEG-013 #79 readable barcode alias preview
 
 - Compact INTERNAL search results show representative matching barcode and exact alias count; selected product exposes exact selectable strings in groups of 20 up to all 200. Preserved zero prefixes, local filtering and selection epoch, no basket/price/stock/HTTP change. Verified server search query prioritizes exact alias without another filter; exact local case wins over folded match, with screen-reader label including shown barcode. Four light/dark Jest regressions authored; local tests NOT RUN. Earlier JS attempts blocked by disk preflight; new exact-head CI required. Backend #275 merged 1e618ee8 after full CI; physical Android acceptance remains open.
