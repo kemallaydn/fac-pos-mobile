@@ -22,11 +22,11 @@ type Props = Readonly<{
 type Scope = Readonly<{
   baseUrl: string; session: PosSessionSnapshot; context: PosSessionSnapshot['context'];
   bearer: string; expiry: string; actorId: string; merchantId: string; storeId: string;
-  runtime: CategoryReviewOperatorRuntime;
+  runtime: CategoryReviewOperatorRuntime; admitted: boolean;
 }>;
 type Selection = Readonly<{scope: Scope; source: InternalUnverifiedCategory | null;
   category: InternalUnverifiedCategory | null}>;
-type Operation = Readonly<{selection: Selection; generation: number}>;
+type Operation = Readonly<{selection: Selection; generation: number; requiresCategory: boolean}>;
 type Decision = CategoryReviewTarget['decision'];
 type Frame = Readonly<{
   selection: Selection; version?: string; decision?: Decision; confirmed?: boolean;
@@ -37,18 +37,22 @@ const decisionLabels: Record<Decision, string> = {
   NEEDS_REVISION: 'Düzeltme gerekli',
   READY_FOR_FURTHER_VERIFICATION: 'Ek doğrulama gerekli',
 };
-function allowed(scope: Scope) {
+function admitted(session: PosSessionSnapshot, merchantId: string, storeId: string,
+    runtime: CategoryReviewOperatorRuntime) {
   try {
-    const {session, runtime} = scope;
     return __DEV__ && Platform.OS === 'android' && runtime.available() === true &&
-      sessionHasValidScope(session) && session.context === scope.context &&
-      session.accessToken === scope.bearer && session.accessTokenExpiresAt === scope.expiry &&
-      session.user.id === scope.actorId &&
-      session.context.merchants.some(m => same(m.id, scope.merchantId) &&
-        m.role === 'OWNER' && m.stores.some(store => same(store.id, scope.storeId)));
+      sessionHasValidScope(session) && session.context.merchants.some(m =>
+        same(m.id, merchantId) && m.role === 'OWNER' &&
+        m.stores.some(store => same(store.id, storeId)));
   } catch {
     return false;
   }
+}
+function allowed(scope: Scope) {
+  const {session} = scope;
+  return scope.admitted && admitted(session, scope.merchantId, scope.storeId, scope.runtime) &&
+    session.context === scope.context && session.accessToken === scope.bearer &&
+    session.accessTokenExpiresAt === scope.expiry && session.user.id === scope.actorId;
 }
 function selected(selection: Selection) {
   const {category, source, scope} = selection;
@@ -81,11 +85,13 @@ function readinessVersion(value: unknown, scope: Scope, categoryId: string): str
 export default function InternalCategoryReviewSubmissionPanel({
   palette, baseUrl, session, merchantId, storeId, category, runtime,
 }: Props) {
+  const admittedNow = admitted(session, merchantId, storeId, runtime);
   const scope = useMemo<Scope>(() => ({
     baseUrl, session, context: session.context, bearer: session.accessToken,
     expiry: session.accessTokenExpiresAt, actorId: session.user.id, merchantId, storeId, runtime,
+    admitted: admittedNow,
   }), [baseUrl, session, session.context, session.accessToken, session.accessTokenExpiresAt,
-    session.user.id, merchantId, storeId, runtime]);
+    session.user.id, merchantId, storeId, runtime, admittedNow]);
   const selection = useMemo<Selection>(() => ({
     scope, source: category, category: category ? {...category} : null,
   }), [scope, category, category?.id, category?.merchantId, category?.originStoreId,
@@ -109,7 +115,8 @@ export default function InternalCategoryReviewSubmissionPanel({
       const active = operation.current;
       return active !== null && active.selection.scope === scope &&
         live.current === active.selection && active.generation === generation.current &&
-        mounted.current && foreground.current && AppState.currentState === 'active' && allowed(scope);
+        mounted.current && foreground.current && AppState.currentState === 'active' && allowed(scope) &&
+        (!active.requiresCategory || selected(active.selection));
     },
   }), [scope]);
 
@@ -133,7 +140,7 @@ export default function InternalCategoryReviewSubmissionPanel({
     publish({selection});
   }, [selection, publish]);
 
-  const visible = frame.selection === selection ? frame : {selection};
+  const visible: Frame = frame.selection === selection ? frame : {selection};
   const busy = operation.current !== null;
   const blocked = coordinator.isBlocked();
   const eligible = allowed(scope);
@@ -142,9 +149,9 @@ export default function InternalCategoryReviewSubmissionPanel({
     AppState.currentState === 'active' && live.current === selection &&
     frameRef.current === visible && !busy && operation.current === null && allowed(scope);
 
-  function begin(): Operation | null {
+  function begin(requiresCategory: boolean): Operation | null {
     if (!canAct()) return null;
-    const active = {selection, generation: generation.current};
+    const active = {selection, generation: generation.current, requiresCategory};
     operation.current = active;
     publish({selection});
     return active;
@@ -152,14 +159,15 @@ export default function InternalCategoryReviewSubmissionPanel({
   function finish(active: Operation, result: Frame) {
     if (operation.current !== active) return;
     const current = mounted.current && foreground.current && AppState.currentState === 'active' &&
-      live.current === active.selection && generation.current === active.generation && allowed(scope);
+      live.current === active.selection && generation.current === active.generation && allowed(scope) &&
+      (!active.requiresCategory || selected(active.selection));
     operation.current = null;
     if (current) publish(result);
     else if (mounted.current) publish({...frameRef.current});
   }
   async function preview() {
     if (!hasCategory || !selected(selection) || coordinator.isBlocked()) return;
-    const active = begin();
+    const active = begin(true);
     if (!active) return;
     let result: Frame;
     try {
@@ -192,7 +200,7 @@ export default function InternalCategoryReviewSubmissionPanel({
         visible.confirmed !== true || coordinator.isBlocked()) return;
     const target: CategoryReviewTarget = {categoryId: selection.category!.id,
       expectedVersion: visible.version, decision: visible.decision};
-    const active = begin();
+    const active = begin(true);
     if (!active) return;
     let result: Frame;
     try {
@@ -208,7 +216,7 @@ export default function InternalCategoryReviewSubmissionPanel({
     finish(active, result);
   }
   async function recover() {
-    const active = begin();
+    const active = begin(false);
     if (!active) return;
     let result: Frame;
     try {
