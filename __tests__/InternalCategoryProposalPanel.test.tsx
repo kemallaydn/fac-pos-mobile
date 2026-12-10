@@ -47,10 +47,10 @@ function setClient(listInternalCategoryProposals: jest.Mock,
   } as unknown as ReturnType<typeof createPosApiClient>);
   return listInternalCategoryProposalProducts;
 }
-function render(initial: PosSessionSnapshot = session()) {
+function render(initial: PosSessionSnapshot = session(), scheme: 'light' | 'dark' = 'light') {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   const element = (s: PosSessionSnapshot, store = storeId) => (
-    <InternalCategoryProposalPanel palette={getPosPalette('light')}
+    <InternalCategoryProposalPanel palette={getPosPalette(scheme)}
       baseUrl="https://pos.example.test" session={s}
       merchantId={merchantId} storeId={store}/>
   );
@@ -307,5 +307,81 @@ test('old category review-history press is rejected after cashier switch', async
       testID: 'internal-category-review-history-panel',
     })).toHaveLength(0);
     expect(reviews).not.toHaveBeenCalled();
+  } finally {view.close();}
+});
+
+test.each(['light', 'dark'] as const)(
+  '%s old page actions cannot reopen a refreshed category or reload an obsolete page', async scheme => {
+    const first: InternalUnverifiedCategory[] = [
+      category,
+      ...Array.from({length: 19}, (_, i) => ({
+        ...category,
+        id: String(i + 1).padStart(8, '0') + '-0000-4000-8000-000000000001',
+        code: 'CAT_' + i,
+      })),
+    ];
+    const list = jest.fn()
+      .mockResolvedValueOnce(page(first, 0, true))
+      .mockResolvedValueOnce(page([category]));
+    const products = setClient(list);
+    const view = render(session(), scheme);
+    const previews = () => view.renderer.root.findAllByProps({
+      testID: 'internal-category-proposal-selected-previews',
+    });
+    try {
+      await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+      const oldMore = view.button('internal-category-proposal-more').props.onPress as () => void;
+      const oldRefresh = view.button('internal-category-proposal-refresh').props.onPress as () => void;
+      const oldOpen = view.button('internal-category-proposal-products-open-' + categoryId)
+        .props.onPress as () => void;
+      await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+      expect(view.rows().length).toBeGreaterThan(0);
+      await act(async () => {oldMore(); oldRefresh(); oldOpen();});
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(previews()).toHaveLength(0);
+      act(() => view.button('internal-category-proposal-products-open-' + categoryId)
+        .props.onPress());
+      expect(previews().length).toBeGreaterThan(0);
+      expect(products).not.toHaveBeenCalled();
+    } finally {view.close();}
+  },
+);
+
+test('retained disabled refresh cannot dispatch after the request completes', async () => {
+  let complete!: (v: ReturnType<typeof page>) => void;
+  const pending = new Promise<ReturnType<typeof page>>(resolve => {complete = resolve;});
+  const list = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(page([category]));
+  setClient(list);
+  const view = render();
+  try {
+    act(() => view.button('internal-category-proposal-refresh').props.onPress());
+    const disabled = view.button('internal-category-proposal-refresh');
+    expect(disabled.props.disabled).toBe(true);
+    const stale = disabled.props.onPress as () => void;
+    await act(async () => {complete(page([category])); await pending;});
+    await act(async () => {stale();});
+    expect(list).toHaveBeenCalledTimes(1);
+    await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+    expect(list).toHaveBeenCalledTimes(2);
+  } finally {view.close();}
+});
+
+test.each([
+  {...page([category]), merchantId: storeId},
+  {...page([category]), storeId: merchantId},
+  page([category], 1),
+  {...page([category]), limit: 10},
+  page([category], 0, true),
+  page([{...category, merchantId: storeId}]),
+])('rejects inconsistent category response %# without displaying old rows', async invalid => {
+  const list = jest.fn().mockResolvedValueOnce(page([category])).mockResolvedValueOnce(invalid);
+  setClient(list);
+  const view = render();
+  try {
+    await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+    expect(view.rows().length).toBeGreaterThan(0);
+    await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
+    expect(view.rows()).toHaveLength(0);
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('doğrulanamadı');
   } finally {view.close();}
 });
