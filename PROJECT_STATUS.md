@@ -1987,6 +1987,11 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 
 - Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
 
+## 2026-12-10 | LEG-013 #79 consumed search/pagination action fence
+
+- #383 merged `ded80ad4` after 1605/1605 Jest, TypeScript, ESLint, HTTPS recovery and Source Contracts SUCCESS. Post-merge main CI SUCCESS (#48637196505 / #48637196370).
+- Consume each accepted search/page action before HTTP dispatch; stale Submit/Enter/More callbacks and callbacks captured in disabled renders cannot replay older result pages or reset newer results. Fresh intentional search/retry remains available. Three Jest cases authored (light/dark multipage, timeout recovery); local/device tests NOT RUN. Require exact-head CI before merge. Identity-only; no new network contract or cart/payment behavior.
+
 ## 2026-12-10 | LEG-013 #79 product search foreground guard
 
 - Existing live read-only search launcher requires confirmed active AppState; foreground/background transitions retire native callbacks and close the old dialog. Inner manual/Enter GET checks actual foreground even before the event. Seven regression cases authored; existing tests explicitly model foreground. No sale or price/stock authority. Local tests NOT RUN; both exact-head CI checks required. #79 remains open.

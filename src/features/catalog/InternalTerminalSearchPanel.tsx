@@ -137,8 +137,12 @@ export default function InternalTerminalSearchPanel({
     visiblePage.query === query && visiblePage.hasNext && visiblePage.page < 1000;
 
   async function load(more: boolean) {
-    if (!current() || pending.current || renderedIntent !== intentRef.current ||
+    if (!current() || !canSearch || pending.current ||
+        renderedIntent !== intentRef.current ||
         queryRef.current !== query || !validQuery(query) || (more && !canMore)) return;
+    // Consume this render's action before starting the request. A delayed
+    // native callback must not replay an earlier page after a newer success.
+    intentRef.current++;
     const requestedPage = more ? visiblePage.page + 1 : 0;
     const epoch = ++generation.current;
     pending.current = true;
