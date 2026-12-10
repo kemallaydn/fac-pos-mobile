@@ -24,7 +24,15 @@ export function currentCategoryReviewNative(): NativeCategoryReviewJournal | und
  */
 export function createRuntimeCategoryReviewOperator(
     port: NativeCategoryReviewJournal): CategoryReviewOperatorRuntime {
-  const available = () => port !== undefined && currentCategoryReviewNative() === port;
+  // Once a loss of admission is observed, a stale runtime cannot be revived
+  // even if the same native object later reappears. A fresh composition is required.
+  let revoked = false;
+  const available = () => {
+    if (!revoked && (port === undefined || currentCategoryReviewNative() !== port)) {
+      revoked = true;
+    }
+    return !revoked;
+  };
   const requireAvailable = () => {
     if (!available()) throw new Error('Category review runtime unavailable');
   };
