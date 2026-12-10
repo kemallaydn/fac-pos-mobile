@@ -1,3 +1,7 @@
+## 2026-12-10 | LEG-046 #101 cash/change preview (SOURCE ONLY)
+
+- Frozen legacy Payment/utils.js:444–472 and 1184–1204 records excess paid amount as separate change entry. New isolated `previewCashChange` calculates received/applied/change/remaining in exact minor units after confirmed tenders, rejects unresolved, full, exhausted or mismatched currency state. Existing split ledger overfunding guard unchanged. Three Node contract regressions authored. Not wired into UI or provider or cash journal; no sale, payout or approval authority. Exact-head CI pending; local tests NOT RUN. #101 and #100 stay open.
+
 ## 2026-12-09 | POS-ARCH-003 mobile manager extra barcode administration (SOURCE ONLY)
 
 - Companion to [backend PR #262](https://github.com/kemallaydn/fac-pos-backend/pull/262), partially advances [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) and backend #178. Existing product manager screen could only rename/disable; barcode identity table already supports multiple merchant-scoped immutable aliases.
