@@ -711,6 +711,10 @@ For the cross-repository gate matrix see [POS-INT-007](docs/POS_INT_007_CROSS_RE
 
 - Separate dormant Android SQLite journal, scoped by canonical API origin fingerprint and actor/merchant/store UUIDs. Persist exact request before future POST; one unresolved per scope; no replace/delete or terminal rewrite. Terminal local observations are NOT provider/payment authority. Python SQL reopen/CAS/isolation tests staged. Native bridge, startup restoration and Android instrumentation OPEN; exact-head CI NOT RUN. Existing sale recovery journal untouched.
 
+## 2026-12-10 | POS-MOB-030/031 current financial review intent
+
+- Scope and generation-bound read, detail, history, status, reject preparation/confirmation/cancel and local reload; consume each admitted action and require actual foreground. Old render callbacks cannot send a stale POST or overwrite another session; hide old scope before effect restore. Recheck after durable preparation; invalidated same-scope completion restores pending local journal, never POST retry. Five Jest regression cases authored (light/dark cancel replay, session round trip, foreground before/after prepare, same-scope refresh during prepare). Local/device tests NOT RUN; exact-head JS + source CI required. No API/native journal schema, approval, payment or production change.
+
 ## POS-MOB-031: Financial decision history (2026-11-24)
 
 - Backend #79 explicit scoped history discovery after fresh mount, strict bounded metadata decoder, separate status verification, no mutation. Scope/session/background clear, no persistence or automatic fetch. Node/Jest tests staged; exact-head CI NOT RUN. History pages can shift; local unresolved request ID is not durably saved.
