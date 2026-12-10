@@ -231,3 +231,68 @@ test.each(['light','dark'] as const)(
     }finally{v.close();}
   },
 );
+
+test.each(['light', 'dark'] as const)(
+  '%s duplicate local text events do not retire current selection actions', scheme => {
+    const v = render([apple, pear], scheme);
+    try {
+      v.type('');
+      act(() => v.button(apple.id).props.onPress());
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+      v.type('');
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+      v.type('Armut');
+      v.type('Armut');
+      act(() => v.button(pear.id).props.onPress());
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    } finally {v.close();}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s batched local text round trip restores current actions without dropping rapid input', scheme => {
+    const v = render([apple, pear], scheme);
+    try {
+      const edit = v.input().props.onChangeText as (value: string) => void;
+      const oldSelect = v.button(apple.id).props.onPress as () => void;
+      act(() => {edit('Armut'); edit('');});
+      expect(v.input().props.value).toBe('');
+      act(() => oldSelect());
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      act(() => v.button(apple.id).props.onPress());
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+
+      const nextEdit = v.input().props.onChangeText as (value: string) => void;
+      act(() => {nextEdit('A'); nextEdit('Ar'); nextEdit('Armut');});
+      expect(v.input().props.value).toBe('Armut');
+      expect(v.rows(apple.id)).toHaveLength(0);
+      expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+      v.key('ArrowDown');
+      v.key('Enter');
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    } finally {v.close();}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s obsolete native text callbacks cannot alter a replaced result set', scheme => {
+    const original = [apple, pear];
+    const v = render(original, scheme);
+    try {
+      const oldEdit = v.input().props.onChangeText as (value: string) => void;
+      v.update([{...apple, description: 'Güncel Elma'}, pear]);
+      act(() => oldEdit('Armut'));
+      expect(v.input().props.value).toBe('');
+      expect(v.rows(apple.id).length).toBeGreaterThan(0);
+      v.update(original);
+      act(() => oldEdit('Armut'));
+      expect(v.input().props.value).toBe('');
+      v.type('Armut');
+      expect(v.input().props.value).toBe('Armut');
+      expect(v.rows(apple.id)).toHaveLength(0);
+      act(() => v.button(pear.id).props.onPress());
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    } finally {v.close();}
+  },
+);
+
