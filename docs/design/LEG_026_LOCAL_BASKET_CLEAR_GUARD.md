@@ -28,3 +28,7 @@ Pinned `mobile-sales-new@6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/Sa
 - Existing `CatalogTerminalPicker.test.tsx`, `CatalogVerifiedStoreScope.test.tsx`, `CatalogBasketSort.test.tsx`, `PosBasketUndoShell.test.tsx` preserve empty-basket/scope/security and undo rules.
 - Merge gate: exact current mobile PR HEAD **POS Mobile JavaScript baseline verification** (TS/ESLint/Jest/HTTPS source) and **POS Mobile source contracts** both completed SUCCESS, plus no merge conflicts.
 - NOT RUN: real Android scanner, 360/480/768/1280dp, 200% TalkBack focus/keyboard, unauthorized legacy `PERMISSION_CANCEL_DOCUMENT` staging enforcement, partial captured payment, bank void/refund, TMS/fiscal cancellation, daily journal, physical terminal and security acceptance. No active payment/fiscal code changed. Keep issue #90 OPEN.
+
+## 2026-12-10 | Retire initial clear events
+
+The clear action now carries a generation tied to the rendered basket array and increments when opening, confirming or canceling. A late first-press event cannot reopen a canceled dialog or replace a newer confirmation, including basket A-B-A. The fingerprint, existing scope checks, intent identity and two-step local clear remain. Two new light/dark Jest regressions; exact-head CI and device acceptance remain required. No financial cancel authority.
