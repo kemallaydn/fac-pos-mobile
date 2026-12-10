@@ -124,3 +124,29 @@ test('strict readiness rejection and invalid native observation are not converte
   expect(read).toHaveBeenCalledTimes(1);
   expect(port.observe).toHaveBeenCalledTimes(1);
 });
+
+test.each(['missing', 'replacement', 'disabled'] as const)(
+  'observed %s permanently invalidates the old runtime even if the same port returns', async mode => {
+    const {runtime, port, read} = setup();
+    expect(runtime.available()).toBe(true);
+    if (mode === 'missing') NativeModules.FacCategoryReviewJournal = undefined;
+    if (mode === 'replacement') NativeModules.FacCategoryReviewJournal = {...port};
+    if (mode === 'disabled') port.submissionEnabled = false;
+    expect(runtime.available()).toBe(false);
+    NativeModules.FacCategoryReviewJournal = port;
+    port.submissionEnabled = true;
+    expect(runtime.available()).toBe(false);
+    await expect(runtime.readReadiness(input)).rejects.toThrow();
+    await expect(runtime.journal.pending(scope)).rejects.toThrow();
+    await expect(runtime.journal.prepare(scope, target)).rejects.toThrow();
+    await expect(runtime.journal.observe(scope, pending)).rejects.toThrow();
+    expect(createPosApiClient).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    for (const method of [port.pending, port.prepare, port.observe]) {
+      expect(method).not.toHaveBeenCalled();
+    }
+    const fresh = createRuntimeCategoryReviewOperator(port);
+    expect(fresh.available()).toBe(true);
+    await expect(fresh.journal.pending(scope)).resolves.toEqual(pending);
+  },
+);
