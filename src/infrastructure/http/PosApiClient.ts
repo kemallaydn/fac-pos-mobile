@@ -189,6 +189,13 @@ export type InternalCategoryReviewEvidence = Readonly<{
   version: string; decision: 'READY_FOR_FURTHER_VERIFICATION' | 'NEEDS_REVISION';
   status: 'REVIEW_ONLY_UNVERIFIED'; recordedAt: string;
 }>;
+export type InternalCategoryReviewReadinessQuery = Readonly<{
+  accessToken: string; merchantId: string; storeId: string; categoryId: string;
+}>;
+export type InternalCategoryReviewReadiness = Readonly<{
+  merchantId: string; storeId: string; categoryId: string; expectedVersion: string;
+  status: 'REVIEW_ONLY_UNVERIFIED';
+}>;
 export type InternalCategoryReviewSubmission = Readonly<{
   accessToken: string; merchantId: string; storeId: string; categoryId: string;
   requestId: string; expectedVersion: string;
@@ -2227,6 +2234,38 @@ export function createPosApiClient(options: PosApiOptions) {
      * Missing evidence does not prove a failed submission. Never resubmit,
      * infer approval, or use the general review history as recovery proof.
      */
+    /** Read-only independent OWNER preflight; never reserves a review or grants approval. */
+    async getInternalCategoryReviewReadiness(
+      input: InternalCategoryReviewReadinessQuery,
+    ): Promise<InternalCategoryReviewReadiness> {
+      if (!input) throw new PosApiFailure('CONFIGURATION');
+      const {accessToken, merchantId, storeId, categoryId} = input;
+      if (![merchantId, storeId, categoryId].every(id =>
+        typeof id === 'string' && id.length === 36 && UUID.test(id))) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
+      const query = '?merchantId=' + encodeURIComponent(merchantId) +
+        '&storeId=' + encodeURIComponent(storeId);
+      const value = await request(
+        `/api/v1/internal-category-proposals/${categoryId}/reviews/readiness`,
+        'GET', verifiedAccessToken(accessToken), undefined, 200, query);
+      if (!strictObject(value, ['merchantId', 'storeId', 'categoryId', 'expectedVersion', 'status']) ||
+          typeof value.merchantId !== 'string' ||
+          value.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
+          typeof value.storeId !== 'string' ||
+          value.storeId.toLowerCase() !== storeId.toLowerCase() ||
+          typeof value.categoryId !== 'string' ||
+          value.categoryId.toLowerCase() !== categoryId.toLowerCase() ||
+          typeof value.expectedVersion !== 'string' ||
+          !/^(0|[1-9][0-9]{0,11})$/.test(value.expectedVersion) ||
+          String(Number(value.expectedVersion)) !== value.expectedVersion ||
+          value.status !== 'REVIEW_ONLY_UNVERIFIED') {
+        throw new PosApiFailure('INVALID_RESPONSE');
+      }
+      return {merchantId, storeId, categoryId, expectedVersion: value.expectedVersion,
+        status: 'REVIEW_ONLY_UNVERIFIED'};
+    },
+
     async getOwnInternalCategoryReviewReceipt(
       input: InternalCategoryReviewSubmission,
     ): Promise<InternalCategoryReviewEvidence> {
