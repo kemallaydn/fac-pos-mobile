@@ -222,3 +222,56 @@ test('committed external count change retires a pending keypad intent',()=>{
     expect(v.renderer.root.findAllByProps({testID:prefix+barcode})).toHaveLength(0);
   } finally {act(()=>v.renderer.unmount());}
 });
+
+test.each(['light','dark'] as const)('%s: rejected paste cannot apply the previous accepted quantity',scheme=>{
+  const onQuantity=jest.fn();
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<QuantityEditor palette={getPosPalette(scheme)}
+    barcode={barcode} description="Ürün" quantity={3} onQuantity={onQuantity}/>);});
+  const input=()=>renderer.root.findByProps({testID:'basket-qty-input-'+barcode});
+  const press=(id:string)=>renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  const prefix='basket-qty-keypad-';
+  const applyId='basket-qty-apply-'+barcode;
+  const warning=()=>renderer.root.findAllByProps({testID:'basket-qty-warning-'+barcode});
+  try {
+    act(()=>input().props.onChangeText('24'));
+    for(const invalid of ['2.5','-5','1000','24abc']){
+      act(()=>input().props.onChangeText(invalid));
+      expect(input().props.value).toBe('24');
+      expect(warning().length).toBeGreaterThan(0);
+      act(()=>{press(applyId)();input().props.onSubmitEditing();});
+      expect(onQuantity).not.toHaveBeenCalled();
+    }
+    const typedApply=press(applyId);
+    act(()=>press(prefix+'open-'+barcode)());
+    expect(renderer.root.findAllByProps({testID:applyId})).toHaveLength(0);
+    act(()=>press('basket-qty-key-'+barcode+'-9')());
+    act(()=>typedApply());
+    expect(onQuantity).not.toHaveBeenCalled();
+    act(()=>press(prefix+'cancel-'+barcode)());
+    expect(input().props.value).toBe('24');
+    expect(warning().length).toBeGreaterThan(0);
+    act(()=>press(applyId)());
+    expect(onQuantity).not.toHaveBeenCalled();
+    act(()=>input().props.onChangeText('25'));
+    expect(warning()).toHaveLength(0);
+    act(()=>input().props.onSubmitEditing());
+    expect(onQuantity.mock.calls).toEqual([[25]]);
+  }finally{act(()=>renderer.unmount());}
+});
+
+test('a fresh valid keypad entry can replace a rejected keyboard paste',()=>{
+  const v=setup(3);
+  const press=(id:string)=>v.renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  try{
+    act(()=>v.input().props.onChangeText('14'));
+    act(()=>v.input().props.onChangeText('14.5'));
+    act(()=>press('basket-qty-keypad-open-'+barcode)());
+    act(()=>press('basket-qty-key-'+barcode+'-8')());
+    act(()=>press('basket-qty-keypad-confirm-'+barcode)());
+    expect(v.onQuantity.mock.calls).toEqual([[8]]);
+    expect(v.renderer.root.findAllByProps({testID:'basket-qty-warning-'+barcode})).toHaveLength(0);
+  }finally{act(()=>v.renderer.unmount());}
+});
