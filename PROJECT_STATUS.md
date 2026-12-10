@@ -1956,3 +1956,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-032 #95 exact amount-entry candidate
 
 - Frozen legacy AmountModal and NumericKeyPad preserve decimal, digits, multi-zero, clear/backspace and callback. SalesMain helper's parseInt count semantics not carried into money. New reusable exact int64, caller-supplied currency scale keypad with confirm/cancel and stale callback rejection; four Jest cases authored. Not mounted in live cashier, no approved quantity/weight/payment authority. Local tests NOT RUN, CI pending. #95 remains open.
+
+## 2026-12-10 | LEG-020 #84 bounded scale observation (SOURCE ONLY)
+
+- Observed frozen WeightModal USB callback and resolve-only getWeight flow; add separate unavailable scale port, strict normalized kg-to-grams observation, bounded timeout/cancellation and late completion isolation. Six Node source tests authored. No native hardware read, raw vendor protocol, basket binding or approved weight policy; #84 remains open. Local tests NOT RUN; exact-head CI required.
