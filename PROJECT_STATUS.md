@@ -1973,3 +1973,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-132 #155 scoped native recovery deadline
 
 - Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
+
+## 2026-12-10 | LEG-013 #79 product search foreground guard
+
+- Existing live read-only search launcher requires confirmed active AppState; foreground/background transitions retire native callbacks and close the old dialog. Inner manual/Enter GET checks actual foreground even before the event. Seven regression cases authored; existing tests explicitly model foreground. No sale or price/stock authority. Local tests NOT RUN; both exact-head CI checks required. #79 remains open.

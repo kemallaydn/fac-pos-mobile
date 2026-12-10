@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
-import {Modal} from 'react-native';
+import {AppState, Modal, type AppStateStatus} from 'react-native';
 import InternalProductSearchDialog from
   '../src/features/catalog/InternalProductSearchDialog';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -14,6 +14,10 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+
+const originalAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{jest.restoreAllMocks();AppState.currentState=originalAppState;});
 
 const merchantId='0279b361-faa3-43f6-854c-4c02882f6001';
 const storeId='63d2a3be-f66c-4ee7-a767-157b55cb2d7f';
@@ -186,6 +190,86 @@ test('unmounting dialog while a read-only GET is pending loses stale result',asy
     await act(async()=>{resolve(response([product]));await pending;});
     expect(v.nodes('internal-terminal-search-item-'+productId)).toHaveLength(0);
     expect(v.nodes('internal-terminal-search-input').length).toBeGreaterThan(0);
+    expect(search).toHaveBeenCalledTimes(1);
+  }finally{v.dispose();}
+});
+
+test.each<AppStateStatus|null>(['background','inactive','unknown',null])(
+  'initial %s blocks search launcher and retained press', state=>{
+    AppState.currentState=state;
+    const search=jest.fn();mockClient(search);
+    const v=render();
+    try{
+      expect(v.button('internal-product-search-open').props.disabled).toBe(true);
+      v.open();
+      expect(v.nodes('internal-product-search-dialog')).toHaveLength(0);
+      expect(search).not.toHaveBeenCalled();
+    }finally{v.dispose();}
+  },
+);
+
+test('foreground edges revoke previous launcher and close callbacks without auto-opening',()=>{
+  const handlers=new Set<(state:AppStateStatus)=>void>();
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_name,listener)=>{
+    handlers.add(listener);return {remove:()=>{handlers.delete(listener);}};
+  });
+  const emit=(state:AppStateStatus)=>act(()=>{
+    AppState.currentState=state;
+    for(const handler of [...handlers])handler(state);
+  });
+  const search=jest.fn();mockClient(search);
+  const v=render();
+  try{
+    const oldOpen=v.button('internal-product-search-open').props.onPress;
+    AppState.currentState='background';
+    act(()=>oldOpen());
+    expect(v.nodes('internal-product-search-dialog')).toHaveLength(0);
+    emit('background');emit('active');
+    act(()=>oldOpen());
+    expect(v.nodes('internal-product-search-dialog')).toHaveLength(0);
+    v.open();
+    expect(v.nodes('internal-product-search-dialog').length).toBeGreaterThan(0);
+    const oldClose=v.button('internal-product-search-close').props.onPress;
+    emit('inactive');emit('active');
+    expect(v.nodes('internal-product-search-dialog')).toHaveLength(0);
+    v.open();
+    act(()=>oldClose());
+    expect(v.nodes('internal-product-search-dialog').length).toBeGreaterThan(0);
+    expect(search).not.toHaveBeenCalled();
+  }finally{v.dispose();}
+  expect(handlers.size).toBe(0);
+});
+
+test('background before AppState dismissal blocks Enter and late GET cannot repopulate reopened modal',async()=>{
+  let resolve!:(value:ReturnType<typeof response>)=>void;
+  const pending=new Promise<ReturnType<typeof response>>(r=>{resolve=r;});
+  const search=jest.fn().mockReturnValueOnce(pending);
+  mockClient(search);
+  const handlers=new Set<(state:AppStateStatus)=>void>();
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_name,listener)=>{
+    handlers.add(listener);return {remove:()=>{handlers.delete(listener);}};
+  });
+  const emit=(state:AppStateStatus)=>act(()=>{
+    AppState.currentState=state;
+    for(const handler of [...handlers])handler(state);
+  });
+  const v=render();
+  try{
+    v.open();v.type('Elma');
+    const enter=v.nodes('internal-terminal-search-input')
+      .find(n=>typeof n.props.onSubmitEditing==='function')!.props.onSubmitEditing;
+    AppState.currentState='inactive';
+    act(()=>enter());
+    expect(search).not.toHaveBeenCalled();
+    AppState.currentState='active';
+    act(()=>enter());
+    expect(search).toHaveBeenCalledTimes(1);
+    emit('background');emit('active');
+    expect(v.nodes('internal-product-search-dialog')).toHaveLength(0);
+    v.open();
+    await act(async()=>{resolve(response([product]));await pending;});
+    expect(v.nodes('internal-terminal-search-item-'+productId)).toHaveLength(0);
+    act(()=>enter());
     expect(search).toHaveBeenCalledTimes(1);
   }finally{v.dispose();}
 });
