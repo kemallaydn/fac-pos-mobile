@@ -88,7 +88,9 @@ export default function InternalTerminalSearchPanel({
       session.user.id === scope.userId && session.context === scope.context &&
       session.context.merchants.find(m => m.id === scope.merchantId)?.role === scope.role;
   };
-  const current = () => scopeRef.current === scope && allowed();
+  // A native Enter event may arrive before the dialog's AppState dismissal.
+  const current = () => scopeRef.current === scope && allowed() &&
+    AppState.currentState === 'active';
   const reset = () => {
     generation.current++;
     intentRef.current++;
@@ -206,6 +208,7 @@ export default function InternalTerminalSearchPanel({
       <TextInput testID="internal-terminal-search-input"
         accessibilityLabel="Ürün adı, SKU veya barkod ara"
         value={query} onChangeText={edit} maxLength={64}
+        editable={current()}
         onSubmitEditing={() => {void load(false);}}
         returnKeyType="search"
         autoCapitalize="none" autoCorrect={false}

@@ -1,3 +1,8 @@
+## 2026-12-10 | LEG-024 #88 live quantity keypad
+
+- Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.
+
+
 ## 2026-12-10 | LEG-132 #155 live recovery indicator deadline
 
 - #373 merged as `8a0332829add5cd3965c0a0536e3e3c5b689daa4` and backend #273 merged as `7e9ec3dea62765a2e69052187d19d769e0714622` after full exact-head CI. Main CI pending at branch start.
@@ -1974,6 +1979,6 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 
 - Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
 
-## 2026-12-10 | LEG-024 #88 live quantity keypad
+## 2026-12-10 | LEG-013 #79 product search foreground guard
 
-- Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.
+- Existing live read-only search launcher requires confirmed active AppState; foreground/background transitions retire native callbacks and close the old dialog. Inner manual/Enter GET checks actual foreground even before the event. Seven regression cases authored; existing tests explicitly model foreground. No sale or price/stock authority. Local tests NOT RUN; both exact-head CI checks required. #79 remains open.
