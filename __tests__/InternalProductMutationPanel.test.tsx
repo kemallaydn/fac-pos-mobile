@@ -34,14 +34,14 @@ function client(get:jest.Mock,rename=jest.fn(),disable=jest.fn(),add=jest.fn()){
     addInternalProductBarcode:add,
   } as unknown as ReturnType<typeof createPosApiClient>);
 }
-function render(initial:PosSessionSnapshot=session(),theme:'light'|'dark'='light'){
+function render(initial:PosSessionSnapshot=session(),theme:'light'|'dark'='light',knownBarcodes?:readonly string[]){
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const applied=jest.fn(),cancel=jest.fn();
   const element=(current:PosSessionSnapshot,store=storeId,
       url='https://pos.example.test')=>(
     <InternalProductMutationPanel
       session={current} merchantId={merchantId} storeId={store} productId={productId}
-      baseUrl={url} palette={getPosPalette(theme)} onApplied={applied} onCancel={cancel}
+      baseUrl={url} palette={getPosPalette(theme)} knownBarcodes={knownBarcodes} onApplied={applied} onCancel={cancel}
     />
   );
   act(()=>{renderer=ReactTestRenderer.create(element(initial));});
@@ -299,7 +299,9 @@ test('new alias 409 forces an explicit verified reload before any further write'
     await act(async()=>view.button('internal-product-add-barcode-submit').props.onPress());
     expect(add).toHaveBeenCalledTimes(1);
     expect(view.elements('internal-product-add-barcode-submit')).toHaveLength(0);
-    expect(view.elements('internal-product-mutation-notice').length).toBeGreaterThan(0);
+    expect(String(view.elements('internal-product-mutation-notice')[0].props.children))
+      .toContain('barkod sınırı dolmuş olabilir');
+    expect(add).toHaveBeenCalledTimes(1);
     await load(view);
     expect(get).toHaveBeenCalledTimes(2);
     expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
@@ -320,5 +322,49 @@ test('an old barcode submit callback cannot write after session scope changes',a
     act(()=>saved());
     expect(add).not.toHaveBeenCalled();
     expect(view.elements('internal-product-add-barcode-submit')).toHaveLength(0);
+  }finally{view.close();}
+});
+
+test.each(['light','dark'] as const)('%s: known full product cannot append but can still rename',async theme=>{
+  const get=jest.fn().mockResolvedValue(original),add=jest.fn(),rename=jest.fn().mockResolvedValue(renamed);
+  client(get,rename,jest.fn(),add);
+  const view=render(session('MANAGER'),theme,Array.from({length:200},(_,i)=>'ALIAS-'+i));
+  try{
+    await load(view);
+    expect(String(view.elements('internal-product-barcode-count')[0].props.children)).toContain('200 / 200');
+    expect(view.elements('internal-product-barcode-limit').length).toBeGreaterThan(0);
+    const input=view.renderer.root.findByProps({testID:'internal-product-add-barcode-input'});
+    expect(input.props.editable).toBe(false);
+    act(()=>input.props.onChangeText('NEW'));
+    const button=view.button('internal-product-add-barcode-submit');
+    expect(button.props.disabled).toBe(true);
+    await act(async()=>button.props.onPress());
+    expect(add).not.toHaveBeenCalled();
+    view.edit('Kırmızı Elma');
+    await act(async()=>view.button('internal-product-rename-submit').props.onPress());
+    expect(rename).toHaveBeenCalledTimes(1);
+  }finally{view.close();}
+});
+
+test('known duplicate is blocked while a distinct leading-zero identity still needs server CAS',async()=>{
+  const get=jest.fn().mockResolvedValue(original),add=jest.fn().mockResolvedValue({...original,version:4});
+  client(get,jest.fn(),jest.fn(),add);
+  const view=render(session(),'light',['000123']);
+  try{
+    await load(view);
+    const editAlias=(value:string)=>act(()=>view.renderer.root.findByProps({
+      testID:'internal-product-add-barcode-input',
+    }).props.onChangeText(value));
+    editAlias('000123');
+    expect(view.elements('internal-product-barcode-duplicate').length).toBeGreaterThan(0);
+    expect(view.button('internal-product-add-barcode-submit').props.disabled).toBe(true);
+    await act(async()=>view.button('internal-product-add-barcode-submit').props.onPress());
+    expect(add).not.toHaveBeenCalled();
+    editAlias('00123');
+    expect(view.elements('internal-product-barcode-duplicate')).toHaveLength(0);
+    await act(async()=>view.button('internal-product-add-barcode-submit').props.onPress());
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledWith({accessToken:'TOKEN_A',merchantId,storeId,productId,
+      expectedVersion:3,barcode:'00123'});
   }finally{view.close();}
 });
