@@ -1,3 +1,7 @@
+## 2026-12-10 | LEG-102 cash funding report companion (SOURCE ONLY)
+
+- Backend #272 merged as `9dbc5301cb42c667f3e0106f5be39858db5467c5`, main CI #48557840879 SUCCESS. Backend #273 repaired OpenAPI CI failure; exact-head CI #48561977255 in progress. Companion adds `daySalesCashReport` GET, strict currency/bucket/amount and missing detail validation, explicit report action and evidence labels, preserving original report action. Three contract regressions and one Jest panel test authored. Local tests NOT RUN; both required CI and backend dependency must pass before merge. No physical drawer, fiscal X/Z, payout or live sale authority.
+
 ## 2026-12-10 | LEG-046 #101 cash/change preview (SOURCE ONLY)
 
 - Frozen legacy Payment/utils.js:444–472 and 1184–1204 records excess paid amount as separate change entry. New isolated `previewCashChange` calculates received/applied/change/remaining in exact minor units after confirmed tenders, rejects unresolved, full, exhausted or mismatched currency state. Existing split ledger overfunding guard unchanged. Three Node contract regressions authored. Not wired into UI or provider or cash journal; no sale, payout or approval authority. Exact-head CI pending; local tests NOT RUN. #101 and #100 stay open.
