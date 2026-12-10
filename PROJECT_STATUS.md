@@ -1,7 +1,3 @@
-## 2026-12-10 | LEG-024 exclusive quantity input
-
-- Block accidental commit after malformed paste, restore rejected input state on keypad cancel, expose one apply action for the active input mode. Three Jest cases; local tests NOT RUN. Exact-head CI and physical Android acceptance pending. No financial, inventory or hardware authority change. #88 remains open.
-
 ## 2026-12-10 | LEG-024 #88 live quantity keypad
 
 - Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.
@@ -1990,3 +1986,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-018 #327 mobile alias admission
 
 - Existing selected catalog row passes its immutable known aliases into the versioned manager form. Known 200-alias product and exact duplicates block only barcode append; fresh server version, role checks and no-retry rules remain. Count labeled last-list snapshot, not current authority. Barcode 409 guidance covers duplicate/version/limit without trusting error text. Four Jest cases authored and existing conflict test strengthened. Backend authoritative cap #275 pending; mobile negative-only guard safe independently. Local/device tests NOT RUN; exact-head CI required.
+
+## 2026-12-10 | LEG-024 exclusive quantity input
+
+- Block accidental commit after malformed paste, restore rejected input state on keypad cancel, expose one apply action for the active input mode. Three Jest cases; local tests NOT RUN. Exact-head CI and physical Android acceptance pending. No financial, inventory or hardware authority change. #88 remains open.
