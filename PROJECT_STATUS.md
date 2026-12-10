@@ -1964,3 +1964,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-020 #84 bounded scale observation (SOURCE ONLY)
 
 - Observed frozen WeightModal USB callback and resolve-only getWeight flow; add separate unavailable scale port, strict normalized kg-to-grams observation, bounded timeout/cancellation and late completion isolation. Six Node source tests authored. No native hardware read, raw vendor protocol, basket binding or approved weight policy; #84 remains open. Local tests NOT RUN; exact-head CI required.
+
+## 2026-12-10 | LEG-132 #155 scoped native recovery deadline
+
+- Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
