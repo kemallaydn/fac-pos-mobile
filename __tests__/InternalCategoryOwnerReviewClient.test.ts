@@ -1,5 +1,6 @@
 import {
   createPosApiClient, type HttpTransport, type InternalCategoryReviewQuery,
+  type InternalCategoryReviewSubmission,
 } from '../src/infrastructure/http/PosApiClient';
 
 const merchantId='934264a5-dc50-40d1-98f0-6d06aa246f1b';
@@ -115,5 +116,132 @@ test('offline history stays network unavailable without fallback',async()=>{
   });
   await expect(client.listInternalCategoryOwnerReviews(input))
     .rejects.toMatchObject({kind:'NETWORK_UNAVAILABLE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+const submission: InternalCategoryReviewSubmission = {
+  accessToken: 'MEMORY_TOKEN', merchantId, storeId, categoryId,
+  requestId, expectedVersion: '1', decision: 'READY_FOR_FURTHER_VERIFICATION',
+};
+const createdReview = {...first, storeId};
+
+test.each([[201, false], [200, true]] as const)(
+  'explicit review evidence POST %d binds replay flag and exact body', async (status, replayed) => {
+    const receipt = {review: createdReview, replayed};
+    const {client, transport} = server(receipt, status);
+    await expect(client.submitInternalCategoryOwnerReview(submission)).resolves.toEqual(receipt);
+    expect(transport).toHaveBeenCalledTimes(1);
+    const [url, opts] = jest.mocked(transport).mock.calls[0];
+    expect(url).toBe('https://pos.example.test/api/v1/internal-category-proposals/' +
+      categoryId + '/reviews');
+    expect(opts.method).toBe('POST');
+    expect(opts.headers['Cache-Control']).toBe('no-store');
+    expect(opts.headers.Authorization).toBe('Bearer MEMORY_TOKEN');
+    expect(opts.redirect).toBe('error');
+    expect(JSON.parse(opts.body!)).toEqual({
+      merchantId, storeId, requestId, expectedVersion: '1',
+      decision: 'READY_FOR_FURTHER_VERIFICATION',
+    });
+  },
+);
+
+test.each([['0', '1'], ['999999999999', '1000000000000']] as const)(
+  'exact canonical version boundary %s', async (expectedVersion, version) => {
+    const receipt = {review: {...createdReview, version, decision: 'NEEDS_REVISION'},
+      replayed: false};
+    const {client} = server(receipt, 201);
+    await expect(client.submitInternalCategoryOwnerReview({
+      ...submission, expectedVersion, decision: 'NEEDS_REVISION',
+    })).resolves.toEqual(receipt);
+  },
+);
+
+test.each([
+  {...submission, merchantId: 'bad'}, {...submission, storeId: 'bad'},
+  {...submission, categoryId: 'bad'}, {...submission, requestId: 'bad'},
+  {...submission, requestId: requestId + '\n'},
+  {...submission, expectedVersion: '01'}, {...submission, expectedVersion: '-1'},
+  {...submission, expectedVersion: '1.0'}, {...submission, expectedVersion: '1\n'},
+  {...submission, expectedVersion: '1000000000000'},
+  {...submission, expectedVersion: 1}, {...submission, decision: 'APPROVED'},
+  {...submission, accessToken: 'bad\nAuthorization: injected'},
+])('malformed submission sends no request %#', async invalid => {
+  const {client, transport} = server({}, 201);
+  await expect(client.submitInternalCategoryOwnerReview(
+    invalid as InternalCategoryReviewSubmission,
+  )).rejects.toMatchObject({kind: 'CONFIGURATION'});
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test.each([
+  [200, {review: createdReview, replayed: false}],
+  [201, {review: createdReview, replayed: true}],
+  [201, {review: createdReview, replayed: 'false'}],
+  [201, {review: {...createdReview, requestId: secondId}, replayed: false}],
+  [201, {review: {...createdReview, merchantId: storeId}, replayed: false}],
+  [201, {review: {...createdReview, storeId: otherStore}, replayed: false}],
+  [201, {review: {...createdReview, categoryId: otherCategory}, replayed: false}],
+  [201, {review: {...createdReview, version: '1'}, replayed: false}],
+  [201, {review: {...createdReview, version: '02'}, replayed: false}],
+  [201, {review: {...createdReview, decision: 'NEEDS_REVISION'}, replayed: false}],
+  [201, {review: {...createdReview, status: 'APPROVED'}, replayed: false}],
+  [201, {review: {...createdReview, recordedAt: 'invalid'}, replayed: false}],
+  [201, {review: {...createdReview, unitPriceMinor: '100'}, replayed: false}],
+  [201, {review: createdReview, replayed: false, approved: true}],
+  [201, null],
+] as const)('rejects unbound or inconsistent receipt %#', async (status, body) => {
+  const {client, transport} = server(body, status);
+  await expect(client.submitInternalCategoryOwnerReview(submission))
+    .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test.each([[401, 'UNAUTHORIZED'], [403, 'FORBIDDEN'], [404, 'HTTP_ERROR'],
+  [409, 'HTTP_ERROR'], [500, 'HTTP_ERROR'], [202, 'HTTP_ERROR']] as const)(
+  'submission HTTP %d does not retry or fabricate a receipt', async (status, kind) => {
+    const {client, transport} = server({review: createdReview, replayed: false}, status);
+    await expect(client.submitInternalCategoryOwnerReview(submission))
+      .rejects.toMatchObject({kind, status});
+    expect(transport).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('receipt is bound to the dispatched fields, not later caller edits', async () => {
+  let complete!: (body: unknown) => void;
+  const body = new Promise<unknown>(resolve => {complete = resolve;});
+  const transport: HttpTransport = jest.fn(async () => ({
+    status: 201, ok: true, json: () => body,
+  }));
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000,
+  });
+  const mutable = {...submission};
+  const pending = client.submitInternalCategoryOwnerReview(mutable);
+  mutable.storeId = otherStore;
+  mutable.expectedVersion = '4';
+  mutable.decision = 'NEEDS_REVISION';
+  const receipt = {review: createdReview, replayed: false};
+  complete(receipt);
+  await expect(pending).resolves.toEqual(receipt);
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('uncertain network failure never automatically resends review evidence', async () => {
+  const transport: HttpTransport = jest.fn(async () => {throw new Error('offline');});
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000,
+  });
+  await expect(client.submitInternalCategoryOwnerReview(submission))
+    .rejects.toMatchObject({kind: 'NETWORK_UNAVAILABLE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('review submission hard deadline leaves remote outcome unknown and sends once', async () => {
+  const transport: HttpTransport = jest.fn(async () => new Promise<never>(() => {}));
+  const client = createPosApiClient({
+    baseUrl: 'https://pos.example.test', transport, timeoutMs: 100,
+  });
+  await expect(client.submitInternalCategoryOwnerReview(submission))
+    .rejects.toMatchObject({kind: 'TIMEOUT'});
   expect(transport).toHaveBeenCalledTimes(1);
 });

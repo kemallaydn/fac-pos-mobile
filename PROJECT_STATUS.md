@@ -1,3 +1,8 @@
+## 2026-12-11 | LEG-017 #81 | OWNER category review evidence submission client
+
+- Backend #253 already merged; strict typed dormant POST client now matches its independent OWNER-only review evidence contract: exact scope/request ID and canonical expected version, created/replayed HTTP status pairing, strict receipt version+1 and unverified status, no automatic retry. Bind verification to the dispatched fields rather than caller edits.
+- 41 Jest cases authored for success/replay, version bounds, malformed inputs, invalid receipts, HTTP denials, caller mutation, network error and hard deadline. Local tests NOT RUN; exact-head JS and Source Contracts required. UI submission remains deliberately absent until durable secure key/admission and operator review; no actual category approval/stock/price/payment. #81 stays OPEN. [Session](docs/agent/sessions/2026-12-11-leg-017-owner-review-submission-client.md).
+
 ## 2026-12-11 | LEG-017 #81 | Current category proposal page actions
 
 - Revoke retained refresh, next-page and category-preview callbacks after a new request generation, including callbacks captured while disabled. Validate exact response merchant/store/page/limit, bounded page shape and category merchant before displaying rows. Fail closed on inconsistency. Preserve manual-only unverified category/product/review reads; no API, basket, price, stock, payment or production authority change.
