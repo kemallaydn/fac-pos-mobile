@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalTerminalSearchPanel from '../src/features/catalog/InternalTerminalSearchPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -11,6 +12,10 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+
+const originalAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{jest.restoreAllMocks();AppState.currentState=originalAppState;});
 
 const merchantId = 'e3064b99-cc11-480d-81fa-d624a496510a';
 const storeId = '7b53ef57-8ab1-4bea-bde4-94e5bddbaafd';
@@ -369,4 +374,17 @@ test('invalid, stale and repeated Enter cannot bypass query or pending-request f
       query:'Armut', page:0, limit:20,
     });
   } finally {view.dispose();}
+});
+
+test('actual inactive state prevents manual and hardware Enter requests before dismissal',()=>{
+  const fetch=jest.fn();setClient(fetch);
+  const v=render();
+  try{
+    v.type('Elma');
+    const enter=v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props.onSubmitEditing;
+    const press=v.button('internal-terminal-search-submit').props.onPress;
+    AppState.currentState='background';
+    act(()=>{press();enter();});
+    expect(fetch).not.toHaveBeenCalled();
+  }finally{v.dispose();}
 });

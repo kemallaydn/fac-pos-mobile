@@ -78,3 +78,7 @@ For every provider-facing task capture **sanitized** request/response pairs: acc
 ## Never silently migrate defects
 
 Untrusted legacy logs can expose payloads; raw HTTP legacy URLs must not be copied. All financial or fiscal operations stay disabled outside certified staging until published contracts, regulatory review, hardware checks, private evidence and independently approved runtime gates pass. Legacy branch stays read-only.
+
+### LEG-013 | Foreground-only identity search (2026-12-10)
+
+The frozen ProductSearchModal issues an explicit description search and invokes a priced product callback. The existing read-only replacement does not adopt pricing or sale authority. The launcher now requires confirmed foreground; both foreground edges retire dialog intents, and native Enter/manual GET checks actual AppState even before the dismissal event. Background closes/unmounts the results; delayed old responses and callbacks cannot reopen or repopulate a new dialog. No automatic GET, basket write, vendor fallback or financial authority. Android device and verified catalog acceptance remain open.
