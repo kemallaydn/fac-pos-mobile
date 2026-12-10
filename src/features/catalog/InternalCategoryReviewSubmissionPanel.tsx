@@ -86,21 +86,33 @@ export default function InternalCategoryReviewSubmissionPanel({
   palette, baseUrl, session, merchantId, storeId, category, runtime,
 }: Props) {
   const admittedNow = admitted(session, merchantId, storeId, runtime);
+  // Snapshot scalar fields separately, even if a caller mutates a session or row
+  // in place. Every field used in the memo is an explicit dependency.
+  const {context, accessToken: bearer, accessTokenExpiresAt: expiry, user: {id: actorId}} = session;
   const scope = useMemo<Scope>(() => ({
-    baseUrl, session, context: session.context, bearer: session.accessToken,
-    expiry: session.accessTokenExpiresAt, actorId: session.user.id, merchantId, storeId, runtime,
+    baseUrl, session, context, bearer, expiry, actorId, merchantId, storeId, runtime,
     admitted: admittedNow,
-  }), [baseUrl, session, session.context, session.accessToken, session.accessTokenExpiresAt,
-    session.user.id, merchantId, storeId, runtime, admittedNow]);
+  }), [baseUrl, session, context, bearer, expiry, actorId, merchantId, storeId, runtime, admittedNow]);
+  const categoryId = category?.id;
+  const categoryMerchantId = category?.merchantId;
+  const originStoreId = category?.originStoreId;
+  const status = category?.status;
+  const code = category?.code;
+  const displayName = category?.displayName;
   const selection = useMemo<Selection>(() => ({
-    scope, source: category, category: category ? {...category} : null,
-  }), [scope, category, category?.id, category?.merchantId, category?.originStoreId,
-    category?.status, category?.code, category?.displayName]);
+    scope, source: category,
+    category: categoryId === undefined || categoryMerchantId === undefined ||
+      originStoreId === undefined || status === undefined || code === undefined ||
+      displayName === undefined ? null : {
+        id: categoryId, merchantId: categoryMerchantId, originStoreId, status, code, displayName,
+      },
+  }), [scope, category, categoryId, categoryMerchantId, originStoreId, status, code, displayName]);
   const live = useRef(selection);
   live.current = selection;
   const mounted = useRef(false);
   const foreground = useRef(AppState.currentState === 'active');
   const generation = useRef(0);
+  const invalidate = useCallback(() => {generation.current++;}, []);
   const operation = useRef<Operation | null>(null);
   const [frame, setFrame] = useState<Frame>(() => ({selection}));
   const frameRef = useRef(frame);
@@ -124,21 +136,21 @@ export default function InternalCategoryReviewSubmissionPanel({
     mounted.current = true;
     foreground.current = AppState.currentState === 'active';
     const subscription = AppState.addEventListener('change', state => {
-      generation.current++;
+      invalidate();
       foreground.current = state === 'active';
       // Do not clear the operation lock while an uncertain native/network call is in flight.
       publish({selection: live.current});
     });
     return () => {
       mounted.current = false;
-      generation.current++;
+      invalidate();
       subscription.remove();
     };
-  }, [publish]);
+  }, [invalidate, publish]);
   useEffect(() => {
-    generation.current++;
+    invalidate();
     publish({selection});
-  }, [selection, publish]);
+  }, [selection, invalidate, publish]);
 
   const visible: Frame = frame.selection === selection ? frame : {selection};
   const busy = operation.current !== null;
