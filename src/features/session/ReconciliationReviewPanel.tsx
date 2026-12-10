@@ -63,7 +63,9 @@ export default function ReconciliationReviewPanel({
       setForeground(foregroundRef.current);
       if(!foregroundRef.current)invalidate();
     });
-    return ()=>{generation.current++;pending.current=false;sub.remove();};
+    // Dispose the current request generation, not the generation at subscription time.
+    const dispose=()=>{generation.current++;pending.current=false;};
+    return ()=>{dispose();sub.remove();};
   },[invalidate]);
   useEffect(()=>{
     invalidate();
