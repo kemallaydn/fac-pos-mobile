@@ -1977,3 +1977,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-013 #79 product search foreground guard
 
 - Existing live read-only search launcher requires confirmed active AppState; foreground/background transitions retire native callbacks and close the old dialog. Inner manual/Enter GET checks actual foreground even before the event. Seven regression cases authored; existing tests explicitly model foreground. No sale or price/stock authority. Local tests NOT RUN; both exact-head CI checks required. #79 remains open.
+
+## 2026-12-10 | LEG-018 #327 mobile alias admission
+
+- Existing selected catalog row passes its immutable known aliases into the versioned manager form. Known 200-alias product and exact duplicates block only barcode append; fresh server version, role checks and no-retry rules remain. Count labeled last-list snapshot, not current authority. Barcode 409 guidance covers duplicate/version/limit without trusting error text. Four Jest cases authored and existing conflict test strengthened. Backend authoritative cap #275 pending; mobile negative-only guard safe independently. Local/device tests NOT RUN; exact-head CI required.
