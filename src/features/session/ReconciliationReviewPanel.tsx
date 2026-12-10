@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -10,6 +10,12 @@ import {sessionHasValidScope, type PosSessionSnapshot} from './posSessionModel';
 type Props = Readonly<{
   palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
   merchantId: string; storeId: string;
+}>;
+
+type RequestIdentity=Readonly<{
+  token:number; baseUrl:string; session:PosSessionSnapshot; accessToken:string;
+  expiresAt:string; actorId:string; context:PosSessionSnapshot['context'];
+  merchantId:string; storeId:string;
 }>;
 
 const reasonLabels: Record<ReconciliationReason, string> = {
@@ -34,33 +40,50 @@ export function canReviewStore(session: PosSessionSnapshot, merchantId: string, 
 export default function ReconciliationReviewPanel({
   palette, baseUrl, session, merchantId, storeId,
 }: Props) {
-  const [result, setResult] = useState<ReconciliationReviewPage | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const generation = useRef(0);
-  const pending = useRef(false);
-  const authorized = () => canReviewStore(session, merchantId, storeId);
+  const [storedResult,setResult]=useState<Readonly<{request:RequestIdentity; page:ReconciliationReviewPage}>|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [storedNotice,setNotice]=useState<Readonly<{request:RequestIdentity; text:string}>|null>(null);
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  const foregroundRef=useRef(foreground);
+  const generation=useRef(0);
+  const [renderedGeneration,setRenderedGeneration]=useState(0);
+  const pending=useRef(false);
+  const live=useRef({baseUrl,session,merchantId,storeId});
+  live.current={baseUrl,session,merchantId,storeId};
+  const authorized=()=>canReviewStore(session,merchantId,storeId);
+  const invalidate=useCallback(()=>{
+    setRenderedGeneration(++generation.current);
+    pending.current=false;
+    setResult(null);setBusy(false);setNotice(null);
+  },[]);
 
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
-      generation.current++;
-      pending.current = false;
-      setResult(null);
-      setBusy(false);
-      setNotice('');
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{
+      foregroundRef.current=state==='active';
+      setForeground(foregroundRef.current);
+      if(!foregroundRef.current)invalidate();
     });
-    const invalidate = () => {generation.current++;};
-    return () => {invalidate(); sub.remove();};
-  }, []);
-  useEffect(() => {
-    generation.current++;
-    pending.current = false;
-    setResult(null);
-    setBusy(false);
-    setNotice('');
-  }, [session.accessToken, session.accessTokenExpiresAt, session.user.id,
-      session.context, merchantId, storeId, baseUrl]);
+    return ()=>{generation.current++;pending.current=false;sub.remove();};
+  },[invalidate]);
+  useEffect(()=>{
+    invalidate();
+  },[invalidate,session,session.accessToken,session.accessTokenExpiresAt,session.user.id,
+      session.context,merchantId,storeId,baseUrl]);
+
+  function isCurrent(request:RequestIdentity):boolean {
+    const now=live.current;
+    return request.token===generation.current&&foregroundRef.current&&AppState.currentState==='active'&&
+      now.baseUrl===request.baseUrl&&now.session===request.session&&now.session.accessToken===request.accessToken&&
+      now.session.accessTokenExpiresAt===request.expiresAt&&now.session.user.id===request.actorId&&
+      now.session.context===request.context&&now.merchantId===request.merchantId&&now.storeId===request.storeId&&
+      canReviewStore(now.session,now.merchantId,now.storeId);
+  }
+  const renderedRequest:RequestIdentity={token:renderedGeneration,baseUrl,session,
+    accessToken:session.accessToken,expiresAt:session.accessTokenExpiresAt,actorId:session.user.id,
+    context:session.context,merchantId,storeId};
+  const result=storedResult&&isCurrent(storedResult.request)?storedResult.page:null;
+  const notice=storedNotice&&isCurrent(storedNotice.request)?storedNotice.text:'';
+  const canRead=!busy&&foreground&&isCurrent(renderedRequest);
 
   const s = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1,
@@ -76,26 +99,30 @@ export default function ReconciliationReviewPanel({
   });
 
   async function load(page: number) {
-    if (pending.current || !authorized() ||
+    // Recheck at dispatch, even if the native callback outlives its render.
+    if (!canRead || pending.current || !isCurrent(renderedRequest) ||
         (page !== 0 && (!result?.hasNext || page !== result.page + 1))) return;
-    const token = ++generation.current;
+    const token=++generation.current;
+    const request:RequestIdentity={...renderedRequest,token};
+    setRenderedGeneration(token);
     pending.current = true;
     setResult(null);
     setBusy(true);
-    setNotice('');
+    setNotice(null);
     try {
-      const next = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
-        .reconciliationReview({accessToken: session.accessToken, merchantId, storeId, page, limit: 20});
-      if (token !== generation.current || !authorized()) return;
-      setResult(next);
-      if (!next.entries.length) setNotice('Bu sayfada açık mutabakat kaydı yok.');
+      const next = await createPosApiClient({baseUrl: request.baseUrl.trim(), timeoutMs: 8000})
+        .reconciliationReview({accessToken: request.accessToken, merchantId:request.merchantId,
+          storeId:request.storeId, page, limit:20});
+      if (!isCurrent(request)) return;
+      setResult({request,page:next});
+      if (!next.entries.length) setNotice({request,text:'Bu sayfada açık mutabakat kaydı yok.'});
     } catch (error) {
-      if (token !== generation.current) return;
-      setNotice(error instanceof PosApiFailure && error.kind === 'FORBIDDEN'
+      if (!isCurrent(request)) return;
+      setNotice({request,text:error instanceof PosApiFailure && error.kind === 'FORBIDDEN'
         ? 'Mutabakat inceleme kapalı veya mağaza yetkin yok.'
         : error instanceof PosApiFailure && error.kind === 'UNAUTHORIZED'
           ? 'Oturum doğrulanamadı. Tekrar giriş yap.'
-          : 'Mutabakat kayıtları doğrulanamadı. İlk sayfayı yeniden aç.');
+          : 'Mutabakat kayıtları doğrulanamadı. İlk sayfayı yeniden aç.'});
     } finally {
       if (token === generation.current) {
         pending.current = false;
@@ -113,7 +140,7 @@ export default function ReconciliationReviewPanel({
         Bu ekrandan tahsilat, iade, yeniden gönderim veya kayıt kapatma yapılamaz.
       </Text>
       <Pressable testID="reconciliation-review-load" accessibilityRole="button"
-        disabled={busy} accessibilityState={{disabled: busy}}
+        disabled={!canRead} accessibilityState={{disabled: !canRead}}
         onPress={() => {void load(0);}} style={s.button}>
         <Text style={s.buttonText}>{busy ? 'Yükleniyor…' : 'Açık kayıtları listele'}</Text>
       </Pressable>
@@ -129,7 +156,7 @@ export default function ReconciliationReviewPanel({
           ))}
           {result.hasNext ? (
             <Pressable testID="reconciliation-review-next" accessibilityRole="button"
-              disabled={busy} accessibilityState={{disabled: busy}}
+              disabled={!canRead} accessibilityState={{disabled: !canRead}}
               onPress={() => {void load(result.page + 1);}} style={s.button}>
               <Text style={s.buttonText}>Sonraki kayıtlar</Text>
             </Pressable>
