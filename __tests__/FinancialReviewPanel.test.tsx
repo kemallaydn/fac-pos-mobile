@@ -198,3 +198,146 @@ test('storage preparation failure sends no rejection',async()=>{
   expect(button('financial-recovery-reload')).toBeDefined();
   act(()=>renderer.unmount());
 });
+
+function intentFixture() {
+  const now=Date.now();
+  const preview={requestId:userId,kind:'LOCAL_CANCEL',requestedAt:new Date(now).toISOString(),
+    expiresAt:new Date(now+300000).toISOString(),currency:'TRY',minorDigits:2,
+    requestedAmountMinor:'0',lineCount:0,quantity:0};
+  const review=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:true,entries:[preview]});
+  const detail=jest.fn().mockResolvedValue({merchantId,storeId,preview,lines:[]});
+  const reject=jest.fn().mockResolvedValue({requestId:userId,duplicate:false});
+  const history=jest.fn().mockResolvedValue({merchantId,storeId,page:0,hasNext:false,entries:[]});
+  const decision=jest.fn().mockResolvedValue({merchantId,storeId,requestId:userId,state:'PENDING'});
+  jest.mocked(createPosApiClient).mockReturnValue({financialReview:review,financialDetail:detail,
+    rejectFinancialAction:reject,financialHistory:history,financialDecisionStatus:decision}
+    as unknown as ReturnType<typeof createPosApiClient>);
+  return {review,detail,reject,history,decision};
+}
+
+function financialButton(renderer:ReactTestRenderer.ReactTestRenderer,id:string) {
+  return renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!;
+}
+
+test.each(['light','dark'] as const)('cancel consumes the old rejection confirmation (%s)',async theme=>{
+  const {review,reject}=intentFixture();
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{
+    renderer=ReactTestRenderer.create(<FinancialReviewPanel palette={getPosPalette(theme)}
+      baseUrl="https://pos.example.test" session={session} merchantId={merchantId} storeId={storeId}/>);
+  });
+  const press=(id:string)=>financialButton(renderer,id).props.onPress as ()=>void;
+  const oldLoad=press('financial-review-load');
+  await act(async()=>{oldLoad();oldLoad();});
+  expect(review).toHaveBeenCalledTimes(1);
+  await act(async()=>{press('financial-detail-'+userId)();});
+  const oldPrepare=press('financial-reject-prepare');
+  act(()=>{oldPrepare();});
+  const oldConfirm=press('financial-reject-confirm');
+  const oldCancel=press('financial-reject-cancel');
+  act(()=>{oldCancel();});
+  await act(async()=>{oldConfirm();oldPrepare();oldLoad();});
+  expect(reject).not.toHaveBeenCalled();
+  expect(decisionRecovery.prepare).not.toHaveBeenCalled();
+  expect(review).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({testID:'financial-reject-confirm'})).toHaveLength(0);
+  act(()=>{press('financial-reject-prepare')();});
+  await act(async()=>{oldCancel();oldConfirm();});
+  expect(financialButton(renderer,'financial-reject-confirm').props.disabled).toBe(false);
+  expect(decisionRecovery.prepare).not.toHaveBeenCalled();
+  const fresh=press('financial-reject-confirm');
+  await act(async()=>{fresh();fresh();});
+  expect(decisionRecovery.prepare).toHaveBeenCalledTimes(1);
+  expect(reject).toHaveBeenCalledTimes(1);
+  act(()=>renderer.unmount());
+});
+
+test('old scope read and reject callbacks cannot return after a session round trip',async()=>{
+  const {review,detail,reject,history}=intentFixture();
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  const press=(id:string)=>financialButton(renderer,id).props.onPress as ()=>void;
+  const oldLoad=press('financial-review-load'),oldHistory=press('financial-history-load');
+  await act(async()=>{oldLoad();});
+  const oldNext=press('financial-review-next'),oldDetail=press('financial-detail-'+userId);
+  await act(async()=>{oldDetail();});
+  act(()=>{press('financial-reject-prepare')();});
+  const oldConfirm=press('financial-reject-confirm'),oldCancel=press('financial-reject-cancel');
+  const refreshed={...session,accessToken:'jwt-refreshed'};
+  await act(async()=>{renderer.update(component(refreshed));});
+  await act(async()=>{renderer.update(component(session));});
+  await act(async()=>{oldLoad();oldHistory();oldNext();oldDetail();oldConfirm();oldCancel();});
+  expect(review).toHaveBeenCalledTimes(1);
+  expect(detail).toHaveBeenCalledTimes(1);
+  expect(history).not.toHaveBeenCalled();
+  expect(decisionRecovery.prepare).not.toHaveBeenCalled();
+  expect(reject).not.toHaveBeenCalled();
+  expect(renderer.root.findAllByProps({testID:'financial-detail-result'})).toHaveLength(0);
+  await act(async()=>{press('financial-review-load')();});
+  expect(review).toHaveBeenCalledTimes(2);
+  await act(async()=>{press('financial-detail-'+userId)();});
+  act(()=>{press('financial-reject-prepare')();});
+  await act(async()=>{oldConfirm();oldCancel();});
+  expect(decisionRecovery.prepare).not.toHaveBeenCalled();
+  expect(financialButton(renderer,'financial-reject-confirm').props.disabled).toBe(false);
+  act(()=>renderer.unmount());
+});
+
+test('foreground is checked at rejection dispatch and again after durable prepare',async()=>{
+  const {reject}=intentFixture();
+  let finishPrepare!:()=>void;
+  jest.mocked(decisionRecovery.prepare).mockImplementationOnce(()=>new Promise<void>(resolve=>{
+    finishPrepare=resolve;
+  }));
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  const press=(id:string)=>financialButton(renderer,id).props.onPress as ()=>void;
+  await act(async()=>{press('financial-review-load')();});
+  await act(async()=>{press('financial-detail-'+userId)();});
+  act(()=>{press('financial-reject-prepare')();});
+  const confirm=press('financial-reject-confirm');
+  AppState.currentState='background';
+  await act(async()=>{confirm();});
+  expect(decisionRecovery.prepare).not.toHaveBeenCalled();
+  AppState.currentState='active';
+  await act(async()=>{confirm();});
+  expect(decisionRecovery.prepare).toHaveBeenCalledTimes(1);
+  expect(reject).not.toHaveBeenCalled();
+  AppState.currentState='background';
+  await act(async()=>{finishPrepare();});
+  expect(reject).not.toHaveBeenCalled();
+  // The journal entry is durable. A fresh foreground mount recovers it
+  // through the existing local pending lookup, never an automatic POST.
+  act(()=>renderer.unmount());
+  AppState.currentState='active';
+  jest.mocked(decisionRecovery.pending).mockResolvedValue(userId);
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  expect(financialButton(renderer,'financial-review-load').props.disabled).toBe(true);
+  expect(financialButton(renderer,'financial-status-check').props.disabled).toBe(false);
+  expect(reject).not.toHaveBeenCalled();
+  act(()=>renderer.unmount());
+});
+
+test('prepare completion after same-scope session refresh re-reads the durable pending entry',async()=>{
+  const {reject}=intentFixture();
+  let finishPrepare!:()=>void;
+  jest.mocked(decisionRecovery.prepare).mockImplementationOnce(()=>new Promise<void>(resolve=>{
+    finishPrepare=resolve;
+  }));
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(component(session));});
+  const press=(id:string)=>financialButton(renderer,id).props.onPress as ()=>void;
+  await act(async()=>{press('financial-review-load')();});
+  await act(async()=>{press('financial-detail-'+userId)();});
+  act(()=>{press('financial-reject-prepare')();});
+  await act(async()=>{press('financial-reject-confirm')();});
+  await act(async()=>{renderer.update(component({...session,accessToken:'jwt-refresh-during-prepare'}));});
+  expect(financialButton(renderer,'financial-review-load').props.disabled).toBe(false);
+  jest.mocked(decisionRecovery.pending).mockResolvedValue(userId);
+  await act(async()=>{finishPrepare();});
+  expect(decisionRecovery.pending).toHaveBeenCalledTimes(3);
+  expect(reject).not.toHaveBeenCalled();
+  expect(financialButton(renderer,'financial-review-load').props.disabled).toBe(true);
+  expect(financialButton(renderer,'financial-status-check').props.disabled).toBe(false);
+  act(()=>renderer.unmount());
+});
