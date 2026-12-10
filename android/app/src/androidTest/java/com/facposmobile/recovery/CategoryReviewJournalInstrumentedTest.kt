@@ -86,4 +86,41 @@ class CategoryReviewJournalInstrumentedTest {
             assertEquals(999999999999L, max.target.expectedVersion)
         }
     }
+
+    @Test fun exactActorMerchantOriginAndRequestAreRequiredForObservation() {
+        val prepared = withAdapter { it.prepare(origin, actor, merchant, store, category, "0", decision) }
+        val request = prepared.requestId.toString()
+        val otherActor = RecoveryFixtures.id(6).toString()
+        val otherMerchant = RecoveryFixtures.id(7).toString()
+        val otherOrigin = "https://other.example.test"
+        withAdapter {
+            assertNull(it.pending(otherOrigin, actor, merchant, store))
+            assertNull(it.pending(origin, otherActor, merchant, store))
+            assertNull(it.pending(origin, actor, otherMerchant, store))
+            assertThrows(SQLiteException::class.java) {
+                it.observe(otherOrigin, actor, merchant, store, category, "0", decision, request)
+            }
+            assertThrows(SQLiteException::class.java) {
+                it.observe(origin, otherActor, merchant, store, category, "0", decision, request)
+            }
+            assertThrows(SQLiteException::class.java) {
+                it.observe(origin, actor, otherMerchant, store, category, "0", decision, request)
+            }
+            assertThrows(SQLiteException::class.java) {
+                it.observe(origin, actor, merchant, store, category, "0", "READY_FOR_FURTHER_VERIFICATION", request)
+            }
+            assertThrows(SQLiteException::class.java) {
+                it.observe(origin, actor, merchant, store, category, "0", decision, RecoveryFixtures.id(8).toString())
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                it.observe(origin, actor, merchant, store, category, "0", decision, "00000000-0000-1000-8000-000000000008")
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                it.observe(origin, actor, merchant, store, category, "0", decision, "00000000-0000-4000-0000-000000000008")
+            }
+            assertEquals(prepared, it.pending(origin, actor, merchant, store))
+            it.observe(origin, actor, merchant, store, category, "0", decision, request)
+            assertNull(it.pending(origin, actor, merchant, store))
+        }
+    }
 }
