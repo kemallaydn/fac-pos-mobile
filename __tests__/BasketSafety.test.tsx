@@ -164,3 +164,45 @@ test('old clear confirmation cannot clear after the basket changes', () => {
     expect(renderer.root.findAllByProps({testID: 'basket-clear-warning'})).toHaveLength(0);
   } finally {act(() => renderer.unmount());}
 });
+
+test.each(['light', 'dark'] as const)(
+  '%s: retired first clear press cannot reopen or replace a newer confirmation',
+  scheme => {
+    const onClear=jest.fn();
+    const original=[line];
+    const props={
+      palette:getPosPalette(scheme),baseUrl:'https://pos.example.test',
+      session,selectedStore:store,lines:original,
+      onClear,onAdd:jest.fn(),onBatchAdd:jest.fn(),onQuantity:jest.fn(),onReplace:jest.fn(),
+    };
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    act(()=>{renderer=ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const press=(id:string)=>renderer.root.findAllByProps({testID:id})
+      .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+    const warnings=()=>renderer.root.findAllByProps({testID:'basket-clear-warning'});
+    try{
+      const first=press('basket-clear');
+      act(()=>{first();first();});
+      expect(warnings().length).toBeGreaterThan(0);
+      act(()=>press('basket-clear-cancel')());
+      act(()=>first());
+      expect(warnings()).toHaveLength(0);
+      act(()=>press('basket-clear')());
+      const currentConfirm=press('basket-clear');
+      act(()=>first());
+      act(()=>currentConfirm());
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(warnings()).toHaveLength(0);
+
+      const beforeChange=press('basket-clear');
+      act(()=>renderer.update(<CatalogPanel {...props} lines={[changed]}/>));
+      act(()=>renderer.update(<CatalogPanel {...props}/>));
+      act(()=>beforeChange());
+      expect(warnings()).toHaveLength(0);
+      expect(onClear).toHaveBeenCalledTimes(1);
+      act(()=>press('basket-clear')());
+      act(()=>press('basket-clear')());
+      expect(onClear).toHaveBeenCalledTimes(2);
+    }finally{act(()=>renderer.unmount());}
+  },
+);

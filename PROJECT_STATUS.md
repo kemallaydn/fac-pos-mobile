@@ -1,3 +1,7 @@
+## 2026-12-10 | LEG-026 #90 local basket clear generation
+
+- Retired initial native clear callbacks on open/cancel/confirm and basket identity transitions, in addition to existing confirmation and scope guards. Two light/dark Jest regressions for late open and basket A-B-A. Local tests NOT RUN, exact-head CI pending. Financial sale cancellation and device acceptance remain OPEN.
+
 ## 2026-12-10 | LEG-024 #88 live quantity keypad
 
 - Added an optional integer touch keypad to live CatalogBasketLine QuantityEditor (1..999, 00, clear, backspace, apply/cancel), preserving typed entry/Enter and row-scoped mutation. Scope changes retire scratch input and stale handlers. Six Jest cases authored for both themes, bounds, cancellation, stale count/scope and parent wiring. Local tests NOT RUN; exact-head JS and source CI required. No price, weighed product, stock or financial authority; physical Android pending.

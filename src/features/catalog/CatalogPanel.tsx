@@ -146,6 +146,14 @@ export default function CatalogPanel({
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
+  // Retire first-press callbacks too, including an identical basket A-B-A.
+  const clearActionEpoch = useRef({lines, generation: 0});
+  if (clearActionEpoch.current.lines !== lines) {
+    clearActionEpoch.current = {lines, generation: clearActionEpoch.current.generation + 1};
+  }
+  const clearRenderGeneration = clearActionEpoch.current.generation;
+  const isCurrentClearAction = () =>
+    clearRenderGeneration === clearActionEpoch.current.generation;
   // Never trust locally editable store names or IDs as catalog authorization.
   // The view derives the selected scope from the current server-returned context.
   const verifiedStore = resolveVerifiedTerminalStore(session, selectedStore);
@@ -710,10 +718,12 @@ export default function CatalogPanel({
           <>
             <Pressable testID="basket-clear" accessibilityRole="button"
               onPress={() => {
-                if (!inCurrentTerminalScope()) return;
+                if (!inCurrentTerminalScope() || !isCurrentClearAction()) return;
                 const fingerprint = JSON.stringify(scopedLines);
-                if (!confirmClear || !clearIntent ||
-                    clearIntent.fingerprint !== fingerprint) {
+                if (fingerprint !== JSON.stringify(linesRef.current)) return;
+                if (!confirmClear || !clearIntent) {
+                  if (clearIntentRef.current !== null) return;
+                  clearActionEpoch.current.generation++;
                   const intent = {fingerprint};
                   clearIntentRef.current = intent;
                   setClearIntent(intent);
@@ -722,11 +732,12 @@ export default function CatalogPanel({
                 }
                 // Stale onPress must not clear a new intent with the same lines.
                 if (clearIntentRef.current !== clearIntent ||
-                    fingerprint !== JSON.stringify(linesRef.current) ||
+                    fingerprint !== clearIntent.fingerprint ||
                     currentScope.current.session !== session ||
                     currentScope.current.merchantId !== verifiedStore?.merchantId ||
                     currentScope.current.storeId !== verifiedStore?.storeId ||
                     !sessionHasValidScope(session)) return;
+                clearActionEpoch.current.generation++;
                 clearIntentRef.current = null;
                 setClearIntent(null);
                 setConfirmClear(false);
@@ -745,8 +756,9 @@ export default function CatalogPanel({
                 </Text>
                 <Pressable testID="basket-clear-cancel" accessibilityRole="button"
                   onPress={() => {
-                    if (!inCurrentTerminalScope() || !clearIntent ||
-                        clearIntentRef.current !== clearIntent) return;
+                    if (!inCurrentTerminalScope() || !isCurrentClearAction() ||
+                        !clearIntent || clearIntentRef.current !== clearIntent) return;
+                    clearActionEpoch.current.generation++;
                     clearIntentRef.current = null;
                     setClearIntent(null);
                     setConfirmClear(false);
