@@ -1,6 +1,6 @@
 ## 2026-12-10 | LEG-013 #79 readable barcode alias preview
 
-- Compact INTERNAL search results show representative matching barcode and exact alias count; selected product exposes exact selectable strings in groups of 20 up to all 200. Preserved zero prefixes, local filtering and selection epoch, no basket/price/stock/HTTP change. Two light/dark Jest regressions; local tests NOT RUN, exact-head CI pending. Backend #275 merged 1e618ee8 after full CI; physical Android acceptance remains open.
+- Compact INTERNAL search results show representative matching barcode and exact alias count; selected product exposes exact selectable strings in groups of 20 up to all 200. Preserved zero prefixes, local filtering and selection epoch, no basket/price/stock/HTTP change. Verified server search query prioritizes exact alias without another filter; exact local case wins over folded match, with screen-reader label including shown barcode. Four light/dark Jest regressions authored; local tests NOT RUN. Earlier JS attempts blocked by disk preflight; new exact-head CI required. Backend #275 merged 1e618ee8 after full CI; physical Android acceptance remains open.
 
 ## 2026-12-10 | LEG-026 #90 local basket clear generation
 
