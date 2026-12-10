@@ -41,7 +41,8 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
     ))}
     {shown < ordered.length ? <Pressable testID="internal-terminal-alias-more"
       accessibilityRole="button" accessibilityLabel="Daha fazla barkod göster"
-      onPress={() => setLimit(Math.min(shown + ALIAS_PREVIEW_STEP, ordered.length))}
+      onPress={() => setLimit(previous => Math.max(previous,
+        Math.min(shown + ALIAS_PREVIEW_STEP, ordered.length)))}
       style={s.more}>
       <Text style={s.code}>Daha fazla barkod göster</Text>
     </Pressable> : null}
