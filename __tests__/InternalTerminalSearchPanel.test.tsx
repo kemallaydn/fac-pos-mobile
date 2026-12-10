@@ -388,3 +388,40 @@ test('actual inactive state prevents manual and hardware Enter requests before d
     expect(fetch).not.toHaveBeenCalled();
   }finally{v.dispose();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s exact server barcode is represented without another filter or network call', async scheme => {
+    // Case-distinct aliases remain separate exact identities. The searched
+    // alias is outside the first twenty stored aliases.
+    const aliases=['ABC-001', ...Array.from({length:20},(_,i)=>'000'+i), 'abc-001'];
+    const fetch=jest.fn().mockResolvedValue(page([{...product,barcodes:aliases}]));
+    setClient(fetch);
+    const v=render(session(),scheme);
+    const nodes=(testID:string)=>v.renderer.root.findAllByProps({testID});
+    const row=()=>v.button('internal-terminal-local-select-'+productId);
+    const filter=(value:string)=>act(()=>nodes('internal-terminal-local-filter')
+      .find(x=>typeof x.props.onChangeText==='function')!.props.onChangeText(value));
+    try {
+      v.type('abc-001');
+      await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+      expect(row().props.accessibilityLabel).toContain(', abc-001');
+      expect(nodes('internal-terminal-local-selection')).toHaveLength(0);
+      act(()=>row().props.onPress());
+      expect(nodes('internal-terminal-alias-abc-001').length).toBeGreaterThan(0);
+      expect(nodes('internal-terminal-alias-00019')).toHaveLength(0);
+      filter('ABC-001');
+      expect(nodes('internal-terminal-local-selection')).toHaveLength(0);
+      expect(row().props.accessibilityLabel).toContain(', ABC-001');
+      act(()=>row().props.onPress());
+      expect(nodes('internal-terminal-alias-abc-001')).toHaveLength(0);
+      filter('abc-001');
+      expect(row().props.accessibilityLabel).toContain(', abc-001');
+      act(()=>row().props.onPress());
+      expect(nodes('internal-terminal-alias-abc-001').length).toBeGreaterThan(0);
+      filter('Elma');
+      expect(row().props.accessibilityLabel).toContain(', abc-001');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(nodes('catalog-add-button')).toHaveLength(0);
+    } finally {v.dispose();}
+  },
+);

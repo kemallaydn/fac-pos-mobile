@@ -233,7 +233,7 @@ export default function InternalTerminalSearchPanel({
       {rows.length > 0 ? (
         <InternalCatalogResultPicker
           key={visiblePage.page + ':' + visiblePage.query}
-          palette={palette} products={rows}/>
+          palette={palette} products={rows} serverQuery={visiblePage.query}/>
       ) : null}
       {canMore ? (
         <Pressable testID="internal-terminal-search-more"
