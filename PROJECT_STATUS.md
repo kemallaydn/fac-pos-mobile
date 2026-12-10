@@ -1,3 +1,8 @@
+## 2026-12-11 | LEG-017 #81 | Original owner exact review receipt client
+
+- Companion backend #287 exposes an original-owner exact receipt GET; strict dormant mobile client validates the original durable scope/request/version+1/decision and unverified receipt with ISO timestamp, one no-store GET and no automatic mutation/retry or history fallback. All failures leave caller obligation unresolved. Existing POST/history unchanged.
+- 42 Jest cases authored for exact path/body/headers, bounds, malformed input, wrong evidence, invalid dates, HTTP errors, late caller edits, offline and timeout. Local tests NOT RUN; exact-head JavaScript and Source Contracts SUCCESS plus backend #287 merged after full CI required. Native #393, authenticated coordinator, actual UI and physical device acceptance remain open. No approval, financial or production activation. [Session](docs/agent/sessions/2026-12-11-leg-017-owner-review-exact-receipt-client.md).
+
 ## 2026-12-11 | LEG-017 #81 | OWNER category review evidence submission client
 
 - Backend #253 already merged; strict typed dormant POST client now matches its independent OWNER-only review evidence contract: exact scope/request ID and canonical expected version, created/replayed HTTP status pairing, strict receipt version+1 and unverified status, no automatic retry. Bind verification to the dispatched fields rather than caller edits.
