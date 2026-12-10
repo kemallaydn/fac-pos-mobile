@@ -22,7 +22,8 @@ type Input = Readonly<{
 }>;
 type SubmitInput = Input & Readonly<{target: CategoryReviewTarget; confirmed: boolean}>;
 type Client = Pick<ReturnType<typeof createPosApiClient>,
-  'context' | 'listInternalCategoryOwnerReviews' | 'submitInternalCategoryOwnerReview'> &
+  'context' | 'listInternalCategoryOwnerReviews' | 'submitInternalCategoryOwnerReview' |
+  'getInternalCategoryReviewReadiness'> &
   Readonly<{
     getOwnInternalCategoryReviewReceipt(input: InternalCategoryReviewSubmission):
       Promise<InternalCategoryReviewEvidence>;
@@ -192,6 +193,21 @@ export function createCategoryReviewSubmission(deps: Dependencies) {
         }
         await verifyOwner();
         current();
+        // History is not maker-checker eligibility. Only the server's independent
+        // OWNER preflight for this exact category can precede durable preparation.
+        const readiness = await client.getInternalCategoryReviewReadiness({
+          accessToken, merchantId: scope.merchantId, storeId: scope.storeId,
+          categoryId: target.categoryId,
+        });
+        current();
+        if (!readiness || Object.keys(readiness).length !== 5 ||
+            id(readiness.merchantId) !== scope.merchantId ||
+            id(readiness.storeId) !== scope.storeId ||
+            id(readiness.categoryId) !== target.categoryId ||
+            readiness.expectedVersion !== target.expectedVersion ||
+            readiness.status !== 'REVIEW_ONLY_UNVERIFIED') {
+          throw new Error('Independent category review readiness unavailable');
+        }
         // Latch before any durable write. A lost write response is not failure.
         blocked = true;
         const prepared = pendingOf(await deps.journal.prepare(scope, target));
