@@ -56,10 +56,13 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
 
 /** Local identity-only suggestions: no network, basket, stock or price authority. */
 export default function InternalCatalogResultPicker({palette, products, serverQuery = ''}: Props) {
-  const [filter, setFilter] = useState('');
+  const [localFilter, setLocalFilter] = useState({value: ''});
+  const filter = localFilter.value;
+  const currentFilter = useRef('');
   const [focused, setFocused] = useState<Choice | null>(null);
   const [selection, setSelection] = useState<Choice | null>(null);
   const generation = useRef(0);
+  const resultSetGeneration = useRef(0);
   const priorProducts = useRef(products);
   const priorQuery = useRef(serverQuery);
   // Fresh verified rows revoke even a same-ID old selection. Monotonic epochs
@@ -68,8 +71,10 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
     priorProducts.current = products;
     priorQuery.current = serverQuery;
     generation.current++;
+    resultSetGeneration.current++;
   }
   const renderedGeneration = generation.current;
+  const renderedResultSetGeneration = resultSetGeneration.current;
   const lower = (value: string) => value.toLocaleLowerCase('tr-TR');
   const needle = lower(filter.trim());
   const visible = needle.length === 0 ? products :
@@ -82,9 +87,16 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
 
   function edit(value: string) {
     // Input is local to already verified page rows, never sent over HTTP.
-    if (value.length > 64 || /[\u0000-\u001f\u007f]/.test(value)) return;
+    if (resultSetGeneration.current !== renderedResultSetGeneration ||
+        value.length > 64 || /[\u0000-\u001f\u007f]/.test(value) ||
+        value === currentFilter.current) return;
+    // Admit successive native edits on the same result set, even before React
+    // renders. A duplicate value must not retire the current rendered actions.
+    currentFilter.current = value;
     generation.current++;
-    setFilter(value);
+    // A fresh state object forces the new action epoch to render even when
+    // multiple edits batch back to the original string (A -> B -> A).
+    setLocalFilter({value});
     setFocused(null);
     setSelection(null);
   }
