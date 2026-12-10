@@ -149,3 +149,76 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light','dark'] as const)('%s: touch keypad edits and confirms integer quantity once',scheme=>{
+  const onQuantity=jest.fn();
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<QuantityEditor palette={getPosPalette(scheme)}
+    barcode={barcode} description="Ürün" quantity={3} onQuantity={onQuantity}/>);});
+  const press=(id:string)=>renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  const tap=(id:string)=>act(()=>press(id)());
+  const prefix='basket-qty-keypad-',key='basket-qty-key-'+barcode+'-';
+  const value=()=>renderer.root.findByProps({testID:'basket-qty-input-'+barcode}).props.value;
+  try {
+    tap(prefix+'open-'+barcode);
+    expect(value()).toBe('');
+    expect(renderer.root.findByProps({testID:'basket-qty-input-'+barcode}).props.editable).toBe(false);
+    tap(key+'0');
+    tap(prefix+'confirm-'+barcode);
+    expect(onQuantity).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByProps({testID:'basket-qty-warning-'+barcode}).length).toBeGreaterThan(0);
+    tap(key+'CLEAR');
+    tap(key+'4');tap(key+'00');tap(key+'9');
+    expect(value()).toBe('400');
+    tap(key+'BACKSPACE');
+    expect(value()).toBe('40');
+    const confirm=press(prefix+'confirm-'+barcode);
+    act(()=>{confirm();confirm();});
+    expect(onQuantity.mock.calls).toEqual([[40]]);
+    expect(renderer.root.findAllByProps({testID:prefix+barcode})).toHaveLength(0);
+    expect(value()).toBe('40');
+  } finally {act(()=>renderer.unmount());}
+});
+
+test('cancel restores prior typed draft, retires old keypad and rejects late native Enter',()=>{
+  const v=setup(3);
+  const press=(id:string)=>v.renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  const prefix='basket-qty-keypad-',key='basket-qty-key-'+barcode+'-';
+  try {
+    act(()=>v.input().props.onChangeText('12'));
+    const oldEnter=v.input().props.onSubmitEditing;
+    act(()=>press(prefix+'open-'+barcode)());
+    act(()=>press(key+'9')());
+    const oldConfirm=press(prefix+'confirm-'+barcode),oldDigit=press(key+'9');
+    const oldCancel=press(prefix+'cancel-'+barcode);
+    act(()=>{oldEnter();oldCancel();});
+    expect(v.input().props.value).toBe('12');
+    expect(v.onQuantity).not.toHaveBeenCalled();
+    act(()=>press(prefix+'open-'+barcode)());
+    act(()=>{oldDigit();oldConfirm();oldCancel();oldEnter();});
+    expect(v.input().props.value).toBe('');
+    expect(v.onQuantity).not.toHaveBeenCalled();
+    act(()=>press(key+'7')());
+    act(()=>press(prefix+'confirm-'+barcode)());
+    expect(v.onQuantity.mock.calls).toEqual([[7]]);
+  } finally {act(()=>v.renderer.unmount());}
+});
+
+test('committed external count change retires a pending keypad intent',()=>{
+  const v=setup(3);
+  const press=(id:string)=>v.renderer.root.findAllByProps({testID:id})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  const prefix='basket-qty-keypad-',key='basket-qty-key-'+barcode+'-';
+  try {
+    act(()=>press(prefix+'open-'+barcode)());
+    act(()=>press(key+'9')());
+    const old=press(prefix+'confirm-'+barcode);
+    v.update(4);
+    act(()=>old());
+    expect(v.onQuantity).not.toHaveBeenCalled();
+    expect(v.input().props.value).toBe('4');
+    expect(v.renderer.root.findAllByProps({testID:prefix+barcode})).toHaveLength(0);
+  } finally {act(()=>v.renderer.unmount());}
+});
