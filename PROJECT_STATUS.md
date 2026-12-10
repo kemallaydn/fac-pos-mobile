@@ -1,3 +1,8 @@
+## 2026-12-11 | LEG-017 #81 | Independent review eligibility before durable intent
+
+- Backend #287 and mobile #393/#394/#395 verified merged. Pending backend #288 adds independent OWNER/store/category preflight; new dormant mobile client validates exact scoped no-store GET and canonical review version. Coordinator requires successful matching preflight immediately before durable preparation, including rejecting own-category denial, stale scope/version and unavailable backend. Existing receipt-only recovery unchanged; no auto retry or UI activation.
+- 36 HTTP-client and 19 coordinator Jest cases authored in addition to existing regressions; local full suite NOT RUN. Require exact-head JS/Source Contracts SUCCESS and backend #288 verified merge. Native bridge #396 has its own Android gate. Actual operator UI/foreground scope wiring, staging/device acceptance and production authority remain open. [Session](docs/agent/sessions/2026-12-11-leg-017-category-review-preflight-client.md).
+
 ## 2026-12-11 | LEG-017 #81 | Original owner exact review receipt client
 
 - Companion backend #287 exposes an original-owner exact receipt GET; strict dormant mobile client validates the original durable scope/request/version+1/decision and unverified receipt with ISO timestamp, one no-store GET and no automatic mutation/retry or history fallback. All failures leave caller obligation unresolved. Existing POST/history unchanged.

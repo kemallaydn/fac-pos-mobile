@@ -27,11 +27,14 @@ const review: InternalCategoryReviewEvidence = {
 };
 const emptyPage = {merchantId, storeId, categoryId, categoryStatus: 'PROPOSED_UNVERIFIED',
   page: 0, limit: 1, hasNext: false, reviews: []};
+const readiness = {merchantId, storeId, categoryId, expectedVersion: '0',
+  status: 'REVIEW_ONLY_UNVERIFIED'};
 function setup() {
   let stored: PendingCategoryReview | null = null;
   const client = {
     context: jest.fn().mockResolvedValue(session.context),
     listInternalCategoryOwnerReviews: jest.fn().mockResolvedValue(emptyPage),
+    getInternalCategoryReviewReadiness: jest.fn().mockResolvedValue(readiness),
     submitInternalCategoryOwnerReview: jest.fn().mockResolvedValue({review, replayed: false}),
     getOwnInternalCategoryReviewReceipt: jest.fn().mockResolvedValue(review),
   };
@@ -51,6 +54,13 @@ test('fresh owner and version, durable preparation and readback precede single P
   expect(client.listInternalCategoryOwnerReviews).toHaveBeenCalledWith({
     accessToken: session.accessToken, merchantId, storeId, categoryId, page: 0, limit: 1,
   });
+  expect(client.getInternalCategoryReviewReadiness).toHaveBeenCalledWith({
+    accessToken: session.accessToken, merchantId, storeId, categoryId,
+  });
+  expect(client.context.mock.invocationCallOrder[1])
+    .toBeLessThan(client.getInternalCategoryReviewReadiness.mock.invocationCallOrder[0]);
+  expect(client.getInternalCategoryReviewReadiness.mock.invocationCallOrder[0])
+    .toBeLessThan(journal.prepare.mock.invocationCallOrder[0]);
   expect(journal.prepare).toHaveBeenCalledWith(scope, target);
   expect(client.context).toHaveBeenCalledTimes(3);
   expect(client.listInternalCategoryOwnerReviews.mock.invocationCallOrder[0])
@@ -121,6 +131,7 @@ test('merchant-wide history from another store supplies version, not store autho
   const nextPending = {...nextTarget, requestId};
   client.listInternalCategoryOwnerReviews.mockResolvedValueOnce({...emptyPage,
     reviews: [{...review, storeId: uid(7)}]});
+  client.getInternalCategoryReviewReadiness.mockResolvedValueOnce({...readiness, expectedVersion: '1'});
   journal.prepare.mockResolvedValueOnce(nextPending);
   journal.pending.mockResolvedValueOnce(null).mockResolvedValueOnce(nextPending);
   const next = {...review, version: '2'};
@@ -247,4 +258,68 @@ test('changing caller target during version read cannot replace the confirmed de
     .resolves.toEqual({review, replayed: false});
   expect(journal.prepare).toHaveBeenCalledWith(scope, target);
   expect(client.submitInternalCategoryOwnerReview).toHaveBeenCalledWith(query);
+});
+
+test.each([401, 403, 404, 409, 500, 'timeout', 'offline'])(
+  'preflight denial %s never creates durable intent or sends review', async reason => {
+    const {client, journal, coordinator} = setup();
+    client.getInternalCategoryReviewReadiness.mockRejectedValueOnce(new Error(String(reason)));
+    await expect(coordinator.submit(submission)).rejects.toThrow();
+    expect(client.getInternalCategoryReviewReadiness).toHaveBeenCalledTimes(1);
+    expect(journal.prepare).not.toHaveBeenCalled();
+    expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
+    expect(journal.observe).not.toHaveBeenCalled();
+    expect(coordinator.isBlocked()).toBe(false);
+  },
+);
+
+test.each([
+  null, {...readiness, merchantId: uid(7)}, {...readiness, storeId: uid(7)},
+  {...readiness, categoryId: uid(7)}, {...readiness, expectedVersion: '1'},
+  {...readiness, expectedVersion: '00'}, {...readiness, expectedVersion: 0},
+  {...readiness, status: 'APPROVED'}, {...readiness, eligible: true},
+])('malformed or changed preflight cannot prepare a request %#', async response => {
+  const {client, journal, coordinator} = setup();
+  client.getInternalCategoryReviewReadiness.mockResolvedValueOnce(response);
+  await expect(coordinator.submit(submission)).rejects.toThrow();
+  expect(journal.prepare).not.toHaveBeenCalled();
+  expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
+  expect(coordinator.isBlocked()).toBe(false);
+});
+
+test('foreground invalidation while checking independent owner stops before preparation', async () => {
+  const {client, journal, deps, coordinator} = setup();
+  client.getInternalCategoryReviewReadiness.mockImplementationOnce(async () => {
+    deps.isCurrent.mockReturnValue(false);
+    return readiness;
+  });
+  await expect(coordinator.submit(submission)).rejects.toThrow();
+  expect(journal.prepare).not.toHaveBeenCalled();
+  expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
+  expect(coordinator.isBlocked()).toBe(false);
+});
+
+test('preflight still checks the originally confirmed target after caller changes it', async () => {
+  const {client, journal, coordinator} = setup();
+  const mutable = {...target};
+  client.getInternalCategoryReviewReadiness.mockImplementationOnce(async () => {
+    mutable.expectedVersion = '1';
+    mutable.decision = 'READY_FOR_FURTHER_VERIFICATION';
+    return readiness;
+  });
+  await expect(coordinator.submit({...submission, target: mutable}))
+    .resolves.toEqual({review, replayed: false});
+  expect(journal.prepare).toHaveBeenCalledWith(scope, target);
+  expect(client.submitInternalCategoryOwnerReview).toHaveBeenCalledWith(query);
+});
+
+test('recovery never requires new-submission readiness or creates another intent', async () => {
+  const {client, journal, coordinator} = setup();
+  await coordinator.submit(submission);
+  client.getInternalCategoryReviewReadiness.mockRejectedValue(new Error('unavailable'));
+  await expect(coordinator.recover(input)).resolves.toEqual(review);
+  expect(client.getInternalCategoryReviewReadiness).toHaveBeenCalledTimes(1);
+  expect(journal.prepare).toHaveBeenCalledTimes(1);
+  expect(client.submitInternalCategoryOwnerReview).toHaveBeenCalledTimes(1);
+  expect(journal.observe).toHaveBeenCalledTimes(1);
 });
