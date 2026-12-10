@@ -1973,3 +1973,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | LEG-132 #155 scoped native recovery deadline
 
 - Existing scoped native `pendingFor` read now has a five-second deadline with generic failure, no automatic retry and no late UUID forwarded to remote status. Three Jest regressions authored; exact-head CI pending, local tests NOT RUN. No financial or per-sale lifecycle authority, Android verification remains open.
+
+## 2026-12-10 | LEG-018 #327 mobile alias admission
+
+- Existing selected catalog row passes its immutable known aliases into the versioned manager form. Known 200-alias product and exact duplicates block only barcode append; fresh server version, role checks and no-retry rules remain. Count labeled last-list snapshot, not current authority. Barcode 409 guidance covers duplicate/version/limit without trusting error text. Four Jest cases authored and existing conflict test strengthened. Backend authoritative cap #275 pending; mobile negative-only guard safe independently. Local/device tests NOT RUN; exact-head CI required.
