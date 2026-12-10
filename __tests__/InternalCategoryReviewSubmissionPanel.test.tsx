@@ -313,3 +313,39 @@ test('explicit injected parent panel carries the selected category and permits s
   expect(nodes('category-review-operator-version').length).toBeGreaterThan(0);
   expect(journal.prepare).not.toHaveBeenCalled();
 });
+
+test('in-place bearer change invalidates previously confirmed callback before and after render', async () => {
+  const {runtime, client, journal} = setup();
+  const mutable = {...session};
+  const view = mount(runtime, category, mutable);
+  await confirm(view);
+  const oldSend = view.button('send').props.onPress;
+  mutable.accessToken = 'MEMORY_CHANGED';
+  await act(async () => {oldSend();});
+  view.update(category, mutable);
+  expect(view.nodes('send')).toHaveLength(0);
+  mutable.accessToken = session.accessToken;
+  view.update(category, mutable);
+  await act(async () => {oldSend();});
+  expect(view.nodes('version')).toHaveLength(0);
+  expect(journal.prepare).not.toHaveBeenCalled();
+  expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
+});
+
+test('in-place selected category change invalidates previously confirmed callback', async () => {
+  const {runtime, client, journal} = setup();
+  const mutable = {...category};
+  const view = mount(runtime, mutable);
+  await confirm(view);
+  const oldSend = view.button('send').props.onPress;
+  mutable.id = otherCategoryId;
+  await act(async () => {oldSend();});
+  view.update(mutable);
+  expect(view.nodes('send')).toHaveLength(0);
+  mutable.id = categoryId;
+  view.update(mutable);
+  await act(async () => {oldSend();});
+  expect(view.nodes('version')).toHaveLength(0);
+  expect(journal.prepare).not.toHaveBeenCalled();
+  expect(client.submitInternalCategoryOwnerReview).not.toHaveBeenCalled();
+});
