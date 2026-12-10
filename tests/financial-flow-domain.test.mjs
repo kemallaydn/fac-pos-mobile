@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {openSplitTender,startTender,uncertainTender,verifyTender} from '../src/domain/sales/splitTender.ts';
+import {previewCashChange} from '../src/domain/sales/cashChangePreview.ts';
 import {assessCancellation} from '../src/domain/financial/cancellationPreview.ts';
 import {decodeRefundCapacity,openRefundCapacity,refundCapacitySummary,startRefundProjection,
   uncertainRefundProjection,verifyRefundProjection,matchesRefundOriginal} from '../src/domain/financial/refundCapacity.ts';
@@ -251,4 +252,45 @@ test('decoded financial histories own their frozen records and reject non-data r
   const inherited=Object.assign(Object.create({approved:true}),binding);
   for(const value of [hidden,symbol,inherited])assert.throws(()=>decodeOriginalSaleBinding(value));
   assert.deepEqual(decodeOriginalSaleBinding(Object.assign(Object.create(null),binding)),decoded.binding);
+});
+
+test('cash preview separates received, applied and change after confirmed card tender',()=>{
+  const state=confirmedTender(openSplitTender(unit,'10000'),7,'CARD','3000');
+  const before=JSON.stringify(state);
+  assert.deepEqual(previewCashChange(state,unit,'10000'),{
+    receivedMinor:'10000',appliedMinor:'7000',changeMinor:'3000',remainingMinor:'0',
+    wouldCoverRemaining:true,financialAuthority:'NONE'});
+  assert.deepEqual(previewCashChange(state,unit,'2000'),{
+    receivedMinor:'2000',appliedMinor:'2000',changeMinor:'0',remainingMinor:'5000',
+    wouldCoverRemaining:false,financialAuthority:'NONE'});
+  assert.equal(previewCashChange(state,unit,'7000').changeMinor,'0');
+  assert.equal(JSON.stringify(state),before);
+  assert.equal(Object.isFrozen(previewCashChange(state,unit,'7000')),true);
+  assert.throws(()=>startTender(state,id(8),'CASH',unit,'10000'));
+});
+
+test('cash preview denies unresolved or already funded transactions and wrong money units',()=>{
+  const freshState=openSplitTender(unit,'10000');
+  const pending=startTender(freshState,id(7),'CARD',unit,'1000');
+  for(const state of [pending,uncertainTender(pending,id(7)),paid]){
+    assert.throws(()=>previewCashChange(state,unit,'10000'));
+  }
+  for(const amount of ['0','01','-1','10.5','9223372036854775808',10000]){
+    assert.throws(()=>previewCashChange(freshState,unit,amount));
+  }
+  assert.throws(()=>previewCashChange(freshState,{code:'USD',minorDigits:2},'10000'));
+  assert.throws(()=>previewCashChange(freshState,{code:'TRY',minorDigits:3},'10000'));
+  let exhausted=freshState;
+  for(let i=0;i<20;i++){
+    exhausted=verifyTender(startTender(exhausted,id(100+i),'CARD',unit,'1'),
+      id(100+i),'DECLINED',unit,'0',id(200+i));
+  }
+  assert.throws(()=>previewCashChange(exhausted,unit,'10000'));
+});
+
+test('cash preview retains exact cents beyond Number safe integer without granting authority',()=>{
+  const result=previewCashChange(openSplitTender(unit,'9007199254740993'),unit,'9223372036854775807');
+  assert.equal(result.appliedMinor,'9007199254740993');
+  assert.equal(BigInt(result.changeMinor)+BigInt(result.appliedMinor),9223372036854775807n);
+  assert.equal(result.financialAuthority,'NONE');
 });
