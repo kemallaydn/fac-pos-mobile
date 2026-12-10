@@ -655,3 +655,116 @@ test('selected catalog row passes known aliases to versioned manager form',async
     expect(add).not.toHaveBeenCalled();
   }finally{act(()=>view.renderer.unmount());}
 });
+
+test.each(['light','dark'] as const)(
+  '%s admin pagination and row actions cannot replay an obsolete query or page',
+  async scheme => {
+    const makeRows=(start:number):InternalProductListItem[]=>[product,
+      ...Array.from({length:19},(_,i)=>({
+        id:String(start+i).padStart(8,'0')+'-0000-4000-8000-000000000001',
+        sku:'SKU-'+(start+i),description:'Ürün '+(start+i),barcodes:['00'+(start+i)],
+      }))];
+    const oldRows=makeRows(10),newRows=makeRows(50);
+    const last={id:'00000099-0000-4000-8000-000000000001',
+      sku:'SKU-99',description:'Armut',barcodes:['0099']};
+    let finish!:(v:ReturnType<typeof page>)=>void;
+    const pending=new Promise<ReturnType<typeof page>>(r=>{finish=r;});
+    const list=jest.fn().mockResolvedValueOnce(page(oldRows,0,true))
+      .mockResolvedValueOnce(page(newRows,0,true)).mockReturnValueOnce(pending);
+    setClient(list);
+    const v=render(session('MANAGER'),scheme);
+    const press=(id:string)=>v.button(id).props.onPress as ()=>void;
+    const type=(value:string)=>act(()=>v.renderer.root.findByProps({
+      testID:'internal-catalog-search',
+    }).props.onChangeText(value));
+    const nodes=(testID:string)=>v.renderer.root.findAllByProps({testID});
+    const rowActions=()=>['manage','price-draft','category-propose','stock-count-propose']
+      .map(action=>press('internal-catalog-'+action+'-'+productId));
+    const noEditor=()=>['internal-product-mutation','internal-price-draft-panel',
+      'internal-product-category-panel','internal-stock-create-panel']
+      .forEach(id=>expect(nodes(id)).toHaveLength(0));
+    try {
+      type('Elma');
+      await act(async()=>{press('internal-catalog-refresh')();});
+      const staleMore=press('internal-catalog-more');
+      const staleRefresh=press('internal-catalog-refresh');
+      const staleRows=rowActions();
+      type('Armut');
+      await act(async()=>{staleMore();staleRows.forEach(fn=>fn());});
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(v.rows()).toHaveLength(0);
+      await act(async()=>{press('internal-catalog-refresh')();});
+      expect(list).toHaveBeenNthCalledWith(2,{
+        accessToken:'MEMORY_A',merchantId,storeId,page:0,limit:20,query:'Armut',
+      });
+      await act(async()=>{
+        staleMore();staleRefresh();staleRows.forEach(fn=>fn());
+      });
+      expect(list).toHaveBeenCalledTimes(2);
+      noEditor();
+      expect(nodes('internal-catalog-item-'+oldRows[1].id)).toHaveLength(0);
+      const more=press('internal-catalog-more');
+      const oldPageRows=rowActions();
+      act(()=>more());
+      expect(list).toHaveBeenNthCalledWith(3,{
+        accessToken:'MEMORY_A',merchantId,storeId,page:1,limit:20,query:'Armut',
+      });
+      const disabledRefresh=press('internal-catalog-refresh');
+      const disabledMore=press('internal-catalog-more');
+      const disabledRows=rowActions();
+      await act(async()=>{finish(page([last],1,false));await pending;});
+      await act(async()=>{
+        more();disabledRefresh();disabledMore();
+        [...oldPageRows,...disabledRows].forEach(fn=>fn());
+      });
+      expect(list).toHaveBeenCalledTimes(3);
+      noEditor();
+      expect(nodes('internal-catalog-item-'+newRows[1].id).length).toBeGreaterThan(0);
+      expect(nodes('internal-catalog-item-'+last.id).length).toBeGreaterThan(0);
+      act(()=>press('internal-catalog-manage-'+productId)());
+      expect(nodes('internal-product-mutation').length).toBeGreaterThan(0);
+    } finally {act(()=>v.renderer.unmount());}
+  },
+);
+
+test('confirmed catalog edit retires an outstanding pagination snapshot',async()=>{
+  const first:InternalProductListItem[]=[product,...Array.from({length:19},(_,i)=>({
+    id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
+    sku:'SKU-'+i,description:'Ürün '+i,barcodes:['00'+i],
+  }))];
+  const last={id:'00000099-0000-4000-8000-000000000001',
+    sku:'SKU-99',description:'Armut',barcodes:['0099']};
+  const detail={id:productId,merchantId,sku:product.sku,
+    description:product.description,active:true,version:2};
+  const updated={...detail,description:'Kırmızı Elma',version:3};
+  let finish!:(v:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(r=>{finish=r;});
+  const list=jest.fn().mockResolvedValueOnce(page(first,0,true))
+    .mockReturnValueOnce(pending).mockResolvedValueOnce(page([{...product,description:updated.description}]));
+  const get=jest.fn().mockResolvedValue(detail);
+  const rename=jest.fn().mockResolvedValue(updated);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    listInternalProducts:list,getInternalProductAdmin:get,renameInternalProduct:rename,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const v=render();
+  try {
+    await act(async()=>{v.button('internal-catalog-refresh').props.onPress();});
+    act(()=>v.button('internal-catalog-manage-'+productId).props.onPress());
+    await act(async()=>{v.button('internal-product-version-refresh').props.onPress();});
+    act(()=>v.renderer.root.findByProps({testID:'internal-product-edit-description'})
+      .props.onChangeText(updated.description));
+    act(()=>v.button('internal-catalog-more').props.onPress());
+    expect(list).toHaveBeenCalledTimes(2);
+    await act(async()=>{v.button('internal-product-rename-submit').props.onPress();});
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(v.rows()).toHaveLength(0);
+    await act(async()=>{finish(page([last],1,false));await pending;});
+    expect(v.rows()).toHaveLength(0);
+    expect(v.renderer.root.findAllByProps({testID:'internal-catalog-item-'+last.id}))
+      .toHaveLength(0);
+    expect(String(v.notice()[0].props.children)).toContain('listeyi yenile');
+    await act(async()=>{v.button('internal-catalog-refresh').props.onPress();});
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(v.renderer.toJSON())).toContain(updated.description);
+  } finally {act(()=>v.renderer.unmount());}
+});
