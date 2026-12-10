@@ -2007,3 +2007,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | POS-ARCH-003 M2 verified admin page snapshot fence
 
 - Parent #327 remains open; historical M2 #330 closed. Bind accepted manager list page to its exact query and retire consumed read actions. Reject obsolete More and row callbacks across query/refresh/page generations and disabled renders; preserve same-batch native input + Enter for page zero only. Confirmed edit invalidates outstanding read. Three Jest regressions authored (light/dark query/page/action fencing, confirmed edit vs delayed page). Local/device tests NOT RUN; require both exact-head CI workflows before merge. No API, live pricing, stock, payment or production changes.
+
+## 2026-12-10 | POS-MOB-054 daily sales report action admission
+
+- Bind both standard and cash-detail manual report actions to the current rendered scope, day, foreground and generation. Consume admitted action before dispatch; reject callbacks from prior renders, scope/date A-B-A and disabled/loading renders. Retain explicit fresh retry, exact monetary rendering, recovery checklist and no financial authority. Three Jest cases authored (light/dark stale action coverage and initial/fresh retry); local/device tests NOT RUN, exact-head JS/source CI required.
