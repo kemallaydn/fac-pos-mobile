@@ -425,3 +425,82 @@ test.each(['light','dark'] as const)(
     } finally {v.dispose();}
   },
 );
+
+test.each(['light','dark'] as const)(
+  '%s consumed and disabled search actions cannot replay or replace newer result pages',
+  async scheme => {
+    const makeRows = (start: number, count: number): InternalProductListItem[] =>
+      Array.from({length:count},(_,i)=>({
+        id:String(start+i).padStart(8,'0')+'-0000-4000-8000-000000000001',
+        sku:'S'+(start+i),description:'Elma '+(start+i),barcodes:['00'+(start+i)],
+      }));
+    const first=makeRows(1,20),second=makeRows(21,20),last=makeRows(41,1);
+    let resolve!: (response: ReturnType<typeof page>) => void;
+    const pending=new Promise<ReturnType<typeof page>>(r=>{resolve=r;});
+    const fetch=jest.fn().mockResolvedValue(page([product]))
+      .mockResolvedValueOnce(page(first,0,true))
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(page(last,2,false));
+    setClient(fetch);
+    const v=render(session(),scheme);
+    const submit=()=>v.button('internal-terminal-search-submit').props.onPress as ()=>void;
+    const enter=()=>v.renderer.root.findByProps({testID:'internal-terminal-search-input'})
+      .props.onSubmitEditing as ()=>void;
+    const more=()=>v.button('internal-terminal-search-more').props.onPress as ()=>void;
+    const rows=(id:string)=>v.renderer.root.findAllByProps({
+      testID:'internal-terminal-search-item-'+id,
+    });
+    try {
+      v.type('Elma');
+      const originalSubmit=submit(),originalEnter=enter();
+      await act(async()=>{originalSubmit();});
+      await act(async()=>{originalSubmit();originalEnter();});
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(rows(first[0].id).length).toBeGreaterThan(0);
+      const firstMore=more();
+      act(()=>firstMore());
+      expect(fetch).toHaveBeenCalledTimes(2);
+      const disabledSubmit=submit(),disabledEnter=enter();
+      await act(async()=>{resolve(page(second,1,true));await pending;});
+      await act(async()=>{firstMore();disabledSubmit();disabledEnter();});
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(rows(second[0].id).length).toBeGreaterThan(0);
+      const secondMore=more();
+      await act(async()=>{secondMore();});
+      expect(fetch.mock.calls.map(args=>args[0].page)).toEqual([0,1,2]);
+      act(()=>v.button('internal-terminal-local-select-'+last[0].id).props.onPress());
+      await act(async()=>{
+        firstMore();secondMore();originalSubmit();originalEnter();disabledEnter();
+      });
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(rows(first[0].id).length).toBeGreaterThan(0);
+      expect(rows(second[0].id).length).toBeGreaterThan(0);
+      expect(rows(last[0].id).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Yalnız kimlik önizlemesi: Elma 41');
+      await act(async()=>{submit()();});
+      expect(fetch.mock.calls.map(args=>args[0].page)).toEqual([0,1,2,0]);
+      expect(v.rows().length).toBeGreaterThan(0);
+      expect(rows(last[0].id)).toHaveLength(0);
+    } finally {v.dispose();}
+  },
+);
+
+test('consumed search action stays retired after failure but a fresh retry works',async()=>{
+  const fetch=jest.fn().mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+    .mockResolvedValue(page([product]));
+  setClient(fetch);
+  const v=render();
+  try {
+    v.type('Elma');
+    const oldSubmit=v.button('internal-terminal-search-submit').props.onPress as ()=>void;
+    await act(async()=>{oldSubmit();});
+    expect(v.notice().length).toBeGreaterThan(0);
+    await act(async()=>{oldSubmit();});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(v.rows()).toHaveLength(0);
+    await act(async()=>{v.button('internal-terminal-search-submit').props.onPress();});
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(v.rows().length).toBeGreaterThan(0);
+    expect(v.notice()).toHaveLength(0);
+  } finally {v.dispose();}
+});
