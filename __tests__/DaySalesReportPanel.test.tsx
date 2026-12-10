@@ -108,3 +108,97 @@ test('cash detail load shows missing evidence and clears on date change',async()
   expect(renderer.root.findAllByProps({testID:'day-sales-cash-detail'})).toHaveLength(0);
   act(()=>renderer.unmount());
 });
+
+const emptyReport=(day:string)=>({sales:{merchantId,storeId,day,
+  zone:'Europe/Istanbul',start:'2026-11-23T21:00:00Z',endExclusive:'2026-11-24T21:00:00Z',
+  asOf:'2026-11-24T12:00:00Z',basis:'QUOTE_BOUND_RESERVATION_DAY',
+  unboundReservationCount:'0',currencies:[]},refunds:[]});
+
+test.each(['light','dark'] as const)(
+  '%s consumed, disabled and prior-scope report callbacks cannot replace current results',
+  async scheme=>{
+    const firstDay='2026-11-24';
+    const original=emptyReport(firstDay);
+    let resolve!:(value:typeof original)=>void;
+    const pending=new Promise<typeof original>(r=>{resolve=r;});
+    const standard=jest.fn().mockReturnValueOnce(pending).mockResolvedValue(original);
+    const cash=jest.fn().mockResolvedValue({...original,cashFunding:[]});
+    jest.mocked(createPosApiClient).mockReturnValue({
+      daySalesRefundReport:standard,daySalesCashReport:cash,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const element=(snapshot:PosSessionSnapshot)=><DaySalesReportPanel
+      palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
+      session={snapshot} merchantId={merchantId} storeId={storeId}/>;
+    let renderer!:ReactTestRenderer.ReactTestRenderer;
+    act(()=>{renderer=ReactTestRenderer.create(element(session));});
+    const press=(id:string)=>renderer.root.findAllByProps({testID:id})
+      .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+    const type=(value:string)=>act(()=>renderer.root.findAllByProps({testID:'day-sales-date'})
+      .find(node=>typeof node.props.onChangeText==='function')!.props.onChangeText(value));
+    const result=()=>renderer.root.findAllByProps({testID:'day-sales-result'});
+    try {
+      type(firstDay);
+      const oldNormal=press('day-sales-load'),oldCash=press('day-sales-cash-load');
+      act(()=>{oldNormal();oldCash();});
+      expect(standard).toHaveBeenCalledTimes(1);
+      expect(cash).not.toHaveBeenCalled();
+      const disabledNormal=press('day-sales-load'),disabledCash=press('day-sales-cash-load');
+      await act(async()=>{resolve(original);await pending;});
+      expect(result().length).toBeGreaterThan(0);
+      await act(async()=>{oldNormal();oldCash();disabledNormal();disabledCash();});
+      expect(standard).toHaveBeenCalledTimes(1);
+      expect(cash).not.toHaveBeenCalled();
+      expect(readSaleRecovery).toHaveBeenCalledTimes(1);
+      expect(result().length).toBeGreaterThan(0);
+
+      const priorDateNormal=press('day-sales-load'),priorDateCash=press('day-sales-cash-load');
+      type('2026-11-25');
+      type(firstDay);
+      await act(async()=>{priorDateNormal();priorDateCash();});
+      expect(standard).toHaveBeenCalledTimes(1);
+      expect(cash).not.toHaveBeenCalled();
+      expect(result()).toHaveLength(0);
+      await act(async()=>{press('day-sales-cash-load')();});
+      expect(cash).toHaveBeenCalledTimes(1);
+      expect(cash).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,day:firstDay});
+      expect(result().length).toBeGreaterThan(0);
+      const priorSession=press('day-sales-load');
+      act(()=>renderer.update(element({...session,accessToken:'rotated-test'})));
+      act(()=>renderer.update(element(session)));
+      await act(async()=>{priorSession();oldNormal();oldCash();});
+      expect(standard).toHaveBeenCalledTimes(1);
+      expect(cash).toHaveBeenCalledTimes(1);
+      expect(result()).toHaveLength(0);
+      await act(async()=>{press('day-sales-load')();});
+      expect(standard).toHaveBeenCalledTimes(2);
+      expect(result().length).toBeGreaterThan(0);
+      expect(readSaleRecovery).toHaveBeenCalledTimes(3);
+    } finally {act(()=>renderer.unmount());}
+  },
+);
+
+test('initial report action is usable and only a fresh action retries an error',async()=>{
+  const report=jest.fn().mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+    .mockImplementation(async (query:{day:string})=>emptyReport(query.day));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    daySalesRefundReport:report,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const load=()=>renderer.root.findAllByProps({testID:'day-sales-load'})
+    .find(node=>typeof node.props.onPress==='function')!.props.onPress as ()=>void;
+  try {
+    const old=load();
+    await act(async()=>{old();});
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByProps({testID:'day-sales-notice'}).length).toBeGreaterThan(0);
+    await act(async()=>{old();});
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(readSaleRecovery).not.toHaveBeenCalled();
+    await act(async()=>{load()();});
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'}).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({testID:'day-sales-notice'})).toHaveLength(0);
+    expect(readSaleRecovery).toHaveBeenCalledTimes(1);
+  } finally {act(()=>renderer.unmount());}
+});
