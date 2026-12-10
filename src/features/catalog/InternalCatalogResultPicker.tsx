@@ -8,6 +8,45 @@ type Props = Readonly<{
   products: readonly InternalProductListItem[];
 }>;
 type Choice = Readonly<{id: string; epoch: number}>;
+const ALIAS_PREVIEW_STEP = 20;
+
+function primaryBarcode(barcodes: readonly string[], needle: string): string {
+  return (needle ? barcodes.find(code => code.toLocaleLowerCase('tr-TR') === needle) ??
+    barcodes.find(code => code.toLocaleLowerCase('tr-TR').includes(needle)) : undefined) ??
+    barcodes[0] ?? '';
+}
+
+/** Explicitly selected identity only; exact strings, never parsed as numbers. */
+function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
+  barcodes: readonly string[]; first: string; palette: PosPalette;
+}>) {
+  const [limit, setLimit] = useState(ALIAS_PREVIEW_STEP);
+  const ordered = first && barcodes.includes(first)
+    ? [first, ...barcodes.filter(code => code !== first)] : barcodes;
+  const shown = Math.min(limit, ordered.length);
+  const s = StyleSheet.create({
+    label: {color: palette.muted, marginTop: space.sm, fontSize: 14, lineHeight: 21},
+    code: {color: palette.ink, fontSize: 16, lineHeight: 24, marginTop: space.sm},
+    more: {borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
+      padding: space.md, marginTop: space.sm},
+  });
+  return <View testID="internal-terminal-alias-preview">
+    <Text testID="internal-terminal-alias-count" style={s.label}>
+      {'Barkodlar: ' + shown + ' / ' + ordered.length}
+    </Text>
+    {ordered.slice(0, shown).map(code => (
+      <Text key={code} selectable testID={'internal-terminal-alias-' + code}
+        accessibilityLabel={'Barkod ' + code} style={s.code}>{code}</Text>
+    ))}
+    {shown < ordered.length ? <Pressable testID="internal-terminal-alias-more"
+      accessibilityRole="button" accessibilityLabel="Daha fazla barkod göster"
+      onPress={() => setLimit(Math.min(shown + ALIAS_PREVIEW_STEP, ordered.length))}
+      style={s.more}>
+      <Text style={s.code}>Daha fazla barkod göster</Text>
+    </Pressable> : null}
+  </View>;
+}
 
 /** Local identity-only suggestions: no network, basket, stock or price authority. */
 export default function InternalCatalogResultPicker({palette, products}: Props) {
@@ -110,6 +149,7 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
       {visible.map(product => {
         const isFocused = product.id === currentFocused?.id;
         const isSelected = product.id === selected?.id;
+        const representative = primaryBarcode(product.barcodes, needle);
         return (
           <View key={product.id}
             testID={'internal-terminal-search-item-' + product.id}>
@@ -122,7 +162,8 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
               style={[s.row, (isFocused || isSelected) && s.focused]}>
               <Text style={s.name}>{product.description}</Text>
               <Text style={s.hint}>
-                {product.sku + ' · ' + product.barcodes.join(', ')}
+                {product.sku + ' · ' + representative +
+                  (product.barcodes.length > 1 ? ' · ' + product.barcodes.length + ' barkod' : '')}
               </Text>
               <Text style={s.hint}>
                 Fiyat ve stok doğrulanmadı. Satış başlatılamaz.
@@ -136,6 +177,9 @@ export default function InternalCatalogResultPicker({palette, products}: Props) 
           <Text style={s.name}>Yalnız kimlik önizlemesi: {selected.description}</Text>
           <Text style={s.hint}>SKU: {selected.sku}</Text>
           <Text style={s.hint}>Ürün ID: {selected.id}</Text>
+          <BarcodeAliasPreview key={selected.id + ':' + renderedGeneration}
+            barcodes={selected.barcodes} first={primaryBarcode(selected.barcodes, needle)}
+            palette={palette}/>
           <Text style={s.hint}>
             Sepete eklenmedi. Onaylı fiyat, stok, vergi veya satış yetkisi yok.
           </Text>
