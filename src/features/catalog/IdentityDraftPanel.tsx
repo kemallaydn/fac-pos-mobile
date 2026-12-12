@@ -50,6 +50,8 @@ export default function IdentityDraftPanel({
   const [restoreIntent, setRestoreIntent] = useState<RestoreIntent | null>(null);
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
+  // Publish a new action epoch even when a request settles in one React batch.
+  const [renderedGeneration, setRenderedGeneration] = useState(0);
   const pending = useRef(false);
   // Fence old native events before they can issue HTTP with a prior JWT.
   const latestScope = useRef({session, baseUrl, store, terminalId});
@@ -63,7 +65,7 @@ export default function IdentityDraftPanel({
   useEffect(() => {
     // Scope changed: an earlier request may never resolve. Do not carry its
     // pending lock or server-acknowledged draft into a replacement operator.
-    generation.current++;
+    setRenderedGeneration(++generation.current);
     pending.current = false;
     restoreIntentRef.current = null;
     setBusy(false);
@@ -85,7 +87,7 @@ export default function IdentityDraftPanel({
         adoptedDraft.terminalId !== terminalId) return;
     // Cancel old save/recent-restore callbacks; acknowledge exactly what the
     // separately verified by-id historical restore returned.
-    generation.current++;
+    setRenderedGeneration(++generation.current);
     pending.current = false;
     restoreIntentRef.current = null;
     setBusy(false);
@@ -97,7 +99,7 @@ export default function IdentityDraftPanel({
 
   useEffect(() => {
     if (deletedDraftId && saved?.draftId === deletedDraftId) {
-      generation.current++;
+      setRenderedGeneration(++generation.current);
       pending.current = false;
       setBusy(false);
       setSaved(null);
@@ -147,10 +149,12 @@ export default function IdentityDraftPanel({
   const revisionExhausted = !!matchesSaved && saved!.version >= MAX_IDENTITY_DRAFT_VERSION;
 
   async function save(createSeparate = false) {
-    if (pending.current || !current() || linesRef.current.length === 0 ||
+    if (pending.current || busy || !current() ||
+        generation.current !== renderedGeneration || linesRef.current.length === 0 ||
         (!createSeparate && revisionExhausted)) return;
     const id = ++generation.current;
     pending.current = true;
+    setRenderedGeneration(id);
     setBusy(true);
     restoreIntentRef.current = null;
     setRestoreIntent(null);
@@ -184,7 +188,8 @@ export default function IdentityDraftPanel({
   }
 
   async function restore(expectedIntent: RestoreIntent | null) {
-    if (pending.current || !current()) return;
+    if (pending.current || busy || !current() ||
+        generation.current !== renderedGeneration) return;
     const fingerprint = JSON.stringify(linesRef.current);
     if (linesRef.current.length > 0) {
       if (!expectedIntent) {
@@ -205,6 +210,7 @@ export default function IdentityDraftPanel({
     }
     const id = ++generation.current;
     pending.current = true;
+    setRenderedGeneration(id);
     setBusy(true);
     setNotice('');
     restoreIntentRef.current = null;
@@ -271,7 +277,7 @@ export default function IdentityDraftPanel({
       <Pressable
         testID="identity-draft-save" accessibilityRole="button"
         accessibilityState={{disabled: !canUpdate}} disabled={!canUpdate}
-        onPress={() => {void save();}}
+        onPress={() => {if (canUpdate) void save();}}
         style={[s.button, !canUpdate && s.disabled]}>
         <Text style={s.buttonText}>{busy ? 'İşleniyor…' : 'Taslağı kaydet'}</Text>
       </Pressable>
@@ -280,14 +286,14 @@ export default function IdentityDraftPanel({
         accessibilityLabel="Yeni taslak olarak farklı kaydet"
         accessibilityHint="Önceki kayıtlı taslağı değiştirmeden yeni bir taslak oluşturur"
         accessibilityState={{disabled: !canSave}} disabled={!canSave}
-        onPress={() => {void save(true);}}
+        onPress={() => {if (canSave) void save(true);}}
         style={[s.button, !canSave && s.disabled]}>
         <Text style={s.buttonText}>Farklı kaydet: yeni taslak oluştur</Text>
       </Pressable>
       <Pressable
         testID="identity-draft-restore" accessibilityRole="button"
         accessibilityState={{disabled: !canRestore}} disabled={!canRestore}
-        onPress={() => {void restore(restoreIntent);}}
+        onPress={() => {if (canRestore) void restore(restoreIntent);}}
         style={[s.button, !canRestore && s.disabled]}>
         <Text style={s.buttonText}>
           {restoreIntent ? 'Listeyi değiştirip geri yükle' : 'Son taslağı geri yükle'}
