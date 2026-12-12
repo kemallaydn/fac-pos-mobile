@@ -33,3 +33,14 @@ test('native Gradle verification fails closed after a bounded period without ski
   assert.match(script, /apksigner["']? verify|apksigner" verify/);
   assert.doesNotMatch(script, /NODE_TLS_REJECT_UNAUTHORIZED=0|--offline|--exclude-task\s+lint/);
 });
+
+test('CI builds explicitly disable both optional review submission bridges', () => {
+  for (const path of ['scripts/ci-android-debug.sh', 'scripts/ci-android-instrumentation.sh']) {
+    const script = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+    for (const flag of ['facPosHoldReviewSubmission', 'facPosCategoryReviewSubmission']) {
+      assert.ok(script.includes('-P' + flag + '=false'), path + ': missing explicit default-off ' + flag);
+      assert.ok(!script.includes('-P' + flag + '=true'), path + ': unexpected opt-in ' + flag);
+    }
+  }
+  assert.match(gradle, /buildConfigField\s+["']boolean["'],\s*["']CATEGORY_REVIEW_SUBMISSION_ENABLED["'],\s*["']false["']/);
+});
