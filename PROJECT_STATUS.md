@@ -2137,3 +2137,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-12 | LEG-017 #81 | Local filtering of loaded category proposal identities
 
 - Manager-only category product preview now offers literal Turkish case-aware description/SKU filtering, counts loaded matches, separates no-match from server-empty, and keeps manual pagination available. Filter persists across a next page, clears on explicit refresh/failure/scope change; stale edit callbacks and malformed text rejected. Three Jest cases authored. Exact-head JS/source CI required; full local/device/staging tests NOT RUN. No active category, basket, financial, provider or production authority. [Session](docs/agent/sessions/2026-12-12-category-preview-local-filter.md).
+
+## 2026-12-12 | LEG-139 #161 | Consumed cashier reachability retry
+
+- Bind the manual Kasa reachability action to the exact current probe generation. Retire it synchronously on admission of any newer manual or scheduled GET, even when the result resolves in one render. Preserve current foreground, origin, single-flight, support code, 30s poll and explicit fresh retry semantics. Six light/dark Jest regressions authored for success, failure and scheduled-probe replacement. Full local suite NOT RUN; exact-head JS and Source Contracts required. No financial, provider, native or production changes. [Session](docs/agent/sessions/2026-12-12-cashier-ping-consume-retry.md).
