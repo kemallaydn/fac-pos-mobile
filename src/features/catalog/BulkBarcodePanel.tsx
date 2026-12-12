@@ -38,6 +38,7 @@ export default function BulkBarcodePanel({
   palette, baseUrl, session, store, terminalId, lines, onBatchAdd,
 }: Props) {
   const [raw, setRaw] = useState('');
+  const rawRef = useRef('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -70,6 +71,8 @@ export default function BulkBarcodePanel({
     text: {color: palette.ink, fontSize: 15, fontWeight: '700'},
     warning: {color: palette.caution, marginTop: space.md, lineHeight: 21},
     disabled: {opacity: 0.45},
+    change: {borderTopWidth: 1, borderTopColor: palette.border,
+      marginTop: space.md, paddingTop: space.md},
   });
 
   const authorized = () => latestScope.current.session === session &&
@@ -105,6 +108,7 @@ export default function BulkBarcodePanel({
       pending.current = false;
       previewRef.current = null;
       setPreview(null);
+      rawRef.current = '';
       setRaw('');
       setBusy(false);
       setNotice('');
@@ -116,6 +120,7 @@ export default function BulkBarcodePanel({
     if (!authorized()) return;
     generation.current++;
     pending.current = false;
+    rawRef.current = value;
     setRaw(value);
     previewRef.current = null;
     setPreview(null);
@@ -157,7 +162,7 @@ export default function BulkBarcodePanel({
   }
 
   async function prepare() {
-    if (pending.current || !authorized()) return;
+    if (pending.current || !authorized() || rawRef.current !== raw) return;
     let scanned: string[];
     try {
       scanned = parseBarcodeBatch(raw);
@@ -193,6 +198,17 @@ export default function BulkBarcodePanel({
         setBusy(false);
       }
     }
+  }
+
+  function exclude(expected: Preview, barcode: string) {
+    if (pending.current || !authorized() || previewRef.current !== expected ||
+        expected.fingerprint !== JSON.stringify(linesRef.current)) return;
+    const remaining = expected.scanned.filter(code => code !== barcode);
+    // Editing the input retires the entire approval. Never alter existing lines.
+    edit(remaining.join('\n'));
+    setNotice(remaining.length
+      ? 'Barkod toplu listeden çıkarıldı. Kalan barkodları yeniden doğrula.'
+      : 'Toplu liste boş. Sepet değişmedi.');
   }
 
   async function apply(expected: Preview) {
@@ -231,6 +247,7 @@ export default function BulkBarcodePanel({
         return;
       }
       onBatchAdd(verified);
+      rawRef.current = '';
       setRaw('');
       setNotice('Doğrulanmış barkodlar tek adımda listeye eklendi. Ödeme yapılmadı.');
     } catch {
@@ -265,7 +282,8 @@ export default function BulkBarcodePanel({
         style={[s.action, (busy || !raw.trim()) && s.disabled]}>
         <Text style={s.text}>{busy ? 'Doğrulanıyor…' : 'Tüm barkodları doğrula'}</Text>
       </Pressable>
-      {preview ? (
+      {preview && previewRef.current === preview &&
+          preview.fingerprint === JSON.stringify(lines) ? (
         <View testID="catalog-batch-preview">
           <Text testID="catalog-batch-summary" style={s.hint}>
             {'Barkod: ' + preview.planned.scans +
@@ -276,6 +294,26 @@ export default function BulkBarcodePanel({
             Önizleme fiyat veya stok doğrulaması değildir. Son onaydan önce
             sunucu ürün kimlikleri tekrar doğrulanacak.
           </Text>
+          {preview.planned.changes.map(row => (
+            <View key={row.barcode} testID={'catalog-batch-change-' + row.barcode}
+              style={s.change}>
+              <View accessible accessibilityLabel={row.description + ', barkod ' + row.barcode +
+                ', sepette ' + row.before + ' adet, eklenecek ' + row.added +
+                ' adet, toplam ' + row.quantity + ' adet'}>
+                <Text style={s.text}>{row.description}</Text>
+                <Text style={s.hint}>{row.stockCode + ' · ' + row.barcode}</Text>
+                <Text style={s.hint}>{'Sepette ' + row.before + ' + ' + row.added +
+                  ' = ' + row.quantity + ' adet'}</Text>
+              </View>
+              <Pressable testID={'catalog-batch-exclude-' + row.barcode}
+                accessibilityRole="button" disabled={busy}
+                accessibilityLabel={row.description + ', ' + row.barcode +
+                  ' barkodunun tüm okumalarını toplu listeden çıkar'}
+                onPress={() => exclude(preview, row.barcode)} style={s.action}>
+                <Text style={s.text}>Toplu listeden çıkar</Text>
+              </Pressable>
+            </View>
+          ))}
           <Pressable testID="catalog-batch-apply" accessibilityRole="button"
             disabled={busy} accessibilityState={{disabled: busy}}
             onPress={() => {void apply(preview);}} style={s.action}>

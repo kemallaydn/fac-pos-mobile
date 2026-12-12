@@ -359,3 +359,62 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+test.each(['light','dark'] as const)(
+  '%s batch correction removes every scan of one product and retires the old approval',
+  async scheme => {
+    apiSuccess.mockClear();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog: apiSuccess,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const original = [{...apple,quantity:4}];
+    const add = jest.fn();
+    const v = mount(add,original,scheme);
+    const value = () => v.renderer.root.findByProps({testID:'catalog-batch-input'}).props.value;
+    const verify = () => v.button('catalog-batch-verify').props.onPress;
+    try {
+      v.edit([apple.barcode,milk.barcode,apple.barcode].join('\n'));
+      const oldVerify = verify();
+      await act(async () => {oldVerify();});
+      const ui = JSON.stringify(v.renderer.toJSON());
+      expect(ui).toContain('Sepette 4 + 2 = 6 adet');
+      expect(ui).toContain('Sepette 0 + 1 = 1 adet');
+      expect(ui).toContain(apple.stockCode + ' · ' + apple.barcode);
+      const oldApply = v.button('catalog-batch-apply').props.onPress;
+      const exclude = v.button('catalog-batch-exclude-' + apple.barcode).props.onPress;
+      act(() => {exclude();});
+      expect(value()).toBe(milk.barcode);
+      expect(v.renderer.root.findAllByProps({testID:'catalog-batch-preview'})).toHaveLength(0);
+      await act(async () => {oldVerify(); oldApply();});
+      expect(apiSuccess).toHaveBeenCalledTimes(2);
+      expect(add).not.toHaveBeenCalled();
+      await act(async () => {verify()();});
+      await act(async () => {exclude(); oldApply();});
+      expect(value()).toBe(milk.barcode);
+      expect(JSON.stringify(v.renderer.toJSON())).not.toContain(apple.description);
+      await act(async () => {v.button('catalog-batch-apply').props.onPress();});
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith([milk]);
+      expect(apiSuccess).toHaveBeenCalledTimes(4);
+      expect(original).toEqual([{...apple,quantity:4}]);
+    } finally {act(() => v.renderer.unmount());}
+  },
+);
+
+test('removing the last barcode clears approval without a new lookup or basket action', async () => {
+  apiSuccess.mockClear();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog: apiSuccess,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const add = jest.fn();
+  const v = mount(add);
+  try {
+    v.edit(apple.barcode);
+    await act(async () => {v.button('catalog-batch-verify').props.onPress();});
+    act(() => {v.button('catalog-batch-exclude-' + apple.barcode).props.onPress();});
+    expect(v.button('catalog-batch-verify').props.disabled).toBe(true);
+    expect(v.renderer.root.findAllByProps({testID:'catalog-batch-apply'})).toHaveLength(0);
+    expect(apiSuccess).toHaveBeenCalledTimes(1);
+    expect(add).not.toHaveBeenCalled();
+  } finally {act(() => v.renderer.unmount());}
+});

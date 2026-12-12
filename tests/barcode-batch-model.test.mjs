@@ -65,3 +65,28 @@ test('verified batch strips unexpected financial fields from new items and baske
   assert.deepEqual(result.lines,[{...a,quantity:1},{...b,quantity:1}]);
   assert.doesNotMatch(JSON.stringify(result),/price|taxRate|cardPan|secret/i);
 });
+
+test('preview lists only affected products in scan order, preserving aliases and stripping extra fields',()=>{
+  const zero={barcode:'00012',stockCode:'SKU-12',description:'Çikolata'};
+  const other={...zero,barcode:'12'};
+  const basket=[{...b,quantity:9},{...other,quantity:4,price:123}];
+  const plan=planVerifiedBarcodeBatch(basket,['00012','12','00012','12'],
+    [{...zero,unitPrice:77},other,zero,other]);
+  assert.deepEqual(plan.changes,[
+    {...zero,before:0,added:2,quantity:2},
+    {...other,before:4,added:2,quantity:6},
+  ]);
+  assert.equal(plan.scans,4);
+  assert.equal(plan.addedProducts,1);
+  assert.equal(plan.changedProducts,1);
+  assert.equal(basket[1].quantity,4);
+});
+
+test('twelve repeated scans show one exact change through the quantity limit',()=>{
+  const barcodes=Array(12).fill(a.barcode);
+  const items=Array(12).fill(a);
+  const plan=planVerifiedBarcodeBatch([{...a,quantity:987}],barcodes,items);
+  assert.deepEqual(plan.changes,[{...a,before:987,added:12,quantity:999}]);
+  assert.throws(()=>planVerifiedBarcodeBatch([{...a,quantity:988}],barcodes,items),
+    /MAX_QUANTITY/);
+});

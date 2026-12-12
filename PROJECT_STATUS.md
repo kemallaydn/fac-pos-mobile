@@ -18,6 +18,11 @@
 - Backend #287 and mobile #393/#394/#395 verified merged. Pending backend #288 adds independent OWNER/store/category preflight; new dormant mobile client validates exact scoped no-store GET and canonical review version. Coordinator requires successful matching preflight immediately before durable preparation, including rejecting own-category denial, stale scope/version and unavailable backend. Existing receipt-only recovery unchanged; no auto retry or UI activation.
 - 36 HTTP-client and 19 coordinator Jest cases authored in addition to existing regressions; local full suite NOT RUN. Require exact-head JS/Source Contracts SUCCESS and backend #288 verified merge. Native bridge #396 has its own Android gate. Actual operator UI/foreground scope wiring, staging/device acceptance and production authority remain open. [Session](docs/agent/sessions/2026-12-11-leg-017-category-review-preflight-client.md).
 
+## 2026-12-12 | LEG-021 | Toplu barkod eklemede ürün bazında adet önizlemesi
+
+- Refs #85 and #88. Preview one line per scanned barcode in first-scan order, showing prior quantity, added scans and resulting quantity. Exclude all occurrences from the input without changing existing basket lines. Require renewed verification after correction and preserve the atomic confirmation and server recheck.
+- Node 24 --experimental-strip-types --test tests/barcode-batch-model.test.mjs passed 8/8 including distinct leading-zero aliases, stripped extra fields and the quantity cap. Added three panel tests for both themes, stale approvals and removing the final barcode. Exact PR JS and source checks required. Real device, scanner, staging and financial acceptance remain open. [Session](docs/agent/sessions/2026-12-12-batch-quantity-preview.md).
+
 ## 2026-12-11 | LEG-017 #81 | Original owner exact review receipt client
 
 - Companion backend #287 exposes an original-owner exact receipt GET; strict dormant mobile client validates the original durable scope/request/version+1/decision and unverified receipt with ISO timestamp, one no-store GET and no automatic mutation/retry or history fallback. All failures leave caller obligation unresolved. Existing POST/history unchanged.
