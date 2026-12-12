@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -25,6 +25,11 @@ type Props = Readonly<{
 }>;
 
 type HistoryCursor = Readonly<{beforeUpdatedAt: string; beforeDraftId: string}>;
+
+function describeDraft(row: OwnIdentityDraftSummary): string {
+  return 'Taslak: ' + row.draftId + '\n' + row.itemCount + ' ürün · Sürüm ' +
+    row.version + '\n' + new Date(row.updatedAt).toLocaleString('tr-TR');
+}
 
 /**
  * Metadata-only history for a single verified actor, store and trusted terminal.
@@ -63,12 +68,32 @@ export default function OwnDraftHistoryPanel({
   const deleteConfirmRef = useRef(deleteConfirm);
   deleteConfirmRef.current = deleteConfirm;
   const pending = useRef(false);
+  const mounted = useRef(true);
+  // Retire all confirmation intents synchronously, not just after a render.
+  // A cancel or a replacement followed immediately by an old native confirm
+  // must not send a GET/DELETE for the retired intent.
+  const clearIntents = useCallback(() => {
+    confirmedRef.current = null;
+    deleteConfirmRef.current = null;
+    previewRef.current = null;
+    setConfirmed(null);
+    setDeleteConfirm(null);
+    setPreview(null);
+  }, []);
   // Render-time identity fence. Effects may run after a retained native press.
   const latestScope = useRef({session, baseUrl, store, terminalId});
   latestScope.current = {session, baseUrl, store, terminalId};
   const linesRef = useRef(lines);
   linesRef.current = lines;
-  useEffect(() => () => {generation.current++; listVersion.current++;}, []);
+  const retireMountedRequests = useCallback(() => {
+    mounted.current = false;
+    generation.current++;
+    listVersion.current++;
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return retireMountedRequests;
+  }, [retireMountedRequests]);
   useEffect(() => {
     // A preview is a transient confirmation, never a persisted local draft.
     // Invalidate in-flight restore reads when the app loses foreground.
@@ -81,12 +106,10 @@ export default function OwnDraftHistoryPanel({
       listVersion.current++;
       setCursors([]);
       setNotice('');
-      setPreview(null);
-      setConfirmed(null);
-      setDeleteConfirm(null);
+      clearIntents();
     });
     return () => sub.remove();
-  }, []);
+  }, [clearIntents]);
   useEffect(() => {
     // Any bearer, user, store or terminal scope change makes previous options
     // and all in-flight replies untrusted. No cross-scope restore.
@@ -96,17 +119,13 @@ export default function OwnDraftHistoryPanel({
     setHistory(null);
     listVersion.current++;
     setCursors([]);
-    setConfirmed(null);
-    setDeleteConfirm(null);
-    setPreview(null);
+    clearIntents();
     setNotice('');
   }, [session, session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
+      session.context, store.merchantId, store.storeId, terminalId, baseUrl, clearIntents]);
   useEffect(() => {
-    setConfirmed(null);
-    setDeleteConfirm(null);
-    setPreview(null);
-  }, [lines]);
+    clearIntents();
+  }, [lines, clearIntents]);
 
   const styles = StyleSheet.create({
     card: {
@@ -125,7 +144,7 @@ export default function OwnDraftHistoryPanel({
     warning: {color: palette.caution, marginTop: space.sm, lineHeight: 21},
   });
 
-  const current = () => latestScope.current.session === session &&
+  const current = () => mounted.current && latestScope.current.session === session &&
     latestScope.current.baseUrl === baseUrl &&
     latestScope.current.terminalId === terminalId &&
     latestScope.current.store.merchantId === store.merchantId &&
@@ -169,9 +188,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = true;
     setBusy(true);
     setHistory(null);
-    setConfirmed(null);
-    setDeleteConfirm(null);
-    setPreview(null);
+    clearIntents();
     setNotice('');
     try {
       const result = await createPosApiClient({
@@ -203,29 +220,48 @@ export default function OwnDraftHistoryPanel({
   }
 
   function choose(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current ||
+    if (!current() || busy || pending.current ||
         listVersion.current !== renderedListVersion ||
         historyRef.current !== history || !history?.includes(row)) return;
-    setDeleteConfirm(null);
-    setPreview(null);
-    setConfirmed({row, fingerprint: JSON.stringify(linesRef.current)});
-    setNotice('Bu taslak mevcut listeyi değiştirecek. Onaylamak için tekrar bas.');
+    clearIntents();
+    const next = {row, fingerprint: JSON.stringify(linesRef.current)};
+    confirmedRef.current = next;
+    setConfirmed(next);
+    setNotice('Bu taslak mevcut listeyi değiştirecek. Önce taslağı kontrol et.');
   }
 
   /** Two separate taps bind deletion to the selected server ID and version. */
   function askDelete(row: OwnIdentityDraftSummary) {
-    if (!current() || pending.current ||
+    if (!current() || busy || pending.current ||
         listVersion.current !== renderedListVersion ||
         historyRef.current !== history || !history?.includes(row)) return;
-    setConfirmed(null);
-    setPreview(null);
+    clearIntents();
     // New object even for the same row: every delete prompt is a distinct intent.
-    setDeleteConfirm({...row});
+    const next = {...row};
+    deleteConfirmRef.current = next;
+    setDeleteConfirm(next);
     setNotice('Bu kayıtlı taslak kalıcı olarak silinecek. Sepet korunacak. Onayla.');
   }
 
+  function cancelDelete() {
+    if (!current() || busy || pending.current || !deleteConfirm ||
+        listVersion.current !== renderedListVersion ||
+        deleteConfirmRef.current !== deleteConfirm || historyRef.current !== history) return;
+    clearIntents();
+    setNotice('Silme iptal edildi. Taslak ve sepet korundu.');
+  }
+
+  function cancelRestore() {
+    if (!current() || busy || pending.current || !confirmed ||
+        listVersion.current !== renderedListVersion ||
+        confirmedRef.current !== confirmed || historyRef.current !== history) return;
+    clearIntents();
+    setNotice('Geri yükleme iptal edildi. Sepet korundu.');
+  }
+
   async function deleteSelected() {
-    if (pending.current || !current() || !deleteConfirm ||
+    if (busy || pending.current || !current() || !deleteConfirm ||
+        listVersion.current !== renderedListVersion ||
         deleteConfirmRef.current !== deleteConfirm ||
         historyRef.current !== history || !history?.some(row =>
           row.draftId === deleteConfirm.draftId && row.version === deleteConfirm.version)) return;
@@ -233,8 +269,7 @@ export default function OwnDraftHistoryPanel({
     const token = ++generation.current;
     pending.current = true;
     setBusy(true);
-    setDeleteConfirm(null);
-    setPreview(null);
+    clearIntents();
     setNotice('');
     try {
       await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -264,21 +299,20 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function restoreSelected() {
-    if (pending.current || !current() || !confirmed ||
+    if (busy || pending.current || !current() || !confirmed ||
+        listVersion.current !== renderedListVersion ||
         confirmedRef.current !== confirmed ||
         historyRef.current !== history || !history?.includes(confirmed.row)) return;
     const {row, fingerprint} = confirmed;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
-      setConfirmed(null);
+      clearIntents();
       setNotice('Ürün listesi değişti. Taslağı tekrar seç.');
       return;
     }
     const token = ++generation.current;
     pending.current = true;
     setBusy(true);
-    setConfirmed(null);
-    setDeleteConfirm(null);
-    setPreview(null);
+    clearIntents();
     setNotice('');
     try {
       const restored = await createPosApiClient({
@@ -293,7 +327,9 @@ export default function OwnDraftHistoryPanel({
       // Do NOT overwrite the basket here. Show a full product-identity and
       // quantity diff. Applying later re-fetches the exact same revision.
       const comparison = buildUnpricedDraftRestorePreview(linesRef.current, restored.items);
-      setPreview({row, snapshot: restored, fingerprint, comparison});
+      const next = {row, snapshot: restored, fingerprint, comparison};
+      previewRef.current = next;
+      setPreview(next);
       setNotice('Önizlemeyi kontrol et; hiçbir ürün henüz değiştirilmedi.');
     } catch (error) {
       if (token === generation.current && current()) setNotice(message(error));
@@ -306,17 +342,18 @@ export default function OwnDraftHistoryPanel({
   }
 
   async function applyRestorePreview() {
-    if (!preview || !current() || pending.current || previewRef.current !== preview) return;
+    if (!preview || !current() || busy || pending.current ||
+        listVersion.current !== renderedListVersion || previewRef.current !== preview) return;
     const {row, snapshot, fingerprint} = preview;
     if (fingerprint !== JSON.stringify(linesRef.current)) {
-      setPreview(null);
+      clearIntents();
       setNotice('Ürün listesi değişti. Önizleme geçersiz; taslağı yeniden seç.');
       return;
     }
     const token = ++generation.current;
     pending.current = true;
     setBusy(true);
-    setPreview(null); // Second tap cannot apply or submit twice.
+    clearIntents(); // Second tap cannot apply or submit twice.
     setNotice('');
     try {
       const refreshed = await createPosApiClient({
@@ -390,6 +427,7 @@ export default function OwnDraftHistoryPanel({
           <Text style={styles.hint}>
             {new Date(row.updatedAt).toLocaleString('tr-TR')}
           </Text>
+          <Text style={styles.hint}>Taslak: {row.draftId}</Text>
         </Pressable>
         <Pressable
           testID={'draft-history-delete-' + row.draftId}
@@ -409,24 +447,48 @@ export default function OwnDraftHistoryPanel({
         </Pressable>
       ) : null}
       {deleteConfirm ? (
-        <Pressable
-          testID="draft-history-delete-confirm" accessibilityRole="button"
-          accessibilityLabel="Taslağı kalıcı silmeyi onayla" disabled={busy}
-          onPress={() => {void deleteSelected();}} style={styles.button}>
-          <Text style={styles.warning}>Kalıcı silmeyi onayla</Text>
-        </Pressable>
+        <View testID="draft-history-delete-prompt">
+          <Text style={styles.title} accessibilityRole="header">Silinecek taslak</Text>
+          <Text testID="draft-history-delete-target" style={styles.hint}
+            accessibilityLiveRegion="polite">{describeDraft(deleteConfirm)}</Text>
+          <Pressable
+            testID="draft-history-delete-confirm" accessibilityRole="button"
+            accessibilityLabel="Taslağı kalıcı silmeyi onayla" disabled={busy}
+            accessibilityState={{disabled: busy}}
+            onPress={() => {void deleteSelected();}} style={styles.button}>
+            <Text style={styles.warning}>Kalıcı silmeyi onayla</Text>
+          </Pressable>
+          <Pressable testID="draft-history-delete-cancel" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled: busy}}
+            onPress={cancelDelete} style={styles.button}>
+            <Text style={styles.buttonText}>Vazgeç, taslağı koru</Text>
+          </Pressable>
+        </View>
       ) : null}
       {confirmed ? (
-        <Pressable
-          testID="draft-history-confirm" accessibilityRole="button"
-          disabled={busy} onPress={() => {void restoreSelected();}}
-          style={styles.button}>
-          <Text style={styles.buttonText}>Seçili taslağı yüklemeyi onayla</Text>
-        </Pressable>
+        <View testID="draft-history-restore-prompt">
+          <Text style={styles.title} accessibilityRole="header">Yüklenecek taslak</Text>
+          <Text testID="draft-history-restore-target" style={styles.hint}
+            accessibilityLiveRegion="polite">{describeDraft(confirmed.row)}</Text>
+          <Pressable
+            testID="draft-history-confirm" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled: busy}}
+            onPress={() => {void restoreSelected();}} style={styles.button}>
+            <Text style={styles.buttonText}>Seçili taslağı yüklemeyi onayla</Text>
+          </Pressable>
+          <Pressable testID="draft-history-confirm-cancel" accessibilityRole="button"
+            disabled={busy} accessibilityState={{disabled: busy}}
+            onPress={cancelRestore} style={styles.button}>
+            <Text style={styles.buttonText}>Vazgeç, sepeti koru</Text>
+          </Pressable>
+        </View>
       ) : null}
       {preview ? (
         <View testID="draft-history-restore-preview">
           <Text style={styles.title}>Geri yükleme önizlemesi · UNPRICED</Text>
+          <Text testID="draft-history-preview-target" style={styles.hint}>
+            {describeDraft(preview.row)}
+          </Text>
           <Text testID="draft-history-restore-summary" style={styles.hint}>
             {'Eklenecek: ' + preview.comparison.added +
               ' · Çıkarılacak: ' + preview.comparison.removed +
@@ -461,8 +523,10 @@ export default function OwnDraftHistoryPanel({
           <Pressable testID="draft-history-preview-cancel"
             accessibilityRole="button" disabled={busy}
             onPress={() => {
-              if (!current() || previewRef.current !== preview) return;
-              setPreview(null);
+              if (!current() || busy || pending.current ||
+                  listVersion.current !== renderedListVersion ||
+                  previewRef.current !== preview) return;
+              clearIntents();
               setNotice('Geri yükleme iptal edildi. Sepet korundu.');
             }}
             style={styles.button}>

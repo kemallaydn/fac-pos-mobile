@@ -32,10 +32,11 @@ function render(
   lines:typeof line[]=[line],
   onRestore:(snapshot:IdentityDraftSnapshot)=>void=jest.fn(),
   onDeleted:(draftId:string)=>void=jest.fn(),
+  scheme:'light'|'dark'='light',
 ) {
   let renderer!:ReactTestRenderer.ReactTestRenderer;
   const component=(rows:typeof line[])=><OwnDraftHistoryPanel
-    palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    palette={getPosPalette(scheme)} baseUrl="https://pos.example.test"
     session={session} store={store} terminalId={terminalId}
     lines={rows} onRestore={onRestore} onDeleted={onDeleted}/>;
   act(()=>{renderer=ReactTestRenderer.create(component(lines));});
@@ -679,4 +680,129 @@ test('empty last page allows return, access revocation hides all rows and drops 
     expect(view.onRestore).not.toHaveBeenCalled();
     expect(view.onDeleted).not.toHaveBeenCalled();
   } finally {act(() => view.renderer.unmount());}
+});
+
+
+test.each(['light','dark'] as const)(
+  '%s exact delete target and local cancellation retire same-tick and replaced confirmations',
+  async scheme => {
+    const other = {...summary,draftId:'7824fb0d-f924-491d-9c75-92c546fbb937',
+      version:4,itemCount:2,updatedAt:'2026-11-21T13:00:00Z'};
+    const ownIdentityDraftHistory=jest.fn().mockResolvedValue({drafts:[summary,other]});
+    const deleteIdentityDraft=jest.fn().mockResolvedValue(undefined);
+    const onRestore=jest.fn(),onDeleted=jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory,deleteIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view=render([line],onRestore,onDeleted,scheme);
+    const nodes=(testID:string)=>view.renderer.root.findAllByProps({testID});
+    const target=()=>view.renderer.root.findByProps({testID:'draft-history-delete-target'}).props.children;
+    const press=(id:string)=>view.button(id).props.onPress;
+    try {
+      await act(async()=>{press('draft-history-load')();});
+      act(()=>press('draft-history-delete-'+draftId)());
+      expect(target()).toContain(draftId);
+      expect(target()).toContain('1 ürün · Sürüm 3');
+      const staleConfirm=press('draft-history-delete-confirm');
+      const staleCancel=press('draft-history-delete-cancel');
+      await act(async()=>{staleCancel();staleConfirm();});
+      expect(nodes('draft-history-delete-prompt')).toHaveLength(0);
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(ownIdentityDraftHistory).toHaveBeenCalledTimes(1);
+      act(()=>press('draft-history-delete-'+other.draftId)());
+      expect(target()).toContain(other.draftId);
+      expect(target()).toContain('2 ürün · Sürüm 4');
+      await act(async()=>{staleCancel();staleConfirm();});
+      expect(target()).toContain(other.draftId);
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      await act(async()=>{press('draft-history-delete-confirm')();});
+      expect(deleteIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(deleteIdentityDraft).toHaveBeenCalledWith({
+        accessToken:session.accessToken,merchantId,storeId,terminalId,
+        draftId:other.draftId,expectedVersion:4,
+      });
+      expect(onDeleted).toHaveBeenCalledWith(other.draftId);
+      expect(onRestore).not.toHaveBeenCalled();
+    } finally {act(()=>view.renderer.unmount());}
+  },
+);
+
+test.each(['light','dark'] as const)(
+  '%s cancel initial restore and final preview without a late GET or local overwrite',
+  async scheme => {
+    const ownIdentityDraftHistory=jest.fn().mockResolvedValue({drafts:[summary]});
+    const getIdentityDraft=jest.fn().mockResolvedValue(snapshot);
+    const deleteIdentityDraft=jest.fn();
+    const onRestore=jest.fn(),onDeleted=jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory,getIdentityDraft,deleteIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view=render([line],onRestore,onDeleted,scheme);
+    const nodes=(testID:string)=>view.renderer.root.findAllByProps({testID});
+    const press=(id:string)=>view.button(id).props.onPress;
+    try {
+      await act(async()=>{press('draft-history-load')();});
+      act(()=>press('draft-history-row-'+draftId)());
+      const target=view.renderer.root.findByProps({testID:'draft-history-restore-target'}).props.children;
+      expect(target).toContain(draftId);
+      expect(target).toContain('1 ürün · Sürüm 3');
+      const staleConfirm=press('draft-history-confirm');
+      const staleCancel=press('draft-history-confirm-cancel');
+      await act(async()=>{staleCancel();staleConfirm();});
+      expect(nodes('draft-history-restore-prompt')).toHaveLength(0);
+      expect(getIdentityDraft).not.toHaveBeenCalled();
+      act(()=>press('draft-history-row-'+draftId)());
+      await act(async()=>{staleCancel();staleConfirm();});
+      expect(nodes('draft-history-restore-prompt').length).toBeGreaterThan(0);
+      expect(getIdentityDraft).not.toHaveBeenCalled();
+      await act(async()=>{press('draft-history-confirm')();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(view.renderer.root.findByProps({testID:'draft-history-preview-target'}).props.children)
+        .toContain(draftId);
+      const apply=press('draft-history-preview-apply');
+      const cancel=press('draft-history-preview-cancel');
+      await act(async()=>{cancel();apply();});
+      expect(nodes('draft-history-restore-preview')).toHaveLength(0);
+      expect(getIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(onRestore).not.toHaveBeenCalled();
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(ownIdentityDraftHistory).toHaveBeenCalledTimes(1);
+      act(()=>press('draft-history-row-'+draftId)());
+      await act(async()=>{press('draft-history-confirm')();});
+      await act(async()=>{cancel();apply();});
+      expect(nodes('draft-history-restore-preview').length).toBeGreaterThan(0);
+      await act(async()=>{press('draft-history-preview-apply')();});
+      expect(getIdentityDraft).toHaveBeenCalledTimes(3);
+      expect(onRestore).toHaveBeenCalledTimes(1);
+      expect(onRestore).toHaveBeenCalledWith(snapshot);
+    } finally {act(()=>view.renderer.unmount());}
+  },
+);
+
+test('retired delete confirmation cannot dispatch after same-tick replacement by restore', async()=>{
+  const ownIdentityDraftHistory=jest.fn().mockResolvedValue({drafts:[summary]});
+  const getIdentityDraft=jest.fn().mockResolvedValue(snapshot);
+  const deleteIdentityDraft=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory,getIdentityDraft,deleteIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  try {
+    await act(async()=>{view.button('draft-history-load').props.onPress();});
+    act(()=>view.button('draft-history-delete-'+draftId).props.onPress());
+    const oldDelete=view.button('draft-history-delete-confirm').props.onPress;
+    const chooseRestore=view.button('draft-history-row-'+draftId).props.onPress;
+    await act(async()=>{chooseRestore();oldDelete();});
+    expect(deleteIdentityDraft).not.toHaveBeenCalled();
+    expect(view.button('draft-history-confirm')).toBeDefined();
+    const oldRestore=view.button('draft-history-confirm').props.onPress;
+    act(()=>view.renderer.unmount());
+    await act(async()=>{oldRestore();oldDelete();});
+    expect(getIdentityDraft).not.toHaveBeenCalled();
+    expect(deleteIdentityDraft).not.toHaveBeenCalled();
+  } finally {
+    // The mounted view is always retired above; no retained action may dispatch.
+  }
 });

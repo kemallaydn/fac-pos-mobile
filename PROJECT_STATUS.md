@@ -73,6 +73,10 @@
 - Six light/dark Jest regression cases authored covering repeated empty/nonempty text, retained selection, batched round trip, rapid typing, and obsolete result-set callbacks. Local tests NOT RUN; exact-head JavaScript and Source Contracts CI required. No network, basket, price, stock, payment or production authority changes. Physical Android/IME/scanner, accessibility and verified catalog acceptance remain open; #80 is partial.
 - Session: [2026-12-11 LEG-014 filter event generation](docs/agent/sessions/2026-12-11-leg-014-filter-event-generation.md).
 
+## 2026-12-12 | LEG-028 #92 | Explicit saved draft confirmation target and cancellation
+
+- Initial restore/delete confirmations and the final restore preview identify the exact scoped draft, version, item count and update time. Initial prompts now offer explicit local cancellation. Synchronous confirmation-intent retirement blocks stale same-tick cancellation/confirm/replacement and unmounted actions. Existing versioned DELETE, two-read restore, no-retry and UNPRICED boundaries unchanged. Five Jest cases authored, including light/dark. Full local suite/device/staging NOT RUN; exact-head JS/source required. [Session](docs/agent/sessions/2026-12-12-draft-history-confirm-target.md).
+
 ## 2026-12-12 | LEG-028 | Kayıtlı taslaklarda önceki sayfaya dönüş
 
 - Refs #92 and #327. Add Daha yeni taslaklar to revisit earlier pages using the original timestamp and UUID cursor with a fresh authorized GET. Keep only cursor pairs. Clear pending confirmations on navigation, retire stale actions, and reset after a revoked session, failed read or deletion. An empty last page keeps the way back.
