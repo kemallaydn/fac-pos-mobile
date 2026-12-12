@@ -508,3 +508,59 @@ test('verify callback captured while busy cannot launch another read after succe
     subscription.mockRestore();
   }
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s remove one repeated exact scan preserves order, existing basket and explicit revalidation',
+  async scheme => {
+    const subscription = listenDuringBatchPreview();
+    const zero = {...apple,barcode:'000123',stockCode:'SKU-ZERO'};
+    const short = {...milk,barcode:'123',stockCode:'SKU-SHORT'};
+    const lookupCatalog = jest.fn().mockImplementation(({barcode}:{barcode:string}) =>
+      Promise.resolve({status:'FOUND',item:[zero,short].find(item=>item.barcode===barcode)}));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const original = [{...zero,quantity:4}];
+    const add = jest.fn();
+    const v = mount(add,original,scheme);
+    const value = () => v.renderer.root.findByProps({testID:'catalog-batch-input'}).props.value;
+    const verify = async () => {await act(async()=>{v.button('catalog-batch-verify').props.onPress();});};
+    const nodes = (testID:string) => v.renderer.root.findAllByProps({testID});
+    const one = 'catalog-batch-exclude-one-'+zero.barcode;
+    try {
+      v.edit([zero.barcode,short.barcode,zero.barcode,zero.barcode].join('\n'));
+      await verify();
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Sepette 4 + 3 = 7 adet');
+      expect(nodes('catalog-batch-exclude-one-'+short.barcode)).toHaveLength(0);
+      const staleApply=v.button('catalog-batch-apply').props.onPress;
+      const remove=v.button(one).props.onPress;
+      act(()=>{remove();remove();});
+      expect(value()).toBe([zero.barcode,short.barcode,zero.barcode].join('\n'));
+      expect(nodes('catalog-batch-preview')).toHaveLength(0);
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      await act(async()=>{staleApply();});
+      expect(add).not.toHaveBeenCalled();
+      await verify();
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Sepette 4 + 2 = 6 adet');
+      act(()=>remove());
+      expect(value()).toBe([zero.barcode,short.barcode,zero.barcode].join('\n'));
+      const freshRemove=v.button(one).props.onPress;
+      act(()=>freshRemove());
+      expect(value()).toBe([zero.barcode,short.barcode].join('\n'));
+      await verify();
+      expect(nodes(one)).toHaveLength(0);
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Sepette 4 + 1 = 5 adet');
+      expect(lookupCatalog).toHaveBeenCalledTimes(6);
+      expect(add).not.toHaveBeenCalled();
+      await act(async()=>{v.button('catalog-batch-apply').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(8);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith([zero,short]);
+      expect(original).toEqual([{...zero,quantity:4}]);
+    } finally {
+      act(()=>v.renderer.unmount());
+      subscription.mockRestore();
+    }
+  },
+);
