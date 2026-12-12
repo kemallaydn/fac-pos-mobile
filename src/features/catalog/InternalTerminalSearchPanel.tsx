@@ -75,6 +75,8 @@ export default function InternalTerminalSearchPanel({
   const queryRef = useRef('');
   const intentRef = useRef(0);
   const renderedIntent = intentRef.current;
+  const latestRenderedIntent = useRef(renderedIntent);
+  latestRenderedIntent.current = renderedIntent;
   const [page, setPage] = useState<Page>(() => empty(scope));
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string; query: string}> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,8 +141,8 @@ export default function InternalTerminalSearchPanel({
   }
 
   function edit(value: string) {
-    if (!current() || (mode.exact && renderedIntent !== intentRef.current &&
-        editIntent.current !== renderedIntent)) return;
+    if (!current() || latestRenderedIntent.current !== renderedIntent ||
+        (renderedIntent !== intentRef.current && editIntent.current !== renderedIntent)) return;
     editIntent.current = renderedIntent;
     generation.current++;
     intentRef.current++;
@@ -154,6 +156,14 @@ export default function InternalTerminalSearchPanel({
 
   const canSearch = current() && (mode.exact ? BARCODE.test(query) : validQuery(query)) &&
     !busy && !pending.current;
+  const canClear = current() && (query.length > 0 || busy || visiblePage.loaded ||
+    notice?.scope === scope);
+  function clearSearch() {
+    // Clear is local only. Consume the current action before invalidating any
+    // in-flight response and retained keyboard callbacks. Keep the search mode.
+    if (!canClear || !current() || renderedIntent !== intentRef.current) return;
+    reset();
+  }
   const canMore = !mode.exact && canSearch && visiblePage.loaded &&
     visiblePage.query === query && visiblePage.hasNext && visiblePage.page < 1000;
 
@@ -282,6 +292,12 @@ export default function InternalTerminalSearchPanel({
         autoCapitalize="none" autoCorrect={false}
         placeholder={mode.exact ? 'Barkodu okut veya yaz' : 'Ürün adı, SKU veya barkod'}
         placeholderTextColor={palette.muted} style={styles.input}/>
+      <Pressable testID="internal-terminal-search-clear" accessibilityRole="button"
+        accessibilityLabel="Aramayı ve sonuçları temizle"
+        disabled={!canClear} accessibilityState={{disabled: !canClear}}
+        onPress={clearSearch} style={[styles.button, !canClear && styles.disabled]}>
+        <Text style={styles.buttonLabel}>Aramayı temizle</Text>
+      </Pressable>
       {mode.exact && !!query && !BARCODE.test(query) ? (
         <Text style={styles.notice} accessibilityLiveRegion="polite">
           Barkodda yalnızca A-Z, a-z, rakam, nokta, tire ve alt çizgi kullanılabilir.

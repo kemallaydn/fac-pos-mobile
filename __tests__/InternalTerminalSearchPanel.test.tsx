@@ -685,3 +685,73 @@ test('reselecting A after B, filtering and terminal changes retire stale alias a
     expect(search).toHaveBeenCalledTimes(1);
   } finally {v.dispose();}
 });
+
+test.each(['light', 'dark'] as const)(
+  '%s clear removes results and retires old clear, edit and submit callbacks',
+  async scheme => {
+    const fetch = jest.fn().mockResolvedValue(page([product]));
+    setClient(fetch);
+    const v = render(session(), scheme);
+    const field = () => v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props;
+    const clear = () => v.button('internal-terminal-search-clear').props;
+    try {
+      const disabledClear = clear().onPress;
+      expect(clear().disabled).toBe(true);
+      v.type('Elma');
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+      act(() => {v.button('internal-terminal-local-select-'+productId).props.onPress();});
+      expect(v.rows().length).toBeGreaterThan(0);
+      act(() => {disabledClear();});
+      expect(field().value).toBe('Elma');
+      const staleField = field(), staleClear = clear().onPress;
+      act(() => {staleClear(); staleClear(); staleField.onChangeText('Armut');});
+      expect(field().value).toBe('');
+      expect(v.rows()).toHaveLength(0);
+      expect(v.renderer.root.findAllByProps({testID:'internal-terminal-local-selection'})).toHaveLength(0);
+      v.type('Armut');
+      await act(async () => {staleClear(); staleField.onChangeText('Elma'); staleField.onSubmitEditing();});
+      expect(field().value).toBe('Armut');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][0].query).toBe('Armut');
+    } finally {v.dispose();}
+  },
+);
+
+test('clear during an exact barcode read discards late identity and preserves exact mode', async () => {
+  let finish!: (result: ReturnType<typeof matched>) => void;
+  const pending = new Promise<ReturnType<typeof matched>>(resolve => {finish = resolve;});
+  const lookup = jest.fn().mockReturnValueOnce(pending)
+    .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+    .mockResolvedValueOnce(matched('0008'));
+  const {search, legacy} = barcodeClient(lookup);
+  const v = render();
+  const field = () => v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props;
+  const press = (id: string) => v.button('internal-terminal-search-'+id).props.onPress();
+  try {
+    act(() => {v.button('internal-terminal-exact-mode').props.onPress();});
+    v.type('0007');
+    act(() => {press('submit');});
+    expect(lookup).toHaveBeenCalledTimes(1);
+    const old = field();
+    expect(v.button('internal-terminal-search-clear').props.disabled).toBe(false);
+    act(() => {press('clear'); old.onChangeText('0007');});
+    await act(async () => {finish(matched('0007')); await pending;});
+    expect(field().value).toBe('');
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-exact-result'})).toHaveLength(0);
+    expect(v.button('internal-terminal-exact-mode').props.accessibilityState.checked).toBe(true);
+    v.type('0008');
+    await act(async () => {press('submit');});
+    expect(v.notice().length).toBeGreaterThan(0);
+    act(() => {press('clear');});
+    expect(v.notice()).toHaveLength(0);
+    v.type('0008');
+    await act(async () => {press('submit');});
+    expect(lookup).toHaveBeenCalledTimes(3);
+    expect(lookup.mock.calls[2][0].barcode).toBe('0008');
+    expect(v.renderer.root.findAllByProps({testID:'internal-terminal-exact-result'}).length).toBeGreaterThan(0);
+    expect(search).not.toHaveBeenCalled();
+    expect(legacy).not.toHaveBeenCalled();
+  } finally {v.dispose();}
+});

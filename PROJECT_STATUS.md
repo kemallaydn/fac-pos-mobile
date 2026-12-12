@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-013 #79 | Explicit identity search clear
+
+- Clear the current query, result/selection, notice and outstanding read locally while preserving the selected keyword/exact mode. Retire obsolete native edit/clear/submit callbacks; no implicit network or basket action. Three Jest cases authored, including light/dark and late exact-barcode response. Full local tests NOT RUN; exact-head JS and Source Contracts SUCCESS required. Device/staging and finance/provider gates unchanged. [Session](docs/agent/sessions/2026-12-12T1300Z-internal-search-clear.md).
+
 ## 2026-12-12 | LEG-009 | Tam barkodla dahili ürün sorgulama
 
 - Refs #77, #79 and #327. Add an explicit exact barcode mode to the internal product search dialog. The existing scoped lookup preserves single-character codes and leading zeros. Switch, edit and scope changes revoke prior results. A same-render scanner edit and Enter can submit once. Distinguish absence, access denial, disabled route and malformed results. No basket action or fallback.
