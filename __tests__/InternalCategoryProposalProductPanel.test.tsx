@@ -246,7 +246,7 @@ test.each(['light','dark'] as const)(
       expect(view.nodes('internal-category-proposal-products-item-'+initialRows[1].productId))
         .toHaveLength(0);
       expect(JSON.stringify(view.tree.toJSON())).toContain('1 / 20 yüklenen ürün');
-      edit('SKU-FIG');
+      edit('sku-fig');
       expect(view.nodes('internal-category-proposal-products-item-'+initialRows[0].productId).length)
         .toBeGreaterThan(0);
       edit('reçel');

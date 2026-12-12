@@ -7,3 +7,7 @@ Connected GitHub editor, no local checkout. Mobile main 1062d0a529ca092900dda3fc
 ## PAUSED_CI
 
 Added scoped local product name/SKU filter with loaded-match count and distinct empty/invalid states. Manual next page preserves the filter, refresh/failure/scope reset clears it. Retired page-owned edit callbacks and disabled retained read callbacks cannot dispatch. Three Jest cases authored for both themes and read failure/scope change. Full local suite/device/staging NOT RUN; exact-head JS/source required. No financial or production changes. Next: review CI and squash only after success.
+
+## Review correction
+
+ASCII SKU codes now use locale-independent lower-case comparison; Turkish locale comparison remains for descriptions. The case-insensitive SKU regression uses lower-case `sku-fig` against `SKU-FIG`. Exact new-head CI required; earlier runs cannot authorize merge.

@@ -125,10 +125,13 @@ export default function InternalCategoryProposalProductPanel({
   const canMore = page.loaded && page.hasNext && page.page < 1000;
   const filterText = filter?.scope === bound ? filter.text : '';
   const filterValid = isValidCatalogSearchText(filterText);
-  const needle = filterValid ? filterText.trim().toLocaleLowerCase('tr-TR') : '';
+  const needle = filterValid ? filterText.trim() : '';
+  const nameNeedle = needle.toLocaleLowerCase('tr-TR');
+  const skuNeedle = needle.toLowerCase();
   const displayed = !filterValid ? [] : !needle ? page.products :
-    page.products.filter(item => [item.description, item.sku].some(value =>
-      value.toLocaleLowerCase('tr-TR').includes(needle)));
+    page.products.filter(item =>
+      item.description.toLocaleLowerCase('tr-TR').includes(nameNeedle) ||
+      item.sku.toLowerCase().includes(skuNeedle));
 
   function editFilter(text: string) {
     if (!current() || busy || pending.current || !page.loaded ||
