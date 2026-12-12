@@ -346,3 +346,56 @@ test('batched touch selection and keyboard move preview the new cursor only', ()
     expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
   } finally {v.close();}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s local identity filter distinguishes Turkish names from ASCII identifiers', scheme => {
+    const coded = {...fig,barcodes:['00001','ID-007','id-007','ALT-I']};
+    const spinach = {...pear,description:'Ispanak',sku:'SKU-LEAF'};
+    const v = render([apple,spinach,coded],scheme);
+    const count = () => v.nodes('internal-terminal-local-count')[0].props.children;
+    try {
+      expect(count()).toBe('3 / 3 yüklenen ürün');
+      v.type('sku-fig');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      expect(count()).toBe('1 / 3 yüklenen ürün');
+      v.type('incir');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      v.type('ıspanak');
+      expect(v.rows(pear.id).length).toBeGreaterThan(0);
+      v.type('id-007');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      act(()=>v.button(fig.id).props.onPress());
+      expect(v.nodes('internal-terminal-alias-id-007').length).toBeGreaterThan(0);
+      const snapshot = JSON.stringify(v.view.toJSON());
+      expect(snapshot).toContain('SKU-FIG · id-007');
+      v.type('alt-i');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.view.toJSON())).toContain('SKU-FIG · ALT-I');
+      v.type('00001');
+      expect(v.rows(fig.id).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.view.toJSON())).toContain('SKU-FIG · 00001');
+      v.type('%');
+      expect(count()).toBe('0 / 3 yüklenen ürün');
+      expect(v.nodes('internal-terminal-local-empty').length).toBeGreaterThan(0);
+      v.type('');
+      expect(count()).toBe('3 / 3 yüklenen ürün');
+    } finally {v.close();}
+  },
+);
+
+test('malformed UTF-16 and C1 local edits preserve current valid selection and text', () => {
+  const v=render();
+  try {
+    v.type('incir');
+    act(()=>v.button(fig.id).props.onPress());
+    for (const invalid of ['bad\u0080','bad\u009f','bad\ud800','\udc00','x'.repeat(65)]) {
+      v.type(invalid);
+      expect(v.input().props.value).toBe('incir');
+      expect(v.nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+    }
+    v.type('Elma');
+    expect(v.rows(apple.id).length).toBeGreaterThan(0);
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+  } finally {v.close();}
+});
