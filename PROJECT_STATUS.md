@@ -2116,3 +2116,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-12 | LEG-014 #80 | Batched local keyboard cursor
 
 - Read-only local identity picker handles multiple same-render arrow/Enter events against the live generation-bound focus, clears focus on Escape/filter/page replacement and keeps stale-result callbacks inert. Three Jest regressions authored (light/dark, touch+keyboard); full local suite NOT RUN; exact-head JS and Source Contracts required. No network/basket/financial changes. Real keyboard/device and staging acceptance remain open. [Session](docs/agent/sessions/2026-12-12-internal-picker-keyboard-batch.md).
+
+
+## 2026-12-12 | LEG-019 #82 / LEG-014 #80 | Terminal identity filter casing
+
+- Loaded identity suggestions now use Turkish display-name matching and locale-independent SKU/barcode matching, including representative alias ordering with exact string priority. Reuse raw Unicode search validation, preserving rejected-invalid-edit and batched keyboard semantics. Loaded count announces matching/total rows. Three Jest cases authored, local full suite NOT RUN; exact-head JS/source contracts required. No lookup, basket, financial, provider or native changes. [Session](docs/agent/sessions/2026-12-12-terminal-identity-filter-casing.md).

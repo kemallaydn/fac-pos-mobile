@@ -1,7 +1,7 @@
 import React, {useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
-import type {InternalProductListItem} from '../../infrastructure/http/PosApiClient';
+import {isValidCatalogSearchText, type InternalProductListItem} from '../../infrastructure/http/PosApiClient';
 
 type Props = Readonly<{
   palette: PosPalette;
@@ -15,10 +15,10 @@ const ALIAS_PREVIEW_STEP = 20;
 function primaryBarcode(barcodes: readonly string[], filter: string,
   serverQuery: string): string {
   const exact = filter.trim();
-  const needle = exact.toLocaleLowerCase('tr-TR');
+  const needle = exact.toLowerCase();
   return (needle ? barcodes.find(code => code === exact) ??
-    barcodes.find(code => code.toLocaleLowerCase('tr-TR') === needle) ??
-    barcodes.find(code => code.toLocaleLowerCase('tr-TR').includes(needle)) : undefined) ??
+    barcodes.find(code => code.toLowerCase() === needle) ??
+    barcodes.find(code => code.toLowerCase().includes(needle)) : undefined) ??
     barcodes.find(code => code === serverQuery) ?? barcodes[0] ?? '';
 }
 
@@ -99,11 +99,14 @@ export default function InternalCatalogResultPicker({
   }
   const renderedGeneration = generation.current;
   const renderedResultSetGeneration = resultSetGeneration.current;
-  const lower = (value: string) => value.toLocaleLowerCase('tr-TR');
-  const needle = lower(filter.trim());
+  const needle = filter.trim();
+  const nameNeedle = needle.toLocaleLowerCase('tr-TR');
+  const identifierNeedle = needle.toLowerCase();
   const visible = needle.length === 0 ? products :
-    products.filter(product => [product.description, product.sku,
-      ...product.barcodes].some(value => lower(value).includes(needle)));
+    products.filter(product =>
+      product.description.toLocaleLowerCase('tr-TR').includes(nameNeedle) ||
+      product.sku.toLowerCase().includes(identifierNeedle) ||
+      product.barcodes.some(code => code.toLowerCase().includes(identifierNeedle)));
   const currentFocused = focused?.epoch === renderedGeneration
     ? visible.find(p => p.id === focused.id) ?? null : null;
   const selected = selection?.epoch === renderedGeneration
@@ -112,7 +115,7 @@ export default function InternalCatalogResultPicker({
   function edit(value: string) {
     // Input is local to already verified page rows, never sent over HTTP.
     if (resultSetGeneration.current !== renderedResultSetGeneration ||
-        value.length > 64 || /[\u0000-\u001f\u007f]/.test(value) ||
+        !isValidCatalogSearchText(value) ||
         value === currentFilter.current) return;
     // Admit successive native edits on the same result set, even before React
     // renders. A duplicate value must not retire the current rendered actions.
@@ -199,6 +202,10 @@ export default function InternalCatalogResultPicker({
         style={s.input}/>
       <Text style={s.hint}>
         Ok tuşlarıyla gezin, Enter ile yalnız kimliği önizle veya satıra dokun.
+      </Text>
+      <Text testID="internal-terminal-local-count"
+        accessibilityLiveRegion="polite" style={s.hint}>
+        {visible.length + ' / ' + products.length + ' yüklenen ürün'}
       </Text>
       {visible.length === 0 ? (
         <Text testID="internal-terminal-local-empty" style={s.hint}>
