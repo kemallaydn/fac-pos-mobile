@@ -596,3 +596,87 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+const historyPage = (first: number) => Array.from({length:10}, (_,i) => ({
+  ...summary, draftId:'7824fb0d-f924-491d-9c75-92c546fbb9' + String(first-i).padStart(2,'0'),
+  updatedAt:'2026-11-21T12:00:00.123456Z',
+}));
+const historyScope = {accessToken:session.accessToken, merchantId, storeId, terminalId, limit:10};
+
+test('3 → 2 → 1 uses fresh scoped cursors and cannot replay a delete or a previous back action', async () => {
+  const first = historyPage(99), second = historyPage(89);
+  const refreshed = historyPage(88);
+  const third = historyPage(79)[0];
+  const list = jest.fn()
+    .mockResolvedValueOnce({drafts:first})
+    .mockResolvedValueOnce({drafts:second})
+    .mockResolvedValueOnce({drafts:[third]})
+    .mockResolvedValueOnce({drafts:refreshed})
+    .mockResolvedValueOnce({drafts:[summary]});
+  const remove = jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:list, deleteIdentityDraft:remove,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  const press = (id:string) => view.button('draft-history-' + id).props.onPress();
+  const visible = (id:string) => view.renderer.root.findAllByProps({testID:'draft-history-' + id});
+  try {
+    await act(async () => {press('load');});
+    expect(visible('newer')).toHaveLength(0);
+    await act(async () => {press('older');});
+    await act(async () => {press('older');});
+    expect(list).toHaveBeenLastCalledWith({...historyScope,
+      beforeUpdatedAt:second[9].updatedAt,beforeDraftId:second[9].draftId});
+    act(() => {press('delete-' + third.draftId);});
+    const staleDelete = view.button('draft-history-delete-confirm').props.onPress;
+    const back = view.button('draft-history-newer').props.onPress;
+    await act(async () => {back(); back();});
+    expect(list).toHaveBeenCalledTimes(4);
+    expect(list).toHaveBeenLastCalledWith({...historyScope,
+      beforeUpdatedAt:first[9].updatedAt,beforeDraftId:first[9].draftId});
+    expect(visible('delete-confirm')).toHaveLength(0);
+    expect(visible('row-' + second[0].draftId)).toHaveLength(0);
+    expect(visible('row-' + refreshed[0].draftId).length).toBeGreaterThan(0);
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('Sayfa 2');
+    await act(async () => {back(); staleDelete();});
+    expect(list).toHaveBeenCalledTimes(4);
+    expect(remove).not.toHaveBeenCalled();
+    act(() => {press('row-' + refreshed[0].draftId);});
+    await act(async () => {press('newer');});
+    expect(list).toHaveBeenLastCalledWith(historyScope);
+    expect(visible('newer')).toHaveLength(0);
+    expect(visible('confirm')).toHaveLength(0);
+    expect(visible('row-' + draftId).length).toBeGreaterThan(0);
+    expect(view.onRestore).not.toHaveBeenCalled();
+  } finally {act(() => view.renderer.unmount());}
+});
+
+test('empty last page allows return, access revocation hides all rows and drops cursor history', async () => {
+  const first = historyPage(99);
+  const list = jest.fn()
+    .mockResolvedValueOnce({drafts:first})
+    .mockResolvedValueOnce({drafts:[]})
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN',403))
+    .mockResolvedValueOnce({drafts:first});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:list,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  const press = (id:string) => view.button('draft-history-' + id).props.onPress();
+  try {
+    await act(async () => {press('load');});
+    await act(async () => {press('older');});
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('Sayfa 2 · 0 kayıt');
+    const back = view.button('draft-history-newer').props.onPress;
+    await act(async () => {back();});
+    expect(JSON.stringify(view.renderer.toJSON())).toContain('yetkisi kaldırıldı');
+    expect(JSON.stringify(view.renderer.toJSON())).not.toContain(first[0].draftId);
+    await act(async () => {back();});
+    expect(list).toHaveBeenCalledTimes(3);
+    await act(async () => {press('load');});
+    expect(list).toHaveBeenLastCalledWith(historyScope);
+    expect(view.renderer.root.findAllByProps({testID:'draft-history-newer'})).toHaveLength(0);
+    expect(view.onRestore).not.toHaveBeenCalled();
+    expect(view.onDeleted).not.toHaveBeenCalled();
+  } finally {act(() => view.renderer.unmount());}
+});
