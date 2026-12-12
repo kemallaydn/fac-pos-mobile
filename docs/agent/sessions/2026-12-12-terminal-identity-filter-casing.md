@@ -7,3 +7,7 @@ Connected GitHub editor; no local checkout. Mobile main 551a7ab70f5824014ee74d02
 ## PAUSED_CI
 
 Corrected identifier matching and alias preview ranking without altering exact strings. Shared raw search validation rejects malformed UTF-16/C1 local input; prior valid filter/selection retained as existing invalid-input behavior. Added loaded count and three Jest cases covering both themes, Turkish/ASCII casing, exact and leading-zero aliases, literal filtering and invalid edits. No local full test; exact-head JS and source contracts required. Physical device/staging remain unverified. Next: check CI and merge only after success.
+
+## Merge reconciliation
+
+After #414 merged as 504e673232a020392877a6e21c5d3c8f250d3087, the two independent PROJECT_STATUS.md append hunks conflicted. Relocated only this PR's status entry beside existing terminal search notes, preserving original base text and all source/test code unchanged. New exact-head required CI; no force push.

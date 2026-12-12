@@ -88,6 +88,10 @@
 - #373 merged as `8a0332829add5cd3965c0a0536e3e3c5b689daa4` and backend #273 merged as `7e9ec3dea62765a2e69052187d19d769e0714622` after full exact-head CI. Main CI pending at branch start.
 - Existing device-wide recovery indicator now uses a five-second local read deadline, confirmed foreground, per-read generation invalidation and duplicate callback guard. Seven regression cases added; native module errors and late EMPTY cannot fabricate available status. No payment, native mutation or per-sale lifecycle authority; #155 remains open. Local tests NOT RUN, exact-head CI pending.
 
+## 2026-12-12 | LEG-019 #82 / LEG-014 #80 | Terminal identity filter casing
+
+- Loaded identity suggestions now use Turkish display-name matching and locale-independent SKU/barcode matching, including representative alias ordering with exact string priority. Reuse raw Unicode search validation, preserving rejected-invalid-edit and batched keyboard semantics. Loaded count announces matching/total rows. Three Jest cases authored, local full suite NOT RUN; exact-head JS/source contracts required. No lookup, basket, financial, provider or native changes. [Session](docs/agent/sessions/2026-12-12-terminal-identity-filter-casing.md).
+
 ## 2026-12-12 | LEG-009 | Fiyat Gör ekranında ürün arama ve yeni barkoda geçiş
 
 - Refs #174, #77 and #327. Fiyat Gör now offers the same manual internal product dialog as Kasa after an eligible terminal is selected and the existing input is clear. Search by name, SKU or exact barcode. The next-scan action clears the manual result and refocuses without starting a request. No result transfer or automatic route switching. Keep amounts unavailable.
@@ -2116,8 +2120,3 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-12 | LEG-014 #80 | Batched local keyboard cursor
 
 - Read-only local identity picker handles multiple same-render arrow/Enter events against the live generation-bound focus, clears focus on Escape/filter/page replacement and keeps stale-result callbacks inert. Three Jest regressions authored (light/dark, touch+keyboard); full local suite NOT RUN; exact-head JS and Source Contracts required. No network/basket/financial changes. Real keyboard/device and staging acceptance remain open. [Session](docs/agent/sessions/2026-12-12-internal-picker-keyboard-batch.md).
-
-
-## 2026-12-12 | LEG-019 #82 / LEG-014 #80 | Terminal identity filter casing
-
-- Loaded identity suggestions now use Turkish display-name matching and locale-independent SKU/barcode matching, including representative alias ordering with exact string priority. Reuse raw Unicode search validation, preserving rejected-invalid-edit and batched keyboard semantics. Loaded count announces matching/total rows. Three Jest cases authored, local full suite NOT RUN; exact-head JS/source contracts required. No lookup, basket, financial, provider or native changes. [Session](docs/agent/sessions/2026-12-12-terminal-identity-filter-casing.md).
