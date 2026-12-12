@@ -801,3 +801,75 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light','dark'] as const)(
+  '%s: Fiyat Gör displays only the current local lookup duration',
+  async scheme => {
+    const {renderer, button} = mount(session, selection, scheme);
+    const duration = () => renderer.root.findAllByProps({testID:'price-lookup-duration'})
+      .find(node => node.props.accessibilityRole === 'text');
+    const input = () => renderer.root.findByProps({testID:'price-lookup-barcode'}).props;
+    try {
+      expect(duration()).toBeUndefined();
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().onChangeText(barcode);});
+      expect(duration()).toBeUndefined();
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(duration()?.props.accessibilityLabel)
+        .toMatch(/Son sunucu ürün sorgusu yaklaşık \d+ milisaniye/);
+      expect(duration()?.props.accessibilityLabel).toContain('Okuyucu süresi dahil değil');
+      expect(renderer.root.findByProps({testID:'price-lookup-found'})).toBeDefined();
+      expect(renderer.root.findByProps({testID:'price-lookup-amount-unavailable'})).toBeDefined();
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('TEST_TOKEN_NEVER_DISPLAY');
+      act(() => {button('price-lookup-next-barcode')!.props.onPress();});
+      expect(duration()).toBeUndefined();
+      expect(input().value).toBe('');
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('local lookup timing distinguishes network failure from authorization denial', async () => {
+  lookupCatalog.mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'));
+  const {renderer, button} = mount();
+  const duration = () => renderer.root.findAllByProps({testID:'price-lookup-duration'});
+  try {
+    await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+    act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+    act(() => {renderer.root.findByProps({testID:'price-lookup-barcode'})
+      .props.onChangeText(barcode);});
+    await act(async () => {button('price-lookup-search')!.props.onPress();});
+    expect(duration().length).toBeGreaterThan(0);
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    await act(async () => {button('price-lookup-network-retry')!.props.onPress();});
+    expect(duration()).toHaveLength(0);
+    expect(lookupCatalog).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findAllByProps({testID:'price-lookup-network-recovery'})).toHaveLength(0);
+    expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+  } finally {act(() => renderer.unmount());}
+});
+
+test('superseded lookup completion cannot publish timing for a new session', async () => {
+  let resolveOld!: (value: {status:'NOT_FOUND';item:null}) => void;
+  lookupCatalog.mockImplementationOnce(() => new Promise(resolve => {resolveOld=resolve;}));
+  const {renderer, button} = mount();
+  const duration = () => renderer.root.findAllByProps({testID:'price-lookup-duration'});
+  try {
+    await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+    act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+    act(() => {renderer.root.findByProps({testID:'price-lookup-barcode'})
+      .props.onChangeText(barcode);});
+    act(() => {button('price-lookup-search')!.props.onPress();});
+    expect(duration()).toHaveLength(0);
+    act(() => renderer.update(<PriceLookupPanel palette={palette}
+      baseUrl="https://new.example.test" session={{...session,accessToken:'NEW_TOKEN'}}
+      selectedStore={selection}/>));
+    await act(async () => {resolveOld({status:'NOT_FOUND',item:null});});
+    expect(duration()).toHaveLength(0);
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+  } finally {act(() => renderer.unmount());}
+});
