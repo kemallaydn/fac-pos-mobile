@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type IdentityDraftSnapshot,
+  createPosApiClient, MAX_IDENTITY_DRAFT_VERSION, PosApiFailure, type IdentityDraftSnapshot,
 } from '../../infrastructure/http/PosApiClient';
 import type {CatalogDraftLine} from './catalogDraftModel';
 import {
@@ -144,8 +144,11 @@ export default function IdentityDraftPanel({
   const matchesSaved = saved && saved.merchantId === store.merchantId &&
     saved.storeId === store.storeId && saved.terminalId === terminalId;
 
+  const revisionExhausted = !!matchesSaved && saved!.version >= MAX_IDENTITY_DRAFT_VERSION;
+
   async function save(createSeparate = false) {
-    if (pending.current || !current() || linesRef.current.length === 0) return;
+    if (pending.current || !current() || linesRef.current.length === 0 ||
+        (!createSeparate && revisionExhausted)) return;
     const id = ++generation.current;
     pending.current = true;
     setBusy(true);
@@ -234,6 +237,7 @@ export default function IdentityDraftPanel({
   const dirty = matchesSaved && acknowledgedLines !== null &&
     JSON.stringify(lines) !== acknowledgedLines;
   const canSave = current() && !busy && lines.length > 0;
+  const canUpdate = canSave && !revisionExhausted;
   const canRestore = current() && !busy;
 
   return (
@@ -258,11 +262,17 @@ export default function IdentityDraftPanel({
           </Text>
         </>
       )}
+      {revisionExhausted && (
+        <Text testID="identity-draft-revision-exhausted" accessibilityLiveRegion="polite"
+          style={s.warning}>
+          Bu taslak son sürümüne ulaştı. Eski taslağı koruyarak farklı kaydet.
+        </Text>
+      )}
       <Pressable
         testID="identity-draft-save" accessibilityRole="button"
-        accessibilityState={{disabled: !canSave}} disabled={!canSave}
+        accessibilityState={{disabled: !canUpdate}} disabled={!canUpdate}
         onPress={() => {void save();}}
-        style={[s.button, !canSave && s.disabled]}>
+        style={[s.button, !canUpdate && s.disabled]}>
         <Text style={s.buttonText}>{busy ? 'İşleniyor…' : 'Taslağı kaydet'}</Text>
       </Pressable>
       <Pressable
