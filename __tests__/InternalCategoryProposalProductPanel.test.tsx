@@ -218,3 +218,89 @@ test('unmount during deferred GET cannot rehydrate a stale product list',async()
   await act(async()=>{finish(page([product]));await pending;});
   expect(read).toHaveBeenCalledTimes(1);
 });
+
+test.each(['light','dark'] as const)(
+  '%s local category product filter preserves manual pages and exact Turkish search', async scheme => {
+    const initialRows = Array.from({length:20}, (_,i) => ({
+      ...product,
+      productId:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000001',
+      proposalId:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000002',
+      description:i===0?'İncir':'Elma '+i,
+      sku:i===0?'SKU-FIG':'SKU-'+i,
+    }));
+    const second = {...other,description:'İncir reçeli',sku:'SKU-JAM'};
+    const read=jest.fn().mockResolvedValueOnce(page(initialRows,0,true))
+      .mockResolvedValueOnce(page([second],1,false))
+      .mockResolvedValueOnce(page([product]));
+    client(read);
+    const view=render(session('MANAGER'),scheme);
+    const input=()=>view.tree.root.findByProps({testID:'internal-category-proposal-products-filter'});
+    const edit=(text:string)=>act(()=>input().props.onChangeText(text));
+    try {
+      expect(view.nodes('internal-category-proposal-products-filter')).toHaveLength(0);
+      await view.refresh();
+      const staleEdit=input().props.onChangeText;
+      edit('incir');
+      expect(view.nodes('internal-category-proposal-products-item-'+initialRows[0].productId).length)
+        .toBeGreaterThan(0);
+      expect(view.nodes('internal-category-proposal-products-item-'+initialRows[1].productId))
+        .toHaveLength(0);
+      expect(JSON.stringify(view.tree.toJSON())).toContain('1 / 20 yüklenen ürün');
+      edit('sku-fig');
+      expect(view.nodes('internal-category-proposal-products-item-'+initialRows[0].productId).length)
+        .toBeGreaterThan(0);
+      edit('reçel');
+      expect(view.nodes('internal-category-proposal-products-no-match').length).toBeGreaterThan(0);
+      expect(view.nodes('internal-category-proposal-products-empty')).toHaveLength(0);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(view.nodes('internal-category-proposal-products-more').length).toBeGreaterThan(0);
+      await act(async()=>{view.button('internal-category-proposal-products-more').props.onPress();});
+      expect(input().props.value).toBe('reçel');
+      expect(view.nodes('internal-category-proposal-products-item-'+second.productId).length)
+        .toBeGreaterThan(0);
+      expect(JSON.stringify(view.tree.toJSON())).toContain('1 / 21 yüklenen ürün');
+      act(()=>staleEdit('Elma'));
+      expect(input().props.value).toBe('reçel');
+      edit('bad\u0080');
+      expect(view.nodes('internal-category-proposal-products-invalid-filter').length).toBeGreaterThan(0);
+      expect(view.nodes('internal-category-proposal-products-item-'+second.productId)).toHaveLength(0);
+      edit('bad\ud800');
+      expect(view.nodes('internal-category-proposal-products-invalid-filter').length).toBeGreaterThan(0);
+      edit('');
+      expect(JSON.stringify(view.tree.toJSON())).toContain('21 / 21 yüklenen ürün');
+      expect(read).toHaveBeenCalledTimes(2);
+      await view.refresh();
+      expect(input().props.value).toBe('');
+      expect(JSON.stringify(view.tree.toJSON())).toContain('1 / 1 yüklenen ürün');
+      expect(read).toHaveBeenCalledTimes(3);
+    } finally {view.close();}
+  },
+);
+
+test('filter and retained edit are revoked on read failure and category scope change',async()=>{
+  const read=jest.fn().mockResolvedValueOnce(page([product]))
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValueOnce(page([product]));
+  client(read);
+  const original=session(),view=render(original);
+  const input=()=>view.tree.root.findByProps({testID:'internal-category-proposal-products-filter'});
+  try {
+    await view.refresh();
+    const old=input().props.onChangeText;
+    act(()=>old('Elma'));
+    await view.refresh();
+    expect(view.nodes('internal-category-proposal-products-filter')).toHaveLength(0);
+    expect(view.nodes('internal-category-proposal-products-notice').length).toBeGreaterThan(0);
+    await view.refresh();
+    expect(input().props.value).toBe('');
+    act(()=>old('Elma'));
+    expect(input().props.value).toBe('');
+    const currentEdit=input().props.onChangeText;
+    const next={...category,id:'1965a3c3-976b-4bb8-9393-55a277945841'};
+    view.update(original,next);
+    view.update(original,category);
+    act(()=>currentEdit('Elma'));
+    expect(view.nodes('internal-category-proposal-products-filter')).toHaveLength(0);
+    expect(read).toHaveBeenCalledTimes(3);
+  } finally {view.close();}
+});
