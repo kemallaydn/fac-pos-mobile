@@ -454,3 +454,58 @@ test('failed A ping support code is revoked on B and cannot revive on A-B-A', as
     act(() => renderer.unmount());
   }
 });
+
+
+test.each([
+  ['light', false], ['dark', false], ['light', true], ['dark', true],
+] as const)(
+  '%s: a consumed manual reachability retry stays retired after settlement (failure=%s)',
+  async (scheme, fails) => {
+    const ping = jest.fn().mockResolvedValueOnce(undefined);
+    if (fails) ping.mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'));
+    else ping.mockResolvedValueOnce(undefined);
+    ping.mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    const renderer = await mount('https://pos.example.test', scheme);
+    try {
+      const used = retry(renderer).props.onPress;
+      await act(async () => {used(); used();});
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(notice(renderer).props.accessibilityLabel).toContain(
+        fails ? 'Sunucuya ulaşılamıyor' : 'Ping UP',
+      );
+      expect(retry(renderer).props.disabled).toBe(false);
+      await act(async () => {used(); used();});
+      expect(ping).toHaveBeenCalledTimes(2);
+      await act(async () => retry(renderer).props.onPress());
+      expect(ping).toHaveBeenCalledTimes(3);
+      expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: a newer scheduled ping retires the older enabled manual action',
+  async scheme => {
+    const ping = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    const renderer = await mount('https://pos.example.test', scheme);
+    try {
+      const beforePoll = retry(renderer).props.onPress;
+      await act(async () => {
+        jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS);
+      });
+      expect(ping).toHaveBeenCalledTimes(2);
+      await act(async () => beforePoll());
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(retry(renderer).props.disabled).toBe(false);
+      await act(async () => retry(renderer).props.onPress());
+      expect(ping).toHaveBeenCalledTimes(3);
+      expect(notice(renderer).props.accessibilityLabel).toContain('Ping UP');
+    } finally {act(() => renderer.unmount());}
+  },
+);
