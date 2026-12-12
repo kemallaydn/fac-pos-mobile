@@ -19,6 +19,10 @@ export function parseBarcodeBatch(input: string): string[] {
 
 export type VerifiedBarcodeBatchPlan = Readonly<{
   lines: readonly CatalogDraftLine[];
+  changes: readonly Readonly<CatalogDraftLine & {
+    before: number;
+    added: number;
+  }>[];
   scans: number;
   addedProducts: number;
   changedProducts: number;
@@ -54,10 +58,18 @@ export function planVerifiedBarcodeBatch(
     next = addCatalogItem(next, item);
   }
   const before = new Map(original.map(line => [line.barcode, line.quantity]));
+  // Keep the order of first scan even when the basket is sorted differently.
+  // Derive all visible quantities from the same validated atomic plan.
+  const byCode = new Map(next.map(line => [line.barcode, line]));
+  const changes = [...new Set(scanned)].map(barcode => {
+    const line = byCode.get(barcode);
+    if (!line) throw new Error('UNVERIFIED_BARCODE_BATCH');
+    const previous = before.get(barcode) ?? 0;
+    return {...line, before: previous, added: line.quantity - previous};
+  });
   return {
-    lines: next, scans: scanned.length,
-    addedProducts: next.filter(line => !before.has(line.barcode)).length,
-    changedProducts: next.filter(line =>
-      before.has(line.barcode) && line.quantity !== before.get(line.barcode)).length,
+    lines: next, changes, scans: scanned.length,
+    addedProducts: changes.filter(line => !before.has(line.barcode)).length,
+    changedProducts: changes.filter(line => before.has(line.barcode)).length,
   };
 }
