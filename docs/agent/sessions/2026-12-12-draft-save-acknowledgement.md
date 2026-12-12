@@ -7,3 +7,7 @@ Connected GitHub editor; no local checkout. Mobile #420 merged `dcc9993732f849e6
 ## PAUSED_CI
 
 Client cc713195, final-revision UI 9fa0ef25, Node contract tests 9ebd23eb, Jest UI regression 7e3bac8b, contract/status documentation 74882cd3/605fd051 committed. Successful acknowledgements require exact ordered items and revision; final int32 revision remains readable and deletable. Explicit save-as preserves previous draft; no automatic retry or financial activation. Full local JS/device/staging NOT RUN. Next: open PR, verify exact-head JavaScript and Source Contracts SUCCESS before squash, check main CI separately.
+
+## FOLLOW_UP | 2026-12-12 UTC
+
+Original #422 head 71641fee Source Contracts SUCCESS, JavaScript queued at inspection. Review found retained enabled save/save-as handlers could dispatch duplicate POST or stale PUT after settlement. Source 9563d2be retires the rendered action generation on admitted save/restore and scope/adoption/deletion changes; disabled rendered handlers remain inert. Three Jest regressions be0347df cover success, rejection and previously disabled callbacks; fresh explicit actions remain available and no automatic retries added. Previous head CI is not sufficient for this follow-up. Require both checks on final exact head, no local full suite/device/staging run.
