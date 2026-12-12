@@ -24,11 +24,12 @@ type Scope = Readonly<{
 }>;
 type Page = Readonly<{
   scope: Scope; query: string; loaded: boolean;
-  page: number; hasNext: boolean; products: readonly InternalProductListItem[];
+  searchEpoch: number; page: number; hasNext: boolean;
+  products: readonly InternalProductListItem[];
   match?: CatalogIdentityItem;
 }>;
 const empty = (scope: Scope): Page => ({
-  scope, query: '', loaded: false, page: 0, hasNext: false, products: [],
+  scope, query: '', loaded: false, searchEpoch: 0, page: 0, hasNext: false, products: [],
 });
 const validQuery = isValidInternalCatalogSearchQuery;
 const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -231,7 +232,8 @@ export default function InternalTerminalSearchPanel({
         ids.add(item.id.toLowerCase());
         item.barcodes.forEach(b => codes.add(b));
       }
-      setPage({scope, query, loaded: true, page: requestedPage,
+      setPage({scope, query, loaded: true,
+        searchEpoch: more ? visiblePage.searchEpoch : epoch, page: requestedPage,
         hasNext: response.hasNext, products: [...previous, ...response.products]});
     } catch (error) {
       if (generation.current !== epoch || !current() || queryRef.current !== requested) return;
@@ -332,7 +334,7 @@ export default function InternalTerminalSearchPanel({
       ) : null}
       {rows.length > 0 ? (
         <InternalCatalogResultPicker
-          key={visiblePage.page + ':' + visiblePage.query}
+          key={visiblePage.searchEpoch}
           palette={palette} products={rows} serverQuery={visiblePage.query}
           onPickBarcode={busy ? undefined : pickBarcode}/>
       ) : null}
