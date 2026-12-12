@@ -806,3 +806,97 @@ test('retired delete confirmation cannot dispatch after same-tick replacement by
     // The mounted view is always retired above; no retained action may dispatch.
   }
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s: draft reference filter searches only the loaded page and retires hidden actions',
+  async scheme => {
+    const other = {...summary,draftId:'7824fb0d-f924-491d-9c75-92c546fbb937'};
+    const list=jest.fn().mockResolvedValue({drafts:[summary,other]});
+    const getIdentityDraft=jest.fn();
+    const deleteIdentityDraft=jest.fn();
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory:list,getIdentityDraft,deleteIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view=render([line],jest.fn(),jest.fn(),scheme);
+    const nodes=(testID:string)=>view.renderer.root.findAllByProps({testID});
+    const press=(id:string)=>view.button(id).props.onPress;
+    const input=()=>nodes('draft-history-reference-input')
+      .find(node=>typeof node.props.onChangeText==='function')!;
+    const count=()=>view.renderer.root.findByProps({testID:'draft-history-reference-count'}).props.children;
+    try {
+      await act(async()=>{press('draft-history-load')();});
+      act(()=>press('draft-history-delete-'+draftId)());
+      const oldDelete=press('draft-history-delete-confirm');
+      const oldChoose=press('draft-history-row-'+draftId);
+      const oldAskDelete=press('draft-history-delete-'+draftId);
+      await act(async()=>{
+        input().props.onChangeText('FBB937');
+        oldDelete();oldChoose();oldAskDelete();
+      });
+      expect(nodes('draft-history-row-'+draftId)).toHaveLength(0);
+      expect(nodes('draft-history-row-'+other.draftId).length).toBeGreaterThan(0);
+      expect(nodes('draft-history-delete-prompt')).toHaveLength(0);
+      expect(nodes('draft-history-restore-prompt')).toHaveLength(0);
+      expect(count()).toContain('1 / 2 kayıt eşleşiyor');
+      act(()=>input().props.onChangeText('G'));
+      expect(count()).toContain('Geçersiz referans');
+      expect(nodes('draft-history-row-'+other.draftId)).toHaveLength(0);
+      act(()=>input().props.onChangeText('ABCD'));
+      expect(count()).toContain('Bu sayfada eşleşme yok');
+      act(()=>press('draft-history-reference-clear')());
+      expect(input().props.value).toBe('');
+      expect(nodes('draft-history-row-'+draftId).length).toBeGreaterThan(0);
+      await act(async()=>{oldChoose();oldAskDelete();oldDelete();});
+      expect(nodes('draft-history-delete-prompt')).toHaveLength(0);
+      expect(nodes('draft-history-restore-prompt')).toHaveLength(0);
+      // Repeated same-render edits ending at the same value must still leave
+      // newly rendered row actions usable.
+      act(()=>{
+        const edit=input().props.onChangeText;
+        edit('FBB937');edit('');
+      });
+      act(()=>press('draft-history-row-'+other.draftId)());
+      expect(view.renderer.root.findByProps({testID:'draft-history-restore-target'}).props.children)
+        .toContain(other.draftId);
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(getIdentityDraft).not.toHaveBeenCalled();
+      expect(deleteIdentityDraft).not.toHaveBeenCalled();
+      expect(view.onRestore).not.toHaveBeenCalled();
+      expect(view.onDeleted).not.toHaveBeenCalled();
+    } finally {act(()=>view.renderer.unmount());}
+  },
+);
+
+test('draft reference no-match keeps server pagination available and resets on page change',async()=>{
+  const first=historyPage(99),second=historyPage(89);
+  const list=jest.fn().mockResolvedValueOnce({drafts:first})
+    .mockResolvedValueOnce({drafts:second}).mockResolvedValueOnce({drafts:first});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory:list,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();
+  const press=(id:string)=>view.button('draft-history-'+id).props.onPress;
+  const input=()=>view.renderer.root.findAllByProps({testID:'draft-history-reference-input'})
+    .find(node=>typeof node.props.onChangeText==='function')!;
+  try {
+    await act(async()=>{press('load')();});
+    act(()=>input().props.onChangeText('ABCD'));
+    const staleEdit=input().props.onChangeText;
+    const staleClear=press('reference-clear');
+    expect(list).toHaveBeenCalledTimes(1);
+    await act(async()=>{press('older')();});
+    expect(list).toHaveBeenLastCalledWith({...historyScope,
+      beforeUpdatedAt:first[9].updatedAt,beforeDraftId:first[9].draftId});
+    expect(input().props.value).toBe('');
+    act(()=>input().props.onChangeText('FBB989'));
+    act(()=>{staleEdit('ABCD');staleClear();});
+    expect(input().props.value).toBe('FBB989');
+    await act(async()=>{press('newer')();});
+    expect(list).toHaveBeenLastCalledWith(historyScope);
+    expect(input().props.value).toBe('');
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(view.onRestore).not.toHaveBeenCalled();
+    expect(view.onDeleted).not.toHaveBeenCalled();
+  } finally {act(()=>view.renderer.unmount());}
+});

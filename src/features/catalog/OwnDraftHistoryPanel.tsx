@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure,
@@ -40,6 +40,9 @@ export default function OwnDraftHistoryPanel({
   palette, baseUrl, session, store, terminalId, lines, onRestore, onDeleted,
 }: Props) {
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
+  const [referenceFilter, setReferenceFilter] = useState('');
+  const filterRevision = useRef(0);
+  const [renderedFilterRevision, setRenderedFilterRevision] = useState(0);
   // Keep only request boundaries. Even a backwards step must reauthorize on the server.
   const [cursors, setCursors] = useState<readonly HistoryCursor[]>([]);
   const [busy, setBusy] = useState(false);
@@ -103,6 +106,7 @@ export default function OwnDraftHistoryPanel({
       pending.current = false;
       setBusy(false);
       setHistory(null);
+      setReferenceFilter('');
       listVersion.current++;
       setCursors([]);
       setNotice('');
@@ -117,6 +121,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = false;
     setBusy(false);
     setHistory(null);
+    setReferenceFilter('');
     listVersion.current++;
     setCursors([]);
     clearIntents();
@@ -140,6 +145,11 @@ export default function OwnDraftHistoryPanel({
       backgroundColor: palette.surfaceAlt, marginTop: space.sm, padding: space.md,
     },
     buttonText: {fontSize: 15, fontWeight: '700', color: palette.ink},
+    input: {
+      minHeight: layoutTokens.minTouchTarget, borderWidth: 1, borderColor: palette.border,
+      borderRadius: 10, color: palette.ink, backgroundColor: palette.surfaceAlt,
+      marginTop: space.sm, padding: space.md, fontSize: 16,
+    },
     disabled: {opacity: 0.45},
     warning: {color: palette.caution, marginTop: space.sm, lineHeight: 21},
   });
@@ -188,6 +198,7 @@ export default function OwnDraftHistoryPanel({
     pending.current = true;
     setBusy(true);
     setHistory(null);
+    setReferenceFilter('');
     clearIntents();
     setNotice('');
     try {
@@ -219,10 +230,27 @@ export default function OwnDraftHistoryPanel({
     }
   }
 
+  const validFilter = referenceFilter.length === 0 ||
+    (referenceFilter.length <= 36 && !/[^0-9a-f-]/i.test(referenceFilter));
+  const visibleHistory = validFilter ? history?.filter(row =>
+    row.draftId.toLowerCase().includes(referenceFilter.toLowerCase())) : [];
+
+  function editReferenceFilter(value: string) {
+    if (!current() || busy || pending.current || !history?.length ||
+        listVersion.current !== renderedListVersion || historyRef.current !== history) return;
+    setRenderedFilterRevision(++filterRevision.current);
+    if (confirmedRef.current || deleteConfirmRef.current || previewRef.current) {
+      clearIntents();
+      setNotice('Filtre değişti. Taslağı yeniden seç; sepet korundu.');
+    }
+    setReferenceFilter(value);
+  }
+
   function choose(row: OwnIdentityDraftSummary) {
     if (!current() || busy || pending.current ||
         listVersion.current !== renderedListVersion ||
-        historyRef.current !== history || !history?.includes(row)) return;
+        filterRevision.current !== renderedFilterRevision ||
+        historyRef.current !== history || !visibleHistory?.includes(row)) return;
     clearIntents();
     const next = {row, fingerprint: JSON.stringify(linesRef.current)};
     confirmedRef.current = next;
@@ -234,7 +262,8 @@ export default function OwnDraftHistoryPanel({
   function askDelete(row: OwnIdentityDraftSummary) {
     if (!current() || busy || pending.current ||
         listVersion.current !== renderedListVersion ||
-        historyRef.current !== history || !history?.includes(row)) return;
+        filterRevision.current !== renderedFilterRevision ||
+        historyRef.current !== history || !visibleHistory?.includes(row)) return;
     clearIntents();
     // New object even for the same row: every delete prompt is a distinct intent.
     const next = {...row};
@@ -276,6 +305,7 @@ export default function OwnDraftHistoryPanel({
         .deleteIdentityDraft({...scope(), draftId: row.draftId, expectedVersion: row.version});
       if (token !== generation.current || !current()) return;
       setHistory(null);
+      setReferenceFilter('');
       setCursors([]);
       setNotice('Taslak silindi. Güncel liste için yeniden listele. Sepet korundu.');
       onDeleted?.(row.draftId);
@@ -284,6 +314,7 @@ export default function OwnDraftHistoryPanel({
         // Lost DELETE response is ambiguous. Never automatically retry or
         // claim the server deleted anything; force a new history read.
         setHistory(null);
+        setReferenceFilter('');
         setCursors([]);
         setNotice(error instanceof PosApiFailure &&
           (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE')
@@ -416,7 +447,38 @@ export default function OwnDraftHistoryPanel({
           <Text style={styles.buttonText}>Daha yeni taslaklar</Text>
         </Pressable>
       ) : null}
-      {history?.map(row => (
+      {history && history.length > 0 ? (
+        <View testID="draft-history-reference-filter">
+          <Text style={styles.hint}>Bu sayfada taslak referansıyla ara</Text>
+          <TextInput testID="draft-history-reference-input"
+            accessibilityLabel="Bu sayfada taslak referansıyla ara"
+            accessibilityHint="Yalnız yüklenen kayıtları filtreler, sunucuya sorgu göndermez"
+            autoCapitalize="none" autoCorrect={false} maxLength={36}
+            placeholder="Taslak referansının bir bölümü"
+            placeholderTextColor={palette.muted}
+            editable={current() && !busy}
+            value={referenceFilter} onChangeText={editReferenceFilter} style={styles.input}/>
+          {referenceFilter ? (
+            <Pressable testID="draft-history-reference-clear" accessibilityRole="button"
+              disabled={!current() || busy} accessibilityState={{disabled: !current() || busy}}
+              onPress={() => {
+                if (filterRevision.current === renderedFilterRevision) editReferenceFilter('');
+              }} style={styles.button}>
+              <Text style={styles.buttonText}>Filtreyi temizle</Text>
+            </Pressable>
+          ) : null}
+          {referenceFilter ? (
+            <Text testID="draft-history-reference-count" accessibilityLiveRegion="polite"
+              style={validFilter ? styles.hint : styles.warning}>
+              {!validFilter ? 'Geçersiz referans: yalnızca 0–9, A–F ve tire kullan.' :
+                (visibleHistory?.length ?? 0) + ' / ' + history.length + ' kayıt eşleşiyor. ' +
+                (!visibleHistory?.length ? 'Bu sayfada eşleşme yok; diğer sayfalara bakabilirsin.' :
+                  'Yalnız bu sayfadaki kayıtlar aranıyor.')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {visibleHistory?.map(row => (
         <View key={row.draftId}>
         <Pressable testID={'draft-history-row-' + row.draftId}
           accessibilityRole="button" disabled={busy}
