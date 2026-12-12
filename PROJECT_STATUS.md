@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-021 #85 | Toplu doğrulama eylemi tekilliği
+
+- Admit only enabled, current-generation barcode batch verification actions. Consumed, disabled and A->B->A retained callbacks cannot replace a newer preview or start an unintended GET. Retire on cancellation, edits, scope/lines/background invalidation; explicit final verification preserved. Three Jest regressions authored; full local suite NOT RUN; require exact-head JS and Source Contracts. Physical device/staging and all financial gates unchanged. [Session](docs/agent/sessions/2026-12-12-batch-verify-action-epoch.md).
+
 ## 2026-12-12 | LEG-013 #79 | Explicit identity search clear
 
 - Clear the current query, result/selection, notice and outstanding read locally while preserving the selected keyword/exact mode. Retire obsolete native edit/clear/submit callbacks; no implicit network or basket action. Three Jest cases authored, including light/dark and late exact-barcode response. Full local tests NOT RUN; exact-head JS and Source Contracts SUCCESS required. Device/staging and finance/provider gates unchanged. [Session](docs/agent/sessions/2026-12-12T1300Z-internal-search-clear.md).

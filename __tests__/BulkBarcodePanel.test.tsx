@@ -431,3 +431,80 @@ test('removing the last barcode clears approval without a new lookup or basket a
     subscription.mockRestore();
   }
 });
+
+test.each(['light','dark'] as const)(
+  '%s consumed verify cannot replay after A to B to A or discard a newer preview', async scheme => {
+    const subscription = listenDuringBatchPreview();
+    const lookupCatalog = jest.fn().mockResolvedValue({status:'FOUND', item:apple});
+    jest.mocked(createPosApiClient).mockReturnValue({
+      lookupCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const add = jest.fn();
+    const v = mount(add,[],scheme);
+    const verify = () => v.button('catalog-batch-verify').props.onPress;
+    const preview = () => v.renderer.root.findAllByProps({testID:'catalog-batch-preview'});
+    try {
+      const empty = verify();
+      v.edit(apple.barcode);
+      const first = verify();
+      await act(async () => {empty(); first(); first();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(preview().length).toBeGreaterThan(0);
+      await act(async () => {first();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(preview().length).toBeGreaterThan(0);
+      const beforeCancel = verify();
+      act(() => v.button('catalog-batch-cancel').props.onPress());
+      await act(async () => {beforeCancel();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(preview()).toHaveLength(0);
+      const beforeEdit = verify();
+      act(() => {
+        const edit = v.renderer.root.findByProps({testID:'catalog-batch-input'}).props.onChangeText;
+        edit(milk.barcode);
+        edit(apple.barcode);
+      });
+      await act(async () => {beforeEdit();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      await act(async () => {verify()();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      expect(preview().length).toBeGreaterThan(0);
+      await act(async () => {v.button('catalog-batch-apply').props.onPress();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(3);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith([apple]);
+    } finally {
+      act(() => v.renderer.unmount());
+      subscription.mockRestore();
+    }
+  },
+);
+
+test('verify callback captured while busy cannot launch another read after success', async () => {
+  const subscription = listenDuringBatchPreview();
+  let finish!: (value: {status: string; item: CatalogIdentityItem}) => void;
+  const pending = new Promise<{status: string; item: CatalogIdentityItem}>(resolve => {finish = resolve;});
+  const lookupCatalog = jest.fn().mockReturnValueOnce(pending)
+    .mockResolvedValue({status:'FOUND', item:apple});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const add = jest.fn();
+  const v = mount(add);
+  try {
+    v.edit(apple.barcode);
+    act(() => {v.button('catalog-batch-verify').props.onPress();});
+    expect(v.button('catalog-batch-verify').props.disabled).toBe(true);
+    const disabled = v.button('catalog-batch-verify').props.onPress;
+    await act(async () => {finish({status:'FOUND', item:apple}); await pending;});
+    await act(async () => {disabled();});
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(v.renderer.root.findAllByProps({testID:'catalog-batch-preview'}).length).toBeGreaterThan(0);
+    await act(async () => {v.button('catalog-batch-apply').props.onPress();});
+    expect(lookupCatalog).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => v.renderer.unmount());
+    subscription.mockRestore();
+  }
+});
