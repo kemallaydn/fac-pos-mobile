@@ -104,6 +104,8 @@ test.each([
   {name: 'duplicate barcode', value: {...found, products: [{...row, barcodes: ['0000123', '0000123']}]}},
   {name: 'barcode numeric conversion', value: {...found, products: [{...row, barcodes: [123]}]}},
   {name: 'blank description', value: {...found, products: [{...row, description: ' '}]}},
+  {name: 'isolated surrogate', value: {...found, products: [{...row, description: 'El\ud800ma'}]}},
+  {name: 'C1 control', value: {...found, products: [{...row, description: 'El\u009fma'}]}},
   {name: 'response null', value: null},
 ])('untrusted $name response cannot become sellable identity', async ({value}) => {
   const {client} = fake(value);

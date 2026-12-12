@@ -48,6 +48,9 @@ test.each([
   {...input, displayName: 'trailing '},
   {...input, displayName: 'line\nfeed'},
   {...input, displayName: 'x'.repeat(121)},
+  {...input, displayName: 'Gı\ud800da'},
+  {...input, displayName: 'Gı\udc00da'},
+  {...input, displayName: 'Gı\u009fda'},
   {...input, accessToken: 'forged\nheader'},
 ])('malformed admin proposal never reaches network: %#', async bad => {
   const {client, transport} = server(receipt);
@@ -92,4 +95,13 @@ test('network failure never retries an ambiguous creation result', async () => {
   await expect(client.proposeInternalCategory(input))
     .rejects.toMatchObject({kind: 'NETWORK_UNAVAILABLE'});
   expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('category proposal preserves exact Turkish and supplementary name at the bound', async () => {
+  const displayName = 'Ş'.repeat(118) + '🍎';
+  const {client, transport} = server({...receipt, displayName});
+  await expect(client.proposeInternalCategory({...input, displayName}))
+    .resolves.toEqual({...receipt, displayName});
+  expect(JSON.parse(jest.mocked(transport).mock.calls[0][1].body!).displayName)
+    .toBe(displayName);
 });

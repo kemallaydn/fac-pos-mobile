@@ -76,6 +76,8 @@ test.each([
   {name: 'trimmed description', value: {status: 'FOUND', item: {...found.item, description: ' Elma'}}},
   {name: 'newline description', value: {status: 'FOUND', item: {...found.item, description: 'El\nma'}}},
   {name: 'oversized description', value: {status: 'FOUND', item: {...found.item, description: 'E'.repeat(201)}}},
+  {name: 'isolated surrogate', value: {...found, item: {...found.item, description: 'El\ud800ma'}}},
+  {name: 'C1 control', value: {...found, item: {...found.item, description: 'El\u0080ma'}}},
   {name: 'price injected', value: {...found, item: {...found.item, priceMinor: '1'}}},
   {name: 'live stock injected', value: {...found, item: {...found.item, availableStock: 7}}},
   {name: 'tax injected', value: {...found, taxPercent: 20}},

@@ -92,6 +92,8 @@ test.each([
   ['invalid SKU', {...page, products: [{...one, sku: ''}, two]}],
   ['control SKU', {...page, products: [{...one, sku: 'bad\ncode'}, two]}],
   ['bad description', {...page, products: [{...one, description: ' Elma '}, two]}],
+  ['isolated surrogate', {...page, products: [{...one, description: 'El\udc00ma'}, two]}],
+  ['C1 control', {...page, products: [{...one, description: 'El\u0080ma'}, two]}],
   ['approved row', {...page, products: [{...one, status: 'APPROVED'}, two]}],
   ['price injection', {...page, products: [{...one, unitPriceMinor: '123'}, two]}],
   ['stock injection', {...page, products: [{...one, quantityAvailable: 5}, two]}],

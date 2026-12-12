@@ -119,6 +119,8 @@ test.each([
   {name: 'bad SKU', value: {...ok, products: [{...one, sku: 'bad SKU'}, two]}},
   {name: 'empty barcode array', value: {...ok, products: [{...one, barcodes: []}, two]}},
   {name: 'blank description', value: {...ok, products: [{...one, description: ' '}, two]}},
+  {name: 'isolated surrogate', value: {...ok, products: [{...one, description: 'El\ud800ma'}, two]}},
+  {name: 'C1 control', value: {...ok, products: [{...one, description: 'El\u0080ma'}, two]}},
   {name: 'partial page claiming another page', value: {...ok, products: [one]}},
   {name: 'more than limit', value: {...ok, products: [one, two, {...one, id: '2005f337-2e39-4d03-813c-775b18af3608'}]}},
   {name: 'undefined page', value: {merchantId, storeId, hasNext: false, products: []}},

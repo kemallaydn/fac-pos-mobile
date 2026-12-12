@@ -368,3 +368,26 @@ test('known duplicate is blocked while a distinct leading-zero identity still ne
       expectedVersion:3,barcode:'00123'});
   }finally{view.close();}
 });
+
+test.each(['light','dark'] as const)('%s malformed rename cannot dispatch PATCH', async theme => {
+  const description = 'Şeftali 🍑';
+  const rename = jest.fn().mockResolvedValue({...renamed, description});
+  client(jest.fn().mockResolvedValue(original), rename);
+  const view = render(session(), theme);
+  try {
+    await load(view);
+    for (const name of ['El\ud800ma', 'El\udc00ma', 'El\u009fma']) {
+      view.edit(name);
+      const button = view.button('internal-product-rename-submit');
+      expect(button.props.disabled).toBe(true);
+      await act(async () => {button.props.onPress();});
+    }
+    expect(rename).not.toHaveBeenCalled();
+    view.edit(description);
+    expect(view.button('internal-product-rename-submit').props.disabled).toBe(false);
+    await act(async () => {view.button('internal-product-rename-submit').props.onPress();});
+    expect(rename).toHaveBeenCalledWith({
+      accessToken:'TOKEN_A',merchantId,storeId,productId,expectedVersion:3,description,
+    });
+  } finally {view.close();}
+});

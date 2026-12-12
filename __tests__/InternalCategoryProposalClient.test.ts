@@ -87,6 +87,8 @@ test.each([
   {name: 'duplicate category code', value: {...page, categories: [one, {...two, code: 'FOOD'}]}},
   {name: 'invalid code', value: {...page, categories: [{...one, code: 'bad code'}, two]}},
   {name: 'invalid description', value: {...page, categories: [{...one, displayName: ' Food '}, two]}},
+  {name: 'isolated surrogate', value: {...page, categories: [{...one, displayName: 'Gı\ud800da'}, two]}},
+  {name: 'C1 control', value: {...page, categories: [{...one, displayName: 'Gı\u009fda'}, two]}},
   {name: 'too many', value: {...page, categories: [one, two, {...one, id: otherStore}]}},
   {name: 'extra count', value: {...page, count: 2}},
   {name: 'missing status', value: {...page, categories: [{id: id1, merchantId,

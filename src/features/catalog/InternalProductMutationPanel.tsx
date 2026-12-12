@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalProductAdminDetail,
+  createPosApiClient, isValidInternalCatalogLabel, PosApiFailure, type InternalProductAdminDetail,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
 
@@ -105,8 +105,7 @@ export default function InternalProductMutationPanel({
   const validBarcode = /^[A-Za-z0-9._-]{1,64}$/.test(newBarcode);
   const visibleNotice = notice?.scope === bound ? notice.value : '';
   const confirmedVersion = confirmation?.scope === bound ? confirmation.value : null;
-  const validName = editedText.length > 0 && editedText.length <= 200 &&
-    editedText.trim() === editedText && !/[\u0000-\u001f\u007f]/.test(editedText);
+  const validName = isValidInternalCatalogLabel(editedText, 200);
   const canRename = !busy && !pending.current && !unknownOutcome.current &&
     visibleDetail !== null && visibleDetail.active && validName &&
     editedText !== visibleDetail.description;

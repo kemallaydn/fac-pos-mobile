@@ -96,7 +96,8 @@ test.each([-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+2])(
   },
 );
 
-test.each(['', ' Elma', 'Elma ', 'Elma\nİkinci', 'a'.repeat(201)])(
+test.each(['', ' Elma', 'Elma ', 'Elma\nİkinci', 'a'.repeat(201),
+  'El\ud800ma', 'El\udc00ma', 'El\u009fma', '\udc00\ud800'])(
   'invalid new product name is never submitted: %#',async description=>{
     const {client,transport}=server(changed);
     await expect(client.renameInternalProduct({
@@ -115,6 +116,8 @@ test.each([
   {label:'missing version',body:{id:productId,merchantId,sku:'SKU-123',description:'Elma',active:true}},
   {label:'fraction version',body:{...original,version:1.5}},
   {label:'numeric SKU',body:{...original,sku:123}},
+  {label:'isolated surrogate',body:{...original,description:'El\ud800ma'}},
+  {label:'C1 control',body:{...original,description:'El\u0080ma'}},
   {label:'hidden disabled',body:{...original,active:false}},
 ])('malformed detail $label cannot become mutation authority',async({body})=>{
   const {client}=server(body);
@@ -228,4 +231,13 @@ test('failed extra barcode POST is never automatically repeated',async()=>{
     ...query,expectedVersion:2,barcode:'000123',
   })).rejects.toMatchObject({kind:'NETWORK_UNAVAILABLE'});
   expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('rename preserves exact Turkish and supplementary label', async () => {
+  const description = 'İçecek 🍎';
+  const {client, transport} = server({...changed, description});
+  await expect(client.renameInternalProduct({...query, expectedVersion: 2, description}))
+    .resolves.toEqual({...changed, description});
+  expect(JSON.parse(jest.mocked(transport).mock.calls[0][1].body!).description)
+    .toBe(description);
 });

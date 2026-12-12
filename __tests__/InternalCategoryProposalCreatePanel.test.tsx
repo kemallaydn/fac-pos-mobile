@@ -101,6 +101,7 @@ test('MANAGER can submit; cashier, auditor, expired token and foreign store cann
 test.each([
   ['food', 'Gıda'], ['FOOD 2', 'Gıda'], ['FOOD', '   '],
   ['FOOD', ' Gıda'], ['FOOD', 'Gıda '], ['FOOD', 'Gıda\nTuz'],
+  ['FOOD', 'Gı\ud800da'], ['FOOD', 'Gı\udc00da'], ['FOOD', 'Gı\u009fda'],
 ])('invalid form never POSTs: %p / %p', (code, name) => {
   const submit = jest.fn(); client(submit);
   const view = render();
@@ -172,5 +173,19 @@ test('forged approved response never makes category approved or replays POST', a
     expect(JSON.stringify(view.renderer.toJSON())).toContain('BELİRSİZ');
     expect(view.button('internal-category-create-submit').props.disabled).toBe(true);
     expect(submit).toHaveBeenCalledTimes(1);
+  } finally {view.close();}
+});
+
+test('valid supplementary category label remains literal on submit', async () => {
+  const displayName = 'İçecek 🍎';
+  const submit = jest.fn().mockResolvedValue({...receipt, displayName});
+  client(submit);
+  const view = render();
+  try {
+    view.edit('internal-category-create-code', 'FOOD');
+    view.edit('internal-category-create-name', displayName);
+    expect(view.button('internal-category-create-submit').props.disabled).toBe(false);
+    await act(async () => {view.button('internal-category-create-submit').props.onPress();});
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({code: 'FOOD', displayName}));
   } finally {view.close();}
 });
