@@ -39,6 +39,11 @@
 - Six light/dark Jest regression cases authored covering repeated empty/nonempty text, retained selection, batched round trip, rapid typing, and obsolete result-set callbacks. Local tests NOT RUN; exact-head JavaScript and Source Contracts CI required. No network, basket, price, stock, payment or production authority changes. Physical Android/IME/scanner, accessibility and verified catalog acceptance remain open; #80 is partial.
 - Session: [2026-12-11 LEG-014 filter event generation](docs/agent/sessions/2026-12-11-leg-014-filter-event-generation.md).
 
+## 2026-12-12 | LEG-028 | Kayıtlı taslaklarda önceki sayfaya dönüş
+
+- Refs #92 and #327. Add Daha yeni taslaklar to revisit earlier pages using the original timestamp and UUID cursor with a fresh authorized GET. Keep only cursor pairs. Clear pending confirmations on navigation, retire stale actions, and reset after a revoked session, failed read or deletion. An empty last page keeps the way back.
+- Node 24 --experimental-strip-types --test tests/pos-own-draft-history-client.test.mjs passed 8/8, including microseconds and UUID ordering. Two UI tests cover page 3 → 2 → 1, rapid taps, fresh rows, empty last page, denied read and obsolete confirmations. Exact PR JS and source checks required. Real device, scanner, staging and financial acceptance remain open. [Session](docs/agent/sessions/2026-12-12-draft-history-navigation.md).
+
 ## 2026-12-10 | LEG-013 #79 readable barcode alias preview
 
 - Compact INTERNAL search results show representative matching barcode and exact alias count; selected product exposes exact selectable strings in groups of 20 up to all 200. Preserved zero prefixes, local filtering and selection epoch, no basket/price/stock/HTTP change. Verified server search query prioritizes exact alias without another filter; exact local case wins over folded match, with screen-reader label including shown barcode. Four light/dark Jest regressions authored; local tests NOT RUN. Earlier JS attempts blocked by disk preflight; new exact-head CI required. Backend #275 merged 1e618ee8 after full CI; physical Android acceptance remains open.

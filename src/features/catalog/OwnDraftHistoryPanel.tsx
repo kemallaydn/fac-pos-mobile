@@ -24,6 +24,8 @@ type Props = Readonly<{
   onDeleted?(draftId: string): void;
 }>;
 
+type HistoryCursor = Readonly<{beforeUpdatedAt: string; beforeDraftId: string}>;
+
 /**
  * Metadata-only history for a single verified actor, store and trusted terminal.
  * A selected row must be fetched with fresh server authorization and confirmed
@@ -33,7 +35,8 @@ export default function OwnDraftHistoryPanel({
   palette, baseUrl, session, store, terminalId, lines, onRestore, onDeleted,
 }: Props) {
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
-  const [pageNumber, setPageNumber] = useState(1);
+  // Keep only request boundaries. Even a backwards step must reauthorize on the server.
+  const [cursors, setCursors] = useState<readonly HistoryCursor[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState<{
     row: OwnIdentityDraftSummary; fingerprint: string;
@@ -65,7 +68,7 @@ export default function OwnDraftHistoryPanel({
   latestScope.current = {session, baseUrl, store, terminalId};
   const linesRef = useRef(lines);
   linesRef.current = lines;
-  useEffect(() => () => {generation.current++;}, []);
+  useEffect(() => () => {generation.current++; listVersion.current++;}, []);
   useEffect(() => {
     // A preview is a transient confirmation, never a persisted local draft.
     // Invalidate in-flight restore reads when the app loses foreground.
@@ -75,7 +78,9 @@ export default function OwnDraftHistoryPanel({
       pending.current = false;
       setBusy(false);
       setHistory(null);
-      setPageNumber(1);
+      listVersion.current++;
+      setCursors([]);
+      setNotice('');
       setPreview(null);
       setConfirmed(null);
       setDeleteConfirm(null);
@@ -89,12 +94,13 @@ export default function OwnDraftHistoryPanel({
     pending.current = false;
     setBusy(false);
     setHistory(null);
-    setPageNumber(1);
+    listVersion.current++;
+    setCursors([]);
     setConfirmed(null);
     setDeleteConfirm(null);
     setPreview(null);
     setNotice('');
-  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
+  }, [session, session.accessToken, session.user.id, session.accessTokenExpiresAt,
       session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
   useEffect(() => {
     setConfirmed(null);
@@ -145,12 +151,21 @@ export default function OwnDraftHistoryPanel({
     return 'Taslak doğrulanamadı. Mevcut ürün listesi değişmedi.';
   };
 
-  async function loadHistory(older = false) {
-    if (pending.current || !current()) return;
-    const last = older && history?.length === 10 ? history[history.length - 1] : null;
-    if (older && !last) return;
-    const nextPage = older ? pageNumber + 1 : 1;
+  async function loadHistory(direction: 'first' | 'older' | 'newer' = 'first') {
+    if (pending.current || busy || !current() || listVersion.current !== renderedListVersion ||
+        historyRef.current !== history) return;
+    let next: readonly HistoryCursor[] = [];
+    if (direction === 'older') {
+      if (history?.length !== 10) return;
+      const last = history[history.length - 1];
+      next = [...cursors, {beforeUpdatedAt: last.updatedAt, beforeDraftId: last.draftId}];
+    } else if (direction === 'newer') {
+      if (!history || !cursors.length) return;
+      next = cursors.slice(0, -1);
+    }
+    const cursor = next[next.length - 1];
     const token = ++generation.current;
+    listVersion.current++;
     pending.current = true;
     setBusy(true);
     setHistory(null);
@@ -163,19 +178,22 @@ export default function OwnDraftHistoryPanel({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
       }).ownIdentityDraftHistory({
         ...scope(), limit: 10,
-        ...(last ? {beforeUpdatedAt: last.updatedAt, beforeDraftId: last.draftId} : {}),
+        ...cursor,
       });
       if (token !== generation.current || !current()) return;
       // Bump even if a test cache/provider returns the exact same array.
       // Old native row handlers must belong to this specific list load.
       listVersion.current++;
       setHistory(result.drafts);
-      setPageNumber(nextPage);
-      if (!result.drafts.length) setNotice(older
-        ? 'Daha eski taslak bulunamadı. İlk sayfayı yeniden açabilirsin.'
+      setCursors(next);
+      if (!result.drafts.length) setNotice(next.length
+        ? 'Bu sayfada taslak yok. Daha yeni taslaklara dönebilirsin.'
         : 'Bu terminalde kayıtlı taslak bulunamadı.');
     } catch (error) {
-      if (token === generation.current && current()) setNotice(message(error));
+      if (token === generation.current && current()) {
+        setCursors([]);
+        setNotice(message(error));
+      }
     } finally {
       if (token === generation.current && current()) {
         pending.current = false;
@@ -223,6 +241,7 @@ export default function OwnDraftHistoryPanel({
         .deleteIdentityDraft({...scope(), draftId: row.draftId, expectedVersion: row.version});
       if (token !== generation.current || !current()) return;
       setHistory(null);
+      setCursors([]);
       setNotice('Taslak silindi. Güncel liste için yeniden listele. Sepet korundu.');
       onDeleted?.(row.draftId);
     } catch (error) {
@@ -230,6 +249,7 @@ export default function OwnDraftHistoryPanel({
         // Lost DELETE response is ambiguous. Never automatically retry or
         // claim the server deleted anything; force a new history read.
         setHistory(null);
+        setCursors([]);
         setNotice(error instanceof PosApiFailure &&
           (error.kind === 'TIMEOUT' || error.kind === 'NETWORK_UNAVAILABLE')
           ? 'Silme sonucu belirsiz. Tekrar silme; önce kayıtları yeniden listele.'
@@ -346,9 +366,18 @@ export default function OwnDraftHistoryPanel({
         </Text>
       </Pressable>
       {history !== null ? (
-        <Text testID="draft-history-page" style={styles.hint}>
-          {'Sayfa ' + pageNumber + ' · ' + history.length + ' kayıt'}
+        <Text testID="draft-history-page" accessibilityLiveRegion="polite" style={styles.hint}>
+          {'Sayfa ' + (cursors.length + 1) + ' · ' + history.length + ' kayıt'}
         </Text>
+      ) : null}
+      {history !== null && cursors.length > 0 ? (
+        <Pressable testID="draft-history-newer" accessibilityRole="button"
+          accessibilityLabel={'Daha yeni taslaklar, sayfa ' + cursors.length}
+          accessibilityHint="Önceki sayfayı sunucudan yeniden yükler"
+          disabled={!current() || busy} accessibilityState={{disabled: !current() || busy}}
+          onPress={() => {void loadHistory('newer');}} style={styles.button}>
+          <Text style={styles.buttonText}>Daha yeni taslaklar</Text>
+        </Pressable>
       ) : null}
       {history?.map(row => (
         <View key={row.draftId}>
@@ -375,7 +404,7 @@ export default function OwnDraftHistoryPanel({
         <Pressable testID="draft-history-older" accessibilityRole="button"
           disabled={!current() || busy}
           accessibilityState={{disabled: !current() || busy}}
-          onPress={() => {void loadHistory(true);}} style={styles.button}>
+          onPress={() => {void loadHistory('older');}} style={styles.button}>
           <Text style={styles.buttonText}>Daha eski taslaklar</Text>
         </Pressable>
       ) : null}
