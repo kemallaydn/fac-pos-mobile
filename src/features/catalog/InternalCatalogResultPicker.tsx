@@ -7,6 +7,7 @@ type Props = Readonly<{
   palette: PosPalette;
   products: readonly InternalProductListItem[];
   serverQuery?: string;
+  onPickBarcode?(productId: string, barcode: string): void;
 }>;
 type Choice = Readonly<{id: string; epoch: number}>;
 const ALIAS_PREVIEW_STEP = 20;
@@ -22,8 +23,9 @@ function primaryBarcode(barcodes: readonly string[], filter: string,
 }
 
 /** Explicitly selected identity only; exact strings, never parsed as numbers. */
-function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
+function BarcodeAliasPreview({barcodes, first, palette, onPick}: Readonly<{
   barcodes: readonly string[]; first: string; palette: PosPalette;
+  onPick?(code: string): void;
 }>) {
   const [limit, setLimit] = useState(ALIAS_PREVIEW_STEP);
   const ordered = first && barcodes.includes(first)
@@ -32,6 +34,12 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
   const s = StyleSheet.create({
     label: {color: palette.muted, marginTop: space.sm, fontSize: 14, lineHeight: 21},
     code: {color: palette.ink, fontSize: 16, lineHeight: 24, marginTop: space.sm},
+    row: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between',
+      alignItems: 'center', columnGap: space.sm},
+    pick: {minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
+      paddingHorizontal: space.md, backgroundColor: palette.surfaceAlt,
+      marginTop: space.sm, borderRadius: 10},
+    pickLabel: {fontSize: 15, fontWeight: '700', color: palette.ink},
     more: {borderColor: palette.border, borderWidth: 1, borderRadius: 10,
       minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
       padding: space.md, marginTop: space.sm},
@@ -41,8 +49,18 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
       {'Barkodlar: ' + shown + ' / ' + ordered.length}
     </Text>
     {ordered.slice(0, shown).map(code => (
-      <Text key={code} selectable testID={'internal-terminal-alias-' + code}
-        accessibilityLabel={'Barkod ' + code} style={s.code}>{code}</Text>
+      <View key={code} style={s.row}>
+        <Text selectable testID={'internal-terminal-alias-' + code}
+          accessibilityLabel={'Barkod ' + code} style={s.code}>{code}</Text>
+        {onPick ? (
+          <Pressable testID={'internal-terminal-use-alias-' + code}
+            accessibilityRole="button" accessibilityLabel={code + ' barkodunu tam aramaya aktar'}
+            accessibilityHint="Barkod alanını doldurur. Sorguyu sen başlatırsın."
+            onPress={() => onPick(code)} style={s.pick}>
+            <Text style={s.pickLabel}>Tam aramaya aktar</Text>
+          </Pressable>
+        ) : null}
+      </View>
     ))}
     {shown < ordered.length ? <Pressable testID="internal-terminal-alias-more"
       accessibilityRole="button" accessibilityLabel="Daha fazla barkod göster"
@@ -55,12 +73,15 @@ function BarcodeAliasPreview({barcodes, first, palette}: Readonly<{
 }
 
 /** Local identity-only suggestions: no network, basket, stock or price authority. */
-export default function InternalCatalogResultPicker({palette, products, serverQuery = ''}: Props) {
+export default function InternalCatalogResultPicker({
+  palette, products, serverQuery = '', onPickBarcode,
+}: Props) {
   const [localFilter, setLocalFilter] = useState({value: ''});
   const filter = localFilter.value;
   const currentFilter = useRef('');
   const [focused, setFocused] = useState<Choice | null>(null);
   const [selection, setSelection] = useState<Choice | null>(null);
+  const liveChoice = useRef<Choice | null>(null);
   const generation = useRef(0);
   const resultSetGeneration = useRef(0);
   const priorProducts = useRef(products);
@@ -98,6 +119,7 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
     // multiple edits batch back to the original string (A -> B -> A).
     setLocalFilter({value});
     setFocused(null);
+    liveChoice.current = null;
     setSelection(null);
   }
 
@@ -107,6 +129,7 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
       visible.findIndex(p => p.id === currentFocused.id);
     const next = (index + delta + visible.length) % visible.length;
     setFocused({id: visible[next].id, epoch: renderedGeneration});
+    liveChoice.current = null;
     setSelection(null);
   }
 
@@ -114,8 +137,10 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
     // A stale press/Enter callback cannot select after local filter changed.
     if (generation.current !== renderedGeneration ||
         !visible.some(p => p.id === id)) return;
-    setFocused({id, epoch: renderedGeneration});
-    setSelection({id, epoch: renderedGeneration});
+    const choice = {id, epoch: renderedGeneration};
+    liveChoice.current = choice;
+    setFocused(choice);
+    setSelection(choice);
   }
 
   function key(keyName: string) {
@@ -126,6 +151,7 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
     } else if (keyName === 'Escape' || keyName === 'Esc') {
       if (generation.current !== renderedGeneration) return;
       setFocused(null);
+      liveChoice.current = null;
       setSelection(null);
     }
   }
@@ -199,7 +225,12 @@ export default function InternalCatalogResultPicker({palette, products, serverQu
           <Text style={s.hint}>Ürün ID: {selected.id}</Text>
           <BarcodeAliasPreview key={selected.id + ':' + renderedGeneration}
             barcodes={selected.barcodes} first={primaryBarcode(selected.barcodes, filter, serverQuery)}
-            palette={palette}/>
+            palette={palette}
+            onPick={onPickBarcode ? code => {
+              if (generation.current !== renderedGeneration || !selection ||
+                  liveChoice.current !== selection || !selected.barcodes.includes(code)) return;
+              onPickBarcode(selected.id, code);
+            } : undefined}/>
           <Text style={s.hint}>
             Sepete eklenmedi. Onaylı fiyat, stok, vergi veya satış yetkisi yok.
           </Text>
