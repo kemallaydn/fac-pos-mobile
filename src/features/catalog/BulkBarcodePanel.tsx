@@ -210,14 +210,23 @@ export default function BulkBarcodePanel({
     }
   }
 
-  function exclude(expected: Preview, barcode: string) {
-    if (pending.current || !authorized() || previewRef.current !== expected ||
+  function exclude(expected: Preview, barcode: string, mode: 'one' | 'all') {
+    if (busy || pending.current || !authorized() || previewRef.current !== expected ||
         expected.fingerprint !== JSON.stringify(linesRef.current)) return;
-    const remaining = expected.scanned.filter(code => code !== barcode);
+    const index = expected.scanned.indexOf(barcode);
+    if (index < 0) return;
+    // One-scan correction is only offered for repeated exact barcodes. Remove
+    // the last matching occurrence to preserve the order of surviving scans.
+    if (mode === 'one' && index === expected.scanned.lastIndexOf(barcode)) return;
+    const last = expected.scanned.lastIndexOf(barcode);
+    const remaining = expected.scanned.filter((code, position) =>
+      mode === 'one' ? position !== last : code !== barcode);
     // Editing the input retires the entire approval. Never alter existing lines.
     edit(remaining.join('\n'));
     setNotice(remaining.length
-      ? 'Barkod toplu listeden çıkarıldı. Kalan barkodları yeniden doğrula.'
+      ? mode === 'one'
+        ? 'Bir okuma çıkarıldı. Kalan barkodları yeniden doğrula.'
+        : 'Barkod toplu listeden çıkarıldı. Kalan barkodları yeniden doğrula.'
       : 'Toplu liste boş. Sepet değişmedi.');
   }
 
@@ -315,12 +324,23 @@ export default function BulkBarcodePanel({
                 <Text style={s.hint}>{'Sepette ' + row.before + ' + ' + row.added +
                   ' = ' + row.quantity + ' adet'}</Text>
               </View>
+              {row.added > 1 ? (
+                <Pressable testID={'catalog-batch-exclude-one-' + row.barcode}
+                  accessibilityRole="button" disabled={busy}
+                  accessibilityState={{disabled: busy}}
+                  accessibilityLabel={row.description + ', ' + row.barcode +
+                    ' barkodunun bir okumasını toplu listeden çıkar'}
+                  onPress={() => exclude(preview, row.barcode, 'one')} style={s.action}>
+                  <Text style={s.text}>Bir adet çıkar</Text>
+                </Pressable>
+              ) : null}
               <Pressable testID={'catalog-batch-exclude-' + row.barcode}
                 accessibilityRole="button" disabled={busy}
+                accessibilityState={{disabled: busy}}
                 accessibilityLabel={row.description + ', ' + row.barcode +
                   ' barkodunun tüm okumalarını toplu listeden çıkar'}
-                onPress={() => exclude(preview, row.barcode)} style={s.action}>
-                <Text style={s.text}>Toplu listeden çıkar</Text>
+                onPress={() => exclude(preview, row.barcode, 'all')} style={s.action}>
+                <Text style={s.text}>{row.added > 1 ? 'Tüm okumaları çıkar' : 'Toplu listeden çıkar'}</Text>
               </Pressable>
             </View>
           ))}
