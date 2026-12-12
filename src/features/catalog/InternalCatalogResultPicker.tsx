@@ -130,6 +130,12 @@ export default function InternalCatalogResultPicker({
     setSelection(null);
   }
 
+  function clearFilter() {
+    if (!filter || generation.current !== renderedGeneration ||
+        resultSetGeneration.current !== renderedResultSetGeneration) return;
+    edit('');
+  }
+
   function move(delta: 1 | -1) {
     if (generation.current !== renderedGeneration || visible.length === 0) return;
     // Keyboard events can be batched before React renders the new focus.
@@ -183,6 +189,10 @@ export default function InternalCatalogResultPicker({
       minHeight: layoutTokens.minTouchTarget, justifyContent: 'center'},
     focused: {borderColor: palette.accent, backgroundColor: palette.surfaceAlt},
     name: {color: palette.ink, fontSize: 16, fontWeight: '700'},
+    clear: {borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
+      paddingHorizontal: space.md, marginTop: space.sm},
+    disabled: {opacity: 0.45},
     selection: {borderColor: palette.border, borderWidth: 1,
       borderRadius: 10, padding: space.md, marginTop: space.md},
   });
@@ -200,6 +210,12 @@ export default function InternalCatalogResultPicker({
         placeholder="Sonuçlarda ara (ad, SKU, barkod)"
         placeholderTextColor={palette.muted}
         style={s.input}/>
+      <Pressable testID="internal-terminal-local-clear" accessibilityRole="button"
+        accessibilityLabel="Yüklenmiş sonuç filtresini temizle"
+        disabled={!filter} accessibilityState={{disabled: !filter}}
+        onPress={clearFilter} style={[s.clear, !filter && s.disabled]}>
+        <Text style={s.name}>Sonuç filtresini temizle</Text>
+      </Pressable>
       <Text style={s.hint}>
         Ok tuşlarıyla gezin, Enter ile yalnız kimliği önizle veya satıra dokun.
       </Text>
