@@ -460,3 +460,62 @@ test('exhausted draft remains intact and only explicit save-as creates a fresh r
     expect(view.onReplace).not.toHaveBeenCalled();
   } finally {act(()=>view.renderer.unmount());}
 });
+
+
+test.each(['success', 'timeout'] as const)(
+  'a consumed save action cannot create another draft after %s',
+  async outcome => {
+    const saveIdentityDraft = jest.fn();
+    if (outcome === 'success') saveIdentityDraft.mockResolvedValueOnce(snapshot);
+    else saveIdentityDraft.mockRejectedValueOnce(new Error('timeout'));
+    saveIdentityDraft.mockImplementation(async input => ({
+      ...snapshot, version: input.expectedVersion ? input.expectedVersion + 1 : 1,
+      items: input.lines,
+    }));
+    jest.mocked(createPosApiClient).mockReturnValue({
+      saveIdentityDraft,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view = render();
+    try {
+      const oldSave = view.button('identity-draft-save').props.onPress;
+      const oldSeparate = view.button('identity-draft-save-as').props.onPress;
+      await act(async () => {oldSave(); oldSeparate();});
+      expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+      await act(async () => {oldSave(); oldSeparate();});
+      expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+      expect(view.button('identity-draft-save').props.disabled).toBe(false);
+      await act(async () => {view.button('identity-draft-save').props.onPress();});
+      expect(saveIdentityDraft).toHaveBeenCalledTimes(2);
+      expect(saveIdentityDraft.mock.calls[1][0]).toEqual({
+        accessToken: session.accessToken, merchantId, storeId, terminalId, lines:[item],
+        ...(outcome === 'success' ? {draftId, expectedVersion:1} : {}),
+      });
+    } finally {act(() => view.renderer.unmount());}
+  },
+);
+
+test('retained disabled save callbacks cannot act after a request settles', async () => {
+  let resolveSave!: (value: IdentityDraftSnapshot) => void;
+  const saveIdentityDraft = jest.fn().mockImplementationOnce(
+    () => new Promise<IdentityDraftSnapshot>(resolve => {resolveSave = resolve;}),
+  ).mockResolvedValue({...snapshot, version:2});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  try {
+    act(() => {view.button('identity-draft-save').props.onPress();});
+    const disabledSave = view.button('identity-draft-save');
+    const disabledSeparate = view.button('identity-draft-save-as');
+    expect(disabledSave.props.disabled).toBe(true);
+    expect(disabledSeparate.props.disabled).toBe(true);
+    const oldSave = disabledSave.props.onPress;
+    const oldSeparate = disabledSeparate.props.onPress;
+    await act(async () => {resolveSave(snapshot);});
+    await act(async () => {oldSave(); oldSeparate();});
+    expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+    await act(async () => {view.button('identity-draft-save').props.onPress();});
+    expect(saveIdentityDraft).toHaveBeenCalledTimes(2);
+    expect(saveIdentityDraft.mock.calls[1][0]).toMatchObject({draftId,expectedVersion:1});
+  } finally {act(() => view.renderer.unmount());}
+});
