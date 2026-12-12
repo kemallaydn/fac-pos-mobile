@@ -3,7 +3,8 @@ import InternalCatalogResultPicker from './InternalCatalogResultPicker';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalProductListItem,
+  createPosApiClient, isValidInternalCatalogSearchQuery, PosApiFailure,
+  type InternalProductListItem,
 } from '../../infrastructure/http/PosApiClient';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
@@ -11,7 +12,6 @@ import {
 import {resolveVerifiedTerminalStore} from '../terminal/terminalScopeModel';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CONTROL = /[\u0000-\u001f\u007f]/;
 type Props = Readonly<{
   palette: PosPalette; baseUrl: string; session: PosSessionSnapshot;
   store: PosStoreSelection; terminalId: string;
@@ -29,8 +29,7 @@ type Page = Readonly<{
 const empty = (scope: Scope): Page => ({
   scope, query: '', loaded: false, page: 0, hasNext: false, products: [],
 });
-const validQuery = (q: string) => q.length >= 2 && q.length <= 64 &&
-  q === q.trim() && !CONTROL.test(q);
+const validQuery = isValidInternalCatalogSearchQuery;
 
 function describe(error: unknown): string {
   if (!(error instanceof PosApiFailure)) return 'Dahili ürün araması yapılamadı.';
