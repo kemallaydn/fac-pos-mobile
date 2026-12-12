@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
-import {createPosApiClient, PosApiFailure} from '../../infrastructure/http/PosApiClient';
+import {createPosApiClient, isValidInternalCatalogLabel, PosApiFailure} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
 
 type Props = Readonly<{
@@ -90,9 +90,7 @@ export default function InternalCategoryProposalCreatePanel({
   const displayName = nameInput?.scope === bound ? nameInput.value : '';
   const message = notice?.scope === bound ? notice.value : '';
   const codeValid = /^[A-Z][A-Z0-9_-]{0,31}$/.test(code);
-  const nameValid = !!displayName.trim() && displayName.length <= 120 &&
-    displayName === displayName.trim() &&
-    !/[\u0000-\u001f\u007f]/.test(displayName);
+  const nameValid = isValidInternalCatalogLabel(displayName, 120);
   const canSubmit = codeValid && nameValid && !busy && !pending.current &&
     !uncertain.current && !submitted.current;
   const capturedInputEpoch = inputEpoch.current;

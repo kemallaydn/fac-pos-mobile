@@ -851,6 +851,21 @@ export function isValidCatalogSearchText(value: unknown): value is string {
   }
 }
 
+/** Internal catalog labels must be literal, bounded, nonblank and valid Unicode. */
+export function isValidInternalCatalogLabel(value: unknown, maxLength: number): value is string {
+  if (!validText(value, maxLength) || value !== value.trim() ||
+      /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
+    return false;
+  }
+  // encodeURIComponent rejects isolated UTF-16 surrogates without changing valid text.
+  try {
+    encodeURIComponent(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Terminal search requires a nonblank keyword. Manager listing can omit it. */
 export function isValidInternalCatalogSearchQuery(value: unknown): value is string {
   return isValidCatalogSearchText(value) && value.length >= 2 && value === value.trim();
@@ -878,9 +893,7 @@ function decodeInternalIdentityProductPage(
         typeof entry.id !== 'string' || !UUID.test(entry.id) ||
         ids.has(entry.id.toLowerCase()) ||
         typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) ||
-        !validText(entry.description, 200) ||
-        entry.description !== entry.description.trim() ||
-        /[\u0000-\u001f\u007f]/.test(entry.description) ||
+        !isValidInternalCatalogLabel(entry.description, 200) ||
         !Array.isArray(entry.barcodes) ||
         entry.barcodes.length < 1 || entry.barcodes.length > 200) {
       throw new PosApiFailure('INVALID_RESPONSE');
@@ -1369,9 +1382,7 @@ function decodeInternalAdminDetail(value: unknown,
       typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
       value.merchantId.toLowerCase() !== input.merchantId.toLowerCase() ||
       typeof value.sku !== 'string' || !BARCODE.test(value.sku) ||
-      !validText(value.description, 200) ||
-      value.description !== value.description.trim() ||
-      /[\u0000-\u001f\u007f]/.test(value.description) ||
+      !isValidInternalCatalogLabel(value.description, 200) ||
       typeof value.active !== 'boolean' || !validInternalVersion(value.version)) {
     throw new PosApiFailure('INVALID_RESPONSE');
   }
@@ -1615,9 +1626,7 @@ export function createPosApiClient(options: PosApiOptions) {
       if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
           typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
           !BARCODE.test(input.sku) || !BARCODE.test(input.barcode) ||
-          !validText(input.description, 200) ||
-          input.description !== input.description.trim() ||
-          /[\u0000-\u001f\u007f]/.test(input.description)) {
+          !isValidInternalCatalogLabel(input.description, 200)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const body = {
@@ -2019,9 +2028,7 @@ export function createPosApiClient(options: PosApiOptions) {
             typeof item.originStoreId !== 'string' || !UUID.test(item.originStoreId) ||
             typeof item.code !== 'string' || !/^[A-Z][A-Z0-9_-]{0,31}$/.test(item.code) ||
             codes.has(item.code) ||
-            !validText(item.displayName, 120) ||
-            item.displayName !== item.displayName.trim() ||
-            /[\u0000-\u001f\u007f]/.test(item.displayName) ||
+            !isValidInternalCatalogLabel(item.displayName, 120) ||
             item.status !== 'PROPOSED_UNVERIFIED') {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
@@ -2375,9 +2382,7 @@ export function createPosApiClient(options: PosApiOptions) {
               productIds.has(item.productId.toLowerCase()) ||
               !validText(item.sku, 64) || item.sku !== item.sku.trim() ||
               /[\u0000-\u001f\u007f]/.test(item.sku) ||
-              !validText(item.description, 200) ||
-              item.description !== item.description.trim() ||
-              /[\u0000-\u001f\u007f]/.test(item.description) ||
+              !isValidInternalCatalogLabel(item.description, 200) ||
               item.status !== 'PROPOSED_UNVERIFIED') {
             throw new PosApiFailure('INVALID_RESPONSE');
           }
@@ -2445,9 +2450,7 @@ export function createPosApiClient(options: PosApiOptions) {
           typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
           typeof input.code !== 'string' ||
           !/^[A-Z][A-Z0-9_-]{0,31}$/.test(input.code) ||
-          !validText(input.displayName, 120) ||
-          input.displayName !== input.displayName.trim() ||
-          /[\u0000-\u001f\u007f]/.test(input.displayName)) {
+          !isValidInternalCatalogLabel(input.displayName, 120)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const body = {merchantId: input.merchantId, storeId: input.storeId,
@@ -2531,9 +2534,7 @@ export function createPosApiClient(options: PosApiOptions) {
     async renameInternalProduct(input: InternalProductRename): Promise<InternalProductAdminDetail> {
       checkedInternalAdminScope(input);
       if (!validInternalVersion(input.expectedVersion) ||
-          !validText(input.description, 200) ||
-          input.description !== input.description.trim() ||
-          /[\u0000-\u001f\u007f]/.test(input.description)) {
+          !isValidInternalCatalogLabel(input.description, 200)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const body = {
@@ -3036,9 +3037,7 @@ export function createPosApiClient(options: PosApiOptions) {
       if (result.status === 'FOUND') {
         if (result.item === null || result.item.barcode !== input.barcode ||
             !BARCODE.test(result.item.stockCode) ||
-            result.item.description.length > 200 ||
-            result.item.description !== result.item.description.trim() ||
-            /[\u0000-\u001f\u007f]/.test(result.item.description)) {
+            !isValidInternalCatalogLabel(result.item.description, 200)) {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
         return {status: 'FOUND', item: result.item};

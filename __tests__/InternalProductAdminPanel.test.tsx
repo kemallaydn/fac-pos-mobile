@@ -202,3 +202,24 @@ test.each([
   expect(register).toHaveBeenCalledTimes(1);
   act(()=>view.renderer.unmount());
 });
+
+test.each(['light','dark'] as const)('%s malformed product label cannot submit', async theme => {
+  const register = jest.fn().mockResolvedValue({...sample, description: 'Şeftali 🍑'});
+  setClient(register);
+  const view = render(authorized(), theme);
+  try {
+    view.fill();
+    for (const name of ['El\ud800ma', 'El\udc00ma', 'El\u0080ma']) {
+      view.input('description', name);
+      expect(view.button().props.disabled).toBe(true);
+      await act(async () => {view.button().props.onPress();});
+    }
+    expect(register).not.toHaveBeenCalled();
+    view.input('description', 'Şeftali 🍑');
+    expect(view.button().props.disabled).toBe(false);
+    await act(async () => {view.button().props.onPress();});
+    expect(register).toHaveBeenCalledWith({
+      accessToken:'TOKEN_A',merchantId,storeId,sku:'SKU-01',description:'Şeftali 🍑',barcode:'000123',
+    });
+  } finally {act(() => view.renderer.unmount());}
+});

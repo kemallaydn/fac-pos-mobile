@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalRegisteredProduct,
+  createPosApiClient, isValidInternalCatalogLabel, PosApiFailure, type InternalRegisteredProduct,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
 
@@ -99,9 +99,7 @@ export default function InternalProductAdminPanel({
   const visibleSaved = saved?.scope === bound ? saved.item : null;
   const visibleNotice = notice?.scope === bound ? notice.text : '';
   const valid = CODE.test(visible.sku) && CODE.test(visible.barcode) &&
-    !!visible.description && visible.description.length <= 200 &&
-    visible.description === visible.description.trim() &&
-    !/[\u0000-\u001f\u007f]/.test(visible.description);
+    isValidInternalCatalogLabel(visible.description, 200);
   const fingerprint = JSON.stringify(visible);
   const disabled = busy || !valid || uncertain.current || submitted.current === fingerprint;
   const styles = StyleSheet.create({
