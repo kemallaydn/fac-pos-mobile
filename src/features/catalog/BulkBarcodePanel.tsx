@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -45,6 +45,14 @@ export default function BulkBarcodePanel({
   // A rendered approval belongs to exactly one preview request.
   const previewRef = useRef<Preview | null>(null);
   const generation = useRef(0);
+  const [actionRevision, setActionRevision] = useState(0);
+  // Every accepted edit, verification or cancellation retires the current
+  // rendered verify action. A revision update also renders A -> B -> A edits.
+  const advanceGeneration = useCallback(() => {
+    const ticket = ++generation.current;
+    setActionRevision(ticket);
+    return ticket;
+  }, []);
   const pending = useRef(false);
   // Latest render wins over native handlers retained from an old operator.
   const latestScope = useRef({session, baseUrl, store, terminalId});
@@ -86,25 +94,26 @@ export default function BulkBarcodePanel({
 
   useEffect(() => () => {generation.current++; previewRef.current = null;}, []);
   useEffect(() => {
-    generation.current++;
+    advanceGeneration();
     pending.current = false;
     setBusy(false);
     previewRef.current = null;
     setPreview(null);
     setNotice('');
   }, [baseUrl, session.accessToken, session.accessTokenExpiresAt,
-      session.context, session.user.id, store.merchantId, store.storeId, terminalId]);
+      session.context, session.user.id, store.merchantId, store.storeId, terminalId,
+      advanceGeneration]);
   useEffect(() => {
-    generation.current++;
+    advanceGeneration();
     pending.current = false;
     previewRef.current = null;
     setPreview(null);
     setBusy(false);
-  }, [lines]);
+  }, [lines, advanceGeneration]);
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') return;
-      generation.current++;
+      advanceGeneration();
       pending.current = false;
       previewRef.current = null;
       setPreview(null);
@@ -114,11 +123,11 @@ export default function BulkBarcodePanel({
       setNotice('');
     });
     return () => listener.remove();
-  }, []);
+  }, [advanceGeneration]);
 
   function edit(value: string) {
     if (!authorized()) return;
-    generation.current++;
+    advanceGeneration();
     pending.current = false;
     rawRef.current = value;
     setRaw(value);
@@ -162,7 +171,9 @@ export default function BulkBarcodePanel({
   }
 
   async function prepare() {
-    if (pending.current || !authorized() || rawRef.current !== raw) return;
+    if (busy || !raw.trim() || pending.current || !authorized() ||
+        actionRevision !== generation.current || rawRef.current !== raw) return;
+    const ticket = advanceGeneration();
     let scanned: string[];
     try {
       scanned = parseBarcodeBatch(raw);
@@ -173,7 +184,6 @@ export default function BulkBarcodePanel({
       return;
     }
     const fingerprint = JSON.stringify(linesRef.current);
-    const ticket = ++generation.current;
     pending.current = true;
     setBusy(true);
     setNotice('');
@@ -221,7 +231,7 @@ export default function BulkBarcodePanel({
       setNotice('Sepet değişti. Toplu eklemeyi yeniden doğrula.');
       return;
     }
-    const ticket = ++generation.current;
+    const ticket = advanceGeneration();
     pending.current = true;
     setBusy(true);
     previewRef.current = null;
@@ -323,6 +333,7 @@ export default function BulkBarcodePanel({
             disabled={busy} accessibilityState={{disabled: busy}}
             onPress={() => {
               if (!authorized() || previewRef.current !== preview) return;
+              advanceGeneration();
               previewRef.current = null;
               setPreview(null);
               setNotice('Toplu ekleme iptal edildi.');
