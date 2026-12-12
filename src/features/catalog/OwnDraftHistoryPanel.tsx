@@ -42,7 +42,7 @@ export default function OwnDraftHistoryPanel({
   const [history, setHistory] = useState<readonly OwnIdentityDraftSummary[] | null>(null);
   const [referenceFilter, setReferenceFilter] = useState('');
   const filterRevision = useRef(0);
-  const renderedFilterRevision = filterRevision.current;
+  const [renderedFilterRevision, setRenderedFilterRevision] = useState(0);
   // Keep only request boundaries. Even a backwards step must reauthorize on the server.
   const [cursors, setCursors] = useState<readonly HistoryCursor[]>([]);
   const [busy, setBusy] = useState(false);
@@ -238,7 +238,7 @@ export default function OwnDraftHistoryPanel({
   function editReferenceFilter(value: string) {
     if (!current() || busy || pending.current || !history?.length ||
         listVersion.current !== renderedListVersion || historyRef.current !== history) return;
-    filterRevision.current++;
+    setRenderedFilterRevision(++filterRevision.current);
     if (confirmedRef.current || deleteConfirmRef.current || previewRef.current) {
       clearIntents();
       setNotice('Filtre değişti. Taslağı yeniden seç; sepet korundu.');
