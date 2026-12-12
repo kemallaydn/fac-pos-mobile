@@ -589,6 +589,41 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
+test.each(['OWNER', 'MANAGER'] as const)(
+  '%s rejects invalid text on refresh and Enter, then accepts a corrected search',
+  async role => {
+    const list = jest.fn().mockResolvedValue(page([product]));
+    setClient(list);
+    const view = render(session(role));
+    const input = () => view.renderer.root.findByProps({testID: 'internal-catalog-search'});
+    const refresh = () => view.button('internal-catalog-refresh');
+    try {
+      for (const query of ['a\u0080b', 'a\u009fb', 'a\ud800', '\udc00b', '\n', 'a'.repeat(65)]) {
+        act(() => {
+          input().props.onChangeText(query);
+          // A scanner can submit before the controlled field rerenders.
+          input().props.onSubmitEditing();
+        });
+        expect(refresh().props.disabled).toBe(true);
+        expect(refresh().props.accessibilityState.disabled).toBe(true);
+        act(() => {refresh().props.onPress();});
+        expect(list).not.toHaveBeenCalled();
+      }
+      expect(view.renderer.root.findByProps({testID: 'internal-catalog-search-error'}))
+        .toBeDefined();
+      act(() => {input().props.onChangeText('  Gıda 🍎  ');});
+      expect(refresh().props.disabled).toBe(false);
+      expect(view.renderer.root.findAllByProps({testID: 'internal-catalog-search-error'}))
+        .toHaveLength(0);
+      await act(async () => {input().props.onSubmitEditing();});
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenCalledWith({
+        accessToken: 'MEMORY_A', merchantId, storeId, page: 0, limit: 20, query: 'Gıda 🍎',
+      });
+    } finally {act(() => view.renderer.unmount());}
+  },
+);
+
 test('admin Enter deduplicates pending GET and ignores stale response after query edit', async () => {
   let resolveOld!: (value: ReturnType<typeof page>) => void;
   const old = new Promise<ReturnType<typeof page>>(r => {resolveOld = r;});
