@@ -104,6 +104,8 @@ test('UNKNOWN, forged financial authority and foreign barcode responses fail clo
     {status: 'FOUND', item: {...item, description: ' Taze Elma'}},
     {status: 'FOUND', item: {...item, description: 'X'.repeat(201)}},
     {status: 'FOUND', item: {...item, description: 'X\nY'}},
+    {status: 'FOUND', item: {...item, description: 'El\ud800ma'}},
+    {status: 'FOUND', item: {...item, description: 'El\u009fma'}},
     {status: 'FOUND', item: {...item, priceMinor: '0'}},
     {status: 'FOUND', item: {...item, sellableStock: 12}},
     {status: 'FOUND', item: {...item, taxRate: 20}},

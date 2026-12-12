@@ -7,3 +7,7 @@ Connected GitHub editor, no local checkout. Mobile main 1062d0a529ca092900dda3fc
 ## IN_PROGRESS
 
 Shared label predicate implemented in three forms and eight request/response admission sites. UI regressions for disabled malformed labels and exact valid names authored. Next: add API regression tests and exact-head CI. Full local tests/device/staging NOT RUN.
+
+## PAUSED_CI
+
+API regressions added for all eight updated admission sites, including invalid surrogates/C1 controls, exact valid Turkish and supplementary write roundtrips, and source-contract fixtures. Local full tests NOT RUN; exact-head JS and Source Contracts required. Hardware/staging/provider/finance acceptance separate. Next: check exact-head CI and squash only when all required checks pass.

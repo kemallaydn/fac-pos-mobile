@@ -43,6 +43,9 @@ test.each([
   {...input, description: ' Elma'},
   {...input, description: 'Elma\nX'},
   {...input, description: ''},
+  {...input, description: 'El\ud800ma'},
+  {...input, description: 'El\udc00ma'},
+  {...input, description: 'El\u0080ma'},
   {...input, storeId: 'NOT_UUID'},
   {...input, merchantId: 'NOT_UUID'},
 ])('invalid identity request is rejected without network I/O: %#', async bad => {
@@ -88,5 +91,15 @@ test('offline failure never retries administrative write', async () => {
   await expect(client.registerInternalProduct(input)).rejects.toMatchObject({
     kind: 'NETWORK_UNAVAILABLE',
   });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('registration preserves exact Turkish and supplementary label at the bound', async () => {
+  const description = 'İ'.repeat(198) + '🍎';
+  const {client, transport} = server({...response, description});
+  await expect(client.registerInternalProduct({...input, description}))
+    .resolves.toEqual({...response, description});
+  expect(JSON.parse(jest.mocked(transport).mock.calls[0][1].body!).description)
+    .toBe(description);
   expect(transport).toHaveBeenCalledTimes(1);
 });
