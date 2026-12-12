@@ -296,3 +296,53 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
+
+test.each(['light', 'dark'] as const)(
+  '%s batched keyboard navigation uses live focus and Escape cancels immediate Enter', scheme => {
+    const v = render([apple, pear, fig], scheme);
+    const selected = () => {
+      const panel = v.nodes('internal-terminal-local-selection')[0];
+      return panel ? panel.props.children[0].props.children.join('') : null;
+    };
+    const batch = (...keys: string[]) => {
+      const key = v.input().props.onKeyPress;
+      act(() => keys.forEach(name => key({nativeEvent:{key:name}})));
+    };
+    try {
+      batch('ArrowDown', 'ArrowDown', 'Enter');
+      expect(selected()).toBe('Yalnız kimlik önizlemesi: Armut');
+      batch('ArrowDown', 'ArrowDown', 'Enter');
+      expect(selected()).toBe('Yalnız kimlik önizlemesi: Elma');
+      batch('ArrowUp', 'Enter');
+      expect(selected()).toBe('Yalnız kimlik önizlemesi: İncir');
+      batch('Escape', 'Enter');
+      expect(selected()).toBeNull();
+      batch('ArrowUp', 'ArrowUp', 'Enter');
+      expect(selected()).toBe('Yalnız kimlik önizlemesi: Armut');
+      const oldKey = v.input().props.onKeyPress;
+      v.type('Elma');
+      act(() => {oldKey({nativeEvent:{key:'ArrowDown'}});oldKey({nativeEvent:{key:'Enter'}});});
+      expect(selected()).toBeNull();
+      batch('ArrowDown', 'Enter');
+      expect(selected()).toBe('Yalnız kimlik önizlemesi: Elma');
+    } finally {v.close();}
+  },
+);
+test('batched touch selection and keyboard move preview the new cursor only', () => {
+  const v = render([apple, pear, fig]);
+  try {
+    const key = v.input().props.onKeyPress;
+    const submit = v.input().props.onSubmitEditing;
+    act(() => {
+      v.button(pear.id).props.onPress();
+      key({nativeEvent:{key:'ArrowDown'}});
+      submit();
+    });
+    expect(v.nodes('internal-terminal-local-selection')[0].props.children[0]
+      .props.children.join('')).toBe('Yalnız kimlik önizlemesi: İncir');
+    const oldKey = v.input().props.onKeyPress;
+    v.update([apple, pear]);
+    act(() => {oldKey({nativeEvent:{key:'Enter'}});});
+    expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
+  } finally {v.close();}
+});
