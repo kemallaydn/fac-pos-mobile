@@ -1,5 +1,6 @@
 package com.facposmobile.recovery
 
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +15,12 @@ import org.junit.runner.RunWith
 
 private const val PROCESS_PREFIX = "pos_test_process_death_"
 private const val MARKER_FILE = "pos_test_process_death.json"
+private val categoryScope = CategoryReviewSubmissionJournal.Scope(
+    RecoveryFixtures.origin, RecoveryFixtures.id(1), RecoveryFixtures.id(2), RecoveryFixtures.id(3),
+)
+private val categoryTarget = CategoryReviewSubmissionJournal.Target(
+    RecoveryFixtures.id(71), 7L, CategoryReviewSubmissionJournal.Decision.NEEDS_REVISION,
+)
 
 /** Explicitly invoked by the emulator script; excluded from ordinary test runs. */
 @RunWith(AndroidJUnit4::class)
@@ -39,6 +46,8 @@ class RecoveryProcessDeathWriterTest {
         val outboxJournal = StatusReadOutboxJournal(context) { 1_000L }
         outboxJournal.enqueue(RecoveryFixtures.outboxScope, RecoveryFixtures.outboxTarget)
         val outbox = checkNotNull(outboxJournal.claim(RecoveryFixtures.outboxScope))
+        val categoryJournal = CategoryReviewSubmissionJournal(context)
+        val category = categoryJournal.prepare(categoryScope, categoryTarget)
         val expected = JSONObject().apply {
             put("pid", Process.myPid())
             put("hold", hold.requestId.toString())
@@ -46,6 +55,10 @@ class RecoveryProcessDeathWriterTest {
             put("decision", decision.toString())
             put("outboxLease", checkNotNull(outbox.leaseToken).toString())
             put("outboxDigest", outbox.referenceDigest)
+            put("categoryRequest", category.requestId.toString())
+            put("categoryId", category.target.category.toString())
+            put("categoryVersion", category.target.expectedVersion)
+            put("categoryDecision", category.target.decision.name)
         }.toString().toByteArray(Charsets.UTF_8)
         marker.outputStream().use { stream ->
             stream.write(expected)
@@ -91,6 +104,20 @@ class RecoveryProcessDeathReaderTest {
                 assertEquals(1, work.attempts)
                 assertEquals(1, work.version)
                 assertNull(journal.claim(RecoveryFixtures.outboxScope))
+            }
+            CategoryReviewSubmissionJournal(context).use { journal ->
+                val pending = checkNotNull(journal.pending(categoryScope))
+                assertEquals(UUID.fromString(expected.getString("categoryRequest")), pending.requestId)
+                assertEquals(categoryTarget, pending.target)
+                assertEquals(UUID.fromString(expected.getString("categoryId")), pending.target.category)
+                assertEquals(expected.getLong("categoryVersion"), pending.target.expectedVersion)
+                assertEquals(expected.getString("categoryDecision"), pending.target.decision.name)
+                assertNull(journal.pending(categoryScope.copy(store = RecoveryFixtures.id(72))))
+                assertNull(journal.pending(categoryScope.copy(actor = RecoveryFixtures.id(73))))
+                assertThrows(SQLiteException::class.java) {
+                    journal.prepare(categoryScope, categoryTarget)
+                }
+                assertEquals(pending, journal.pending(categoryScope))
             }
         } finally {
             context.cleanup()

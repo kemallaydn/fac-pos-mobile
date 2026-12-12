@@ -18,7 +18,8 @@ keytool -genkeypair -noprompt -storetype PKCS12 \
 (
   cd android
   ./gradlew --no-daemon --console=plain --stacktrace --max-workers=2 \
-    :app:assembleDebug :app:assembleDebugAndroidTest -PreactNativeArchitectures="$POS_INSTRUMENTATION_ABI"
+    :app:assembleDebug :app:assembleDebugAndroidTest -PreactNativeArchitectures="$POS_INSTRUMENTATION_ABI" \
+    -PfacPosHoldReviewSubmission=false -PfacPosCategoryReviewSubmission=false
 )
 exit 0
 fi
@@ -42,23 +43,53 @@ report_dir=android/app/build/reports/pos-instrumentation
 mkdir -p "$report_dir"
 runner=com.facposmobile.test/androidx.test.runner.AndroidJUnitRunner
 run_suite() {
-  local class_name="$1" log_file="$2"
+  local class_name="$1" log_file="$2" expected_passes="$3"
+  shift 3
+  test "$expected_passes" -gt 0
+  test "$#" -eq "$expected_passes"
   pos_adb shell am instrument -w -r -e class "$class_name" -e posProcessDeath true "$runner" > "$log_file" 2>&1
   cat "$log_file"
-  python3 - "$log_file" <<'PY'
+  python3 - "$log_file" "$expected_passes" <<'PY'
 import re
 import sys
 from pathlib import Path
 log = Path(sys.argv[1]).read_text()
-assert 'INSTRUMENTATION_CODE: -1' in log, 'Instrumentation did not finish successfully'
-assert 'INSTRUMENTATION_STATUS_CODE: 0' in log, 'No passing test result'
-assert not re.search(r'INSTRUMENTATION_STATUS_CODE: -(?:1|2)\b', log), 'An instrumented test failed'
-assert 'INSTRUMENTATION_FAILED' not in log and 'shortMsg=' not in log, 'Instrumentation failed'
+def require(condition, message):
+    if not condition:
+        sys.exit(message)
+
+require(len(re.findall(r'^INSTRUMENTATION_CODE: -1[ \t]*$', log, re.M)) == 1,
+        'Instrumentation did not finish successfully')
+passed = len(re.findall(r'^INSTRUMENTATION_STATUS_CODE: 0[ \t]*$', log, re.M))
+require(passed > 0, 'No passing test result')
+require(not re.search(r'^INSTRUMENTATION_STATUS_CODE: -(?:1|2)[ \t]*$', log, re.M),
+        'An instrumented test failed')
+require(not re.search(r'^INSTRUMENTATION_STATUS_CODE: -(?:3|4)[ \t]*$', log, re.M),
+        'Skipped or assumption-failed test')
+require('INSTRUMENTATION_FAILED' not in log and 'shortMsg=' not in log, 'Instrumentation failed')
+require(passed == int(sys.argv[2]), f'Expected {sys.argv[2]} passing tests, got {passed}')
 PY
+  python3 scripts/check-android-instrumentation-report.py "$log_file" "$class_name" "$@"
 }
 
-run_suite com.facposmobile.recovery.RecoveryJournalInstrumentedTest "$report_dir/journals.txt"
-run_suite com.facposmobile.recovery.StatusReadOutboxInstrumentedTest "$report_dir/outbox.txt"
+run_suite com.facposmobile.recovery.RecoveryJournalInstrumentedTest "$report_dir/journals.txt" 6 \
+  holdRequestSurvivesReopenAndWrongObservationCannotClearIt \
+  separateNativeInstancesCannotPrepareTwoRequestsInOneScope \
+  saleUnknownStateSurvivesReopenAndRejectsResetOrForeignScope \
+  v1MigrationPreservesUnboundObligationAndNeverAdoptsIt \
+  financialDecisionRecoveryIsScopedAndTerminalObservationIsImmutable \
+  corruptHoldDatabaseFailsWithoutDeletingTheOnlyRecoveryFile
+run_suite com.facposmobile.recovery.StatusReadOutboxInstrumentedTest "$report_dir/outbox.txt" 2 \
+  nativeLeaseSurvivesReopenAndOnlyExactObservationClosesIt \
+  lostLeasesBackOffAndStopAfterFiveStatusReadAttempts
+run_suite com.facposmobile.recovery.CategoryReviewJournalInstrumentedTest "$report_dir/category-review.txt" 3 \
+  reopenPreservesNativeRequestAndWrongScopeCannotObserve \
+  invalidOriginVersionIdentityAndDecisionDoNotPrepare \
+  exactActorMerchantOriginAndRequestAreRequiredForObservation
+run_suite com.facposmobile.recovery.CategoryReviewJournalConcurrencyInstrumentedTest "$report_dir/category-review-concurrency.txt" 3 \
+  simultaneousSameScopeCannotCreateTwoRequests \
+  simultaneousDifferentStoreAndCategoryStillHaveOnePendingPerActorMerchant \
+  differentActorsKeepSeparateLocalObligations
 
 # This invocation must die AFTER its readiness marker. A normal exit, an earlier
 # crash or a failed assertion does not count as successful durability testing.
@@ -68,21 +99,35 @@ pos_adb shell am instrument -w -r \
   -e posProcessDeath true "$runner" > "$report_dir/process-writer.txt" 2>&1 || writer_exit=$?
 cat "$report_dir/process-writer.txt"
 python3 - "$report_dir/process-writer.txt" "$writer_exit" <<'PY'
+import re
 import sys
 from pathlib import Path
 log = Path(sys.argv[1]).read_text()
-assert 'POS_PROCESS_DEATH_READY' in log, 'Writer never committed all expected records'
-assert 'Process crashed' in log, 'Expected abrupt process death was not observed'
-assert 'INSTRUMENTATION_CODE: -1' not in log, 'Writer exited normally instead of dying'
+ready = list(re.finditer(r'^INSTRUMENTATION_STATUS: stream=POS_PROCESS_DEATH_READY[ \t]*$', log, re.M))
+crash = list(re.finditer(r'^INSTRUMENTATION_RESULT: shortMsg=Process crashed\b[^\r\n]*$', log, re.M))
+if len(ready) != 1 or len(crash) != 1 or ready[0].end() >= crash[0].start():
+    sys.exit('Expected exactly one abrupt process death after the durable readiness marker')
+# A raw marker is not a completed instrumentation status. The native writer
+# emits it using sendStatus(2, ...). Do not accept a failed/skipped writer or a
+# marker whose status was never delivered, even if the process subsequently dies.
+if not re.match(r'\n(?:[ \t]*\n)*INSTRUMENTATION_STATUS_CODE: 2[ \t]*$',
+                log[ready[0].end():], re.M):
+    sys.exit('Writer readiness status was incomplete')
+if re.search(r'^INSTRUMENTATION_STATUS_CODE: (?:0|-\d+)[ \t]*$', log, re.M) or re.search(r'^INSTRUMENTATION_FAILED', log, re.M):
+    sys.exit('Writer reported completion or a failure before intentional death')
+if re.search(r'^INSTRUMENTATION_CODE: -1[ \t]*$', log, re.M):
+    sys.exit('Writer exited normally instead of dying')
 print('Observed intentional process death after durable preparation')
 PY
-run_suite com.facposmobile.recovery.RecoveryProcessDeathReaderTest "$report_dir/process-reader.txt"
+run_suite com.facposmobile.recovery.RecoveryProcessDeathReaderTest "$report_dir/process-reader.txt" 1 \
+  newProcessFindsExactUnresolvedIdentities
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   cat >> "$GITHUB_STEP_SUMMARY" <<'TEXT'
 ### Android SQLite instrumentation
 
-- Native journal schema, scope, CAS, concurrency, corruption and V1 migration tests passed.
-- A process was killed without closing its journals; a new process recovered all four exact obligations.
+- All six native recovery journal tests and both status read outbox tests passed.
+- All six native category review adapter and concurrency tests passed with both review bridge flags disabled.
+- A process was killed without closing its journals; a new process recovered all five exact obligations.
 - Only prefixed synthetic test databases were used. No provider, payment or real POS hardware was tested.
 TEXT
 fi
