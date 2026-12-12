@@ -934,6 +934,14 @@ function decodeEligibleTerminals(value: unknown): EligiblePosTerminalsResponse {
   return {terminals};
 }
 
+/** Identity draft revisions are positive PostgreSQL INTEGERs, not JS safe integers. */
+export const MAX_IDENTITY_DRAFT_VERSION = 2_147_483_647;
+
+function validIdentityDraftVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) &&
+    value >= 1 && value <= MAX_IDENTITY_DRAFT_VERSION;
+}
+
 /** Strict, immutable projection. Never accept a claimed price or financial status. */
 function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
   if (!strictObject(value, ['draftId', 'merchantId', 'storeId', 'terminalId',
@@ -943,7 +951,7 @@ function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
       typeof value.storeId !== 'string' || !UUID.test(value.storeId) ||
       typeof value.terminalId !== 'string' || !UUID.test(value.terminalId) ||
       value.status !== 'UNPRICED' ||
-      !Number.isSafeInteger(value.version) || (value.version as number) < 1 ||
+      !validIdentityDraftVersion(value.version) ||
       typeof value.updatedAt !== 'string' ||
       !Number.isFinite(Date.parse(value.updatedAt)) ||
       !Array.isArray(value.items) || value.items.length < 1 ||
@@ -991,7 +999,7 @@ function decodeOwnIdentityDraftHistory(
   return {drafts: value.drafts.map((row: unknown) => {
     if (!strictObject(row, ['draftId', 'version', 'itemCount', 'status', 'updatedAt']) ||
         typeof row.draftId !== 'string' || !UUID.test(row.draftId) ||
-        !Number.isSafeInteger(row.version) || (row.version as number) < 1 ||
+        !validIdentityDraftVersion(row.version) ||
         !Number.isSafeInteger(row.itemCount) || (row.itemCount as number) < 1 ||
         (row.itemCount as number) > 80 || row.status !== 'UNPRICED' ||
         !validIsoDate(row.updatedAt) ||
@@ -3083,8 +3091,8 @@ export function createPosApiClient(options: PosApiOptions) {
         throw new PosApiFailure('CONFIGURATION');
       }
       if (input.expectedVersion !== undefined &&
-          (!input.draftId || !Number.isSafeInteger(input.expectedVersion) ||
-            input.expectedVersion < 1)) {
+          (!input.draftId || !validIdentityDraftVersion(input.expectedVersion) ||
+            input.expectedVersion === MAX_IDENTITY_DRAFT_VERSION)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const updating = input.expectedVersion !== undefined;
@@ -3103,7 +3111,13 @@ export function createPosApiClient(options: PosApiOptions) {
         updating ? 'PUT' : 'POST', token, body);
       const draft = requireSameDraftScope(decodeIdentityDraft(result), input, input.draftId);
       if ((updating && draft.version !== input.expectedVersion! + 1) ||
-          (!updating && draft.version !== 1)) {
+          (!updating && draft.version !== 1) ||
+          draft.items.length !== items.length ||
+          draft.items.some((line, index) => {
+            const sent = items[index];
+            return line.barcode !== sent.barcode || line.stockCode !== sent.stockCode ||
+              line.description !== sent.description || line.quantity !== sent.quantity;
+          })) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return draft;
@@ -3145,8 +3159,7 @@ export function createPosApiClient(options: PosApiOptions) {
       input: IdentityDraftScope & {draftId: string; expectedVersion: number},
     ): Promise<void> {
       const token = checkedDraftScope(input);
-      if (!UUID.test(input.draftId) || !Number.isSafeInteger(input.expectedVersion) ||
-          input.expectedVersion < 1) {
+      if (!UUID.test(input.draftId) || !validIdentityDraftVersion(input.expectedVersion)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
