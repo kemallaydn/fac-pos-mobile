@@ -72,6 +72,11 @@
 - #373 merged as `8a0332829add5cd3965c0a0536e3e3c5b689daa4` and backend #273 merged as `7e9ec3dea62765a2e69052187d19d769e0714622` after full exact-head CI. Main CI pending at branch start.
 - Existing device-wide recovery indicator now uses a five-second local read deadline, confirmed foreground, per-read generation invalidation and duplicate callback guard. Seven regression cases added; native module errors and late EMPTY cannot fabricate available status. No payment, native mutation or per-sale lifecycle authority; #155 remains open. Local tests NOT RUN, exact-head CI pending.
 
+## 2026-12-12 | LEG-009 | Fiyat Gör ekranında ürün arama ve yeni barkoda geçiş
+
+- Refs #174, #77 and #327. Fiyat Gör now offers the same manual internal product dialog as Kasa after an eligible terminal is selected and the existing input is clear. Search by name, SKU or exact barcode. The next-scan action clears the manual result and refocuses without starting a request. No result transfer or automatic route switching. Keep amounts unavailable.
+- Local Node 24 synthetic internal client checks passed 14/14. Added three integration tests for light/dark dialog usage, terminal gates, sign-out and reset during or after reads. Exact PR JS and source checks required. Real device, scanner, staging and financial acceptance remain open. [Session](docs/agent/sessions/2026-12-12-price-lookup-internal-browser.md).
+
 ## 2026-12-10 | LEG-102 cash funding report companion (SOURCE ONLY)
 
 - Backend #272 merged as `9dbc5301cb42c667f3e0106f5be39858db5467c5`, main CI #48557840879 SUCCESS. Backend #273 repaired OpenAPI CI failure; exact-head CI #48561977255 in progress. Companion adds `daySalesCashReport` GET, strict currency/bucket/amount and missing detail validation, explicit report action and evidence labels, preserving original report action. Three contract regressions and one Jest panel test authored. Local tests NOT RUN; both required CI and backend dependency must pass before merge. No physical drawer, fiscal X/Z, payout or live sale authority.
