@@ -127,11 +127,15 @@ export default function InternalTerminalSearchPanel({
     scopeRef.current = {...scopeRef.current};
   }, []);
 
-  function switchMode() {
+  function switchMode(prefill = '') {
     if (!current() || renderedIntent !== intentRef.current) return;
     liveMode.current = {exact: !mode.exact};
     setMode(liveMode.current);
     reset();
+    if (prefill) {
+      queryRef.current = prefill;
+      setQuery(prefill);
+    }
   }
 
   function edit(value: string) {
@@ -152,6 +156,15 @@ export default function InternalTerminalSearchPanel({
     !busy && !pending.current;
   const canMore = !mode.exact && canSearch && visiblePage.loaded &&
     visiblePage.query === query && visiblePage.hasNext && visiblePage.page < 1000;
+
+  function pickBarcode(productId: string, code: string) {
+    if (mode.exact || !canSearch || pending.current || !visiblePage.loaded ||
+        queryRef.current !== query || visiblePage.query !== query || !BARCODE.test(code) ||
+        !visiblePage.products.some(item => item.id === productId &&
+          item.barcodes.includes(code))) return;
+    // Prefill only. A fresh action must authorize the exact, terminal-scoped GET.
+    switchMode(code);
+  }
 
   async function load(more: boolean, submittedText?: string) {
     if (!current() || pending.current || busy || (more && !canMore)) return;
@@ -255,7 +268,7 @@ export default function InternalTerminalSearchPanel({
       <Pressable testID="internal-terminal-exact-mode" accessibilityRole="switch"
         accessibilityLabel="Yalnızca tam barkodla ara"
         accessibilityState={{checked: mode.exact}}
-        onPress={switchMode} style={styles.button}>
+        onPress={() => switchMode()} style={styles.button}>
         <Text style={styles.buttonLabel}>
           {mode.exact ? 'Tam barkod araması açık' : 'Tam barkodla ara'}
         </Text>
@@ -304,7 +317,8 @@ export default function InternalTerminalSearchPanel({
       {rows.length > 0 ? (
         <InternalCatalogResultPicker
           key={visiblePage.page + ':' + visiblePage.query}
-          palette={palette} products={rows} serverQuery={visiblePage.query}/>
+          palette={palette} products={rows} serverQuery={visiblePage.query}
+          onPickBarcode={busy ? undefined : pickBarcode}/>
       ) : null}
       {canMore ? (
         <Pressable testID="internal-terminal-search-more"

@@ -94,6 +94,11 @@
 - Refs #79, #327 and backend #101. Extends terminal #402 (5cd67ae887b71824fa0c987ad48d170bac3c80e6) Unicode handling to the OWNER/MANAGER product list. Check raw text before trimming at Enter or refresh, show an accessible correction hint and reject invalid HTTP filters as CONFIGURATION. Keep empty listing, single-character filters, exact aliases and terminal minimum of two UTF-16 units.
 - Added Jest HTTP and UI cases and Node source contracts. Local simulated transport 8/8 PASS, including the strict dates from #400 in a combined check. Full Jest/TypeScript and source workflows required on the PR commit. Device, scanner and staging acceptance open. Backend #290 and #289 merged, combined main 6c2f14a672abc85bf05e0f91b1225102ac9c6295. No server contract, authorization, price, inventory, checkout or feature flag changes. [Session](docs/agent/sessions/2026-12-12T1136Z-leg-018-manager-query-unicode.md).
 
+## 2026-12-12 | LEG-013 | Ürün listesinden seçilen barkodu tam aramaya aktar
+
+- Refs #79, #82 and #327. Allow one of the selected product’s displayed barcodes to populate the exact lookup field. Preserve the chosen string, including leading zeros. No GET until the next explicit submit. Reject stale aliases after switching products, editing the filter, loading another page or revoking terminal scope.
+- Node 24 selected local contract and model suites passed 30/30, including 14 internal lookup and search tests. Added three panel cases for both themes, the 21st barcode, repeated taps, A/B/A selections and terminal changes. Exact PR JS and source checks required. Real device, scanner, staging and financial acceptance remain open. [Session](docs/agent/sessions/2026-12-12-selected-barcode-prefill.md).
+
 ## 2026-12-12 | LEG-018 | Strict terminal search Unicode boundary
 
 - The terminal identity search panel and HTTP client share one validator. Reject C0/C1 controls and malformed UTF-16 before request construction, preserving existing trimmed 2..64 UTF-16 length and valid Turkish/supplementary Unicode. No raw URIError, request, authorization or financial behavior change. Manager optional search remains outside this narrow repair.

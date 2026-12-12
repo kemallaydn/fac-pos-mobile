@@ -611,3 +611,77 @@ test('switching modes twice or terminals revokes old scan handlers and delayed i
     expect(search).not.toHaveBeenCalled();
   } finally {v.dispose();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s selected alias pre-fills exact mode once without an implicit request or a basket action',
+  async scheme => {
+    const aliases = Array.from({length:21}, (_,i) => '000' + String(i).padStart(2,'0'));
+    const chosen = aliases[20];
+    const lookup = jest.fn().mockResolvedValue(matched(chosen));
+    const {search,legacy} = barcodeClient(lookup);
+    search.mockResolvedValue(page([{...product,barcodes:aliases}]));
+    const v = render(session(),scheme);
+    const press = (id:string) => v.button('internal-terminal-' + id).props.onPress();
+    try {
+      v.type('Elma');
+      await act(async () => {press('search-submit');});
+      act(() => {press('local-select-' + productId);});
+      expect(v.renderer.root.findAllByProps({
+        testID:'internal-terminal-use-alias-' + chosen,
+      })).toHaveLength(0);
+      act(() => {press('alias-more');});
+      const useCode = v.button('internal-terminal-use-alias-' + chosen).props.onPress;
+      act(() => {useCode(); useCode();});
+      const input = v.renderer.root.findByProps({testID:'internal-terminal-search-input'});
+      expect(input.props.value).toBe(chosen);
+      expect(v.button('internal-terminal-exact-mode').props.accessibilityState.checked).toBe(true);
+      expect(v.rows()).toHaveLength(0);
+      expect(lookup).not.toHaveBeenCalled();
+      expect(search).toHaveBeenCalledTimes(1);
+      await act(async () => {press('search-submit');});
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(lookup).toHaveBeenCalledWith({
+        accessToken:'MEMORY_A',merchantId,storeId,terminalId,barcode:chosen,
+      });
+      expect(legacy).not.toHaveBeenCalled();
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Barkod: ' + chosen);
+      expect(v.renderer.root.findAllByProps({testID:'catalog-add-button'})).toHaveLength(0);
+    } finally {v.dispose();}
+  },
+);
+
+test('reselecting A after B, filtering and terminal changes retire stale alias actions', async () => {
+  const lookup = jest.fn();
+  const {search} = barcodeClient(lookup);
+  const pear = {...product,id:'17709d58-5d03-49cb-a66d-074b60a1d2a7',barcodes:['0023']};
+  search.mockResolvedValue(page([product,pear]));
+  const actor = session();
+  const v = render(actor);
+  const choose = (id:string) => v.button('internal-terminal-local-select-' + id).props.onPress();
+  const pick = () => v.button('internal-terminal-use-alias-' + product.barcodes[0]).props.onPress;
+  const field = () => v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props;
+  try {
+    v.type('Elma');
+    await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+    act(() => {choose(productId);});
+    const first = pick();
+    act(() => {choose(pear.id);});
+    act(() => {choose(productId);});
+    act(() => {first();});
+    expect(field().value).toBe('Elma');
+    const second = pick();
+    act(() => {
+      v.renderer.root.findByProps({testID:'internal-terminal-local-filter'}).props.onChangeText('SKU');
+      second();
+    });
+    expect(field().value).toBe('Elma');
+    act(() => {choose(productId);});
+    const last = pick();
+    v.update(actor,store,'be7ce045-4323-41ed-b7a6-12604f4a495b');
+    act(() => {last();});
+    expect(field().value).toBe('');
+    expect(v.button('internal-terminal-exact-mode').props.accessibilityState.checked).toBe(false);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(search).toHaveBeenCalledTimes(1);
+  } finally {v.dispose();}
+});
