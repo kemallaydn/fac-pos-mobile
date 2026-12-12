@@ -734,3 +734,70 @@ test('next barcode clears identity locally, stale reset cannot clear a newer bar
     expect(lookupCatalog).toHaveBeenCalledTimes(1);
   } finally {act(() => renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: completed read consumes old Enter and search actions but permits a fresh same-barcode read',
+  async scheme => {
+    lookupCatalog.mockResolvedValue({status:'NOT_FOUND', item:null});
+    const {renderer, button} = mount(session, selection, scheme);
+    const input = () => renderer.root.findByProps({testID:'price-lookup-barcode'}).props;
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {input().onChangeText(barcode);});
+      const oldEnter = input().onSubmitEditing;
+      const oldSearch = button('price-lookup-search')!.props.onPress;
+      await act(async () => {oldEnter(); oldSearch();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findByProps({testID:'price-lookup-notice'}).props.children)
+        .toContain('bulunamadı');
+      await act(async () => {oldEnter(); oldSearch();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(1);
+
+      const fresh = button('price-lookup-search')!;
+      expect(fresh.props.disabled).toBe(false);
+      const secondSearch = fresh.props.onPress;
+      await act(async () => {secondSearch();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      await act(async () => {secondSearch(); oldEnter(); oldSearch();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      await act(async () => {input().onSubmitEditing();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(3);
+      expect(input().value).toBe(barcode);
+      expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+      expect(renderer.root.findByProps({testID:'price-lookup-amount-unavailable'})).toBeDefined();
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test.each(['light', 'dark'] as const)(
+  '%s: an old network retry stays consumed after a second timeout and after recovery',
+  async scheme => {
+    lookupCatalog.mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+      .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'));
+    const {renderer, button} = mount(session, selection, scheme);
+    try {
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {renderer.root.findByProps({testID:'price-lookup-barcode'})
+        .props.onChangeText(barcode);});
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      const oldRetry = button('price-lookup-network-retry')!.props.onPress;
+      await act(async () => {oldRetry(); oldRetry();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      expect(button('price-lookup-network-retry')!.props.disabled).toBe(false);
+      await act(async () => {oldRetry();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(2);
+      const newRetry = button('price-lookup-network-retry')!.props.onPress;
+      await act(async () => {newRetry();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(3);
+      expect(renderer.root.findAllByProps({testID:'price-lookup-network-recovery'})).toHaveLength(0);
+      expect(renderer.root.findByProps({testID:'price-lookup-found'})).toBeDefined();
+      await act(async () => {oldRetry(); newRetry();});
+      expect(lookupCatalog).toHaveBeenCalledTimes(3);
+      expect(renderer.root.findByProps({testID:'price-lookup-found'})).toBeDefined();
+      expect(renderer.root.findByProps({testID:'price-lookup-amount-unavailable'})).toBeDefined();
+    } finally {act(() => renderer.unmount());}
+  },
+);
