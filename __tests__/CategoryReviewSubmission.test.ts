@@ -203,6 +203,9 @@ test.each([
   {...review, storeId: uid(7)}, {...review, categoryId: uid(7)},
   {...review, version: '2'}, {...review, decision: 'READY_FOR_FURTHER_VERIFICATION'},
   {...review, status: 'APPROVED'}, {...review, recordedAt: 'invalid'},
+  {...review, recordedAt: '2026-02-30T12:00:00Z'},
+  {...review, recordedAt: '2026-12-08T24:00:00Z'},
+  {...review, recordedAt: '2026-12-08'},
   {...review, approved: true},
 ])('nonmatching GET cannot observe a durable intent %#', async evidence => {
   const {client, journal, coordinator} = setup();
@@ -213,6 +216,22 @@ test.each([
   expect(coordinator.isBlocked()).toBe(true);
   expect(client.submitInternalCategoryOwnerReview).toHaveBeenCalledTimes(1);
 });
+
+test.each(['2026-02-30T12:00:00Z', '2026-12-08T24:00:00Z', '2026-12-08'])(
+  'invalid POST evidence %s keeps the original obligation and denies resend', async recordedAt => {
+    const {client, journal, coordinator} = setup();
+    client.submitInternalCategoryOwnerReview.mockResolvedValueOnce({
+      review: {...review, recordedAt}, replayed: false,
+    });
+    await expect(coordinator.submit(submission)).rejects.toThrow();
+    expect(coordinator.isBlocked()).toBe(true);
+    expect(journal.observe).not.toHaveBeenCalled();
+    await expect(coordinator.submit(submission)).rejects.toThrow();
+    expect(client.submitInternalCategoryOwnerReview).toHaveBeenCalledTimes(1);
+    await expect(coordinator.recover(input)).resolves.toEqual(review);
+    expect(journal.observe).toHaveBeenCalledWith(scope, pending);
+  },
+);
 
 test('successful GET is insufficient if fresh OWNER context is revoked before observing', async () => {
   const {client, journal, coordinator} = setup();

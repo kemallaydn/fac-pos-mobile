@@ -1,3 +1,8 @@
+## 2026-12-12 | LEG-017 #81 | Strict owner review timestamps
+
+- Mobile #399 merged as e95c8ec9a42d7bb5a5a708021458defe5c18a769 after exact-head JS, Source Contracts and Android debug SUCCESS. Post-merge checks were pending at start. The new narrow repair shares the existing strict ISO instant validator between history GET, POST receipt, exact receipt GET and coordinator evidence validation. Impossible dates, normalized midnight and date-only values are rejected; original durable obligation and explicit GET-only recovery remain intact. Valid offset/fraction handling unchanged.
+- Twelve regression cases authored across HTTP and coordinator tests. Full app/Jest CI NOT RUN at authoring; require exact-head JS and Source Contracts SUCCESS. No API, native registration, financial, device, provider or production gate change. #81 remains OPEN pending real staging/device acceptance. [Session](docs/agent/sessions/2026-12-12-leg-017-review-timestamps.md).
+
 ## 2026-12-11 | LEG-017 #81 | Explicit opt-in category review runtime composition
 
 - Backend #288 and mobile #396/#397/#398 are verified merged after required exact-head CI SUCCESS; mobile baseline bf20a167e9ce3d07148048c1cf21f6987c319489, backend 1473c65d6df88d73e5147c319d77756f592812ea. The actual catalog now supplies the strict native journal and readiness runtime only for current OWNER scope and a complete explicitly enabled Android development bridge. A revoked native runtime cannot be revived. No mount-time HTTP or database mutation, automatic resend, journal reset, or approval authority. Ordinary debug/release and other roles remain disabled.
