@@ -23,6 +23,9 @@ type Props = Readonly<{
  */
 export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   const generation = useRef(0);
+  // Every admitted probe (manual or scheduled) retires the preceding render's
+  // retry action immediately, including when its promise settles in one tick.
+  const renderedProbeGeneration = generation.current;
   // Captured native onPress handlers must expire across app background/resume,
   // even when the configured HTTPS origin stays the same.
   const manualRetryEpoch = useRef(0);
@@ -155,6 +158,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
         style={[styles.button, disabled && {opacity: 0.45}]}
         onPress={() => {
           if (!disabled && manualRetryEpoch.current === renderedRetryEpoch &&
+              generation.current === renderedProbeGeneration &&
               originRef.current === origin && active.current) {
             void check();
           }
