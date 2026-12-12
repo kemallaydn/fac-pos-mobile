@@ -11,7 +11,7 @@ import InternalUnitConversionProposalPanel from './InternalUnitConversionProposa
 import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalProductListItem,
+  createPosApiClient, isValidCatalogSearchText, PosApiFailure, type InternalProductListItem,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
 
@@ -126,6 +126,8 @@ export default function InternalCatalogListPanel({
   if (!allowed()) return null;
   const page = view.scope === bound ? view : empty(bound);
   const visibleNotice = notice?.scope === bound ? notice.text : '';
+  const validSearch = isValidCatalogSearchText(searchText);
+  const refreshDisabled = busy || !validSearch;
   const hasNext = page.loaded && page.hasNext && page.page < 1000;
   const canUsePage = () => isCurrent() && !busy && !pending.current &&
     renderedGeneration === generation.current && page.loaded &&
@@ -169,7 +171,7 @@ export default function InternalCatalogListPanel({
   };
 
   async function load(more: boolean) {
-    if (!isCurrent() || busy || pending.current ||
+    if (!isCurrent() || busy || pending.current || !isValidCatalogSearchText(searchRef.current) ||
         renderedAction !== actionEpoch.current ||
         (more && (!hasNext || !canUsePage()))) return;
     // Page zero may consume the latest text before React renders the input
@@ -254,11 +256,17 @@ export default function InternalCatalogListPanel({
           setCategorySelection(null);
           setStockSelection(null);
         }}/>
+      {!validSearch && (
+        <Text testID="internal-catalog-search-error" accessibilityLiveRegion="polite"
+          style={styles.notice}>
+          Geçersiz karakterleri sil ve en fazla 64 karakter kullan.
+        </Text>
+      )}
       <Pressable testID="internal-catalog-refresh" accessibilityRole="button"
         accessibilityLabel="Dahili ürün listesini yenile"
-        accessibilityState={{disabled: busy}} disabled={busy}
+        accessibilityState={{disabled: refreshDisabled}} disabled={refreshDisabled}
         onPress={() => {void load(false);}}
-        style={[styles.button, busy && styles.disabled]}>
+        style={[styles.button, refreshDisabled && styles.disabled]}>
         <Text style={styles.buttonLabel}>{busy ? 'Yükleniyor…' : 'Ürünleri görüntüle / yenile'}</Text>
       </Pressable>
       {page.loaded && page.products.length === 0 ? (

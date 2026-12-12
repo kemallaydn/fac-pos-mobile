@@ -75,6 +75,32 @@ test('valid supplementary Unicode survives search URL encoding unchanged', async
   assert.deepEqual(await api.searchInternalCatalog({...scope, query}), found);
 });
 
+const manager = {
+  accessToken: scope.accessToken, merchantId: scope.merchantId,
+  storeId: scope.storeId, page: 0, limit: 2,
+};
+
+test('invalid optional manager filter never reaches HTTP or becomes a URIError', async () => {
+  let calls = 0;
+  const api = make(async () => {calls++; return respond(found);});
+  for (const query of [null, 0, ' Elma', 'Elma ', 'a\nb', 'a\u007fb',
+    'a\u0080b', 'a\u009fb', 'a\ud800', '\udc00b', 'a'.repeat(63) + '🍎']) {
+    await assert.rejects(api.listInternalProducts({...manager, query}), wrong('CONFIGURATION'));
+  }
+  assert.equal(calls, 0);
+});
+
+test('manager filter remains optional and permits one character and 64 UTF-16 units', async () => {
+  const requests = [];
+  const api = make(async url => {requests.push(new URL(url)); return respond(found);});
+  const queries = [undefined, '', 'İ', 'Gıda 🍎 & +', 'ş'.repeat(62) + '🍎'];
+  for (const query of queries) {
+    assert.deepEqual(await api.listInternalProducts({...manager, query}), found);
+  }
+  assert.deepEqual(requests.map(url => url.searchParams.getAll('query')),
+    queries.map(query => query ? [query] : []));
+});
+
 test('foreign rows, price/stock/authorized fields and invalid pagination fail closed', async () => {
   for (const value of [
     {...found, merchantId: scope.storeId},

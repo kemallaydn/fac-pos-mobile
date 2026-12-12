@@ -837,10 +837,10 @@ function decodeCatalogIdentity(value: unknown): CatalogIdentityResult {
 }
 
 
-/** Match the backend ISO-control restriction and require valid URI encoding. */
-export function isValidInternalCatalogSearchQuery(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length < 2 || value.length > 64 ||
-      value !== value.trim() || /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
+/** Validate raw text before trimming can hide controls in an optional filter. */
+export function isValidCatalogSearchText(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 64 ||
+      /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
     return false;
   }
   try {
@@ -849,6 +849,11 @@ export function isValidInternalCatalogSearchQuery(value: unknown): value is stri
   } catch {
     return false;
   }
+}
+
+/** Terminal search requires a nonblank keyword. Manager listing can omit it. */
+export function isValidInternalCatalogSearchQuery(value: unknown): value is string {
+  return isValidCatalogSearchText(value) && value.length >= 2 && value === value.trim();
 }
 
 /** Shared strict identity-only page decoder for manager and terminal search. */
@@ -1647,13 +1652,11 @@ export function createPosApiClient(options: PosApiOptions) {
           !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
         throw new PosApiFailure('CONFIGURATION');
       }
-      if (input.query !== undefined &&
-          (typeof input.query !== 'string' || input.query.length > 64 ||
-            input.query !== input.query.trim() ||
-            /[\u0000-\u001f\u007f]/.test(input.query))) {
+      const searchQuery = input.query;
+      if (searchQuery !== undefined &&
+          (!isValidCatalogSearchText(searchQuery) || searchQuery !== searchQuery.trim())) {
         throw new PosApiFailure('CONFIGURATION');
       }
-      const searchQuery = input.query && input.query.length > 0 ? input.query : undefined;
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
         '&storeId=' + encodeURIComponent(input.storeId) +
         '&page=' + encodeURIComponent(String(page)) +

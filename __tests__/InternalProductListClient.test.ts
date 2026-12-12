@@ -56,12 +56,22 @@ test('manager search encodes exact barcode and never creates price or stock auth
   expect(url).not.toMatch(/provider|pms|price|stock|tax/i);
 });
 
-test.each([' leading', 'trailing ', 'x'.repeat(65), 'line\nfeed'])(
+test.each([' leading', 'trailing ', 'x'.repeat(65), 'line\nfeed',
+  'a\u0080b', 'a\u009fb', 'x\ud800', '\udc00x', 'x'.repeat(63) + '🍎'])(
   'invalid admin search %p is never transmitted', async query => {
     const {client, transport} = server(ok);
     await expect(client.listInternalProducts({...input, query}))
       .rejects.toMatchObject({kind: 'CONFIGURATION'});
     expect(transport).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['', 'İ', 'Gıda 🍎 & +', 'ş'.repeat(62) + '🍎'])(
+  'optional manager filter %p preserves its exact value', async query => {
+    const {client, transport} = server(ok);
+    await expect(client.listInternalProducts({...input, query})).resolves.toEqual(ok);
+    const [url] = jest.mocked(transport).mock.calls[0];
+    expect(new URL(url).searchParams.getAll('query')).toEqual(query ? [query] : []);
   },
 );
 
