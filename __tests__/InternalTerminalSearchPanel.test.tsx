@@ -755,3 +755,67 @@ test('clear during an exact barcode read discards late identity and preserves ex
     expect(legacy).not.toHaveBeenCalled();
   } finally {v.dispose();}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: local result filter survives an appended page but not a new search',
+  async scheme => {
+    const first: InternalProductListItem[] = Array.from({length:20}, (_, i) => ({
+      id: String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
+      sku: 'SKU-'+i, description: i === 0 ? 'Elma İçecek' : 'Elma '+i,
+      barcodes: ['000'+i],
+    }));
+    const next: InternalProductListItem = {
+      id: '00000021-0000-4000-8000-000000000001',
+      sku: 'SKU-20', description: 'İçecek 20', barcodes: ['00020'],
+    };
+    const fetch = jest.fn().mockResolvedValueOnce(page(first,0,true))
+      .mockResolvedValueOnce(page([next],1,false))
+      .mockResolvedValueOnce(page(first,0,true));
+    setClient(fetch);
+    const v = render(session(),scheme);
+    const nodes = (testID:string) => v.renderer.root.findAllByProps({testID});
+    const filter = () => nodes('internal-terminal-local-filter')
+      .find(n => typeof n.props.onChangeText === 'function')!.props;
+    const clear = () => v.button('internal-terminal-local-clear').props;
+    const rows = (id:string) => nodes('internal-terminal-search-item-'+id);
+    const count = () => nodes('internal-terminal-local-count')
+      .find(n => n.props.accessibilityLiveRegion === 'polite')!.props.children;
+    try {
+      v.type('Elma');
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+      const disabledClear = clear().onPress;
+      expect(clear().disabled).toBe(true);
+      act(() => {filter().onChangeText('içecek');});
+      expect(count()).toBe('1 / 20 yüklenen ürün');
+      expect(rows(first[1].id)).toHaveLength(0);
+      act(() => {disabledClear();});
+      expect(filter().value).toBe('içecek');
+      act(() => {v.button('internal-terminal-local-select-'+first[0].id).props.onPress();});
+      expect(nodes('internal-terminal-local-selection').length).toBeGreaterThan(0);
+      const oldEdit = filter().onChangeText;
+      const oldClear = clear().onPress;
+      const oldRow = v.button('internal-terminal-local-select-'+first[0].id).props.onPress;
+      await act(async () => {v.button('internal-terminal-search-more').props.onPress();});
+      expect(filter().value).toBe('içecek');
+      expect(count()).toBe('2 / 21 yüklenen ürün');
+      expect(rows(next.id).length).toBeGreaterThan(0);
+      expect(nodes('internal-terminal-local-selection')).toHaveLength(0);
+      act(() => {oldEdit('Elma'); oldClear(); oldRow();});
+      expect(filter().value).toBe('içecek');
+      expect(nodes('internal-terminal-local-selection')).toHaveLength(0);
+
+      act(() => {clear().onPress();});
+      expect(filter().value).toBe('');
+      expect(count()).toBe('21 / 21 yüklenen ürün');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      act(() => {filter().onChangeText('içecek');});
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+      expect(filter().value).toBe('');
+      expect(count()).toBe('20 / 20 yüklenen ürün');
+      expect(fetch.mock.calls.map(args => args[0].page)).toEqual([0,1,0]);
+      expect(fetch.mock.calls.map(args => args[0].query)).toEqual(['Elma','Elma','Elma']);
+      expect(nodes('catalog-add-button')).toHaveLength(0);
+    } finally {v.dispose();}
+  },
+);
