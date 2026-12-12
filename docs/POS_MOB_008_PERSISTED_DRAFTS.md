@@ -4,6 +4,8 @@
 - In Operations, a cashier with an authenticated session, authorized store and selected eligible terminal can **Taslağı kaydet**.
 - Initial POST `/api/v1/identity-drafts` omits draftId. The backend uses a securely generated UUID; no insecure client-side Math.random or device ID is used.
 - Subsequent explicit saves use PUT `/api/v1/identity-drafts/{id}` with saved `expectedVersion`. A 409 means the draft changed elsewhere and is never silently overwritten.
+- Revisions use the server's positive signed 32-bit integer range (1–2147483647). The last revision remains readable and deletable; updating it is disabled and the operator can explicitly use **Farklı kaydet** to preserve the existing draft. No automatic new draft or retry occurs.
+- Successful POST/PUT acknowledgements must contain the exact submitted ordered identity lines and the expected next revision. A mismatched acknowledgement is not treated as a successful save.
 - **Son taslağı geri yükle** calls GET `/api/v1/identity-drafts/recent?merchantId&storeId&terminalId`. This works even after app restart without storing sensitive local identifiers, after the operator reauthenticates and selects the same trusted terminal.
 - Existing nonempty basket requires a second confirmation before replacement; 404 preserves the list; network ambiguity and timeout never trigger an automatic save retry.
 - Backend responses and request lines are strictly validated as `{barcode,stockCode,description,quantity}` only; status must be **UNPRICED**. Any extra price/amount/tax/payment field, duplicate barcodes, invalid quantity or mismatched tenant scope is rejected.
