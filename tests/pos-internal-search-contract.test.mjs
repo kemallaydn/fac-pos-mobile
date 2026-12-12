@@ -58,10 +58,21 @@ test('invalid source scope/query/paging refuses request before transport', async
     {...scope, storeId: 'wrong'}, {...scope, terminalId: 'wrong'},
     {...scope, query: ''}, {...scope, query: 'a'},
     {...scope, query: ' Elma'}, {...scope, query: 'Elma\n'},
+    {...scope, query: 'El\u0080ma'}, {...scope, query: 'El\u009fma'},
+    {...scope, query: 'El\ud800ma'}, {...scope, query: 'El\udc00ma'},
     {...scope, page: -1}, {...scope, limit: 21},
     {...scope, accessToken: 'evil\nHeader'},
   ]) await assert.rejects(api.searchInternalCatalog(bad), wrong('CONFIGURATION'));
   assert.equal(calls, 0);
+});
+
+test('valid supplementary Unicode survives search URL encoding unchanged', async () => {
+  const query = 'G\u0131da \ud83c\udf4e';
+  const api = make(async url => {
+    assert.equal(new URL(url).searchParams.get('query'), query);
+    return respond(found);
+  });
+  assert.deepEqual(await api.searchInternalCatalog({...scope, query}), found);
 });
 
 test('foreign rows, price/stock/authorized fields and invalid pagination fail closed', async () => {
