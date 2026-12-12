@@ -80,6 +80,7 @@ export default function InternalCatalogResultPicker({
   const filter = localFilter.value;
   const currentFilter = useRef('');
   const [focused, setFocused] = useState<Choice | null>(null);
+  const liveFocus = useRef<Choice | null>(null);
   const [selection, setSelection] = useState<Choice | null>(null);
   const liveChoice = useRef<Choice | null>(null);
   const generation = useRef(0);
@@ -93,6 +94,8 @@ export default function InternalCatalogResultPicker({
     priorQuery.current = serverQuery;
     generation.current++;
     resultSetGeneration.current++;
+    liveFocus.current = null;
+    liveChoice.current = null;
   }
   const renderedGeneration = generation.current;
   const renderedResultSetGeneration = resultSetGeneration.current;
@@ -118,6 +121,7 @@ export default function InternalCatalogResultPicker({
     // A fresh state object forces the new action epoch to render even when
     // multiple edits batch back to the original string (A -> B -> A).
     setLocalFilter({value});
+    liveFocus.current = null;
     setFocused(null);
     liveChoice.current = null;
     setSelection(null);
@@ -125,10 +129,16 @@ export default function InternalCatalogResultPicker({
 
   function move(delta: 1 | -1) {
     if (generation.current !== renderedGeneration || visible.length === 0) return;
-    const index = currentFocused === null ? (delta === 1 ? -1 : 0) :
-      visible.findIndex(p => p.id === currentFocused.id);
-    const next = (index + delta + visible.length) % visible.length;
-    setFocused({id: visible[next].id, epoch: renderedGeneration});
+    // Keyboard events can be batched before React renders the new focus.
+    // Advance the live, generation-owned cursor instead of captured render state.
+    const cursor = liveFocus.current;
+    const index = cursor?.epoch === renderedGeneration
+      ? visible.findIndex(p => p.id === cursor.id) : -1;
+    const start = index < 0 ? (delta === 1 ? -1 : 0) : index;
+    const next = (start + delta + visible.length) % visible.length;
+    const choice = {id: visible[next].id, epoch: renderedGeneration};
+    liveFocus.current = choice;
+    setFocused(choice);
     liveChoice.current = null;
     setSelection(null);
   }
@@ -139,6 +149,7 @@ export default function InternalCatalogResultPicker({
         !visible.some(p => p.id === id)) return;
     const choice = {id, epoch: renderedGeneration};
     liveChoice.current = choice;
+    liveFocus.current = choice;
     setFocused(choice);
     setSelection(choice);
   }
@@ -147,9 +158,11 @@ export default function InternalCatalogResultPicker({
     if (keyName === 'ArrowDown' || keyName === 'Down') move(1);
     else if (keyName === 'ArrowUp' || keyName === 'Up') move(-1);
     else if (keyName === 'Enter' || keyName === 'Return') {
-      if (currentFocused) choose(currentFocused.id);
+      const cursor = liveFocus.current;
+      if (cursor?.epoch === renderedGeneration) choose(cursor.id);
     } else if (keyName === 'Escape' || keyName === 'Esc') {
       if (generation.current !== renderedGeneration) return;
+      liveFocus.current = null;
       setFocused(null);
       liveChoice.current = null;
       setSelection(null);

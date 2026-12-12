@@ -2095,3 +2095,8 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-10 | POS-MOB-054 daily sales report action admission
 
 - Bind both standard and cash-detail manual report actions to the current rendered scope, day, foreground and generation. Consume admitted action before dispatch; reject callbacks from prior renders, scope/date A-B-A and disabled/loading renders. Retain explicit fresh retry, exact monetary rendering, recovery checklist and no financial authority. Three Jest cases authored (light/dark stale action coverage and initial/fresh retry); local/device tests NOT RUN, exact-head JS/source CI required.
+
+
+## 2026-12-12 | LEG-014 #80 | Batched local keyboard cursor
+
+- Read-only local identity picker handles multiple same-render arrow/Enter events against the live generation-bound focus, clears focus on Escape/filter/page replacement and keeps stale-result callbacks inert. Three Jest regressions authored (light/dark, touch+keyboard); full local suite NOT RUN; exact-head JS and Source Contracts required. No network/basket/financial changes. Real keyboard/device and staging acceptance remain open. [Session](docs/agent/sessions/2026-12-12-internal-picker-keyboard-batch.md).
