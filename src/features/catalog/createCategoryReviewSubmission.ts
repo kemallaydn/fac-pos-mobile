@@ -1,5 +1,5 @@
 import {
-  canonicalPosApiOrigin, type createPosApiClient,
+  canonicalPosApiOrigin, validIsoDate, type createPosApiClient,
   type InternalCategoryReviewEvidence, type InternalCategoryReviewSubmission,
   type InternalCategoryReviewSubmissionReceipt,
 } from '../../infrastructure/http/PosApiClient';
@@ -84,7 +84,7 @@ function exactEvidence(value: InternalCategoryReviewEvidence, scope: CategoryRev
       id(value.storeId) !== scope.storeId || id(value.categoryId) !== pending.categoryId ||
       value.version !== String(Number(pending.expectedVersion) + 1) ||
       value.decision !== pending.decision || value.status !== 'REVIEW_ONLY_UNVERIFIED' ||
-      typeof value.recordedAt !== 'string' || !Number.isFinite(Date.parse(value.recordedAt))) {
+      !validIsoDate(value.recordedAt)) {
     throw new Error('Category review evidence mismatch');
   }
   return Object.freeze({requestId: pending.requestId, merchantId: scope.merchantId,
