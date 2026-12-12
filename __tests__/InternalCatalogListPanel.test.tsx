@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalCatalogListPanel from '../src/features/catalog/InternalCatalogListPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -420,6 +421,8 @@ test('stock observation history is a separate manual OWNER/MANAGER read, not cas
     listInternalProducts: listProducts,
     listInternalStockObservations: readStock,
   } as unknown as ReturnType<typeof createPosApiClient>);
+  const priorState = AppState.currentState;
+  AppState.currentState = 'active';
   const view = render(session('MANAGER'));
   try {
     expect(view.renderer.root.findAllByProps({testID: 'internal-stock-observations-panel'})
@@ -437,7 +440,10 @@ test('stock observation history is a separate manual OWNER/MANAGER read, not cas
     expect(view.renderer.root.findAllByProps({testID: 'internal-stock-observations-panel'}))
       .toHaveLength(0);
     expect(readStock).toHaveBeenCalledTimes(1);
-  } finally {act(() => view.renderer.unmount());}
+  } finally {
+    act(() => view.renderer.unmount());
+    AppState.currentState = priorState;
+  }
 });
 
 
