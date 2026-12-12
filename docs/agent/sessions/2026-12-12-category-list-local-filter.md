@@ -1,0 +1,9 @@
+# LEG-017 #81 / #327 | Local filtering of loaded category proposals
+
+## STARTED 2026-12-12 UTC
+
+Connected GitHub editor, no local checkout. Mobile main 551a7ab70f5824014ee74d027375b662f01606ef after #413 exact-head JS/source SUCCESS; post-merge main 48983480354/48983480367 queued at observation. Independent #414 category product filter head e84aee8d1b0ee846ac3119be848e5d4629d07b5c source contracts running, JS queued. Backend main fb87e20409c404902e4c2929f238f899425830c1 Verify SUCCESS; #294 Verify 48981851851 running. Frozen Home/Small/index.js @ 6e58d67e28e2383cfb5152a43b7ae5d874d92718 observes category grouping and product list dedup; local admin proposal filter is a modern navigation improvement, not legacy active taxonomy. Add local filter of loaded categories by Turkish display name or ASCII code, distinct loaded-match/empty/invalid states, preserve explicit manual pages and already opened review/identity preview. Retire stale hidden row selection callbacks when filter changes. Clear filter on refresh/error/scope/background; no automatic reads, no category publication, financial, price, stock, provider or native changes. Tests for case behavior, partial pages and stale hidden rows. Full local suite/device/staging NOT RUN; exact-head JS/source required. Keep status note separate from #414 appended hunk.
+
+## PAUSED_CI
+
+Implemented local category name/code filtering, loaded counts, distinct invalid and no-match states, manual page continuation and explicit indication that the open review is preserved when hidden. Row action revision invalidates obsolete selections immediately; no network triggered by text input. Three Jest cases authored (both themes and failure/scope), no local full suite/device/staging test. Partner #414 also corrected ASCII SKU matching independently. Require exact-head JS and source CI before squash. External and financial gates unchanged.

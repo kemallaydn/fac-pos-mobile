@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-017 #81 | Filter loaded category proposals
+
+- Local Turkish display-name and ASCII code search with loaded-match counts, distinct no-match/invalid states and explicit manual pagination. Preserve an open category review even if hidden by the list filter; retire obsolete row actions when filters change. Refresh, failure and scope reset clear the filter. Three Jest cases authored; local full suite NOT RUN, exact-head JS and Source Contracts required. No active taxonomy, payment/stock/price/provider or native authority. [Session](docs/agent/sessions/2026-12-12-category-list-local-filter.md).
+
 ## 2026-12-12 | LEG-016/018 | Internal catalog label Unicode admission
 
 - Share literal bounded Unicode label checks across three admin forms, internal product/category create and rename requests, and strict internal identity read decoders. Invalid UTF-16 and C1 controls fail before transport or display; valid Turkish and supplementary characters remain exact. Existing trim/length semantics and no-retry gates preserved. UI and API regression cases authored; full local tests NOT RUN. Partner backend #294. No native, provider, price, stock, payment or production changes. [Session](docs/agent/sessions/2026-12-12-catalog-label-unicode-mobile.md).

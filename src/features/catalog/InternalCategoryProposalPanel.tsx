@@ -3,10 +3,10 @@ import InternalCategoryProposalCreatePanel from './InternalCategoryProposalCreat
 import InternalCategoryProposalProductPanel from './InternalCategoryProposalProductPanel';
 import InternalCategoryOwnerReviewHistoryPanel from './InternalCategoryOwnerReviewHistoryPanel';
 import InternalCategoryReviewSubmissionPanel, {type CategoryReviewOperatorRuntime} from './InternalCategoryReviewSubmissionPanel';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalUnverifiedCategory,
+  createPosApiClient, isValidCatalogSearchText, PosApiFailure, type InternalUnverifiedCategory,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
 
@@ -52,6 +52,9 @@ export default function InternalCategoryProposalPanel({
   const [snapshot, setSnapshot] = useState<CategoryState>(() => empty(bound));
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
+  const filterRevision = useRef(0);
+  const renderedFilterRevision = filterRevision.current;
   const [selected, setSelected] = useState<Readonly<{
     scope: Scope; categoryId: string;
   }> | null>(null);
@@ -78,6 +81,7 @@ export default function InternalCategoryProposalPanel({
     setNotice(null);
     setBusy(false);
     setSelected(null);
+    setFilter(null);
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
     session.user.id, baseUrl, merchantId, storeId, role]);
 
@@ -91,6 +95,7 @@ export default function InternalCategoryProposalPanel({
       setNotice(null);
       setBusy(false);
       setSelected(null);
+      setFilter(null);
     });
     return () => subscription.remove();
   }, []);
@@ -103,6 +108,14 @@ export default function InternalCategoryProposalPanel({
   const view = snapshot.scope === bound ? snapshot : empty(bound);
   const visibleNotice = notice?.scope === bound ? notice.text : '';
   const hasNext = view.loaded && view.hasNext && view.page < 1000;
+  const filterText = filter?.scope === bound ? filter.text : '';
+  const filterValid = isValidCatalogSearchText(filterText);
+  const needle = filterValid ? filterText.trim() : '';
+  const nameNeedle = needle.toLocaleLowerCase('tr-TR');
+  const codeNeedle = needle.toLowerCase();
+  const displayed = !filterValid ? [] : !needle ? view.categories :
+    view.categories.filter(item => item.displayName.toLocaleLowerCase('tr-TR').includes(nameNeedle) ||
+      item.code.toLowerCase().includes(codeNeedle));
 
   const styles = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border,
@@ -112,6 +125,10 @@ export default function InternalCategoryProposalPanel({
     item: {borderTopWidth: 1, borderTopColor: palette.border,
       paddingVertical: space.sm, marginTop: space.sm},
     itemTitle: {color: palette.ink, fontSize: 15, fontWeight: '700'},
+    filter: {color: palette.ink, backgroundColor: palette.surfaceAlt,
+      borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      minHeight: layoutTokens.minTouchTarget, paddingHorizontal: space.md,
+      fontSize: 16, marginTop: space.md},
     button: {backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border,
       borderRadius: 10, minHeight: layoutTokens.minTouchTarget,
       paddingHorizontal: space.md, marginTop: space.md,
@@ -140,6 +157,13 @@ export default function InternalCategoryProposalPanel({
   const canUseRenderedAction = () => isCurrent() && !busy && !pending.current &&
     generation.current === renderedGeneration;
 
+  function editFilter(text: string) {
+    if (!canUseRenderedAction() || !view.loaded) return;
+    // Retire old row actions immediately, even before React commits the filter.
+    filterRevision.current++;
+    setFilter({scope: bound, text});
+  }
+
   async function load(more: boolean) {
     if (!canUseRenderedAction() || (more && (!view.loaded || !hasNext))) return;
     const requestedPage = more ? view.page + 1 : 0;
@@ -150,6 +174,7 @@ export default function InternalCategoryProposalPanel({
     if (!more) {
       setSnapshot(empty(bound));
       setSelected(null);
+      setFilter(null);
     }
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -184,6 +209,7 @@ export default function InternalCategoryProposalPanel({
       // Fail closed. Never display an old proposal page after denied/invalid/network.
       setSnapshot(empty(bound));
       setSelected(null);
+      setFilter(null);
       setNotice({scope: bound, text: describe(error)});
     } finally {
       if (epoch === generation.current && isCurrent()) {
@@ -215,7 +241,36 @@ export default function InternalCategoryProposalPanel({
           Bu işletmede onaysız kategori önerisi bulunamadı.
         </Text>
       ) : null}
-      {view.categories.map(item => (
+      {view.loaded && view.categories.length > 0 ? (
+        <>
+          <TextInput testID="internal-category-proposal-filter"
+            accessibilityLabel="Yüklenen kategorilerde ad veya kod ara"
+            placeholder="Yüklenen kategorilerde ara" placeholderTextColor={palette.muted}
+            value={filterText} onChangeText={editFilter} maxLength={64}
+            autoCorrect={false} autoCapitalize="none" editable={!busy} style={styles.filter}/>
+          <Text testID="internal-category-proposal-count"
+            accessibilityLiveRegion="polite" style={styles.hint}>
+            {displayed.length + ' / ' + view.categories.length + ' yüklenen kategori'}
+          </Text>
+          {hasNext ? <Text style={styles.hint}>
+            Arama yalnızca yüklenen kategorileri kapsar. Diğer sayfaları manuel getir.
+          </Text> : null}
+          {!filterValid ? (
+            <Text testID="internal-category-proposal-invalid-filter"
+              accessibilityLiveRegion="polite" style={styles.notice}>Geçersiz arama metni.</Text>
+          ) : displayed.length === 0 ? (
+            <Text testID="internal-category-proposal-no-match" style={styles.hint}>
+              Yüklenen kategorilerde eşleşme yok.
+            </Text>
+          ) : null}
+          {selected?.scope === bound && !displayed.some(row => row.id === selected.categoryId) ? (
+            <Text testID="internal-category-proposal-hidden-selection" style={styles.hint}>
+              Filtre dışında kalan açık kategori incelemesi korunuyor.
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+      {displayed.map(item => (
         <View key={item.id} testID={'internal-category-proposal-item-' + item.id}
           style={styles.item}>
           <Text style={styles.itemTitle}>{item.displayName} · {item.code}</Text>
@@ -226,8 +281,8 @@ export default function InternalCategoryProposalPanel({
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
             onPress={() => {
-              if (!canUseRenderedAction() ||
-                  !view.categories.some(row => row.id === item.id &&
+              if (!canUseRenderedAction() || renderedFilterRevision !== filterRevision.current ||
+                  !displayed.some(row => row.id === item.id &&
                     row.code === item.code &&
                     row.status === 'PROPOSED_UNVERIFIED') ||
                   item.merchantId.toLowerCase() !== merchantId.toLowerCase()) return;

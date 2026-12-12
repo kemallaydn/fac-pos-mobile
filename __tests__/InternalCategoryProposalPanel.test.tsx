@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalCategoryProposalPanel from '../src/features/catalog/InternalCategoryProposalPanel';
+import InternalCategoryProposalProductPanel from '../src/features/catalog/InternalCategoryProposalProductPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type InternalUnverifiedCategory,
@@ -383,5 +384,104 @@ test.each([
     await act(async () => {view.button('internal-category-proposal-refresh').props.onPress();});
     expect(view.rows()).toHaveLength(0);
     expect(JSON.stringify(view.renderer.toJSON())).toContain('doğrulanamadı');
+  } finally {view.close();}
+});
+
+test.each(['light','dark'] as const)(
+  '%s category list filters Turkish names and ASCII codes without changing an open review', async scheme => {
+    const first: InternalUnverifiedCategory[] = [
+      category,
+      ...Array.from({length: 19}, (_, i) => ({
+        ...category,
+        id: String(i + 1).padStart(8, '0') + '-0000-4000-8000-000000000001',
+        code: i === 0 ? 'DRINKS' : 'CAT_' + i,
+        displayName: i === 0 ? 'İçecek' : 'Kategori ' + i,
+      })),
+    ];
+    const extra: InternalUnverifiedCategory = {
+      ...category, id:'5642e806-7713-4f49-ad84-1d0fe41a73b5',
+      code:'HOT_DRINKS', displayName:'Sıcak içecek',
+    };
+    const list = jest.fn().mockResolvedValueOnce(page(first,0,true))
+      .mockResolvedValueOnce(page([extra],1,false))
+      .mockResolvedValueOnce(page([category]));
+    const products = setClient(list);
+    const view = render(session(), scheme);
+    const nodes = (id:string) => view.renderer.root.findAllByProps({testID:id});
+    const field = () => view.renderer.root.findByProps({testID:'internal-category-proposal-filter'});
+    const edit = (text:string) => act(() => field().props.onChangeText(text));
+    const refresh = async () => {await act(async () => {
+      view.button('internal-category-proposal-refresh').props.onPress();
+    });};
+    try {
+      expect(nodes('internal-category-proposal-filter')).toHaveLength(0);
+      await refresh();
+      act(() => view.button('internal-category-proposal-products-open-'+categoryId).props.onPress());
+      const oldOpen = view.button('internal-category-proposal-products-open-'+first[1].id).props.onPress;
+      const oldEdit = field().props.onChangeText;
+      expect(nodes('internal-category-proposal-selected-previews').length).toBeGreaterThan(0);
+      edit('gıda');
+      expect(view.rows().length).toBeGreaterThan(0);
+      expect(nodes('internal-category-proposal-item-'+first[1].id)).toHaveLength(0);
+      act(() => oldOpen());
+      expect(view.renderer.root.findByType(InternalCategoryProposalProductPanel).props.category.id)
+        .toBe(categoryId);
+      expect(nodes('internal-category-proposal-hidden-selection')).toHaveLength(0);
+      edit('drinks');
+      expect(nodes('internal-category-proposal-item-'+first[1].id).length).toBeGreaterThan(0);
+      expect(view.rows()).toHaveLength(0);
+      expect(nodes('internal-category-proposal-hidden-selection').length).toBeGreaterThan(0);
+      expect(nodes('internal-category-proposal-selected-previews').length).toBeGreaterThan(0);
+      edit('sıcak içecek');
+      expect(nodes('internal-category-proposal-no-match').length).toBeGreaterThan(0);
+      expect(nodes('internal-category-proposal-empty')).toHaveLength(0);
+      expect(list).toHaveBeenCalledTimes(1);
+      await act(async () => {view.button('internal-category-proposal-more').props.onPress();});
+      expect(field().props.value).toBe('sıcak içecek');
+      expect(nodes('internal-category-proposal-item-'+extra.id).length).toBeGreaterThan(0);
+      expect(JSON.stringify(view.renderer.toJSON())).toContain('1 / 21 yüklenen kategori');
+      act(() => oldEdit('Elma'));
+      expect(field().props.value).toBe('sıcak içecek');
+      edit('bad\u0080');
+      expect(nodes('internal-category-proposal-invalid-filter').length).toBeGreaterThan(0);
+      expect(nodes('internal-category-proposal-item-'+extra.id)).toHaveLength(0);
+      edit('');
+      expect(JSON.stringify(view.renderer.toJSON())).toContain('21 / 21 yüklenen kategori');
+      expect(products).not.toHaveBeenCalled();
+      expect(list).toHaveBeenCalledTimes(2);
+      await refresh();
+      expect(field().props.value).toBe('');
+      expect(nodes('internal-category-proposal-selected-previews')).toHaveLength(0);
+      expect(list).toHaveBeenCalledTimes(3);
+    } finally {view.close();}
+  },
+);
+
+test('category filter resets on failed read and session round trip', async () => {
+  const list = jest.fn().mockResolvedValueOnce(page([category]))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'))
+    .mockResolvedValueOnce(page([category]));
+  setClient(list);
+  const initial=session(),view=render(initial);
+  const nodes=(id:string)=>view.renderer.root.findAllByProps({testID:id});
+  const field=()=>view.renderer.root.findByProps({testID:'internal-category-proposal-filter'});
+  const refresh=async()=>{await act(async()=>{view.button('internal-category-proposal-refresh').props.onPress();});};
+  try {
+    await refresh();
+    const oldEdit=field().props.onChangeText;
+    act(()=>oldEdit('gıda'));
+    await refresh();
+    expect(nodes('internal-category-proposal-filter')).toHaveLength(0);
+    expect(nodes('internal-category-proposal-notice').length).toBeGreaterThan(0);
+    await refresh();
+    expect(field().props.value).toBe('');
+    act(()=>oldEdit('gıda'));
+    expect(field().props.value).toBe('');
+    const retained=field().props.onChangeText;
+    view.update({...initial,accessToken:'MEMORY_B'});
+    view.update(initial);
+    act(()=>retained('gıda'));
+    expect(nodes('internal-category-proposal-filter')).toHaveLength(0);
+    expect(list).toHaveBeenCalledTimes(3);
   } finally {view.close();}
 });
