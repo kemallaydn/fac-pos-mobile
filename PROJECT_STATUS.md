@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-136 #159 | Current-scope navigation events
+
+- Reuse the shell's existing native event scope to retire navigation and quick Fiyat Gör actions across logout, login, store/origin and route transitions. Recheck current canonical role and expiry before opening a route. Four shell Jest cases authored (same-tick transitions, same-user relogin/store replacement, role downgrade and expiry). Existing local preview/undo behavior and financial restrictions unchanged. Full local JS/device/staging NOT RUN; require exact-head JS and Source Contracts. [Session](docs/agent/sessions/2026-12-12-scoped-navigation-events.md).
+
 ## 2026-12-12 | LEG-017 #81 | Filter loaded category proposals
 
 - Local Turkish display-name and ASCII code search with loaded-match counts, distinct no-match/invalid states and explicit manual pagination. Preserve an open category review even if hidden by the list filter; retire obsolete row actions when filters change. Refresh, failure and scope reset clear the filter. Three Jest cases authored; local full suite NOT RUN, exact-head JS and Source Contracts required. No active taxonomy, payment/stock/price/provider or native authority. [Session](docs/agent/sessions/2026-12-12-category-list-local-filter.md).
