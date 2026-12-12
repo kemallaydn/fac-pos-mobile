@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-142 #162 / POS-UX-006 #174 | Fiyat Gör local request duration
+
+- Reuse the existing bounded local lookup clock on the independent Fiyat Gör screen. Show approximate completion duration for the current authorized identity lookup and network timeout/unavailable outcome only; denied/configuration errors do not show timing. Clear on edit, new request, terminal refresh/selection and scope change; reject superseded async completions. No additional HTTP, logs, telemetry, native/device/financial/provider authority or SLA claim. Four Jest regressions authored, full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required. [Session](docs/agent/sessions/2026-12-12-price-lookup-local-duration.md).
+
 ## 2026-12-12 | LEG-136 #159 | Current-scope navigation events
 
 - Reuse the shell's existing native event scope to retire navigation and quick Fiyat Gör actions across logout, login, store/origin and route transitions. Recheck current canonical role and expiry before opening a route. Four shell Jest cases authored (same-tick transitions, same-user relogin/store replacement, role downgrade and expiry). Existing local preview/undo behavior and financial restrictions unchanged. Full local JS/device/staging NOT RUN; require exact-head JS and Source Contracts. [Session](docs/agent/sessions/2026-12-12-scoped-navigation-events.md).

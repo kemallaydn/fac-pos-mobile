@@ -3,6 +3,7 @@ import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
 import InternalProductSearchDialog from '../catalog/InternalProductSearchDialog';
+import {captureLookupClockMs, getLookupDurationMs} from '../catalog/catalogLookupDurationModel';
 import ReadOnlyIdentityNetworkNotice from '../network/ReadOnlyIdentityNetworkNotice';
 import {
   shouldOfferIdentityReadRetry, scopedIdentityRetryVisible,
@@ -116,6 +117,9 @@ export default function PriceLookupPanel({
   const [barcode, setBarcode] = useState('');
   const barcodeIntent = useBarcodeReadIntent(barcode);
   const [found, setFound] = useState<FoundIdentity | null>(null);
+  const [lookupDuration, setLookupDuration] = useState<Readonly<{
+    version: number; milliseconds: number;
+  }> | null>(null);
   const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,6 +149,7 @@ export default function PriceLookupPanel({
     setTerminalId('');
     setBarcode('');
     setFound(null);
+    setLookupDuration(null);
     setNotice('');
     setRetryScope(null);
     setBusy(false);
@@ -180,6 +185,8 @@ export default function PriceLookupPanel({
     inTerminalEpoch() && canSelectTerminal(selectedTerminal) &&
     sessionHasValidScope(session) && isPriceLookupBarcode(barcode) && !busy && !loadingTerminals &&
     activeLookup.current === null;
+  const visibleLookupDuration = canLookup && lookupDuration?.version === renderedRequest
+    ? lookupDuration.milliseconds : null;
   // Focus recovery is independent of a populated barcode; never use it as
   // scanner/financial authority. The terminal must be server-eligible.
   const canRefocus = scopeMatches && !!selectedTerminal &&
@@ -200,6 +207,7 @@ export default function PriceLookupPanel({
     setTerminalId('');
     setBarcode('');
     setFound(null);
+    setLookupDuration(null);
     setNotice('');
     setRetryScope(null);
     setLoadingTerminals(true);
@@ -235,6 +243,7 @@ export default function PriceLookupPanel({
     setTerminalId(selected.id);
     setBarcode('');
     setFound(null);
+    setLookupDuration(null);
     setBusy(false);
     setNotice('');
     setRetryScope(null);
@@ -250,6 +259,7 @@ export default function PriceLookupPanel({
     activeLookup.current = null;
     setBarcode(value);
     setFound(null);
+    setLookupDuration(null);
     setBusy(false);
     setNotice('');
     setRetryScope(null);
@@ -283,8 +293,14 @@ export default function PriceLookupPanel({
     publishLookup();
     setBusy(true);
     setFound(null);
+    setLookupDuration(null);
     setNotice('');
     setRetryScope(null);
+    const startedAt = captureLookupClockMs();
+    const recordDuration = () => {
+      const milliseconds = getLookupDurationMs(startedAt, captureLookupClockMs());
+      setLookupDuration(milliseconds === null ? null : {version, milliseconds});
+    };
     try {
       const response = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
@@ -294,6 +310,7 @@ export default function PriceLookupPanel({
         barcode: requestedBarcode,
       });
       if (!isCurrent(version, session, store)) return;
+      recordDuration();
       const outcome = decidePriceLookup(response, requestedBarcode);
       if (outcome.kind === 'FOUND') {
         setFound({
@@ -306,6 +323,7 @@ export default function PriceLookupPanel({
     } catch (error) {
       if (isCurrent(version, session, store)) {
         setNotice(describeFailure(error));
+        if (shouldOfferIdentityReadRetry(error)) recordDuration();
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: store.merchantId, storeId: store.storeId,
           baseUrl, terminalId: requestedTerminal, barcode: requestedBarcode,
@@ -401,6 +419,15 @@ export default function PriceLookupPanel({
           {notice ? (
             <Text testID="price-lookup-notice"
               accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+          ) : null}
+          {visibleLookupDuration !== null ? (
+            <Text testID="price-lookup-duration" style={s.intro}
+              accessibilityRole="text"
+              accessibilityLabel={'Son sunucu ürün sorgusu yaklaşık ' +
+                visibleLookupDuration + ' milisaniye. Okuyucu süresi dahil değil.'}>
+              {'Son sunucu ürün sorgusu yaklaşık ' + visibleLookupDuration +
+                ' ms. Okuyucu süresi dahil değil.'}
+            </Text>
           ) : null}
           {showNetworkRetry ? (
             <ReadOnlyIdentityNetworkNotice
