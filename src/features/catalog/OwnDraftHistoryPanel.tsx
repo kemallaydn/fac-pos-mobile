@@ -85,14 +85,15 @@ export default function OwnDraftHistoryPanel({
   latestScope.current = {session, baseUrl, store, terminalId};
   const linesRef = useRef(lines);
   linesRef.current = lines;
+  const retireMountedRequests = useCallback(() => {
+    mounted.current = false;
+    generation.current++;
+    listVersion.current++;
+  }, []);
   useEffect(() => {
     mounted.current = true;
-    return () => {
-      mounted.current = false;
-      generation.current++;
-      listVersion.current++;
-    };
-  }, []);
+    return retireMountedRequests;
+  }, [retireMountedRequests]);
   useEffect(() => {
     // A preview is a transient confirmation, never a persisted local draft.
     // Invalidate in-flight restore reads when the app loses foreground.
