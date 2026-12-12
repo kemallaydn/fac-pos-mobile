@@ -837,6 +837,20 @@ function decodeCatalogIdentity(value: unknown): CatalogIdentityResult {
 }
 
 
+/** Match the backend ISO-control restriction and require valid URI encoding. */
+export function isValidInternalCatalogSearchQuery(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length < 2 || value.length > 64 ||
+      value !== value.trim() || /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
+    return false;
+  }
+  try {
+    encodeURIComponent(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Shared strict identity-only page decoder for manager and terminal search. */
 function decodeInternalIdentityProductPage(
   value: unknown, input: Readonly<{merchantId: string; storeId: string}>,
@@ -3041,9 +3055,7 @@ export function createPosApiClient(options: PosApiOptions) {
       if (!input || typeof input.merchantId !== 'string' || !UUID.test(input.merchantId) ||
           typeof input.storeId !== 'string' || !UUID.test(input.storeId) ||
           typeof input.terminalId !== 'string' || !UUID.test(input.terminalId) ||
-          typeof input.query !== 'string' || input.query.length < 2 ||
-          input.query.length > 64 || input.query !== input.query.trim() ||
-          /[\u0000-\u001f\u007f]/.test(input.query)) {
+          !isValidInternalCatalogSearchQuery(input.query)) {
         throw new PosApiFailure('CONFIGURATION');
       }
       const page = input.page ?? 0;
