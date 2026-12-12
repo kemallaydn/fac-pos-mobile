@@ -132,3 +132,65 @@ test('401, 403, 409 conflict and network uncertainty are never saved successes',
     throw new Error('socket failed');
   }).saveIdentityDraft({...scope,lines:[item]}), kind('NETWORK_UNAVAILABLE'));
 });
+
+
+test('save acknowledgement must contain exactly the ordered submitted identity lines', async () => {
+  const second = {barcode:'000002', stockCode:'SKU-2', description:'İncir 🍎', quantity:1};
+  const lines = [item, second];
+  for (const expectedVersion of [undefined, 3]) {
+    const input = {...scope, lines, ...(expectedVersion === undefined ? {} : {draftId, expectedVersion})};
+    const correct = {...snapshot, items:lines, version:expectedVersion === undefined ? 1 : 4};
+    for (const returned of [
+      [second,item], [item], [item,{...second, quantity:2}],
+      [item,{...second, barcode:'000003'}],
+      [item,{...second, stockCode:'DIFFERENT'}],
+      [item,{...second, description:'Diğer'}],
+    ]) {
+      let calls = 0;
+      await assert.rejects(api(async () => {
+        calls++;
+        return response({...correct, items:returned});
+      }).saveIdentityDraft(input), kind('INVALID_RESPONSE'));
+      assert.equal(calls,1);
+    }
+    assert.deepEqual(await api(async () => response(correct)).saveIdentityDraft(input), correct);
+  }
+});
+
+test('draft revisions are bounded int32; final revision remains readable and deletable', async () => {
+  const max = 2147483647;
+  let calls = 0;
+  const client = api(async (url, init) => {
+    calls++;
+    if (init.method === 'DELETE') {
+      assert.equal(new URL(url).searchParams.get('expectedVersion'), String(max));
+      return {ok:true,status:204};
+    }
+    return response({...snapshot, version:max});
+  });
+  for (const expectedVersion of [max,max+1,Number.MAX_SAFE_INTEGER]) {
+    await assert.rejects(client.saveIdentityDraft({...scope,draftId,expectedVersion,lines:[item]}),
+      kind('CONFIGURATION'));
+  }
+  for (const expectedVersion of [max+1,Number.MAX_SAFE_INTEGER]) {
+    await assert.rejects(client.deleteIdentityDraft({...scope,draftId,expectedVersion}),
+      kind('CONFIGURATION'));
+  }
+  assert.equal(calls,0);
+  assert.equal((await client.saveIdentityDraft({...scope,draftId,expectedVersion:max-1,lines:[item]})).version,max);
+  assert.equal((await client.getIdentityDraft({...scope,draftId})).version,max);
+  assert.equal((await client.recentIdentityDraft(scope)).version,max);
+  await client.deleteIdentityDraft({...scope,draftId,expectedVersion:max});
+  assert.equal(calls,4);
+  for (const version of [max+1,Number.MAX_SAFE_INTEGER]) {
+    await assert.rejects(api(async()=>response({...snapshot,version})).recentIdentityDraft(scope),
+      kind('INVALID_RESPONSE'));
+    await assert.rejects(api(async()=>response({drafts:[{
+      draftId,version,itemCount:1,status:'UNPRICED',updatedAt:snapshot.updatedAt,
+    }]})).ownIdentityDraftHistory(scope),kind('INVALID_RESPONSE'));
+  }
+  const history = await api(async()=>response({drafts:[{
+    draftId,version:max,itemCount:1,status:'UNPRICED',updatedAt:snapshot.updatedAt,
+  }]})).ownIdentityDraftHistory(scope);
+  assert.equal(history.drafts[0].version,max);
+});
