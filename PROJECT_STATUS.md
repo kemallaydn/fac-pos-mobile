@@ -1,3 +1,7 @@
+## 2026-12-12 | POS-ARCH-003 #327 | Stock observation action generation
+
+- Reject stale or disabled refresh/more callbacks and reads in inactive native app state; keep fresh manual pagination, duplicate detection and UNVERIFIED history semantics. Three Jest cases authored (both themes, background); full local tests NOT RUN; exact-head JS/source required. No stock or financial authority. [Session](docs/agent/sessions/2026-12-12-stock-history-action-epoch.md).
+
 ## 2026-12-12 | LEG-021 #85 | Toplu doğrulama eylemi tekilliği
 
 - Admit only enabled, current-generation barcode batch verification actions. Consumed, disabled and A->B->A retained callbacks cannot replace a newer preview or start an unintended GET. Retire on cancellation, edits, scope/lines/background invalidation; explicit final verification preserved. Three Jest regressions authored; full local suite NOT RUN; require exact-head JS and Source Contracts. Physical device/staging and all financial gates unchanged. [Session](docs/agent/sessions/2026-12-12-batch-verify-action-epoch.md).
