@@ -58,10 +58,47 @@ test('invalid source scope/query/paging refuses request before transport', async
     {...scope, storeId: 'wrong'}, {...scope, terminalId: 'wrong'},
     {...scope, query: ''}, {...scope, query: 'a'},
     {...scope, query: ' Elma'}, {...scope, query: 'Elma\n'},
+    {...scope, query: 'El\u0080ma'}, {...scope, query: 'El\u009fma'},
+    {...scope, query: 'El\ud800ma'}, {...scope, query: 'El\udc00ma'},
     {...scope, page: -1}, {...scope, limit: 21},
     {...scope, accessToken: 'evil\nHeader'},
   ]) await assert.rejects(api.searchInternalCatalog(bad), wrong('CONFIGURATION'));
   assert.equal(calls, 0);
+});
+
+test('valid supplementary Unicode survives search URL encoding unchanged', async () => {
+  const query = 'G\u0131da \ud83c\udf4e';
+  const api = make(async url => {
+    assert.equal(new URL(url).searchParams.get('query'), query);
+    return respond(found);
+  });
+  assert.deepEqual(await api.searchInternalCatalog({...scope, query}), found);
+});
+
+const manager = {
+  accessToken: scope.accessToken, merchantId: scope.merchantId,
+  storeId: scope.storeId, page: 0, limit: 2,
+};
+
+test('invalid optional manager filter never reaches HTTP or becomes a URIError', async () => {
+  let calls = 0;
+  const api = make(async () => {calls++; return respond(found);});
+  for (const query of [null, 0, ' Elma', 'Elma ', 'a\nb', 'a\u007fb',
+    'a\u0080b', 'a\u009fb', 'a\ud800', '\udc00b', 'a'.repeat(63) + '🍎']) {
+    await assert.rejects(api.listInternalProducts({...manager, query}), wrong('CONFIGURATION'));
+  }
+  assert.equal(calls, 0);
+});
+
+test('manager filter remains optional and permits one character and 64 UTF-16 units', async () => {
+  const requests = [];
+  const api = make(async url => {requests.push(new URL(url)); return respond(found);});
+  const queries = [undefined, '', 'İ', 'Gıda 🍎 & +', 'ş'.repeat(62) + '🍎'];
+  for (const query of queries) {
+    assert.deepEqual(await api.listInternalProducts({...manager, query}), found);
+  }
+  assert.deepEqual(requests.map(url => url.searchParams.getAll('query')),
+    queries.map(query => query ? [query] : []));
 });
 
 test('foreign rows, price/stock/authorized fields and invalid pagination fail closed', async () => {

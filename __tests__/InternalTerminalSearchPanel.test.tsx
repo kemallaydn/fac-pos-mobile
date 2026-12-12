@@ -116,7 +116,8 @@ test('untrusted short or blank query cannot issue request', () => {
   const fetch=jest.fn(); setClient(fetch);
   const view=render();
   try {
-    for (const q of ['', 'a', ' Elma', 'Elma ', 'El\nma']) {
+    for (const q of ['', 'a', ' Elma', 'Elma ', 'El\nma',
+      'El\u0080ma', 'El\u009fma', 'El\ud800ma', 'El\udc00ma']) {
       view.type(q);
       expect(view.button('internal-terminal-search-submit').props.disabled).toBe(true);
     }
