@@ -1,3 +1,8 @@
+## 2026-12-12 | LEG-009 | Tam barkodla dahili ürün sorgulama
+
+- Refs #77, #79 and #327. Add an explicit exact barcode mode to the internal product search dialog. The existing scoped lookup preserves single-character codes and leading zeros. Switch, edit and scope changes revoke prior results. A same-render scanner edit and Enter can submit once. Distinguish absence, access denial, disabled route and malformed results. No basket action or fallback.
+- Node 24 --experimental-strip-types --test tests/pos-internal*.test.mjs passed 14/14 synthetic client checks. Four Jest cases added for the panel including both themes, late reads and terminal changes. Exact PR JS and source checks required. Real device, scanner, staging and financial acceptance remain open. [Session](docs/agent/sessions/2026-12-12-internal-barcode-lookup.md).
+
 ## 2026-12-12 | LEG-017 #81 | Strict owner review timestamps
 
 - Mobile #399 merged as e95c8ec9a42d7bb5a5a708021458defe5c18a769 after exact-head JS, Source Contracts and Android debug SUCCESS. Post-merge checks were pending at start. The new narrow repair shares the existing strict ISO instant validator between history GET, POST receipt, exact receipt GET and coordinator evidence validation. Impossible dates, normalized midnight and date-only values are rejected; original durable obligation and explicit GET-only recovery remain intact. Valid offset/fraction handling unchanged.

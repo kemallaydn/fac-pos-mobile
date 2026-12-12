@@ -513,3 +513,101 @@ test('consumed search action stays retired after failure but a fresh retry works
     expect(v.notice()).toHaveLength(0);
   } finally {v.dispose();}
 });
+
+function barcodeClient(lookup: jest.Mock) {
+  const search = jest.fn();
+  const legacy = jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    lookupInternalCatalog: lookup, searchInternalCatalog: search, lookupCatalog: legacy,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  return {search, legacy};
+}
+const matched = (barcode: string) => ({
+  status: 'FOUND', item: {barcode, stockCode: 'ELMA.01', description: 'Yeşil Elma'},
+});
+
+test.each(['light', 'dark'] as const)(
+  '%s explicit exact mode handles a scanner edit + Enter once, without fallback or basket',
+  async scheme => {
+    const lookup = jest.fn().mockResolvedValue(matched('0007'));
+    const {search, legacy} = barcodeClient(lookup);
+    const v = render(session(), scheme);
+    try {
+      act(() => v.button('internal-terminal-exact-mode').props.onPress());
+      expect(lookup).not.toHaveBeenCalled();
+      const input = v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props;
+      const enter = () => input.onSubmitEditing({nativeEvent:{text:'0007'}});
+      await act(async () => {input.onChangeText('0007'); enter(); enter();});
+      await act(async () => {enter();});
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(lookup).toHaveBeenCalledWith({
+        accessToken:'MEMORY_A', merchantId, storeId, terminalId, barcode:'0007',
+      });
+      const ui = JSON.stringify(v.renderer.toJSON());
+      expect(ui).toContain('Barkod: 0007');
+      expect(ui).toContain('SKU: ELMA.01');
+      expect(ui).toContain('Yeşil Elma');
+      expect(ui).not.toMatch(/catalog-add-button|internal-terminal-search-more/);
+      expect(legacy).not.toHaveBeenCalled();
+      expect(search).not.toHaveBeenCalled();
+      v.type('0008');
+      expect(JSON.stringify(v.renderer.toJSON())).not.toContain('Yeşil Elma');
+    } finally {v.dispose();}
+  },
+);
+
+test('single-character exact lookup distinguishes NOT_FOUND, denied, disabled and mismatched reads', async () => {
+  const lookup = jest.fn().mockResolvedValueOnce({status:'NOT_FOUND',item:null})
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN',403))
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR',404))
+    .mockResolvedValueOnce(matched('different'))
+    .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'));
+  const {search, legacy} = barcodeClient(lookup);
+  const v = render(session('MANAGER'));
+  try {
+    act(() => v.button('internal-terminal-exact-mode').props.onPress());
+    for (const raw of ['', ' 12', '1 2', '😀', '1\n2', 'x'.repeat(65)]) {
+      v.type(raw);
+      expect(v.button('internal-terminal-search-submit').props.disabled).toBe(true);
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    v.type('0');
+    for (const text of ['bulunamadı','yetkisi geçersiz','sunucuda kapalı',
+      'kimliği doğrulanamadı','Bağlantı yok']) {
+      await act(async () => {v.button('internal-terminal-search-submit').props.onPress();});
+      const ui = JSON.stringify(v.renderer.toJSON());
+      expect(ui).toContain(text);
+      expect(ui).not.toContain('Yeşil Elma');
+    }
+    expect(lookup).toHaveBeenCalledTimes(5);
+    expect(search).not.toHaveBeenCalled();
+    expect(legacy).not.toHaveBeenCalled();
+  } finally {v.dispose();}
+});
+
+test('switching modes twice or terminals revokes old scan handlers and delayed identity', async () => {
+  let finish!: (value: ReturnType<typeof matched>) => void;
+  const wait = new Promise<ReturnType<typeof matched>>(resolve => {finish = resolve;});
+  const lookup = jest.fn().mockReturnValue(wait);
+  const {search} = barcodeClient(lookup);
+  const owner = session('OWNER');
+  const v = render(owner);
+  const toggle = () => act(() => v.button('internal-terminal-exact-mode').props.onPress());
+  try {
+    toggle();
+    v.type('0007');
+    const old = v.renderer.root.findByProps({testID:'internal-terminal-search-input'}).props;
+    act(() => {old.onSubmitEditing();});
+    toggle();
+    toggle();
+    v.type('0007');
+    await act(async () => {old.onSubmitEditing(); finish(matched('0007')); await wait;});
+    expect(JSON.stringify(v.renderer.toJSON())).not.toContain('Yeşil Elma');
+    const press = v.button('internal-terminal-search-submit').props.onPress;
+    v.update(owner, store, 'f99f1ed9-a3ab-4fb2-8f5d-6effc79c660d');
+    await act(async () => {press();});
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(search).not.toHaveBeenCalled();
+  } finally {v.dispose();}
+});
