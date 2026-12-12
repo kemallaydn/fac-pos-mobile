@@ -74,6 +74,11 @@
 - React Native Jest tests cover light/dark explicit Enter, in-flight multiple Enter, stale query response and cashier role revocation. No price/stock/quote/cart/payment output.
 - Real Android IME, scanner hardware, TalkBack, device/staging and legacy caller parity NOT RUN/NOT ACCEPTED; #79 and epic #327 remain OPEN. Local JS tests NOT RUN; require exact-head JavaScript baseline + Source Contracts CI SUCCESS before merge.
 
+## 2026-12-12 | LEG-018 | Strict terminal search Unicode boundary
+
+- The terminal identity search panel and HTTP client share one validator. Reject C0/C1 controls and malformed UTF-16 before request construction, preserving existing trimmed 2..64 UTF-16 length and valid Turkish/supplementary Unicode. No raw URIError, request, authorization or financial behavior change. Manager optional search remains outside this narrow repair.
+- Four HTTP Jest cases and four UI input cases added; source contract includes malformed inputs and valid supplementary Unicode round trip. Isolated exact helper TypeScript strict compilation PASS, 21/21 validator and URI round-trip cases PASS. Full app/Jest/source CI and device/staging NOT RUN locally; require exact-head JS/Source Contracts SUCCESS and compatible main. Shared HTTP file changes are independent of #400 timestamp hunks. [Session](docs/agent/sessions/2026-12-12-leg-018-search-unicode.md).
+
 ## 2026-12-08 | LEG-014 internal terminal search keyboard Enter (PARTIAL)
 
 - [Mobile PR #367](https://github.com/kemallaydn/fac-pos-mobile/pull/367), refs LEG-014 [#80](https://github.com/kemallaydn/fac-pos-mobile/issues/80), LEG-013 #79 and backend #178. Existing attested-terminal internal product search is already wired, so no duplicate API/client/finance route was created.
