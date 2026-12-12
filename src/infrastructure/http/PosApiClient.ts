@@ -578,7 +578,7 @@ const AUDIT_ACTIONS = new Set<OwnerAuditAction>([
 ]);
 const AUDIT_INSTANT_PATTERN =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
-function validIsoDate(value: unknown): value is string {
+export function validIsoDate(value: unknown): value is string {
   if (typeof value !== 'string' || value.length < 20 || value.length > 40) return false;
   const match = AUDIT_INSTANT_PATTERN.exec(value);
   if (!match || !Number.isFinite(Date.parse(value))) return false;
@@ -2153,8 +2153,7 @@ export function createPosApiClient(options: PosApiOptions) {
               (item.decision !== 'READY_FOR_FURTHER_VERIFICATION' &&
                item.decision !== 'NEEDS_REVISION') ||
               item.status !== 'REVIEW_ONLY_UNVERIFIED' ||
-              typeof item.recordedAt !== 'string' ||
-              !Number.isFinite(Date.parse(item.recordedAt))) {
+              !validIsoDate(item.recordedAt)) {
             throw new PosApiFailure('INVALID_RESPONSE');
           }
           lastVersion = Number(item.version);
@@ -2218,8 +2217,7 @@ export function createPosApiClient(options: PosApiOptions) {
           review.version !== expectedNextVersion ||
           review.decision !== decision ||
           review.status !== 'REVIEW_ONLY_UNVERIFIED' ||
-          typeof review.recordedAt !== 'string' ||
-          !Number.isFinite(Date.parse(review.recordedAt))) {
+          !validIsoDate(review.recordedAt)) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       return {replayed: value.replayed, review: {
