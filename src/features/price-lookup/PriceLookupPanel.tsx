@@ -120,6 +120,9 @@ export default function PriceLookupPanel({
   const [lookupDuration, setLookupDuration] = useState<Readonly<{
     version: number; milliseconds: number;
   }> | null>(null);
+  const [supportCode, setSupportCode] = useState<Readonly<{
+    version: number; requestId: string; kind: 'terminals' | 'lookup';
+  }> | null>(null);
   const {notice, setNotice} = useTerminalScopedNotice(terminalViewScope, inTerminalEpoch);
   const [retryScope, setRetryScope] = useState<IdentityReadRetryScope | null>(null);
   const [busy, setBusy] = useState(false);
@@ -150,6 +153,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setLookupDuration(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     setBusy(false);
@@ -187,6 +191,11 @@ export default function PriceLookupPanel({
     activeLookup.current === null;
   const visibleLookupDuration = canLookup && lookupDuration?.version === renderedRequest
     ? lookupDuration.milliseconds : null;
+  const visibleSupportCode = supportCode?.version === renderedRequest &&
+    !!session && !!store && inTerminalEpoch() && sessionHasValidScope(session) &&
+    !busy && !loadingTerminals &&
+    (supportCode.kind === 'terminals' || canLookup)
+    ? supportCode.requestId : null;
   // Focus recovery is independent of a populated barcode; never use it as
   // scanner/financial authority. The terminal must be server-eligible.
   const canRefocus = scopeMatches && !!selectedTerminal &&
@@ -208,6 +217,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setLookupDuration(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     setLoadingTerminals(true);
@@ -225,7 +235,12 @@ export default function PriceLookupPanel({
         setNotice('Bu mağazada sorgu için yetkili terminal bulunamadı.');
       }
     } catch (error) {
-      if (isCurrent(version, session, store)) setNotice(describeEligibleTerminalListFailure(error));
+      if (isCurrent(version, session, store)) {
+        setNotice(describeEligibleTerminalListFailure(error));
+        if (error instanceof PosApiFailure && error.diagnosticRequestId) {
+          setSupportCode({version, requestId: error.diagnosticRequestId, kind: 'terminals'});
+        }
+      }
     } finally {
       if (isCurrent(version, session, store)) setLoadingTerminals(false);
     }
@@ -244,6 +259,7 @@ export default function PriceLookupPanel({
     setBarcode('');
     setFound(null);
     setLookupDuration(null);
+    setSupportCode(null);
     setBusy(false);
     setNotice('');
     setRetryScope(null);
@@ -260,6 +276,7 @@ export default function PriceLookupPanel({
     setBarcode(value);
     setFound(null);
     setLookupDuration(null);
+    setSupportCode(null);
     setBusy(false);
     setNotice('');
     setRetryScope(null);
@@ -294,6 +311,7 @@ export default function PriceLookupPanel({
     setBusy(true);
     setFound(null);
     setLookupDuration(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     const startedAt = captureLookupClockMs();
@@ -323,6 +341,9 @@ export default function PriceLookupPanel({
     } catch (error) {
       if (isCurrent(version, session, store)) {
         setNotice(describeFailure(error));
+        if (error instanceof PosApiFailure && error.diagnosticRequestId) {
+          setSupportCode({version, requestId: error.diagnosticRequestId, kind: 'lookup'});
+        }
         if (shouldOfferIdentityReadRetry(error)) recordDuration();
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: store.merchantId, storeId: store.storeId,
@@ -419,6 +440,12 @@ export default function PriceLookupPanel({
           {notice ? (
             <Text testID="price-lookup-notice"
               accessibilityLiveRegion="polite" style={s.warning}>{notice}</Text>
+          ) : null}
+          {visibleSupportCode ? (
+            <Text testID="price-lookup-support-code" selectable
+              accessibilityLiveRegion="polite" style={s.intro}>
+              {'Destek istek kodu: ' + visibleSupportCode}
+            </Text>
           ) : null}
           {visibleLookupDuration !== null ? (
             <Text testID="price-lookup-duration" style={s.intro}
