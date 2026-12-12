@@ -48,6 +48,7 @@ export default function InternalStockObservationPanel({
   const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
+  const renderedGeneration = generation.current;
   const pending = useRef(false);
   const allowed = () => {
     const merchant = session.context.merchants.find(m => m.id === merchantId);
@@ -55,7 +56,8 @@ export default function InternalStockObservationPanel({
       (merchant?.role === 'OWNER' || merchant?.role === 'MANAGER') &&
       merchant.stores.some(store => store.id === storeId);
   };
-  const isCurrent = () => scopeRef.current === bound && allowed() &&
+  const isCurrent = () => AppState.currentState === 'active' &&
+    scopeRef.current === bound && allowed() &&
     session.accessToken === bound.bearer &&
     session.accessTokenExpiresAt === bound.expiresAt &&
     session.user.id === bound.userId &&
@@ -119,8 +121,9 @@ export default function InternalStockObservationPanel({
   }
 
   async function load(more: boolean) {
-    if (!isCurrent() || pending.current ||
-        (more && !hasNext)) return;
+    // A native callback may arrive after its request or another page has completed.
+    if (!isCurrent() || busy || pending.current ||
+        renderedGeneration !== generation.current || (more && !hasNext)) return;
     const requestedPage = more ? view.page + 1 : 0;
     const epoch = ++generation.current;
     pending.current = true;
