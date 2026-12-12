@@ -41,6 +41,8 @@ command = [
     './gradlew', '--no-daemon', '--console=plain', '--stacktrace',
     '--max-workers=2', ':app:assembleDebug', ':app:lintDebug',
     '-PreactNativeArchitectures=arm64-v8a,x86_64',
+    '-PfacPosHoldReviewSubmission=false',
+    '-PfacPosCategoryReviewSubmission=false',
 ]
 process = subprocess.Popen(command, start_new_session=True)
 
