@@ -4,7 +4,7 @@ import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-nati
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, isValidInternalCatalogSearchQuery, PosApiFailure,
-  type InternalProductListItem,
+  type CatalogIdentityItem, type InternalProductListItem,
 } from '../../infrastructure/http/PosApiClient';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
@@ -25,11 +25,13 @@ type Scope = Readonly<{
 type Page = Readonly<{
   scope: Scope; query: string; loaded: boolean;
   page: number; hasNext: boolean; products: readonly InternalProductListItem[];
+  match?: CatalogIdentityItem;
 }>;
 const empty = (scope: Scope): Page => ({
   scope, query: '', loaded: false, page: 0, hasNext: false, products: [],
 });
 const validQuery = isValidInternalCatalogSearchQuery;
+const BARCODE = /^[A-Za-z0-9._-]{1,64}$/;
 
 function describe(error: unknown): string {
   if (!(error instanceof PosApiFailure)) return 'Dahili ürün araması yapılamadı.';
@@ -66,6 +68,9 @@ export default function InternalTerminalSearchPanel({
     scopeRef.current = proposed;
   }
   const scope = scopeRef.current;
+  const [mode, setMode] = useState({exact: false});
+  const liveMode = useRef(mode);
+  const editIntent = useRef<number | null>(null);
   const [query, setQuery] = useState('');
   const queryRef = useRef('');
   const intentRef = useRef(0);
@@ -88,9 +93,10 @@ export default function InternalTerminalSearchPanel({
       session.context.merchants.find(m => m.id === scope.merchantId)?.role === scope.role;
   };
   // A native Enter event may arrive before the dialog's AppState dismissal.
-  const current = () => scopeRef.current === scope && allowed() &&
+  const current = () => scopeRef.current === scope && liveMode.current === mode && allowed() &&
     AppState.currentState === 'active';
   const reset = () => {
+    editIntent.current = null;
     generation.current++;
     intentRef.current++;
     pending.current = false;
@@ -101,6 +107,8 @@ export default function InternalTerminalSearchPanel({
     setBusy(false);
   };
   useEffect(() => {
+    liveMode.current = {exact: false};
+    setMode(liveMode.current);
     reset();
   // Session/store/terminal changes are revocations, not background refreshes.
   }, [session, session.accessToken, session.accessTokenExpiresAt, session.context,
@@ -119,8 +127,17 @@ export default function InternalTerminalSearchPanel({
     scopeRef.current = {...scopeRef.current};
   }, []);
 
+  function switchMode() {
+    if (!current() || renderedIntent !== intentRef.current) return;
+    liveMode.current = {exact: !mode.exact};
+    setMode(liveMode.current);
+    reset();
+  }
+
   function edit(value: string) {
-    if (!current()) return;
+    if (!current() || (mode.exact && renderedIntent !== intentRef.current &&
+        editIntent.current !== renderedIntent)) return;
+    editIntent.current = renderedIntent;
     generation.current++;
     intentRef.current++;
     pending.current = false;
@@ -131,16 +148,25 @@ export default function InternalTerminalSearchPanel({
     setBusy(false);
   }
 
-  const canSearch = current() && validQuery(query) && !busy && !pending.current;
-  const canMore = canSearch && visiblePage.loaded &&
+  const canSearch = current() && (mode.exact ? BARCODE.test(query) : validQuery(query)) &&
+    !busy && !pending.current;
+  const canMore = !mode.exact && canSearch && visiblePage.loaded &&
     visiblePage.query === query && visiblePage.hasNext && visiblePage.page < 1000;
 
-  async function load(more: boolean) {
-    if (!current() || !canSearch || pending.current ||
-        renderedIntent !== intentRef.current ||
-        queryRef.current !== query || !validQuery(query) || (more && !canMore)) return;
+  async function load(more: boolean, submittedText?: string) {
+    if (!current() || pending.current || busy || (more && !canMore)) return;
+    // A keyboard wedge can finish editing and submit within the same render.
+    // Only the exact text from that edit can use its still-live input handler.
+    const sameEdit = mode.exact && !more && editIntent.current === renderedIntent &&
+      submittedText === queryRef.current;
+    if (!sameEdit && (!canSearch || renderedIntent !== intentRef.current ||
+        queryRef.current !== query)) return;
+    const requested = queryRef.current;
+    if (mode.exact && (!BARCODE.test(requested) ||
+        (submittedText !== undefined && submittedText !== requested))) return;
     // Consume this render's action before starting the request. A delayed
     // native callback must not replay an earlier page after a newer success.
+    editIntent.current = null;
     intentRef.current++;
     const requestedPage = more ? visiblePage.page + 1 : 0;
     const epoch = ++generation.current;
@@ -149,9 +175,25 @@ export default function InternalTerminalSearchPanel({
     setNotice(null);
     if (!more) setPage(empty(scope));
     try {
-      const response = await createPosApiClient({
+      const api = createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
-      }).searchInternalCatalog({
+      });
+      if (mode.exact) {
+        const result = await api.lookupInternalCatalog({
+          accessToken: session.accessToken, merchantId: store.merchantId,
+          storeId: store.storeId, terminalId, barcode: requested,
+        });
+        if (generation.current !== epoch || !current() || queryRef.current !== requested) return;
+        if (result.status === 'FOUND' && result.item?.barcode === requested) {
+          setPage({...empty(scope), query: requested, loaded: true, match: result.item});
+        } else if (result.status === 'NOT_FOUND' && result.item === null) {
+          setPage({...empty(scope), query: requested, loaded: true});
+        } else {
+          throw new PosApiFailure('INVALID_RESPONSE');
+        }
+        return;
+      }
+      const response = await api.searchInternalCatalog({
         accessToken: session.accessToken, merchantId: store.merchantId,
         storeId: store.storeId, terminalId, query, page: requestedPage, limit: 20,
       });
@@ -169,9 +211,9 @@ export default function InternalTerminalSearchPanel({
       setPage({scope, query, loaded: true, page: requestedPage,
         hasNext: response.hasNext, products: [...previous, ...response.products]});
     } catch (error) {
-      if (generation.current !== epoch || !current() || queryRef.current !== query) return;
+      if (generation.current !== epoch || !current() || queryRef.current !== requested) return;
       setPage(empty(scope));
-      setNotice({scope, text: describe(error), query});
+      setNotice({scope, text: describe(error), query: requested});
     } finally {
       if (generation.current === epoch && current()) {
         pending.current = false;
@@ -183,6 +225,8 @@ export default function InternalTerminalSearchPanel({
   if (!allowed()) return null;
   const rows = current() && visiblePage.loaded && visiblePage.query === query
     ? visiblePage.products : [];
+  const match = current() && mode.exact && visiblePage.query === query
+    ? visiblePage.match : undefined;
   const styles = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.lg},
@@ -208,27 +252,51 @@ export default function InternalTerminalSearchPanel({
         Yalnız ürün adı, SKU ve barkod kimliği. Fiyat, stok, KDV ve satış yetkisi yok.
         Sonuç sepete eklenmez.
       </Text>
-      <TextInput testID="internal-terminal-search-input"
-        accessibilityLabel="Ürün adı, SKU veya barkod ara"
+      <Pressable testID="internal-terminal-exact-mode" accessibilityRole="switch"
+        accessibilityLabel="Yalnızca tam barkodla ara"
+        accessibilityState={{checked: mode.exact}}
+        onPress={switchMode} style={styles.button}>
+        <Text style={styles.buttonLabel}>
+          {mode.exact ? 'Tam barkod araması açık' : 'Tam barkodla ara'}
+        </Text>
+      </Pressable>
+      <TextInput key={mode.exact ? 'barcode' : 'keyword'} testID="internal-terminal-search-input"
+        accessibilityLabel={mode.exact ? 'Tam barkod' : 'Ürün adı, SKU veya barkod ara'}
         value={query} onChangeText={edit} maxLength={64}
         editable={current()}
-        onSubmitEditing={() => {void load(false);}}
+        onSubmitEditing={event => {void load(false, event?.nativeEvent?.text);}}
         returnKeyType="search"
         autoCapitalize="none" autoCorrect={false}
-        placeholder="Ürün adı, SKU veya barkod"
+        placeholder={mode.exact ? 'Barkodu okut veya yaz' : 'Ürün adı, SKU veya barkod'}
         placeholderTextColor={palette.muted} style={styles.input}/>
+      {mode.exact && !!query && !BARCODE.test(query) ? (
+        <Text style={styles.notice} accessibilityLiveRegion="polite">
+          Barkodda yalnızca A-Z, a-z, rakam, nokta, tire ve alt çizgi kullanılabilir.
+        </Text>
+      ) : null}
       <Pressable testID="internal-terminal-search-submit"
         accessibilityRole="button" disabled={!canSearch}
         accessibilityState={{disabled: !canSearch}}
         onPress={() => {void load(false);}}
         style={[styles.button, !canSearch && styles.disabled]}>
-        <Text style={styles.buttonLabel}>{busy ? 'Aranıyor…' : 'Dahili ürünleri ara'}</Text>
+        <Text style={styles.buttonLabel}>{busy ? 'Aranıyor…' :
+          (mode.exact ? 'Barkodu sorgula' : 'Dahili ürünleri ara')}</Text>
       </Pressable>
       {!!message ? (
         <Text testID="internal-terminal-search-notice"
           accessibilityLiveRegion="polite" style={styles.notice}>{message}</Text>
       ) : null}
-      {visiblePage.loaded && visiblePage.query === query && rows.length === 0 ? (
+      {match ? (
+        <View testID="internal-terminal-exact-result" style={styles.card}
+          accessible accessibilityLiveRegion="polite">
+          <Text style={styles.title}>{match.description}</Text>
+          <Text style={styles.hint}>{'SKU: ' + match.stockCode}</Text>
+          <Text selectable style={styles.hint}>{'Barkod: ' + match.barcode}</Text>
+          <Text style={styles.hint}>Fiyat ve stok doğrulanmadı. Sepete eklenmedi.</Text>
+        </View>
+      ) : null}
+      {current() && visiblePage.loaded && visiblePage.query === query &&
+          !match && rows.length === 0 ? (
         <Text testID="internal-terminal-search-empty" style={styles.hint}>
           Etkin ürün kimliği bulunamadı.
         </Text>
