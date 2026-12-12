@@ -13,3 +13,7 @@ Start commit 4dd912a67db15a3b4c841bd2c07af3fb68b4b7ed. Preview one line per scan
 ## PAUSED_CI
 
 Node 24 --experimental-strip-types --test tests/barcode-batch-model.test.mjs passed 8/8 including distinct leading-zero aliases, stripped extra fields and the quantity cap. Added three panel tests for both themes, stale approvals and removing the final barcode. No local full app, staging, hardware or provider run. Review the GitHub PR head and both required JS and source workflows before squash. Verify post-merge main and record final evidence on PR. Broader acceptance remains open.
+
+## PAUSED_CI 2026-12-12T12:34:43Z
+
+Run 48974516798 passed type checks, lint and 1,942 existing tests. Three new cases failed on teardown because the preceding native AppState mock no longer supplied a removable subscription. Supply and restore it per case. No production changes. Recheck both workflows on the new head before squash.

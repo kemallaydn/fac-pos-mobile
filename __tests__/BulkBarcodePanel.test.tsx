@@ -360,9 +360,15 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
+function listenDuringBatchPreview() {
+  return jest.spyOn(AppState, 'addEventListener').mockImplementation(() =>
+    ({remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>));
+}
+
 test.each(['light','dark'] as const)(
   '%s batch correction removes every scan of one product and retires the old approval',
   async scheme => {
+    const subscription = listenDuringBatchPreview();
     apiSuccess.mockClear();
     jest.mocked(createPosApiClient).mockReturnValue({
       lookupCatalog: apiSuccess,
@@ -397,11 +403,15 @@ test.each(['light','dark'] as const)(
       expect(add).toHaveBeenCalledWith([milk]);
       expect(apiSuccess).toHaveBeenCalledTimes(4);
       expect(original).toEqual([{...apple,quantity:4}]);
-    } finally {act(() => v.renderer.unmount());}
+    } finally {
+      act(() => v.renderer.unmount());
+      subscription.mockRestore();
+    }
   },
 );
 
 test('removing the last barcode clears approval without a new lookup or basket action', async () => {
+  const subscription = listenDuringBatchPreview();
   apiSuccess.mockClear();
   jest.mocked(createPosApiClient).mockReturnValue({
     lookupCatalog: apiSuccess,
@@ -416,5 +426,8 @@ test('removing the last barcode clears approval without a new lookup or basket a
     expect(v.renderer.root.findAllByProps({testID:'catalog-batch-apply'})).toHaveLength(0);
     expect(apiSuccess).toHaveBeenCalledTimes(1);
     expect(add).not.toHaveBeenCalled();
-  } finally {act(() => v.renderer.unmount());}
+  } finally {
+    act(() => v.renderer.unmount());
+    subscription.mockRestore();
+  }
 });
