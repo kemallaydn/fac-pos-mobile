@@ -1,8 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
-  createPosApiClient, PosApiFailure, type InternalCategoryProposalProductIdentity,
+  createPosApiClient, isValidCatalogSearchText, PosApiFailure, type InternalCategoryProposalProductIdentity,
   type InternalUnverifiedCategory,
 } from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope, type PosSessionSnapshot} from '../session/posSessionModel';
@@ -65,6 +65,7 @@ export default function InternalCategoryProposalProductPanel({
   const [snapshot, setSnapshot] = useState<Page>(() => empty(bound));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [filter, setFilter] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
   const mounted = useRef(true);
@@ -89,6 +90,7 @@ export default function InternalCategoryProposalProductPanel({
     generation.current++;
     pending.current = false;
     setSnapshot(empty(scopeRef.current));
+    setFilter(null);
     setBusy(false);
     setNotice(null);
   };
@@ -121,16 +123,31 @@ export default function InternalCategoryProposalProductPanel({
   const page = snapshot.scope === bound ? snapshot : empty(bound);
   const message = notice?.scope === bound ? notice.message : '';
   const canMore = page.loaded && page.hasNext && page.page < 1000;
+  const filterText = filter?.scope === bound ? filter.text : '';
+  const filterValid = isValidCatalogSearchText(filterText);
+  const needle = filterValid ? filterText.trim().toLocaleLowerCase('tr-TR') : '';
+  const displayed = !filterValid ? [] : !needle ? page.products :
+    page.products.filter(item => [item.description, item.sku].some(value =>
+      value.toLocaleLowerCase('tr-TR').includes(needle)));
+
+  function editFilter(text: string) {
+    if (!current() || busy || pending.current || !page.loaded ||
+        renderedGeneration !== generation.current) return;
+    setFilter({scope: bound, text});
+  }
 
   async function load(more: boolean) {
-    if (!current() || pending.current || renderedGeneration !== generation.current ||
+    if (!current() || busy || pending.current || renderedGeneration !== generation.current ||
         (more && !canMore)) return;
     const requestedPage = more ? page.page + 1 : 0;
     const ticket = ++generation.current;
     pending.current = true;
     setBusy(true);
     setNotice(null);
-    if (!more) setSnapshot(empty(bound));
+    if (!more) {
+      setSnapshot(empty(bound));
+      setFilter(null);
+    }
     try {
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
@@ -165,6 +182,7 @@ export default function InternalCategoryProposalProductPanel({
     } catch (error) {
       if (ticket !== generation.current || !current()) return;
       setSnapshot(empty(bound));
+      setFilter(null);
       setNotice({scope: bound, message: describe(error)});
     } finally {
       if (ticket === generation.current && current()) {
@@ -182,6 +200,10 @@ export default function InternalCategoryProposalProductPanel({
     row: {borderColor: palette.border, borderTopWidth: 1,
       marginTop: space.md, paddingVertical: space.sm},
     name: {color: palette.ink, fontSize: 15, fontWeight: '700'},
+    filter: {color: palette.ink, backgroundColor: palette.surfaceAlt,
+      borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      minHeight: layoutTokens.minTouchTarget, paddingHorizontal: space.md,
+      fontSize: 16, marginTop: space.md},
     button: {backgroundColor: palette.surfaceAlt, borderColor: palette.border,
       borderRadius: 10, borderWidth: 1, minHeight: layoutTokens.minTouchTarget,
       alignItems: 'center', justifyContent: 'center',
@@ -212,7 +234,32 @@ export default function InternalCategoryProposalProductPanel({
           Bu ONAYSIZ kategoriye bağlı aktif ürün kimliği bulunamadı.
         </Text>
       ) : null}
-      {page.products.map(item => (
+      {page.loaded && page.products.length > 0 ? (
+        <>
+          <TextInput testID="internal-category-proposal-products-filter"
+            accessibilityLabel="Yüklenen ürünlerde ad veya SKU ara"
+            placeholder="Yüklenen ürünlerde ara" placeholderTextColor={palette.muted}
+            value={filterText} onChangeText={editFilter} maxLength={64}
+            autoCorrect={false} autoCapitalize="none" editable={!busy}
+            style={styles.filter}/>
+          <Text testID="internal-category-proposal-products-count"
+            accessibilityLiveRegion="polite" style={styles.hint}>
+            {displayed.length + ' / ' + page.products.length + ' yüklenen ürün'}
+          </Text>
+          {canMore ? (
+            <Text style={styles.hint}>Arama yalnızca yüklenen ürünleri kapsar. Diğer sayfaları manuel getir.</Text>
+          ) : null}
+          {!filterValid ? (
+            <Text testID="internal-category-proposal-products-invalid-filter"
+              accessibilityLiveRegion="polite" style={styles.warning}>Geçersiz arama metni.</Text>
+          ) : displayed.length === 0 ? (
+            <Text testID="internal-category-proposal-products-no-match" style={styles.hint}>
+              Yüklenen ürünlerde eşleşme yok.
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+      {displayed.map(item => (
         <View key={item.proposalId}
           testID={'internal-category-proposal-products-item-' + item.productId}
           style={styles.row}>
