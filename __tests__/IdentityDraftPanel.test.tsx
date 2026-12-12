@@ -422,3 +422,41 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test('exhausted draft remains intact and only explicit save-as creates a fresh revision', async () => {
+  const exhausted = {...snapshot, version:2147483647};
+  const changed = {...item, quantity:3};
+  const freshId = '399f7bc9-3d72-4f9d-b595-47dc982fd985';
+  const saveIdentityDraft = jest.fn().mockResolvedValueOnce({
+    ...snapshot,draftId:freshId,items:[changed],
+  }).mockResolvedValueOnce({
+    ...snapshot,draftId:freshId,version:2,items:[{...changed,quantity:4}],
+  });
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render([changed],jest.fn(),exhausted);
+  try {
+    expect(view.button('identity-draft-save').props.disabled).toBe(true);
+    expect(view.button('identity-draft-save-as').props.disabled).toBe(false);
+    expect(view.renderer.root.findByProps({testID:'identity-draft-revision-exhausted'}).props.children)
+      .toContain('farklı kaydet');
+    await act(async()=>{view.button('identity-draft-save').props.onPress();});
+    expect(saveIdentityDraft).not.toHaveBeenCalled();
+    await act(async()=>{view.button('identity-draft-save-as').props.onPress();});
+    expect(saveIdentityDraft).toHaveBeenNthCalledWith(1,{
+      accessToken:session.accessToken,merchantId,storeId,terminalId,lines:[changed],
+    });
+    expect(view.button('identity-draft-save').props.disabled).toBe(false);
+    expect(view.renderer.root.findAllByProps({testID:'identity-draft-revision-exhausted'})).toHaveLength(0);
+    const next = {...changed,quantity:4};
+    view.update([next]);
+    await act(async()=>{view.button('identity-draft-save').props.onPress();});
+    expect(saveIdentityDraft).toHaveBeenNthCalledWith(2,{
+      accessToken:session.accessToken,merchantId,storeId,terminalId,
+      draftId:freshId,expectedVersion:1,lines:[next],
+    });
+    expect(view.onReplace).not.toHaveBeenCalled();
+  } finally {act(()=>view.renderer.unmount());}
+});
