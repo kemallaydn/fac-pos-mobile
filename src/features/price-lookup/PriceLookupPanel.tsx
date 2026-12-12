@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
+import InternalProductSearchDialog from '../catalog/InternalProductSearchDialog';
 import ReadOnlyIdentityNetworkNotice from '../network/ReadOnlyIdentityNetworkNotice';
 import {
   shouldOfferIdentityReadRetry, scopedIdentityRetryVisible,
@@ -121,6 +122,7 @@ export default function PriceLookupPanel({
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const requestVersion = useRef(0);
+  const renderedRequest = requestVersion.current;
   const activeLookup = useRef<number | null>(null);
   const terminalLoader = useRef(createEligibleTerminalLoader());
   const currentContext = useRef({session, store, baseUrl});
@@ -249,6 +251,16 @@ export default function PriceLookupPanel({
     setBusy(false);
     setNotice('');
     setRetryScope(null);
+  }
+
+  function startNextBarcode() {
+    if (!canRefocus || !barcode || !sessionHasValidScope(session) ||
+        !selectedTerminal || !canSelectTerminal(selectedTerminal) ||
+        !currentTerminalList() || !inCurrentTerminalSelection() ||
+        !barcodeIntent.canSubmit() || activeLookup.current !== null ||
+        requestVersion.current !== renderedRequest) return;
+    editBarcode('');
+    focusAuthorizedPriceLookupBarcode(true, barcodeInputRef.current);
   }
 
   async function lookup() {
@@ -401,6 +413,17 @@ export default function PriceLookupPanel({
               <Text style={s.foundMeta}>{'Stok kodu: ' + shown.stockCode}</Text>
               <Text style={s.foundMeta}>{'Barkod: ' + shown.barcode}</Text>
             </View>
+          ) : null}
+          {canRefocus && barcode.length > 0 ? (
+            <Pressable testID="price-lookup-next-barcode" accessibilityRole="button"
+              accessibilityHint="Önceki sonucu temizler ve barkod alanına döner"
+              onPress={startNextBarcode} style={[s.action, s.secondary]}>
+              <Text style={[s.actionText, s.secondaryText]}>Yeni barkod okut</Text>
+            </Pressable>
+          ) : null}
+          {canRefocus && !barcode && !shown ? (
+            <InternalProductSearchDialog palette={palette} baseUrl={baseUrl}
+              session={session} store={store} terminalId={terminalId}/>
           ) : null}
         </>
       )}

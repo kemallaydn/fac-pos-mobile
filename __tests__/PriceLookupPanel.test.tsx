@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -647,3 +648,89 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light','dark'] as const)(
+  '%s Fiyat Gör offers scoped internal name and exact lookup without forwarding to another route',
+  async scheme => {
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    const searchInternalCatalog = jest.fn().mockResolvedValue({
+      merchantId, storeId, page:0, limit:20, hasNext:false,
+      products:[{id:'e3064b99-cc11-480d-81fa-d624a496510a',
+        sku:'A01',description:'Yeşil elma',barcodes:['00123']}],
+    });
+    const lookupInternalCatalog = jest.fn().mockResolvedValue({
+      status:'FOUND', item:{barcode:'00123',stockCode:'A01',description:'Yeşil elma'},
+    });
+    jest.mocked(createPosApiClient).mockReturnValue({
+      eligibleTerminals, lookupCatalog, searchInternalCatalog, lookupInternalCatalog,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const {renderer,button} = mount(session,selection,scheme);
+    const press = (id:string) => button(id)!.props.onPress();
+    const type = (query:string) => renderer.root.findByProps({
+      testID:'internal-terminal-search-input',
+    }).props.onChangeText(query);
+    try {
+      expect(button('internal-product-search-open')).toBeUndefined();
+      await act(async () => {press('price-lookup-load-terminals');});
+      expect(button('internal-product-search-open')).toBeUndefined();
+      act(() => {press('price-lookup-terminal-' + terminalId);});
+      act(() => {press('internal-product-search-open');});
+      act(() => {type('elma');});
+      expect(searchInternalCatalog).not.toHaveBeenCalled();
+      await act(async () => {press('internal-terminal-search-submit');});
+      expect(searchInternalCatalog).toHaveBeenCalledWith({
+        accessToken:session.accessToken,merchantId,storeId,terminalId,
+        query:'elma',page:0,limit:20,
+      });
+      expect(JSON.stringify(renderer.toJSON())).toContain('Yeşil elma');
+      act(() => {press('internal-terminal-exact-mode');});
+      act(() => {type('00123');});
+      const submit = button('internal-terminal-search-submit')!.props.onPress;
+      await act(async () => {submit();});
+      expect(lookupInternalCatalog).toHaveBeenCalledWith({
+        accessToken:session.accessToken,merchantId,storeId,terminalId,barcode:'00123',
+      });
+      expect(JSON.stringify(renderer.toJSON())).toContain('Barkod: 00123');
+      act(() => {press('internal-product-search-close');});
+      expect(renderer.root.findByProps({testID:'price-lookup-barcode'}).props.value).toBe('');
+      expect(button('catalog-add-button')).toBeUndefined();
+      expect(renderer.root.findByProps({testID:'price-lookup-amount-unavailable'})).toBeDefined();
+      act(() => {press('internal-product-search-open');});
+      act(() => {renderer.update(<PriceLookupPanel palette={getPosPalette(scheme)}
+        baseUrl="https://pos.example.test" session={null} selectedStore={null}/>);});
+      await act(async () => {submit();});
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('Yeşil elma');
+      expect(button('internal-product-search-open')).toBeUndefined();
+      expect(lookupInternalCatalog).toHaveBeenCalledTimes(1);
+      expect(lookupCatalog).not.toHaveBeenCalled();
+    } finally {
+      act(() => renderer.unmount());
+      AppState.currentState = previous;
+    }
+  },
+);
+
+test('next barcode clears identity locally, stale reset cannot clear a newer barcode or interrupt a request', async () => {
+  const {renderer, button} = mount();
+  const input = () => renderer.root.findByProps({testID:'price-lookup-barcode'}).props;
+  try {
+    await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+    act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+    act(() => {input().onChangeText(barcode);});
+    expect(button('internal-product-search-open')).toBeUndefined();
+    const oldReset = button('price-lookup-next-barcode')!.props.onPress;
+    await act(async () => {input().onSubmitEditing(); oldReset();});
+    expect(renderer.root.findByProps({testID:'price-lookup-found'})).toBeDefined();
+    const clear = button('price-lookup-next-barcode')!.props.onPress;
+    act(() => {clear();});
+    expect(input().value).toBe('');
+    expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+    expect(renderer.root.findAllByProps({testID:'price-lookup-notice'})).toHaveLength(0);
+    expect(button('price-lookup-search')!.props.disabled).toBe(true);
+    act(() => {input().onChangeText('0001');});
+    act(() => {clear(); oldReset();});
+    expect(input().value).toBe('0001');
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+  } finally {act(() => renderer.unmount());}
+});
