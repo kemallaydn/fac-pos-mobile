@@ -390,3 +390,98 @@ test('in-place cashier role downgrade revokes basket native callbacks before rer
       .toHaveLength(0);
   } finally {act(() => renderer.unmount());}
 });
+
+
+test('retained navigation events cannot change route after logout, relogin or store replacement', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  const visible = (id: string) => renderer.root.findAllByProps({testID: id}).length > 0;
+  try {
+    const signedOut = callback('nav-operations');
+    press('fake-login');
+    press('fake-select-store');
+    act(() => signedOut());
+    expect(visible('screen-home')).toBe(true);
+    const previousPrice = callback('nav-price-lookup');
+    const previousOperations = callback('nav-operations');
+    act(() => {
+      callback('fake-logout')();
+      previousPrice();
+      previousOperations();
+    });
+    expect(visible('screen-home')).toBe(true);
+    press('fake-login');
+    press('fake-select-store');
+    act(() => {previousPrice(); previousOperations();});
+    expect(visible('screen-home')).toBe(true);
+    const previousStore = callback('nav-operations');
+    press('fake-select-other-store');
+    act(() => previousStore());
+    expect(visible('screen-home')).toBe(true);
+    press('nav-operations');
+    expect(visible('screen-operations')).toBe(true);
+    press('nav-home');
+    expect(visible('screen-home')).toBe(true);
+  } finally {act(() => renderer.unmount());}
+});
+
+test('first route transition retires other retained navigation handlers in the same batch', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+  const callback = (id: string) => renderer.root
+    .findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+  const press = (id: string) => act(() => callback(id)());
+  const visible = (id: string) => renderer.root.findAllByProps({testID: id}).length > 0;
+  try {
+    press('fake-login');
+    press('fake-select-store');
+    const oldPrice = callback('nav-price-lookup');
+    act(() => {callback('nav-operations')(); oldPrice();});
+    expect(visible('screen-operations')).toBe(true);
+    expect(visible('screen-price-lookup')).toBe(false);
+    press('nav-price-lookup');
+    expect(visible('screen-price-lookup')).toBe(true);
+    act(() => oldPrice());
+    press('nav-home');
+    expect(visible('screen-home')).toBe(true);
+    act(() => oldPrice());
+    expect(visible('screen-home')).toBe(true);
+  } finally {act(() => renderer.unmount());}
+});
+
+test.each(['role', 'expiry'] as const)(
+  'navigation rechecks current %s before opening an operational route',
+  revoked => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<PosAppShell/>);});
+    const callback = (id: string) => renderer.root
+      .findAllByProps({testID: id})
+      .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+    const press = (id: string) => act(() => callback(id)());
+    const clock = jest.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(Date.parse('2090-01-01T00:00:00Z'));
+      press('fake-login');
+      const downgrade = callback('fake-role-auditor');
+      press('fake-select-store');
+      press('nav-operations');
+      const oldPrice = callback('nav-price-lookup');
+      act(() => {
+        if (revoked === 'role') downgrade();
+        else clock.mockReturnValue(Date.parse('2100-01-01T00:00:00Z'));
+        oldPrice();
+      });
+      expect(renderer.root.findAllByProps({testID: 'screen-home'}).length).toBeGreaterThan(0);
+      expect(renderer.root.findAllByProps({testID: 'screen-price-lookup'})).toHaveLength(0);
+      expect(renderer.root.findAllByProps({testID: 'screen-operations'})).toHaveLength(0);
+    } finally {
+      clock.mockRestore();
+      act(() => renderer.unmount());
+    }
+  },
+);

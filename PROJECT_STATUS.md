@@ -1,3 +1,7 @@
+## 2026-12-12 | LEG-136 #159 | Current-scope navigation events
+
+- Reuse the shell's existing native event scope to retire navigation and quick Fiyat Gör actions across logout, login, store/origin and route transitions. Recheck current canonical role and expiry before opening a route. Four shell Jest cases authored (same-tick transitions, same-user relogin/store replacement, role downgrade and expiry). Existing local preview/undo behavior and financial restrictions unchanged. Full local JS/device/staging NOT RUN; require exact-head JS and Source Contracts. [Session](docs/agent/sessions/2026-12-12-scoped-navigation-events.md).
+
 ## 2026-12-12 | LEG-017 #81 | Filter loaded category proposals
 
 - Local Turkish display-name and ASCII code search with loaded-match counts, distinct no-match/invalid states and explicit manual pagination. Preserve an open category review even if hidden by the list filter; retire obsolete row actions when filters change. Refresh, failure and scope reset clear the filter. Three Jest cases authored; local full suite NOT RUN, exact-head JS and Source Contracts required. No active taxonomy, payment/stock/price/provider or native authority. [Session](docs/agent/sessions/2026-12-12-category-list-local-filter.md).
@@ -2145,6 +2149,10 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-12 | LEG-028 #92 | Local draft reference filter
 
 - #418 merged `c94198a8` after exact-head JS (2018/2018 Jest, TypeScript, ESLint, HTTPS) and Source Contracts SUCCESS; first failure cause not proven. This follow-up adds a literal case-insensitive UUID reference-fragment filter to the loaded owned draft page, visible match count and invalid/no-match distinction. Explicit server navigation remains independent, and page changes/refresh, deletion, scope and background clear the local filter. Editing retires old native row actions and cancels pending local confirmation/preview without network or basket mutation. Three Jest cases authored; full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts before squash. No API, financial, provider or native changes. [Session](docs/agent/sessions/2026-12-12-draft-history-reference-filter.md).
+
+## 2026-12-12 | POS-UX-006 #174 / LEG-010 #78 | Consumed Fiyat Gör read actions
+
+- Bind enabled barcode Enter/search and explicit network retry callbacks to the current request generation, and publish fresh handlers even after immediately settled identical results. Retire consumed actions; preserve fresh intentional same-barcode GET and authorized retry. Four light/dark Jest cases authored for repeated NOT_FOUND and timeout/recovery, including no price authority. Full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required. No API, financial, provider, basket or native changes. [Session](docs/agent/sessions/2026-12-12-price-lookup-consume-read.md).
 
 ## 2026-12-12 | POS-MOB-008 | Exact draft save acknowledgement and revision bounds
 

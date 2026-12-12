@@ -226,7 +226,13 @@ export default function PosAppShell() {
   }
 
   function selectRoute(requested: PosRoute) {
-    const next = resolveVisiblePosRoute(requested, availableRoutes);
+    // Menu and workspace shortcuts share the shell's native event scope.
+    // Logout, store/origin change and route transitions retire old callbacks
+    // synchronously, even before React commits the next screen.
+    if (basketScopeRef.current !== boundBasketScope ||
+        sessionRef.current !== session) return;
+    // Re-evaluate expiry and canonical role at dispatch, not only at render.
+    const next = resolveVisiblePosRoute(requested, visiblePosRoutes(session, selectedStore));
     if (next !== activeRoute) revokeBasketHandlers();
     setRoute(next);
   }

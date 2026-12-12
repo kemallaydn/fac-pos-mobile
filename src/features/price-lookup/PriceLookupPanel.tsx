@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useReducer, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
@@ -123,6 +123,8 @@ export default function PriceLookupPanel({
   const barcodeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const requestVersion = useRef(0);
   const renderedRequest = requestVersion.current;
+  // Even a synchronously settled repeated result must publish fresh handlers.
+  const [, publishLookup] = useReducer((revision: number) => revision + 1, 0);
   const activeLookup = useRef<number | null>(null);
   const terminalLoader = useRef(createEligibleTerminalLoader());
   const currentContext = useRef({session, store, baseUrl});
@@ -272,11 +274,13 @@ export default function PriceLookupPanel({
         !inTerminalEpoch() || !inCurrentTerminalSelection() ||
         !canSelectTerminal(selectedTerminal) ||
         activeLookup.current !== null || busy || loadingTerminals ||
+        requestVersion.current !== renderedRequest ||
         !sessionHasValidScope(session)) return;
     const requestedBarcode = barcode;
     const requestedTerminal = selectedTerminal.id;
     const version = ++requestVersion.current;
     activeLookup.current = version;
+    publishLookup();
     setBusy(true);
     setFound(null);
     setNotice('');
