@@ -231,7 +231,7 @@ export default function OwnDraftHistoryPanel({
   }
 
   const validFilter = referenceFilter.length === 0 ||
-    (referenceFilter.length <= 36 && /^[0-9a-f-]+$/i.test(referenceFilter));
+    (referenceFilter.length <= 36 && !/[^0-9a-f-]/i.test(referenceFilter));
   const visibleHistory = validFilter ? history?.filter(row =>
     row.draftId.toLowerCase().includes(referenceFilter.toLowerCase())) : [];
 
