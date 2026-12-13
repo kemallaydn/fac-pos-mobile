@@ -1,0 +1,5 @@
+# LEG-017 #81 / POS-ARCH-003 #327 | Foreground category read admission
+
+## STARTED | 2026-12-13 UTC
+
+Connected GitHub editor; no local checkout. Mobile main `082cba4c111d31b63d7efef8bb59d5df4a3681b3` (#430 exact-head JS 2061/2061 and Source Contracts SUCCESS). Backend main `f08e7699` 976/976 SUCCESS; #300 head `292d29b4` Verify 49123152083 running. Existing category proposal product and product category history panels revoke pending state on non-active AppState event, but their current-scope predicates do not check AppState.currentState, permitting reads or filter actions while inactive before the listener fires or after its reset. Align with InternalStockObservationPanel foreground admission. Preserve existing epoch invalidation, explicit manual-only GET, ONAYSIZ evidence, and default-off financial/production gates. Test native foreground/background race and old response rejection in each panel. Full local JS/device/staging NOT RUN; require exact-head JS and Source Contracts before squash.
