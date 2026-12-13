@@ -134,6 +134,10 @@ export default function CatalogPanel({
     terminalScope: object; terminalId: string; barcode: string;
     milliseconds: number;
   }> | null>(null);
+  const [supportCode, setSupportCode] = useState<Readonly<{
+    version: number; terminalScope: object; requestId: string;
+    kind: 'terminals' | 'lookup';
+  }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [quickScan, setQuickScan] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -241,6 +245,7 @@ export default function CatalogPanel({
     setLoadingTerminals(false);
     setFound(null);
     setBusy(false);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
@@ -270,6 +275,7 @@ export default function CatalogPanel({
     // (or a separately authorized saved draft) before the terminal changes.
     if (linesRef.current.length > 0) {
       setRetryScope(null);
+      setSupportCode(null);
       setNotice('Ürün listesi dolu. Terminal listesini yenilemeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
@@ -282,6 +288,7 @@ export default function CatalogPanel({
     setTerminalId('');
     setLoadedHistoryDraft(null);
     setFound(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
@@ -307,7 +314,13 @@ export default function CatalogPanel({
         setNotice('Bu mağazada güveni doğrulanmış etkin terminal bulunamadı.');
       }
     } catch (error) {
-      if (stillCurrent()) setNotice(describeEligibleTerminalListFailure(error));
+      if (stillCurrent()) {
+        setNotice(describeEligibleTerminalListFailure(error));
+        if (error instanceof PosApiFailure && error.diagnosticRequestId) {
+          setSupportCode({version, terminalScope: terminalViewScope,
+            requestId: error.diagnosticRequestId, kind: 'terminals'});
+        }
+      }
     } finally {
       if (stillCurrent()) setLoadingTerminals(false);
     }
@@ -318,6 +331,7 @@ export default function CatalogPanel({
         !canSelectTerminal(terminal) || terminalLoader.current.isLoading()) return;
     if (terminalId !== terminal.id && linesRef.current.length > 0) {
       setRetryScope(null);
+      setSupportCode(null);
       setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
@@ -334,6 +348,7 @@ export default function CatalogPanel({
     setBarcode('');
     setFound(null);
     setBusy(false);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
@@ -349,6 +364,7 @@ export default function CatalogPanel({
     setLookupDuration(null);
     setFound(null);
     setBusy(false);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
   }
@@ -363,6 +379,7 @@ export default function CatalogPanel({
     setLookupDuration(null);
     setBusy(false);
     setFound(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
   }
@@ -399,6 +416,7 @@ export default function CatalogPanel({
     setLookupDuration(null);
     setBusy(true);
     setFound(null);
+    setSupportCode(null);
     setNotice('');
     setRetryScope(null);
     try {
@@ -448,6 +466,10 @@ export default function CatalogPanel({
       if (belongsToCurrentScope()) {
         if (sessionHasValidScope(session)) recordCompletedDuration();
         setNotice(describeLookupError(error));
+        if (error instanceof PosApiFailure && error.diagnosticRequestId) {
+          setSupportCode({version: currentRequest, terminalScope: terminalViewScope,
+            requestId: error.diagnosticRequestId, kind: 'lookup'});
+        }
         setRetryScope(shouldOfferIdentityReadRetry(error) ? {
           session, merchantId: verifiedStore.merchantId,
           storeId: verifiedStore.storeId, baseUrl, terminalId, barcode,
@@ -479,6 +501,12 @@ export default function CatalogPanel({
     UUID.test(terminalId) && visibleTerminals.some(t =>
       t.id === terminalId && canSelectTerminal(t)) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
+  // The code identifies only the current failed read, never a financial request.
+  const visibleSupportCode = supportCode?.version === requestVersion.current &&
+    supportCode.terminalScope === terminalViewScope && inTerminalEpoch() &&
+    sessionHasValidScope(session) && !!verifiedStore && !!notice && !busy &&
+    !loadingTerminals && (supportCode.kind === 'terminals' || canLookup)
+    ? supportCode.requestId : null;
   const canRefocusBarcode = UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
     validScope: sessionHasValidScope(session),
     storeVerified: hasVerifiedStore,
@@ -584,6 +612,12 @@ export default function CatalogPanel({
               <Text style={s.warning} testID="catalog-notice"
                 accessibilityLiveRegion="polite">{notice}</Text>
             )}
+            {visibleSupportCode ? (
+              <Text testID="catalog-support-code" selectable
+                accessibilityLiveRegion="polite" style={s.hint}>
+                {'Destek istek kodu: ' + visibleSupportCode}
+              </Text>
+            ) : null}
             {visibleLookupDuration !== null ? (
               <Text testID="catalog-lookup-duration" style={s.hint}
                 accessibilityRole="text"
