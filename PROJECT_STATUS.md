@@ -1,3 +1,7 @@
+## 2026-12-13 | POS-ARCH-003 #327 | Loaded stock observation product/unit filter
+
+- Filter the loaded store history by exact product and proposed-unit UUID pair, case-insensitively. Show matching/loaded count and explicit loaded-only label; retain filter on successful manual pagination, clear on refresh/error/session/background, and restrict comparison choices to matching rows. Stable memoized rows preserve comparison across unrelated renders. Retire old filter/clear actions and disable during reads. Three Jest cases authored, per-test AppState subscription isolation; local full JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new API, stock authority, price, payment, provider or production changes. [Session](docs/agent/sessions/2026-12-13-stock-history-product-unit-filter.md).
+
 ## 2026-12-13 | LEG-144 #163 / POS-UX-045 #289 | Foreground device support sharing
 
 - Admit explicit sanitized OS share only in native foreground; revoke retained enabled and disabled gestures across foreground transitions. An outstanding native share remains single-flight until actual settlement, even if the system share sheet changes AppState. Three Jest cases authored (light/dark background race and pending sheet resume); foreground test fixtures explicitly initialized/restored. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new data, network, hardware/provider commands, price, payment or production authority. [Session](docs/agent/sessions/2026-12-13-device-support-share-foreground.md).
