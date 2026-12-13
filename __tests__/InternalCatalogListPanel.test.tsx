@@ -851,3 +851,66 @@ test.each([
     expect(list).toHaveBeenCalledTimes(1);
   } finally {act(() => view.renderer.unmount());}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s admin clear search invalidates pending GET and obsolete input actions without fetching',
+  async scheme => {
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const pending = new Promise<ReturnType<typeof page>>(resolve => {finish=resolve;});
+    const list = jest.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(page([product]));
+    setClient(list);
+    const v = render(session('MANAGER'),scheme);
+    const input = () => v.renderer.root.findByProps({testID:'internal-catalog-search'});
+    const nodes = (testID:string) => v.renderer.root.findAllByProps({testID});
+    try {
+      expect(nodes('internal-catalog-search-clear')).toHaveLength(0);
+      act(()=>{input().props.onChangeText('old-code');input().props.onSubmitEditing();});
+      expect(list).toHaveBeenCalledTimes(1);
+      const staleEdit = input().props.onChangeText;
+      const staleEnter = input().props.onSubmitEditing;
+      const staleClear = v.button('internal-catalog-search-clear').props.onPress;
+      act(()=>{staleClear();staleClear();});
+      expect(input().props.value).toBe('');
+      expect(nodes('internal-catalog-search-clear')).toHaveLength(0);
+      expect(v.button('internal-catalog-refresh').props.disabled).toBe(false);
+      act(()=>{input().props.onChangeText('000123');});
+      act(()=>{staleEdit('old-code');staleEnter();staleClear();});
+      expect(input().props.value).toBe('000123');
+      expect(list).toHaveBeenCalledTimes(1);
+      await act(async()=>{finish(page([product]));await pending;});
+      expect(v.rows()).toHaveLength(0);
+      await act(async()=>{input().props.onSubmitEditing();});
+      expect(list).toHaveBeenNthCalledWith(2,{
+        accessToken:'MEMORY_A',merchantId,storeId,page:0,limit:20,query:'000123',
+      });
+      expect(v.rows().length).toBeGreaterThan(0);
+      expect(String(nodes('internal-catalog-loaded-count')[0].props.children)).toContain('1 yüklenen ürün');
+      act(()=>{v.button('internal-catalog-manage-'+productId).props.onPress();});
+      expect(nodes('internal-product-mutation').length).toBeGreaterThan(0);
+      act(()=>{v.button('internal-catalog-search-clear').props.onPress();});
+      expect(v.rows()).toHaveLength(0);
+      expect(nodes('internal-product-mutation')).toHaveLength(0);
+      expect(nodes('internal-catalog-loaded-count')).toHaveLength(0);
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {act(()=>v.renderer.unmount());}
+  },
+);
+
+test('admin empty search result distinguishes a filter from the whole active catalog',async()=>{
+  const list=jest.fn().mockResolvedValue(page([]));setClient(list);
+  const v=render();
+  const nodes=(testID:string)=>v.renderer.root.findAllByProps({testID});
+  try{
+    act(()=>v.renderer.root.findByProps({testID:'internal-catalog-search'}).props.onChangeText('no-match'));
+    await act(async()=>v.button('internal-catalog-refresh').props.onPress());
+    expect(String(nodes('internal-catalog-empty')[0].props.children)).toContain('Aramana uygun');
+    expect(String(nodes('internal-catalog-loaded-count')[0].props.children)).toContain('0 yüklenen ürün');
+    act(()=>v.button('internal-catalog-search-clear').props.onPress());
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(nodes('internal-catalog-empty')).toHaveLength(0);
+    await act(async()=>v.button('internal-catalog-refresh').props.onPress());
+    expect(String(nodes('internal-catalog-empty')[0].props.children)).toContain('Bu işletmede');
+    expect(list).toHaveBeenNthCalledWith(2,{accessToken:'MEMORY_A',merchantId,storeId,page:0,limit:20});
+  }finally{act(()=>v.renderer.unmount());}
+});
