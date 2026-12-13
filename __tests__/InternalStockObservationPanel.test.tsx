@@ -13,8 +13,15 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   createPosApiClient: jest.fn(),
 }));
 const originalAppState = AppState.currentState;
-beforeEach(() => {AppState.currentState = 'active';});
-afterEach(() => {AppState.currentState = originalAppState;});
+beforeEach(() => {
+  AppState.currentState = 'active';
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({remove: jest.fn()} as
+    ReturnType<typeof AppState.addEventListener>);
+});
+afterEach(() => {
+  AppState.currentState = originalAppState;
+  jest.restoreAllMocks();
+});
 
 const userId = '1d621c68-eeb2-4e99-ae4c-9ea0f4967877';
 const merchantId = 'be7ce045-4323-41ed-b7a6-12604f4a495b';
@@ -190,8 +197,6 @@ test('cross-page duplicated observation ID clears all untrusted history', async 
 
 test.each(['light','dark'] as const)(
   '%s consumed refresh and more actions cannot replace a newer observation page', async scheme => {
-    const subscription = jest.spyOn(AppState, 'addEventListener').mockImplementation(() =>
-      ({remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>));
     const rows = (start: number) => Array.from({length: 20}, (_, i) => ({
       ...item, id: String(start+i).padStart(8,'0') + '-0000-4000-8000-000000000001',
     }));
@@ -229,13 +234,11 @@ test.each(['light','dark'] as const)(
       expect(read.mock.calls.map(args => args[0].page)).toEqual([0,1,2,0]);
       expect(visible(observationId)).toBeGreaterThan(0);
       expect(visible(first[0].id)).toBe(0);
-    } finally {v.close();subscription.mockRestore();}
+    } finally {v.close();}
   },
 );
 
 test('background state prevents manual and retained stock history reads before the listener fires', async () => {
-  const subscription = jest.spyOn(AppState, 'addEventListener').mockImplementation(() =>
-    ({remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>));
   const read = jest.fn().mockResolvedValue(page([item]));
   setClient(read);
   const v = render();
@@ -248,5 +251,107 @@ test('background state prevents manual and retained stock history reads before t
     await act(async () => {v.button('internal-stock-observations-refresh').props.onPress();});
     expect(read).toHaveBeenCalledTimes(1);
     expect(v.nodes('internal-stock-observation-item-'+observationId).length).toBeGreaterThan(0);
-  } finally {v.close();subscription.mockRestore();}
+  } finally {v.close();}
+});
+
+const otherUnit = 'a42fdaf2-24b9-4713-bd2d-986052e24f12';
+const otherProduct = '59f42cd1-68ae-4200-8f43-4aa10845b091';
+const observationRows = (start: number, size: number) =>
+  Array.from({length: size}, (_, i): InternalUnverifiedStockObservation => ({
+    ...item, id: String(start+i).padStart(8,'0') + '-0000-4000-8000-000000000001',
+    productId: i < 3 ? item.productId : otherProduct,
+    unitProposalId: i === 2 ? otherUnit : item.unitProposalId,
+  }));
+
+test.each(['light','dark'] as const)(
+  '%s exact product and unit filter is local, survives pagination and restricts comparison choices',
+  async scheme => {
+    const first = observationRows(1,20), next = observationRows(21,2);
+    // One appended observation matches both dimensions; the other differs in unit.
+    const nextPage = [next[0], {...next[1], unitProposalId: otherUnit}];
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const pending = new Promise<ReturnType<typeof page>>(resolve => {finish=resolve;});
+    const read = jest.fn().mockResolvedValueOnce(page(first,0,true))
+      .mockReturnValueOnce(pending).mockResolvedValueOnce(page([item]));
+    setClient(read);
+    const v=render(session(),scheme);
+    const refresh=()=>v.button('internal-stock-observations-refresh').props.onPress;
+    const more=()=>v.button('internal-stock-observations-more').props.onPress;
+    const filter=(id:string)=>v.button('internal-stock-observation-filter-'+id).props.onPress;
+    const clear=()=>v.button('internal-stock-observations-clear-filter').props.onPress;
+    const visible=(id:string)=>v.nodes('internal-stock-observation-item-'+id).length;
+    const choice=(id:string)=>v.nodes('unverified-count-compare-from-'+id).length;
+    const count=()=>JSON.stringify(v.nodes('internal-stock-observations-loaded-count')[0].props.children);
+    try {
+      await act(async()=>{refresh()();});
+      expect(count()).toContain('20 / 20 yüklenen gözlem');
+      const staleFilter=filter(first[2].id);
+      act(()=>filter(first[0].id)());
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(count()).toContain('2 / 20 yüklenen gözlem');
+      expect(visible(first[0].id)).toBeGreaterThan(0);
+      expect(visible(first[1].id)).toBeGreaterThan(0);
+      expect(visible(first[2].id)).toBe(0);
+      expect(visible(first[3].id)).toBe(0);
+      expect(choice(first[0].id)).toBeGreaterThan(0);
+      expect(choice(first[2].id)).toBe(0);
+      act(()=>staleFilter());
+      expect(count()).toContain('2 / 20 yüklenen gözlem');
+      const oldClear=clear();
+      act(()=>more()());
+      expect(v.button('internal-stock-observations-clear-filter').props.disabled).toBe(true);
+      const disabledClear=clear();
+      act(()=>{oldClear();disabledClear();});
+      expect(count()).toContain('2 / 20 yüklenen gözlem');
+      await act(async()=>{finish(page(nextPage,1,false));await pending;});
+      expect(count()).toContain('3 / 22 yüklenen gözlem');
+      expect(visible(nextPage[0].id)).toBeGreaterThan(0);
+      expect(visible(nextPage[1].id)).toBe(0);
+      expect(choice(nextPage[0].id)).toBeGreaterThan(0);
+      expect(choice(nextPage[1].id)).toBe(0);
+      act(()=>{oldClear();disabledClear();});
+      expect(count()).toContain('3 / 22 yüklenen gözlem');
+      act(()=>clear()());
+      expect(count()).toContain('22 / 22 yüklenen gözlem');
+      expect(visible(nextPage[1].id)).toBeGreaterThan(0);
+      expect(read.mock.calls.map(args=>args[0].page)).toEqual([0,1]);
+      act(()=>filter(first[0].id)());
+      await act(async()=>{refresh()();});
+      expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+      expect(count()).toContain('1 / 1 yüklenen gözlem');
+      expect(read.mock.calls.map(args=>args[0].page)).toEqual([0,1,0]);
+    } finally {v.close();}
+  },
+);
+
+test('failed pagination and scope replacement discard the local observation filter',async()=>{
+  const first=observationRows(1,20);
+  const read=jest.fn().mockResolvedValueOnce(page(first,0,true))
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValueOnce(page(first,0,false));
+  setClient(read);
+  const initial=session(),v=render(initial);
+  const refresh=()=>v.button('internal-stock-observations-refresh').props.onPress;
+  const filter=()=>v.button('internal-stock-observation-filter-'+first[0].id).props.onPress;
+  const active=()=>v.nodes('internal-stock-observations-active-filter').length;
+  try{
+    await act(async()=>{refresh()();});
+    act(()=>filter()());
+    expect(active()).toBeGreaterThan(0);
+    await act(async()=>{v.button('internal-stock-observations-more').props.onPress();});
+    expect(active()).toBe(0);
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+    await act(async()=>{refresh()();});
+    expect(active()).toBe(0);
+    const stale=filter();
+    act(()=>stale());
+    expect(active()).toBeGreaterThan(0);
+    v.update({...initial,accessToken:'TOKEN_B'});
+    v.update(initial);
+    act(()=>stale());
+    expect(active()).toBe(0);
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    expect(read).toHaveBeenCalledTimes(3);
+  }finally{v.close();}
 });
