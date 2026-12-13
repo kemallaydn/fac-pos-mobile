@@ -2,6 +2,10 @@
 
 - Admit explicit sanitized OS share only in native foreground; revoke retained enabled and disabled gestures across foreground transitions. An outstanding native share remains single-flight until actual settlement, even if the system share sheet changes AppState. Three Jest cases authored (light/dark background race and pending sheet resume); foreground test fixtures explicitly initialized/restored. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new data, network, hardware/provider commands, price, payment or production authority. [Session](docs/agent/sessions/2026-12-13-device-support-share-foreground.md).
 
+## 2026-12-13 | LEG-014 #80 / LEG-013 #79 | Accessible loaded-result navigation
+
+- Add accessible previous/next and explicit focused-identity preview actions, with current position and product name. Share the existing generation-bound wrapping cursor with keyboard navigation; obsolete, disabled and replaced-result preview callbacks cannot select another row. Three Jest cases authored; full local JS/device/staging NOT RUN. Exact-head JS and Source Contracts required. No new HTTP, basket mutation, price, stock, payment or provider authority. [Session](docs/agent/sessions/2026-12-13-catalog-picker-accessible-navigation.md).
+
 ## 2026-12-13 | LEG-017 #81 / POS-ARCH-003 #327 | Foreground category read admission
 
 - Both admin category-linked product and product-category history panels require native AppState.currentState active before admitting or accepting read/filter actions. Existing non-active epoch reset prevents late response restoration on resume. Two Jest regressions authored for pre-listener background state and delayed completion after inactive reset. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new HTTP, writes, taxonomy, payment, price, stock, provider or production authority. [Session](docs/agent/sessions/2026-12-13-category-read-foreground.md).
