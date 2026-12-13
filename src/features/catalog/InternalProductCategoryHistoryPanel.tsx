@@ -81,7 +81,9 @@ export default function InternalProductCategoryHistoryPanel({
       same(session.user.id, session.context.userId) &&
       merchant.role === bound.role;
   };
-  const current = () => mounted.current && scopeRef.current === bound &&
+  // Native foreground state can change before the JS listener runs.
+  const current = () => AppState.currentState === 'active' &&
+    mounted.current && scopeRef.current === bound &&
     allowed() && session.context === bound.context &&
     session.accessToken === bound.bearer &&
     session.accessTokenExpiresAt === bound.expiresAt &&
