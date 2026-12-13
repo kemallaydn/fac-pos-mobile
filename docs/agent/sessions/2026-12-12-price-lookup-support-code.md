@@ -1,0 +1,9 @@
+# LEG-139 #161 / POS-UX-006 #174 | Scoped Fiyat Gör support code
+
+## STARTED | 2026-12-12 UTC
+
+Connected GitHub editor; no local checkout. Mobile main `6439460f619557029d7e390d39e1d0a761f60f52` after #424 exact-head 2043/2043 Jest/Source SUCCESS; post-merge JS running/source queued; #425 queued. Backend main `7640f9e4af40f93956f812292896999f81562450` after #298 exact-head 971/971 Java/PG SUCCESS; main CI queued; #297 running; #299/#300 queued. Frozen PriceLookup/index.js at `6e58d67e28e2383cfb5152a43b7ae5d874d92718` lines 69–85 observes explicit lookup and no-item alert, not a support correlation or financial contract. Existing backend #220 and mobile #340 provide strict server UUIDv4 diagnosticRequestId, used by Settings/Kasa ping. Extend to current Fiyat Gör identity/eligible-terminal GET failures, bound to exact existing request generation and authorized scope. Pending/success/edit/refresh/session/terminal changes discard prior codes. Display only validated UUIDv4, never raw error messages, request data or tokens. No extra network, storage, telemetry, native/provider/financial changes. Light/dark and stale-failure tests. Full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required.
+
+## PAUSED_CI
+
+Source `59aca1ab`, three Jest cases `cd3420fb` committed. Current eligible-terminal/identity GET failure support code is version/scope bound and cleared on every existing lookup reset; validated server UUIDv4 only. Tests cover both themes, invalid raw diagnostic text, success and older-scope rejected promise. No additional requests, telemetry, persistence, price/stock/payment authority or production change. Full local JS/device/staging NOT RUN. Next: open PR, require exact-head JavaScript and Source Contracts SUCCESS, squash only if mergeable and then verify main. Real support-log correlation and device acceptance remain unverified.

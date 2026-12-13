@@ -873,3 +873,79 @@ test('superseded lookup completion cannot publish timing for a new session', asy
     expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
   } finally {act(() => renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s: Fiyat Gör exposes only the current validated support request code',
+  async scheme => {
+    const terminalCode = 'abcdef01-2345-4abc-8def-1234567890ab';
+    const lookupCode = 'abcdef02-2345-4abc-9def-1234567890ab';
+    eligibleTerminals.mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, terminalCode.toUpperCase()));
+    lookupCatalog.mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, lookupCode))
+      .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, 'RAW_SECRET_NOT_A_UUID'));
+    const {renderer, button} = mount(session, selection, scheme);
+    const support = () => renderer.root.findAllByProps({testID:'price-lookup-support-code'});
+    const snapshot = () => JSON.stringify(renderer.toJSON());
+    try {
+      expect(support()).toHaveLength(0);
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      expect(support().length).toBeGreaterThan(0);
+      expect(snapshot()).toContain('Destek istek kodu: ' + terminalCode);
+      await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+      expect(support()).toHaveLength(0);
+      act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+      act(() => {renderer.root.findByProps({testID:'price-lookup-barcode'}).props.onChangeText(barcode);});
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(snapshot()).toContain('Destek istek kodu: ' + lookupCode);
+      expect(snapshot()).not.toContain(terminalCode);
+      expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(support()).toHaveLength(0);
+      expect(snapshot()).not.toContain('RAW_SECRET_NOT_A_UUID');
+      expect(snapshot()).not.toContain(lookupCode);
+      await act(async () => {button('price-lookup-search')!.props.onPress();});
+      expect(support()).toHaveLength(0);
+      expect(renderer.root.findByProps({testID:'price-lookup-found'})).toBeDefined();
+      expect(snapshot()).not.toContain('TEST_TOKEN_NEVER_DISPLAY');
+      expect(renderer.root.findByProps({testID:'price-lookup-amount-unavailable'})).toBeDefined();
+      expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+      expect(lookupCatalog).toHaveBeenCalledTimes(3);
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('old Fiyat Gör HTTP failure cannot publish its support code in a new scope', async () => {
+  const oldCode = 'abcdef01-2345-4abc-8def-1234567890ab';
+  const newCode = 'abcdef02-2345-4abc-9def-1234567890ab';
+  let rejectOld!: (reason: unknown) => void;
+  lookupCatalog.mockImplementationOnce(() => new Promise((_resolve, reject) => {rejectOld = reject;}))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN', 403, newCode));
+  const {renderer, button} = mount();
+  const input = () => renderer.root.findByProps({testID:'price-lookup-barcode'}).props;
+  const support = () => renderer.root.findAllByProps({testID:'price-lookup-support-code'});
+  const prepare = async () => {
+    await act(async () => {button('price-lookup-load-terminals')!.props.onPress();});
+    act(() => {button('price-lookup-terminal-' + terminalId)!.props.onPress();});
+    act(() => {input().onChangeText(barcode);});
+  };
+  try {
+    await prepare();
+    act(() => {button('price-lookup-search')!.props.onPress();});
+    expect(support()).toHaveLength(0);
+    act(() => renderer.update(<PriceLookupPanel palette={palette}
+      baseUrl="https://new.example.test" session={{...session,accessToken:'NEW_TOKEN'}}
+      selectedStore={selection}/>));
+    await prepare();
+    await act(async () => {button('price-lookup-search')!.props.onPress();});
+    expect(JSON.stringify(renderer.toJSON())).toContain(newCode);
+    await act(async () => {rejectOld(new PosApiFailure('HTTP_ERROR', 503, oldCode));});
+    expect(JSON.stringify(renderer.toJSON())).toContain(newCode);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain(oldCode);
+    act(() => {input().onChangeText('000123');});
+    expect(support()).toHaveLength(0);
+    act(() => renderer.update(<PriceLookupPanel palette={palette}
+      baseUrl="https://pos.example.test" session={session} selectedStore={selection}/>));
+    expect(support()).toHaveLength(0);
+    expect(lookupCatalog).toHaveBeenCalledTimes(2);
+  } finally {act(() => renderer.unmount());}
+});

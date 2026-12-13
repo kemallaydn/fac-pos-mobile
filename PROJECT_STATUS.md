@@ -2165,3 +2165,7 @@ POS-MOB-001: generate pinned RN CLI project and establish emulator smoke build. 
 ## 2026-12-12 | LEG-014 #80 / LEG-013 #79 | Persistent loaded-result filter
 
 - Keep the local identity-result filter during explicit successful pagination of the same server search by keying the picker on the search lineage, not page number. A changed row set still revokes old selection/focus/input/alias actions. Fresh searches (including same text), failures and revoked scopes reset the local filter. Add accessible local-only clear; no automatic query, additional network, basket or money authority. Two light/dark Jest cases authored; local full JS/device/staging NOT RUN, exact-head JavaScript and Source Contracts required. [Session](docs/agent/sessions/2026-12-12-preserve-catalog-result-filter.md).
+
+## 2026-12-12 | LEG-139 #161 / POS-UX-006 #174 | Fiyat Gör support request code
+
+- Reuse validated server UUIDv4 `PosApiFailure.diagnosticRequestId` on failed eligible-terminal and identity lookup GETs. Render only current request-generation/scope code; pending, successful reads, edit, terminal refresh/change, or revoked scope clears it. No raw header/error text, token, extra HTTP, storage, logging or financial/provider/native change. Three light/dark and stale-scope Jest regressions authored; full local JS/device/staging NOT RUN, exact-head JS and Source Contracts required. [Session](docs/agent/sessions/2026-12-12-price-lookup-support-code.md).
