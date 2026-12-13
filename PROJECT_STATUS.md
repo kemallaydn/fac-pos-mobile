@@ -1,3 +1,7 @@
+## 2026-12-13 | LEG-017 #81 / POS-ARCH-003 #327 | Category relation history filter continuity
+
+- Preserve selected loaded-only category filter on explicit successful pagination; clear on fresh refresh, failure and scope change. Display filtered/loaded counts and clear scope wording; reject disabled or obsolete read and filter callbacks. Three Jest regressions authored, no local full JS/device/staging run. Exact-head JS and Source Contracts required. No active taxonomy, extra HTTP, mutation, provider or financial authority. [Session](docs/agent/sessions/2026-12-13-category-history-filter-pagination.md).
+
 ## 2026-12-13 | POS-ARCH-003 #327 | Exact catalog editor cancellation
 
 - Bind cancellation of existing product edit, unapproved price draft, category association and stock observation proposal panels to their exact selection object and current authorized scope. A retained cancellation cannot close a different or reopened same-product editor. Preserve confirmed mutation read invalidation, manual actions and all permissions. Four parameterized Jest regressions authored, including A-B-A and current cancellation; full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No API/native/provider/financial changes. [Session](docs/agent/sessions/2026-12-13-catalog-editor-cancel-scope.md).

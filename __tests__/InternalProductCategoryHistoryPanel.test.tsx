@@ -250,3 +250,75 @@ test('unmounting while GET pending cannot restore detached category evidence',
     await act(async()=>{resolve(page([first]));await pending;});
     expect(read).toHaveBeenCalledTimes(1);
   });
+
+
+test.each(['light','dark'] as const)(
+  '%s category history preserves the selected loaded relation on pagination, resets on refresh',
+  async scheme => {
+    const rows = [first, ...Array.from({length:19}, (_,i) => ({
+      ...first,
+      id:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000001',
+      categoryId:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000002',
+    }))];
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const pending = new Promise<ReturnType<typeof page>>(r=>{finish=r;});
+    const read = jest.fn().mockResolvedValueOnce(page(rows,0,true))
+      .mockReturnValueOnce(pending).mockResolvedValueOnce(page([first,second]));
+    client(read);
+    const v = render(session('OWNER'),scheme);
+    const prefix = 'internal-product-category-history-';
+    try {
+      await v.refresh();
+      act(()=>v.button(prefix+'filter-'+categoryId).props.onPress());
+      expect(JSON.stringify(v.nodes(prefix+'count')[0].props.children)).toContain('1 / 20');
+      const oldAll = v.button(prefix+'all').props.onPress;
+      act(()=>v.button(prefix+'more').props.onPress());
+      expect(v.button(prefix+'all').props.disabled).toBe(true);
+      const disabledAll = v.button(prefix+'all').props.onPress;
+      const disabledMore = v.button(prefix+'more').props.onPress;
+      act(()=>{oldAll(); disabledAll(); disabledMore();});
+      await act(async()=>{finish(page([second],1,false)); await pending;});
+      act(()=>{disabledAll(); disabledMore();});
+      expect(v.nodes(prefix+'item-'+firstId).length).toBeGreaterThan(0);
+      expect(v.nodes(prefix+'item-'+secondId)).toHaveLength(0);
+      expect(JSON.stringify(v.nodes(prefix+'count')[0].props.children)).toContain('1 / 21');
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenNthCalledWith(2,{
+        accessToken:'TOKEN_A',merchantId,storeId,productId,page:1,limit:20,
+      });
+      act(()=>v.button(prefix+'all').props.onPress());
+      expect(v.nodes(prefix+'item-'+secondId).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.nodes(prefix+'count')[0].props.children)).toContain('21 / 21');
+      act(()=>v.button(prefix+'filter-'+categoryId).props.onPress());
+      await v.refresh();
+      expect(v.nodes(prefix+'item-'+secondId).length).toBeGreaterThan(0);
+      expect(JSON.stringify(v.nodes(prefix+'count')[0].props.children)).toContain('2 / 2');
+      expect(read).toHaveBeenCalledTimes(3);
+    } finally {v.dispose();}
+  },
+);
+
+test('failed category history pagination clears the loaded filter and evidence', async()=>{
+  const rows = [first, ...Array.from({length:19},(_,i)=>({
+    ...first,
+    id:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000001',
+    categoryId:(i+1).toString(16).padStart(8,'0')+'-0000-4000-8000-000000000002',
+  }))];
+  const read=jest.fn().mockResolvedValueOnce(page(rows,0,true))
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValueOnce(page([first,second]));client(read);
+  const v=render();
+  const prefix='internal-product-category-history-';
+  try {
+    await v.refresh();
+    act(()=>v.button(prefix+'filter-'+categoryId).props.onPress());
+    await act(async()=>{v.button(prefix+'more').props.onPress();});
+    expect(v.nodes(prefix+'count')).toHaveLength(0);
+    expect(v.nodes(prefix+'item-'+firstId)).toHaveLength(0);
+    expect(v.nodes(prefix+'notice').length).toBeGreaterThan(0);
+    await v.refresh();
+    expect(v.nodes(prefix+'item-'+firstId).length).toBeGreaterThan(0);
+    expect(v.nodes(prefix+'item-'+secondId).length).toBeGreaterThan(0);
+    expect(read).toHaveBeenCalledTimes(3);
+  } finally {v.dispose();}
+});

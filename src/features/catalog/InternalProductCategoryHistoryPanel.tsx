@@ -130,15 +130,17 @@ export default function InternalProductCategoryHistoryPanel({
   const canMore = view.loaded && view.hasNext && view.page < 1000;
 
   async function load(more: boolean) {
-    if (!current() || pending.current || renderedEpoch !== epoch.current ||
+    if (!current() || busy || pending.current || renderedEpoch !== epoch.current ||
         (more && !canMore)) return;
     const requestedPage = more ? view.page + 1 : 0;
     const ticket = ++epoch.current;
     pending.current = true;
     setBusy(true);
     setNotice(null);
-    setFilter(null);
-    if (!more) setHistory(empty(bound));
+    if (!more) {
+      setFilter(null);
+      setHistory(empty(bound));
+    }
     try {
       const result = await createPosApiClient({
         baseUrl: baseUrl.trim(), timeoutMs: 8000,
@@ -174,6 +176,7 @@ export default function InternalProductCategoryHistoryPanel({
     } catch (error) {
       if (ticket !== epoch.current || !current()) return;
       setHistory(empty(bound));
+      setFilter(null);
       setNotice({scope: bound, text: describe(error)});
     } finally {
       if (ticket === epoch.current && current()) {
@@ -184,7 +187,7 @@ export default function InternalProductCategoryHistoryPanel({
   }
 
   function select(categoryId: string | null) {
-    if (!current() || renderedEpoch !== epoch.current ||
+    if (!current() || busy || pending.current || renderedEpoch !== epoch.current ||
         (categoryId !== null && !categoryIds.some(id => same(id, categoryId)))) {
       return;
     }
@@ -237,11 +240,19 @@ export default function InternalProductCategoryHistoryPanel({
       ) : null}
       {view.loaded && view.assignments.length > 0 ? (
         <>
+          <Text testID="internal-product-category-history-count"
+            accessibilityLiveRegion="polite" style={styles.hint}>
+            {displayed.length + ' / ' + view.assignments.length + ' yüklenen ilişki'}
+          </Text>
+          {canMore ? (
+            <Text style={styles.hint}>Filtre yalnızca yüklenen ilişkileri kapsar.</Text>
+          ) : null}
           <Pressable testID="internal-product-category-history-all"
             accessibilityRole="radio"
             accessibilityLabel="Tüm yüklenen onaysız kategori ilişkileri"
-            accessibilityState={{checked: activeFilter === null}}
-            style={[styles.button, activeFilter === null && styles.selected]}
+            accessibilityState={{checked: activeFilter === null, disabled: busy}}
+            disabled={busy}
+            style={[styles.button, activeFilter === null && styles.selected, busy && styles.disabled]}
             onPress={() => select(null)}>
             <Text style={styles.buttonText}>Tüm yüklenen ilişkiler</Text>
           </Pressable>
@@ -250,9 +261,10 @@ export default function InternalProductCategoryHistoryPanel({
               accessibilityRole="radio"
               accessibilityLabel={'Sadece ONAYSIZ ' + labelFor(id)}
               accessibilityState={{checked: activeFilter !== null &&
-                same(activeFilter, id)}}
+                same(activeFilter, id), disabled: busy}}
+              disabled={busy}
               style={[styles.button, activeFilter !== null &&
-                same(activeFilter, id) && styles.selected]}
+                same(activeFilter, id) && styles.selected, busy && styles.disabled]}
               onPress={() => select(id)}>
               <Text style={styles.buttonText}>{labelFor(id)}</Text>
             </Pressable>
