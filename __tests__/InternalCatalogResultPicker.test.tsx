@@ -399,3 +399,63 @@ test('malformed UTF-16 and C1 local edits preserve current valid selection and t
     expect(v.nodes('internal-terminal-local-selection')).toHaveLength(0);
   } finally {v.close();}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s explicit local navigation and keyboard share the current preview cursor', scheme => {
+    const v=render([apple,pear,fig],scheme);
+    const prefix='internal-terminal-local-';
+    const button=(name:string)=>v.nodes(prefix+name).find(x=>typeof x.props.onPress==='function')!;
+    const position=()=>v.nodes(prefix+'focus-position')[0].props.children;
+    const preview=()=>v.nodes(prefix+'selection')[0]?.props.children[0].props.children.join('');
+    try {
+      expect(button('preview-focused').props.disabled).toBe(true);
+      const disabledPreview=button('preview-focused').props.onPress;
+      act(()=>button('next').props.onPress());
+      expect(position()).toBe('1 / 3 · Elma');
+      expect(preview()).toBeUndefined();
+      const oldPreview=button('preview-focused').props.onPress;
+      act(()=>button('next').props.onPress());
+      expect(position()).toBe('2 / 3 · Armut');
+      act(()=>{disabledPreview();oldPreview();});
+      expect(preview()).toBeUndefined();
+      act(()=>button('preview-focused').props.onPress());
+      expect(preview()).toBe('Yalnız kimlik önizlemesi: Armut');
+      v.key('ArrowDown');
+      expect(position()).toBe('3 / 3 · İncir');
+      expect(preview()).toBeUndefined();
+      act(()=>button('next').props.onPress());
+      expect(position()).toBe('1 / 3 · Elma');
+      act(()=>button('previous').props.onPress());
+      expect(position()).toBe('3 / 3 · İncir');
+      v.key('Enter');
+      expect(preview()).toBe('Yalnız kimlik önizlemesi: İncir');
+    } finally {v.close();}
+  },
+);
+
+test('obsolete local navigation and preview cannot act on a replaced or empty result set',()=>{
+  const v=render([apple,pear]);
+  const prefix='internal-terminal-local-';
+  const button=(name:string)=>v.nodes(prefix+name).find(x=>typeof x.props.onPress==='function')!;
+  try {
+    act(()=>button('next').props.onPress());
+    const staleNext=button('next').props.onPress;
+    const stalePreview=button('preview-focused').props.onPress;
+    v.update([pear]);
+    act(()=>{staleNext();stalePreview();});
+    expect(v.nodes(prefix+'focus-position')[0].props.children).toBe('Gezinilecek ürün seçilmedi.');
+    expect(button('preview-focused').props.disabled).toBe(true);
+    expect(v.nodes(prefix+'selection')).toHaveLength(0);
+    act(()=>button('next').props.onPress());
+    expect(v.nodes(prefix+'focus-position')[0].props.children).toBe('1 / 1 · Armut');
+    act(()=>button('preview-focused').props.onPress());
+    expect(v.nodes(prefix+'selection').length).toBeGreaterThan(0);
+    v.type('not-found');
+    expect(v.nodes(prefix+'next')).toHaveLength(0);
+    expect(v.nodes(prefix+'preview-focused')).toHaveLength(0);
+    expect(v.nodes(prefix+'selection')).toHaveLength(0);
+    act(()=>{staleNext();stalePreview();});
+    expect(v.nodes(prefix+'selection')).toHaveLength(0);
+  } finally {v.close();}
+});
