@@ -1201,3 +1201,102 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['light', 'dark'] as const)('Kasa %s shows only a current validated read support code', async theme => {
+  const code = '3f3a7267-eb6d-47e1-a29b-a90c73c2c98a';
+  const eligibleTerminals = jest.fn()
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, code))
+    .mockResolvedValue({terminals: [{id: terminalId, code: 'POS-01'}]});
+  const lookupCatalog = jest.fn()
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, 'RAW_SECRET'))
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, code))
+    .mockResolvedValue({status: 'NOT_FOUND'});
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals, lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onAdd = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CatalogPanel palette={getPosPalette(theme)}
+        baseUrl="https://pos.example.test" session={session}
+        selectedStore={selectedStore} lines={[]}
+        onAdd={onAdd} onBatchAdd={jest.fn()}
+        onQuantity={jest.fn()} onClear={jest.fn()} onReplace={jest.fn()}/>,
+    );
+  });
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!;
+  const support = () => renderer.root.findAllByProps({testID: 'catalog-support-code'});
+  const input = () => renderer.root.findByProps({testID: 'catalog-barcode-input'});
+  try {
+    await act(async () => {button('catalog-terminal-load').props.onPress();});
+    expect(support().length).toBeGreaterThan(0);
+    expect(JSON.stringify(support()[0].props.children)).toContain(code);
+    await act(async () => {button('catalog-terminal-load').props.onPress();});
+    expect(support()).toHaveLength(0);
+    act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+    act(() => {input().props.onChangeText('000123');});
+    await act(async () => {button('catalog-search-button').props.onPress();});
+    expect(support()).toHaveLength(0);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('RAW_SECRET');
+    await act(async () => {button('catalog-search-button').props.onPress();});
+    expect(JSON.stringify(support()[0].props.children)).toContain(code);
+    act(() => {input().props.onChangeText('000124');});
+    expect(support()).toHaveLength(0);
+    await act(async () => {button('catalog-search-button').props.onPress();});
+    expect(support()).toHaveLength(0);
+    expect(eligibleTerminals).toHaveBeenCalledTimes(2);
+    expect(lookupCatalog).toHaveBeenCalledTimes(3);
+    expect(onAdd).not.toHaveBeenCalled();
+  } finally {act(() => renderer.unmount());}
+});
+
+test('Kasa rejects a stale failed read support code after the operator changes', async () => {
+  const oldCode = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const newCode = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  let rejectOld!: (error: Error) => void;
+  const eligibleTerminals = jest.fn().mockResolvedValue({
+    terminals: [{id: terminalId, code: 'POS-01'}],
+  });
+  const lookupCatalog = jest.fn()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => {rejectOld = reject;}))
+    .mockRejectedValueOnce(new PosApiFailure('HTTP_ERROR', 503, newCode));
+  jest.mocked(createPosApiClient).mockReturnValue({
+    eligibleTerminals, lookupCatalog,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const onAdd = jest.fn();
+  const screen = (snapshot: PosSessionSnapshot) => (
+    <CatalogPanel palette={getPosPalette('light')}
+      baseUrl="https://pos.example.test" session={snapshot}
+      selectedStore={selectedStore} lines={[]}
+      onAdd={onAdd} onBatchAdd={jest.fn()}
+      onQuantity={jest.fn()} onClear={jest.fn()} onReplace={jest.fn()}/>
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(screen(session));});
+  const button = (id: string) => renderer.root.findAllByProps({testID: id})
+    .find(node => typeof node.props.onPress === 'function')!;
+  const prepare = async () => {
+    await act(async () => {button('catalog-terminal-load').props.onPress();});
+    act(() => {button('catalog-terminal-choice-' + terminalId).props.onPress();});
+    act(() => {renderer.root.findByProps({testID: 'catalog-barcode-input'})
+      .props.onChangeText('000123');});
+  };
+  try {
+    await prepare();
+    act(() => {button('catalog-search-button').props.onPress();});
+    act(() => renderer.update(screen({...session, accessToken: 'new-token'})));
+    expect(renderer.root.findAllByProps({testID: 'catalog-support-code'})).toHaveLength(0);
+    await prepare();
+    await act(async () => {button('catalog-search-button').props.onPress();});
+    const support = () => renderer.root.findAllByProps({testID: 'catalog-support-code'});
+    expect(JSON.stringify(support()[0].props.children)).toContain(newCode);
+    await act(async () => {rejectOld(new PosApiFailure('HTTP_ERROR', 503, oldCode));});
+    expect(JSON.stringify(support()[0].props.children)).toContain(newCode);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain(oldCode);
+    expect(lookupCatalog).toHaveBeenCalledTimes(2);
+    expect(onAdd).not.toHaveBeenCalled();
+  } finally {act(() => renderer.unmount());}
+});
