@@ -1,3 +1,7 @@
+## 2026-12-13 | LEG-139 #161 | Kasa read support code
+
+- Extend the existing strict server UUIDv4 diagnosticRequestId to current failed Kasa eligible-terminal and identity lookup GETs. Bind to exact request version and terminal-view epoch; clear on new reads, edits, mode/scope changes, or blocked terminal refresh/selection. Three Jest regressions authored (light/dark, invalid ID, success/reset and stale operator failure). No extra network, logs, storage, provider/native/financial authority. Full local JS/device/staging NOT RUN; exact-head JavaScript and Source Contracts required. [Session](docs/agent/sessions/2026-12-13-catalog-read-support-code.md).
+
 ## 2026-12-12 | LEG-142 #162 / POS-UX-006 #174 | Fiyat Gör local request duration
 
 - Reuse the existing bounded local lookup clock on the independent Fiyat Gör screen. Show approximate completion duration for the current authorized identity lookup and network timeout/unavailable outcome only; denied/configuration errors do not show timing. Clear on edit, new request, terminal refresh/selection and scope change; reject superseded async completions. No additional HTTP, logs, telemetry, native/device/financial/provider authority or SLA claim. Four Jest regressions authored, full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required. [Session](docs/agent/sessions/2026-12-12-price-lookup-local-duration.md).
