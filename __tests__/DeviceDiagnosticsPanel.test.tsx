@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform, Share} from 'react-native';
+import {AppState, Platform, Share, type AppStateStatus} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import DeviceDiagnosticsPanel from '../src/features/device/DeviceDiagnosticsPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -50,7 +50,9 @@ test.each(['light', 'dark'] as const)(
 );
 
 
-afterEach(() => {jest.restoreAllMocks();});
+const initialAppState = AppState.currentState;
+beforeEach(() => {AppState.currentState = 'active';});
+afterEach(() => {AppState.currentState = initialAppState; jest.restoreAllMocks();});
 
 test.each(['light', 'dark'] as const)(
   '%s: support summary is shared only after explicit press and contains no identifiers',
@@ -212,3 +214,85 @@ test.each([
     } finally {act(() => renderer.unmount());}
   },
 );
+
+test.each(['light','dark'] as const)(
+  '%s inactive device support rejects retained share gestures before and after foreground transitions',
+  async scheme => {
+    let listener!: (state: AppStateStatus) => void;
+    const subscription = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, callback) => {
+      listener = callback;
+      return {remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+    });
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.dismissedAction, activityType: undefined,
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(
+      <DeviceDiagnosticsPanel palette={getPosPalette(scheme)}/>,
+    );});
+    const button = () => renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+      .find(node => typeof node.props.onPress === 'function')!;
+    const change = (state: AppStateStatus) => {
+      AppState.currentState = state;
+      act(() => listener(state));
+    };
+    try {
+      const stale = button().props.onPress;
+      AppState.currentState = 'background';
+      await act(async () => {stale();});
+      expect(share).not.toHaveBeenCalled();
+      change('background');
+      expect(button().props.disabled).toBe(true);
+      const disabled = button().props.onPress;
+      change('active');
+      expect(button().props.disabled).toBe(false);
+      await act(async () => {stale(); disabled();});
+      expect(share).not.toHaveBeenCalled();
+      await act(async () => {button().props.onPress();});
+      expect(share).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => renderer.unmount());
+      subscription.mockRestore();
+    }
+  },
+);
+
+test('native support sheet remains single-flight through inactive state and resume', async () => {
+  let listener!: (state: AppStateStatus) => void;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, callback) => {
+    listener = callback;
+    return {remove: jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+  });
+  let finish!: () => void;
+  const share = jest.spyOn(Share, 'share')
+    .mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({action: Share.dismissedAction, activityType: undefined});
+    }))
+    .mockResolvedValue({action: Share.dismissedAction, activityType: undefined});
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(
+    <DeviceDiagnosticsPanel palette={getPosPalette('light')}/>,
+  );});
+  const button = () => renderer.root.findAllByProps({testID: 'device-diagnostics-share'})
+    .find(node => typeof node.props.onPress === 'function')!;
+  const change = (state: AppStateStatus) => {
+    AppState.currentState = state;
+    act(() => listener(state));
+  };
+  try {
+    act(() => button().props.onPress());
+    expect(share).toHaveBeenCalledTimes(1);
+    change('inactive');
+    change('active');
+    expect(button().props.disabled).toBe(true);
+    const pendingPress = button().props.onPress;
+    act(() => pendingPress());
+    expect(share).toHaveBeenCalledTimes(1);
+    await act(async () => {finish();});
+    expect(button().props.disabled).toBe(false);
+    await act(async () => {pendingPress();});
+    expect(share).toHaveBeenCalledTimes(1);
+    await act(async () => {button().props.onPress();});
+    expect(share).toHaveBeenCalledTimes(2);
+  } finally {act(() => renderer.unmount());}
+});

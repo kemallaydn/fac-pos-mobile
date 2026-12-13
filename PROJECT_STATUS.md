@@ -1,3 +1,7 @@
+## 2026-12-13 | LEG-144 #163 / POS-UX-045 #289 | Foreground device support sharing
+
+- Admit explicit sanitized OS share only in native foreground; revoke retained enabled and disabled gestures across foreground transitions. An outstanding native share remains single-flight until actual settlement, even if the system share sheet changes AppState. Three Jest cases authored (light/dark background race and pending sheet resume); foreground test fixtures explicitly initialized/restored. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new data, network, hardware/provider commands, price, payment or production authority. [Session](docs/agent/sessions/2026-12-13-device-support-share-foreground.md).
+
 ## 2026-12-13 | LEG-014 #80 / LEG-013 #79 | Accessible loaded-result navigation
 
 - Add accessible previous/next and explicit focused-identity preview actions, with current position and product name. Share the existing generation-bound wrapping cursor with keyboard navigation; obsolete, disabled and replaced-result preview callbacks cannot select another row. Three Jest cases authored; full local JS/device/staging NOT RUN. Exact-head JS and Source Contracts required. No new HTTP, basket mutation, price, stock, payment or provider authority. [Session](docs/agent/sessions/2026-12-13-catalog-picker-accessible-navigation.md).
