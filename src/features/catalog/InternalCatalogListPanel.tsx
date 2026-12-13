@@ -70,6 +70,8 @@ export default function InternalCatalogListPanel({
   const [stockSelection, setStockSelection] = useState<Readonly<{scope: Scope; productId: string}> | null>(null);
   const generation = useRef(0);
   const actionEpoch = useRef(0);
+  const searchInputEpoch = useRef(0);
+  const renderedSearchInput = searchInputEpoch.current;
   const renderedGeneration = generation.current;
   const renderedAction = actionEpoch.current;
   const pending = useRef(false);
@@ -170,6 +172,31 @@ export default function InternalCatalogListPanel({
     return 'Ürün listesi açılamadı.';
   };
 
+  function resetSearch(value: string) {
+    searchRef.current = value;
+    setSearchText(value);
+    generation.current++;
+    pending.current = false;
+    setBusy(false);
+    setView(empty(bound));
+    setNotice(null);
+    setSelection(null);
+    setPriceSelection(null);
+    setCategorySelection(null);
+    setStockSelection(null);
+  }
+
+  function clearSearch() {
+    if (!isCurrent() || renderedSearchInput !== searchInputEpoch.current ||
+        renderedGeneration !== generation.current || renderedAction !== actionEpoch.current ||
+        !searchText || searchRef.current !== searchText) return;
+    // Explicit clear retires retained native input/submit events, unlike an
+    // ordinary edit which must still allow scanner text and Enter in one batch.
+    searchInputEpoch.current++;
+    actionEpoch.current++;
+    resetSearch('');
+  }
+
   async function load(more: boolean) {
     if (!isCurrent() || busy || pending.current || !isValidCatalogSearchText(searchRef.current) ||
         renderedAction !== actionEpoch.current ||
@@ -243,19 +270,18 @@ export default function InternalCatalogListPanel({
         returnKeyType="search"
         onSubmitEditing={() => {void load(false);}}
         value={searchText} onChangeText={value => {
-          if (!isCurrent() || value === searchRef.current) return;
-          searchRef.current = value;
-          setSearchText(value);
-          generation.current++;
-          pending.current = false;
-          setBusy(false);
-          setView(empty(bound));
-          setNotice(null);
-          setSelection(null);
-          setPriceSelection(null);
-          setCategorySelection(null);
-          setStockSelection(null);
+          if (!isCurrent() || renderedSearchInput !== searchInputEpoch.current ||
+              value === searchRef.current) return;
+          resetSearch(value);
         }}/>
+      {searchText.length > 0 ? (
+        <Pressable testID="internal-catalog-search-clear" accessibilityRole="button"
+          accessibilityLabel="Dahili ürün aramasını temizle"
+          accessibilityHint="Aramayı ve mevcut sonuçları temizler, yeni sorgu başlatmaz"
+          onPress={clearSearch} style={styles.button}>
+          <Text style={styles.buttonLabel}>Aramayı temizle</Text>
+        </Pressable>
+      ) : null}
       {!validSearch && (
         <Text testID="internal-catalog-search-error" accessibilityLiveRegion="polite"
           style={styles.notice}>
@@ -269,8 +295,17 @@ export default function InternalCatalogListPanel({
         style={[styles.button, refreshDisabled && styles.disabled]}>
         <Text style={styles.buttonLabel}>{busy ? 'Yükleniyor…' : 'Ürünleri görüntüle / yenile'}</Text>
       </Pressable>
+      {page.loaded ? (
+        <Text testID="internal-catalog-loaded-count" accessibilityLiveRegion="polite"
+          style={styles.hint}>
+          {page.products.length + ' yüklenen ürün' + (hasNext ? ' · Daha fazla sayfa var' : '')}
+        </Text>
+      ) : null}
       {page.loaded && page.products.length === 0 ? (
-        <Text testID="internal-catalog-empty" style={styles.hint}>Bu işletmede aktif dahili ürün bulunamadı.</Text>
+        <Text testID="internal-catalog-empty" style={styles.hint}>
+          {page.query ? 'Aramana uygun aktif dahili ürün bulunamadı.' :
+            'Bu işletmede aktif dahili ürün bulunamadı.'}
+        </Text>
       ) : null}
       {page.products.map(item => (
         <View key={item.id} testID={'internal-catalog-item-' + item.id}

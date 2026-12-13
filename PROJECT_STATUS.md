@@ -1,3 +1,7 @@
+## 2026-12-13 | POS-ARCH-003 #327 | Explicit administrator search clear
+
+- Clear the current query, loaded identities, notice, editor selection and pending read locally; retire retained clear/input/submit callbacks while preserving same-render scanner text and Enter. Show the loaded product count (not a catalog total) and distinguish filtered no-match from empty catalog. Three Jest cases authored; local full JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No additional requests, API changes, writes, price, stock, provider or financial authority. [Session](docs/agent/sessions/2026-12-13-admin-catalog-search-clear.md).
+
 ## 2026-12-13 | LEG-017 #81 / POS-ARCH-003 #327 | Category relation history filter continuity
 
 - Preserve selected loaded-only category filter on explicit successful pagination; clear on fresh refresh, failure and scope change. Display filtered/loaded counts and clear scope wording; reject disabled or obsolete read and filter callbacks. Three Jest regressions authored, no local full JS/device/staging run. Exact-head JS and Source Contracts required. No active taxonomy, extra HTTP, mutation, provider or financial authority. [Session](docs/agent/sessions/2026-12-13-category-history-filter-pagination.md).
