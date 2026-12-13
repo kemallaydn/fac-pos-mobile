@@ -7,3 +7,7 @@ Connected GitHub editor; no local checkout. Backend #301 exact head b26ac9df Ver
 ## PAUSED_CI
 
 Source `d827b271`, five Jest cases `0cef9fcf`, project status updated. Foreground admission, consumed comparison gesture and exact returned delta checks added; existing manual retries and changed selection behavior preserved. Explicit active-state test fixture. Full local JS/device/staging NOT RUN. Next: require exact-head JS + Source Contracts SUCCESS and current base before squash, verify main. No API or financial changes.
+
+## CI repair checkpoint
+
+Exact head `aa72c338`: TypeScript, ESLint and Source Contracts SUCCESS; Jest 2072 PASS / 2 FAIL. Both failures occurred during unmount in tests following the background test, because mockRestore on React Native's existing mocked AppState.addEventListener cleared its subscription implementation. Commit `dcb6b5a4` installs a removable subscription per test, restores mocks at teardown and preserves every production guard and assertion. Full new exact-head JS and Source Contracts required. Backend #301 had exact-head 982/982 PASS before merge, but main `4d60ad0f` run 49139670115 failed with PostgreSQL test connection SQLSTATE 28P01 in InternalPricePolicyEvidenceIntegrationTest (five context errors, zero assertion failures). Same-main failed job rerun requested; no database credentials, flags or production changes. Device/staging NOT RUN.
