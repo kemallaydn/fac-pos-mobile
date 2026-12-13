@@ -1,3 +1,7 @@
+## 2026-12-13 | POS-ARCH-003 #327 | Exact catalog editor cancellation
+
+- Bind cancellation of existing product edit, unapproved price draft, category association and stock observation proposal panels to their exact selection object and current authorized scope. A retained cancellation cannot close a different or reopened same-product editor. Preserve confirmed mutation read invalidation, manual actions and all permissions. Four parameterized Jest regressions authored, including A-B-A and current cancellation; full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No API/native/provider/financial changes. [Session](docs/agent/sessions/2026-12-13-catalog-editor-cancel-scope.md).
+
 ## 2026-12-13 | LEG-139 #161 | Kasa read support code
 
 - Extend the existing strict server UUIDv4 diagnosticRequestId to current failed Kasa eligible-terminal and identity lookup GETs. Bind to exact request version and terminal-view epoch; clear on new reads, edits, mode/scope changes, or blocked terminal refresh/selection. Three Jest regressions authored (light/dark, invalid ID, success/reset and stale operator failure). No extra network, logs, storage, provider/native/financial authority. Full local JS/device/staging NOT RUN; exact-head JavaScript and Source Contracts required. [Session](docs/agent/sessions/2026-12-13-catalog-read-support-code.md).

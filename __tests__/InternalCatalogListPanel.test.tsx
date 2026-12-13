@@ -2,6 +2,10 @@ import React from 'react';
 import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalCatalogListPanel from '../src/features/catalog/InternalCatalogListPanel';
+import InternalProductMutationPanel from '../src/features/catalog/InternalProductMutationPanel';
+import InternalPriceDraftPanel from '../src/features/catalog/InternalPriceDraftPanel';
+import InternalProductCategoryProposalPanel from '../src/features/catalog/InternalProductCategoryProposalPanel';
+import InternalStockObservationCreatePanel from '../src/features/catalog/InternalStockObservationCreatePanel';
 import {getPosPalette} from '../src/design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type InternalProductListItem,
@@ -808,4 +812,42 @@ test('confirmed catalog edit retires an outstanding pagination snapshot',async()
     expect(list).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(v.renderer.toJSON())).toContain(updated.description);
   } finally {act(()=>v.renderer.unmount());}
+});
+
+
+test.each([
+  ['manage', InternalProductMutationPanel],
+  ['price-draft', InternalPriceDraftPanel],
+  ['category-propose', InternalProductCategoryProposalPanel],
+  ['stock-count-propose', InternalStockObservationCreatePanel],
+] as const)('%s cancellation belongs to the exact editor selection, including A-B-A', async (action, Panel) => {
+  const second = {...product, id: '30c8c9c1-20bc-438e-9cbf-c28483fe826d',
+    sku: 'SKU-02', description: 'Armut', barcodes: ['000124']};
+  const list = jest.fn().mockResolvedValue(page([product, second]));
+  setClient(list);
+  const view = render();
+  const select = (id: string) => {
+    act(() => {view.button('internal-catalog-' + action + '-' + id).props.onPress();});
+  };
+  const editor = () => view.renderer.root.findByType(Panel);
+  try {
+    await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+    select(product.id);
+    const cancelA = editor().props.onCancel;
+    expect(editor().props.productId).toBe(product.id);
+    select(second.id);
+    expect(editor().props.productId).toBe(second.id);
+    act(() => {cancelA();});
+    expect(editor().props.productId).toBe(second.id);
+    const cancelB = editor().props.onCancel;
+    act(() => {cancelB();});
+    expect(view.renderer.root.findAllByType(Panel)).toHaveLength(0);
+    select(product.id);
+    act(() => {cancelA();});
+    expect(editor().props.productId).toBe(product.id);
+    const cancelCurrent = editor().props.onCancel;
+    act(() => {cancelCurrent();});
+    expect(view.renderer.root.findAllByType(Panel)).toHaveLength(0);
+    expect(list).toHaveBeenCalledTimes(1);
+  } finally {act(() => view.renderer.unmount());}
 });
