@@ -16,8 +16,17 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
 }));
 
 const initialAppState = AppState.currentState;
-beforeEach(() => {AppState.currentState = 'active';});
-afterEach(() => {AppState.currentState = initialAppState;});
+beforeEach(() => {
+  AppState.currentState = 'active';
+  // RN's Jest AppState method is already a mock; mockRestore may clear its
+  // default implementation. Always install a removable subscription per test.
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({remove: jest.fn()} as
+    ReturnType<typeof AppState.addEventListener>);
+});
+afterEach(() => {
+  AppState.currentState = initialAppState;
+  jest.restoreAllMocks();
+});
 
 const merchantId = 'be7ce045-4323-41ed-b7a6-12604f4a495b';
 const storeId = 'ad9633af-c14e-4efc-bbba-2ca305a67e76';
@@ -287,7 +296,7 @@ test.each(['light','dark'] as const)(
 
 test('background state blocks compare admission before the listener and retires pending evidence',async()=>{
   let listener!:(state:AppStateStatus)=>void;
-  const subscription=jest.spyOn(AppState,'addEventListener').mockImplementation((_type,callback)=>{
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_type,callback)=>{
     listener=callback;
     return {remove:jest.fn()} as ReturnType<typeof AppState.addEventListener>;
   });
@@ -319,7 +328,7 @@ test('background state blocks compare admission before the listener and retires 
     await v.submit();
     expect(compare).toHaveBeenCalledTimes(2);
     expect(v.nodes('unverified-count-compare-result').length).toBeGreaterThan(0);
-  }finally{v.close();subscription.mockRestore();}
+  }finally{v.close();}
 });
 
 test('comparison presentation rejects a contradictory signed delta, including fractional evidence',async()=>{
