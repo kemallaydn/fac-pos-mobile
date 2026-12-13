@@ -1,3 +1,7 @@
+## 2026-12-13 | LEG-014 #80 / LEG-013 #79 | Accessible loaded-result navigation
+
+- Add accessible previous/next and explicit focused-identity preview actions, with current position and product name. Share the existing generation-bound wrapping cursor with keyboard navigation; obsolete, disabled and replaced-result preview callbacks cannot select another row. Three Jest cases authored; full local JS/device/staging NOT RUN. Exact-head JS and Source Contracts required. No new HTTP, basket mutation, price, stock, payment or provider authority. [Session](docs/agent/sessions/2026-12-13-catalog-picker-accessible-navigation.md).
+
 ## 2026-12-13 | POS-ARCH-003 #327 | Explicit administrator search clear
 
 - Clear the current query, loaded identities, notice, editor selection and pending read locally; retire retained clear/input/submit callbacks while preserving same-render scanner text and Enter. Show the loaded product count (not a catalog total) and distinguish filtered no-match from empty catalog. Three Jest cases authored; local full JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No additional requests, API changes, writes, price, stock, provider or financial authority. [Session](docs/agent/sessions/2026-12-13-admin-catalog-search-clear.md).
