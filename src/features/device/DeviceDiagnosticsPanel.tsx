@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
+import {AppState, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import PosNotice from '../../design-system/components/PosNotice';
 import {buildPublicDeviceSupportSummary, describePublicDeviceMetrics} from './deviceDiagnosticsModel';
@@ -29,6 +29,9 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const foregroundRef = useRef(foreground);
+  const shareDisabled = busy || !foreground || AppState.currentState !== 'active';
   // In React StrictMode, mount effects can be set up, cleaned up and set up
   // again while the same screen is still live. Do not permanently revoke it.
   useEffect(() => {
@@ -36,9 +39,26 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
     return () => {mounted.current = false;};
   }, []);
 
+  useEffect(() => {
+    const updateForeground = (active: boolean) => {
+      if (!mounted.current || foregroundRef.current === active) return;
+      foregroundRef.current = active;
+      setForeground(active);
+      // Both edges revoke retained gestures. An outstanding native share
+      // remains single-flight until it actually settles, even on resume.
+      setRenderedActionGeneration(++actionGeneration.current);
+    };
+    const subscription = AppState.addEventListener('change', state => {
+      updateForeground(state === 'active');
+    });
+    updateForeground(AppState.currentState === 'active');
+    return () => subscription.remove();
+  }, []);
+
   async function shareSummary() {
     // Native share-sheet callbacks may be retained after unmount or re-render.
-    if (!mounted.current || sharing.current || busy ||
+    if (!mounted.current || sharing.current || shareDisabled ||
+        !foregroundRef.current || AppState.currentState !== 'active' ||
         renderedActionGeneration !== actionGeneration.current) return;
     // Consume this enabled action before invoking the native sheet. A fresh
     // generation renders even when a resolved promise batches busy true/false.
@@ -130,14 +150,14 @@ export default function DeviceDiagnosticsPanel({palette}: Props) {
         accessibilityRole="button"
         accessibilityLabel="Tanılama özetini paylaş"
         accessibilityHint="Yalnızca işletim sistemi, uygulama ekran alanı ve yazı ölçeğini işletim sisteminin paylaşım menüsünde sunar"
-        disabled={busy}
-        accessibilityState={{disabled: busy}}
+        disabled={shareDisabled}
+        accessibilityState={{disabled: shareDisabled}}
         onPress={() => {
           // Native can replay a handler captured while this button was
           // disabled. It must stay inert even after the first sheet closes.
-          if (!busy) void shareSummary();
+          if (!shareDisabled) void shareSummary();
         }}
-        style={[styles.shareButton, busy && styles.disabled]}>
+        style={[styles.shareButton, shareDisabled && styles.disabled]}>
         <Text style={styles.shareButtonText}>
           {busy ? 'Paylaşım menüsü açılıyor…' : 'Tanılama özetini paylaş'}
         </Text>
