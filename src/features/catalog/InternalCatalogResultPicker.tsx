@@ -163,6 +163,13 @@ export default function InternalCatalogResultPicker({
     setSelection(choice);
   }
 
+  function previewFocused() {
+    // A retained preview press must not confirm a different, newly focused row.
+    if (generation.current !== renderedGeneration || !focused ||
+        !currentFocused || liveFocus.current !== focused) return;
+    choose(currentFocused.id);
+  }
+
   function key(keyName: string) {
     if (keyName === 'ArrowDown' || keyName === 'Down') move(1);
     else if (keyName === 'ArrowUp' || keyName === 'Up') move(-1);
@@ -193,6 +200,11 @@ export default function InternalCatalogResultPicker({
       minHeight: layoutTokens.minTouchTarget, justifyContent: 'center',
       paddingHorizontal: space.md, marginTop: space.sm},
     disabled: {opacity: 0.45},
+    navigation: {flexDirection: 'row', flexWrap: 'wrap', gap: space.sm,
+      marginTop: space.sm},
+    navigationButton: {flexGrow: 1, minHeight: layoutTokens.minTouchTarget,
+      borderColor: palette.border, borderWidth: 1, borderRadius: 10,
+      justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md},
     selection: {borderColor: palette.border, borderWidth: 1,
       borderRadius: 10, padding: space.md, marginTop: space.md},
   });
@@ -217,8 +229,35 @@ export default function InternalCatalogResultPicker({
         <Text style={s.name}>Sonuç filtresini temizle</Text>
       </Pressable>
       <Text style={s.hint}>
-        Ok tuşlarıyla gezin, Enter ile yalnız kimliği önizle veya satıra dokun.
+        Ok tuşlarıyla veya gezinme düğmeleriyle ürün seç. Enter, önizleme düğmesi veya satıra dokunma yalnız kimliği önizler.
       </Text>
+      {visible.length > 0 ? (
+        <>
+          <Text testID="internal-terminal-local-focus-position"
+            accessibilityLiveRegion="polite" style={s.hint}>
+            {currentFocused ? (visible.findIndex(p => p.id === currentFocused.id) + 1) +
+              ' / ' + visible.length + ' · ' + currentFocused.description : 'Gezinilecek ürün seçilmedi.'}
+          </Text>
+          <View style={s.navigation}>
+            <Pressable testID="internal-terminal-local-previous" accessibilityRole="button"
+              accessibilityLabel="Önceki ürüne git" onPress={() => move(-1)}
+              style={s.navigationButton}>
+              <Text style={s.name}>Önceki</Text>
+            </Pressable>
+            <Pressable testID="internal-terminal-local-next" accessibilityRole="button"
+              accessibilityLabel="Sonraki ürüne git" onPress={() => move(1)}
+              style={s.navigationButton}>
+              <Text style={s.name}>Sonraki</Text>
+            </Pressable>
+            <Pressable testID="internal-terminal-local-preview-focused" accessibilityRole="button"
+              accessibilityLabel="Odaklanan ürün kimliğini önizle"
+              disabled={!currentFocused} accessibilityState={{disabled: !currentFocused}}
+              onPress={previewFocused} style={[s.navigationButton, !currentFocused && s.disabled]}>
+              <Text style={s.name}>Önizle</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
       <Text testID="internal-terminal-local-count"
         accessibilityLiveRegion="polite" style={s.hint}>
         {visible.length + ' / ' + products.length + ' yüklenen ürün'}
