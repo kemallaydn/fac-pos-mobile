@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState, type AppStateStatus} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalProductCategoryHistoryPanel from
   '../src/features/catalog/InternalProductCategoryHistoryPanel';
@@ -9,6 +10,11 @@ import {
   type InternalUnverifiedCategory,
 } from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+// React Native's Jest AppState does not start in the foreground by default.
+const initialAppState = AppState.currentState;
+beforeEach(() => {AppState.currentState = 'active';});
+afterEach(() => {AppState.currentState = initialAppState;});
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
@@ -321,4 +327,47 @@ test('failed category history pagination clears the loaded filter and evidence',
     expect(v.nodes(prefix+'item-'+secondId).length).toBeGreaterThan(0);
     expect(read).toHaveBeenCalledTimes(3);
   } finally {v.dispose();}
+});
+
+
+test('inactive native state rejects category reads before the listener and retires late results', async()=>{
+  const originalState=AppState.currentState;
+  let change!:(state:AppStateStatus)=>void;
+  const subscription=jest.spyOn(AppState,'addEventListener').mockImplementation((_type,listener)=>{
+    change=listener;
+    return {remove:jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+  });
+  AppState.currentState='active';
+  let finish!:(value:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(resolve=>{finish=resolve;});
+  const read=jest.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(page([first]));
+  client(read);
+  const v=render();
+  const refresh=()=>v.button('internal-product-category-history-refresh').props.onPress;
+  const rows=()=>v.nodes('internal-product-category-history-item-'+firstId);
+  try{
+    const initial=refresh();
+    AppState.currentState='background';
+    act(()=>initial());
+    expect(read).not.toHaveBeenCalled();
+    AppState.currentState='active';
+    act(()=>refresh()());
+    expect(read).toHaveBeenCalledTimes(1);
+    AppState.currentState='inactive';
+    act(()=>change('inactive'));
+    const inactive=refresh();
+    act(()=>inactive());
+    expect(read).toHaveBeenCalledTimes(1);
+    AppState.currentState='active';
+    act(()=>change('active'));
+    await act(async()=>{finish(page([first]));await pending;});
+    expect(rows()).toHaveLength(0);
+    await v.refresh();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(rows().length).toBeGreaterThan(0);
+  }finally{
+    v.dispose();
+    AppState.currentState=originalState;
+    subscription.mockRestore();
+  }
 });

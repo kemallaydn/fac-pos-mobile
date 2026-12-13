@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState, type AppStateStatus} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalCategoryProposalProductPanel from
   '../src/features/catalog/InternalCategoryProposalProductPanel';
@@ -8,6 +9,11 @@ import {
   type InternalCategoryProposalProductIdentity, type InternalUnverifiedCategory,
 } from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+// React Native's Jest AppState does not start in the foreground by default.
+const initialAppState = AppState.currentState;
+beforeEach(() => {AppState.currentState = 'active';});
+afterEach(() => {AppState.currentState = initialAppState;});
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
@@ -303,4 +309,47 @@ test('filter and retained edit are revoked on read failure and category scope ch
     expect(view.nodes('internal-category-proposal-products-filter')).toHaveLength(0);
     expect(read).toHaveBeenCalledTimes(3);
   } finally {view.close();}
+});
+
+
+test('inactive native state rejects category reads before the listener and retires late results', async()=>{
+  const originalState=AppState.currentState;
+  let change!:(state:AppStateStatus)=>void;
+  const subscription=jest.spyOn(AppState,'addEventListener').mockImplementation((_type,listener)=>{
+    change=listener;
+    return {remove:jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+  });
+  AppState.currentState='active';
+  let finish!:(value:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(resolve=>{finish=resolve;});
+  const read=jest.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(page([product]));
+  client(read);
+  const v=render();
+  const refresh=()=>v.button('internal-category-proposal-products-refresh').props.onPress;
+  const rows=()=>v.nodes('internal-category-proposal-products-item-'+productId);
+  try{
+    const initial=refresh();
+    AppState.currentState='background';
+    act(()=>initial());
+    expect(read).not.toHaveBeenCalled();
+    AppState.currentState='active';
+    act(()=>refresh()());
+    expect(read).toHaveBeenCalledTimes(1);
+    AppState.currentState='inactive';
+    act(()=>change('inactive'));
+    const inactive=refresh();
+    act(()=>inactive());
+    expect(read).toHaveBeenCalledTimes(1);
+    AppState.currentState='active';
+    act(()=>change('active'));
+    await act(async()=>{finish(page([product]));await pending;});
+    expect(rows()).toHaveLength(0);
+    await v.refresh();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(rows().length).toBeGreaterThan(0);
+  }finally{
+    v.close();
+    AppState.currentState=originalState;
+    subscription.mockRestore();
+  }
 });
