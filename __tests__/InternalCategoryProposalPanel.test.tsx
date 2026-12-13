@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalCategoryProposalPanel from '../src/features/catalog/InternalCategoryProposalPanel';
 import InternalCategoryProposalProductPanel from '../src/features/catalog/InternalCategoryProposalProductPanel';
@@ -7,6 +8,11 @@ import {
   createPosApiClient, PosApiFailure, type InternalUnverifiedCategory,
 } from '../src/infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
+
+// React Native's Jest AppState does not start in the foreground by default.
+const initialAppState = AppState.currentState;
+beforeEach(() => {AppState.currentState = 'active';});
+afterEach(() => {AppState.currentState = initialAppState;});
 
 jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
