@@ -1,3 +1,7 @@
+## 2026-12-13 | LEG-014 #80 / LEG-013 #79 | Accessible loaded-result navigation
+
+- Add accessible previous/next and explicit focused-identity preview actions, with current position and product name. Share the existing generation-bound wrapping cursor with keyboard navigation; obsolete, disabled and replaced-result preview callbacks cannot select another row. Three Jest cases authored; full local JS/device/staging NOT RUN. Exact-head JS and Source Contracts required. No new HTTP, basket mutation, price, stock, payment or provider authority. [Session](docs/agent/sessions/2026-12-13-catalog-picker-accessible-navigation.md).
+
 ## 2026-12-13 | LEG-017 #81 / POS-ARCH-003 #327 | Foreground category read admission
 
 - Both admin category-linked product and product-category history panels require native AppState.currentState active before admitting or accepting read/filter actions. Existing non-active epoch reset prevents late response restoration on resume. Two Jest regressions authored for pre-listener background state and delayed completion after inactive reset. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS. No new HTTP, writes, taxonomy, payment, price, stock, provider or production authority. [Session](docs/agent/sessions/2026-12-13-category-read-foreground.md).
