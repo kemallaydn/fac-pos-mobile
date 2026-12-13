@@ -359,7 +359,7 @@ export default function InternalCatalogListPanel({
           productId={selection.productId}
           knownBarcodes={page.products.find(item => item.id === selection.productId)?.barcodes}
           onCancel={() => {
-            if (isCurrent()) setSelection(null);
+            if (isCurrent()) setSelection(current => current === selection ? null : current);
           }}
           onApplied={action => {
             if (!isCurrent()) return;
@@ -388,7 +388,9 @@ export default function InternalCatalogListPanel({
           palette={palette} baseUrl={baseUrl} session={session}
           merchantId={merchantId} storeId={storeId}
           productId={priceSelection.productId}
-          onCancel={() => {if (isCurrent()) setPriceSelection(null);}}
+          onCancel={() => {
+            if (isCurrent()) setPriceSelection(current => current === priceSelection ? null : current);
+          }}
         />
       ) : null}
       {categorySelection?.scope === bound &&
@@ -399,7 +401,9 @@ export default function InternalCatalogListPanel({
           palette={palette} baseUrl={baseUrl} session={session}
           merchantId={merchantId} storeId={storeId}
           productId={categorySelection.productId}
-          onCancel={() => {if (isCurrent()) setCategorySelection(null);}}
+          onCancel={() => {
+            if (isCurrent()) setCategorySelection(current => current === categorySelection ? null : current);
+          }}
         />
       ) : null}
       {stockSelection?.scope === bound &&
@@ -412,8 +416,7 @@ export default function InternalCatalogListPanel({
           productId={stockSelection.productId}
           onCancel={() => {
             if (!isCurrent()) return;
-            setStockSelection(prev => prev?.scope === bound &&
-              prev.productId === stockSelection?.productId ? null : prev);
+            setStockSelection(current => current === stockSelection ? null : current);
           }}
         />
       ) : null}
