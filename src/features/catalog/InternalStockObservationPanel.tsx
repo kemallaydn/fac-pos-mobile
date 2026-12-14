@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
@@ -16,12 +16,14 @@ type Scope = Readonly<{
   merchantId: string; storeId: string; role: string; baseUrl: string;
   context: PosSessionSnapshot['context']; session: PosSessionSnapshot;
 }>;
+type Filter = Readonly<{productId: string; unitProposalId: string}>;
 type State = Readonly<{
   scope: Scope; loaded: boolean; page: number; hasNext: boolean;
   observations: readonly InternalUnverifiedStockObservation[];
+  filter: Filter | null;
 }>;
 const empty = (scope: Scope): State => ({
-  scope, loaded: false, page: 0, hasNext: false, observations: [],
+  scope, loaded: false, page: 0, hasNext: false, observations: [], filter: null,
 });
 
 /** Onaysız mağaza sayım gözlemi, asla mevcut/rezerv/satılabilir stok değil. */
@@ -86,8 +88,16 @@ export default function InternalStockObservationPanel({
     generation.current++;
   }, []);
 
+  const view = useMemo(() => snapshot.scope === bound ? snapshot : empty(bound),
+    [snapshot, bound]);
+  const visible = useMemo(() => {
+    const filter = view.filter;
+    return filter ? view.observations.filter(item =>
+      item.productId.toLowerCase() === filter.productId.toLowerCase() &&
+      item.unitProposalId.toLowerCase() === filter.unitProposalId.toLowerCase()) :
+      view.observations;
+  }, [view.observations, view.filter]);
   if (!allowed()) return null;
-  const view = snapshot.scope === bound ? snapshot : empty(bound);
   const message = notice?.scope === bound ? notice.text : '';
   const hasNext = view.loaded && view.hasNext && view.page < 1000;
   const styles = StyleSheet.create({
@@ -120,6 +130,18 @@ export default function InternalStockObservationPanel({
     return 'Sayım gözlem geçmişi alınamadı.';
   }
 
+  function selectFilter(item: InternalUnverifiedStockObservation | null) {
+    if (!isCurrent() || busy || pending.current || !view.loaded ||
+        renderedGeneration !== generation.current) return;
+    if (item && !view.observations.includes(item)) return;
+    if (!item && !view.filter) return;
+    // Only loaded, verified-scope observations can supply the local filter.
+    generation.current++;
+    setSnapshot({...view, filter: item ? {
+      productId: item.productId, unitProposalId: item.unitProposalId,
+    } : null});
+  }
+
   async function load(more: boolean) {
     // A native callback may arrive after its request or another page has completed.
     if (!isCurrent() || busy || pending.current ||
@@ -150,7 +172,8 @@ export default function InternalStockObservationPanel({
         ids.add(item.id.toLowerCase());
       }
       setSnapshot({scope: bound, loaded: true, page: requestedPage,
-        hasNext: result.hasNext, observations: [...prior, ...result.observations]});
+        hasNext: result.hasNext, observations: [...prior, ...result.observations],
+        filter: more ? view.filter : null});
     } catch (error) {
       if (epoch !== generation.current || !isCurrent()) return;
       // Historical count read failures never substitute cache or computed stock.
@@ -183,7 +206,29 @@ export default function InternalStockObservationPanel({
           Bu mağazada onaysız sayım gözlemi bulunamadı.
         </Text>
       ) : null}
-      {view.observations.map(item => (
+      {view.loaded ? (
+        <Text testID="internal-stock-observations-loaded-count"
+          accessibilityLiveRegion="polite" style={styles.hint}>
+          {visible.length + ' / ' + view.observations.length + ' yüklenen gözlem'}
+          {' · Yalnız yüklenen geçmiş' + (hasNext ? ' (daha fazla sayfa var)' : '')}
+        </Text>
+      ) : null}
+      {view.filter ? (
+        <>
+          <Text testID="internal-stock-observations-active-filter" style={styles.hint}>
+            {'Ürün ve onaysız birim filtresi: ' + view.filter.productId + ' / ' +
+              view.filter.unitProposalId}
+          </Text>
+          <Pressable testID="internal-stock-observations-clear-filter"
+            accessibilityRole="button" accessibilityLabel="Sayım gözlemi filtresini temizle"
+            accessibilityState={{disabled: busy}} disabled={busy}
+            style={[styles.button, busy && styles.disabled]}
+            onPress={() => selectFilter(null)}>
+            <Text style={styles.buttonText}>Tüm yüklenen gözlemler</Text>
+          </Pressable>
+        </>
+      ) : null}
+      {visible.map(item => (
         <View key={item.id} style={styles.item}
           testID={'internal-stock-observation-item-' + item.id}>
           <Text style={styles.itemTitle}>ONAYSIZ · {item.id}</Text>
@@ -192,13 +237,22 @@ export default function InternalStockObservationPanel({
           <Text style={styles.hint}>
             Gözlenen atom miktarı: {String(item.quantityAtoms)} (STOK BAKİYESİ DEĞİL)
           </Text>
+          {!view.filter ? (
+            <Pressable testID={'internal-stock-observation-filter-' + item.id}
+              accessibilityRole="button" accessibilityLabel="Bu ürün ve onaysız birimi filtrele"
+              accessibilityState={{disabled: busy}} disabled={busy}
+              style={[styles.button, busy && styles.disabled]}
+              onPress={() => selectFilter(item)}>
+              <Text style={styles.buttonText}>Bu ürün ve birimi filtrele</Text>
+            </Pressable>
+          ) : null}
         </View>
       ))}
-      {view.loaded && view.observations.length >= 2 ? (
+      {view.loaded && visible.length >= 2 ? (
         <InternalStockObservationComparisonPanel
           palette={palette} baseUrl={baseUrl} session={session}
           merchantId={merchantId} storeId={storeId}
-          observations={view.observations}/>
+          observations={visible}/>
       ) : null}
       {hasNext ? (
         <Pressable testID="internal-stock-observations-more"
