@@ -7,3 +7,7 @@ Connected GitHub editor; no local checkout. Mobile #437 exact-head JS 2094/2094 
 ## PAUSED_CI
 
 Client 8b446287df5acb0fa3fb75af2c8d32669f3cfe79, eleven additional Jest cases 8ca52122977fe4080a2a945c2317930eac5b6ff8, API/status updated. Explicit required success header is checked before JSON; unchanged HTTP error precedence and unfiltered compatibility. Full local JS/device/staging NOT RUN. Require exact-head JS + Source Contracts, backend #304 successful merge and current base before squash. No operational authority or deployment.
+
+## REPAIR | 2026-12-14 UTC
+
+Backend #304 exact-head Verify 49289519145 SUCCESS, 991 tests, zero failures/errors/skips, squash merged b0862e360d986d722bc74bdfd706963a1c5f46e4. Mobile initial JS 49289760681 failed TypeScript TS7023 in test header callbacks; Jest and ESLint skipped. Source Contracts 49289760801 SUCCESS. Explicit nullable string return annotations on all parameterized header mocks in 12fcf8c625fb47f08a5118b9ae8ce4b269bd648b; no production logic change. Require both mobile checks SUCCESS on repaired exact head, current base and merged backend before squash. Local full JS/device/staging NOT RUN.
