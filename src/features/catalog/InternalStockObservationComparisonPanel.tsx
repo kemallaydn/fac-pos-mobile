@@ -30,6 +30,8 @@ const emptySelection = (scope: Scope): Selection => ({
 });
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const allowedRole = (role: string) => role === 'OWNER' || role === 'MANAGER';
+const validCount = (quantity: number) => Number.isSafeInteger(quantity) &&
+  quantity >= 0 && quantity <= 1000000000000;
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof PosApiFailure)) return 'Onaysız sayım farkı alınamadı.';
@@ -89,7 +91,8 @@ export default function InternalStockObservationComparisonPanel({
       session.context === scope.context &&
       session.user.id === scope.userId && merchant.role === scope.role;
   }
-  const current = () => mounted.current && scopeRef.current === scope && permitted();
+  const current = () => AppState.currentState === 'active' &&
+    mounted.current && scopeRef.current === scope && permitted();
 
   const reset = () => {
     epoch.current++;
@@ -135,7 +138,8 @@ export default function InternalStockObservationComparisonPanel({
     same(from.storeId, storeId) && same(to.storeId, storeId) &&
     same(from.productId, to.productId) &&
     same(from.unitProposalId, to.unitProposalId) &&
-    from.status === 'PROPOSED_UNVERIFIED' && to.status === 'PROPOSED_UNVERIFIED';
+    from.status === 'PROPOSED_UNVERIFIED' && to.status === 'PROPOSED_UNVERIFIED' &&
+    validCount(from.quantityAtoms) && validCount(to.quantityAtoms);
   const canCompare = current() && compatible && !busy && !pending.current;
   const shown = outcome?.scope === scope &&
     outcome.fromId === selected.fromId && outcome.toId === selected.toId
@@ -162,6 +166,9 @@ export default function InternalStockObservationComparisonPanel({
         !from || !to || scopeRef.current.observations !== observations) return;
     const first = from, second = to;
     const requestEpoch = ++epoch.current;
+    // Consume this exact enabled gesture before dispatch. A fresh rendered
+    // submit can retry explicitly after success or failure, but old events cannot.
+    intent.current++;
     pending.current = true;
     setBusy(true);
     setOutcome(null);
@@ -182,6 +189,8 @@ export default function InternalStockObservationComparisonPanel({
           !same(result.unitProposalId, second.unitProposalId) ||
           result.fromCountAtoms !== first.quantityAtoms ||
           result.toCountAtoms !== second.quantityAtoms ||
+          !Number.isSafeInteger(result.deltaCountAtoms) ||
+          result.deltaCountAtoms !== second.quantityAtoms - first.quantityAtoms ||
           result.status !== 'COMPARISON_ONLY_UNVERIFIED') {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
