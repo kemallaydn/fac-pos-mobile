@@ -110,3 +110,49 @@ test('offline does not produce a cached or guessed stock observation', async () 
     .rejects.toMatchObject({kind: 'NETWORK_UNAVAILABLE'});
   expect(transport).toHaveBeenCalledTimes(1);
 });
+
+test('exact server dimension pair is encoded together and accepts case-insensitive matching rows', async () => {
+  const {client, transport} = server(data);
+  const query = {...input, productId: productId.toUpperCase(), unitProposalId};
+  await expect(client.listInternalStockObservations(query)).resolves.toEqual(data);
+  const [url, options] = jest.mocked(transport).mock.calls[0];
+  expect(Object.fromEntries(new URL(url).searchParams)).toEqual({
+    merchantId, storeId, page: '0', limit: '2',
+    productId: query.productId, unitProposalId,
+  });
+  expect(options.method).toBe('GET');
+  expect(options.body).toBeUndefined();
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  {...input, productId},
+  {...input, unitProposalId},
+  {...input, productId: '', unitProposalId},
+  {...input, productId, unitProposalId: 'bad'},
+  {...input, productId: '1-1-1-1-1', unitProposalId},
+  {...input, productId: null, unitProposalId} as unknown as InternalStockObservationQuery,
+])('partial or malformed dimension pair is rejected before transport: %#', async query => {
+  const {client, transport} = server(data);
+  await expect(client.listInternalStockObservations(query))
+    .rejects.toMatchObject({kind: 'CONFIGURATION'});
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test.each([
+  {...item, productId: merchantId},
+  {...item, unitProposalId: storeId},
+])('server-filtered reader rejects a valid UUID belonging to the wrong dimension: %#', async row => {
+  const {client, transport} = server({...data, observations: [row]});
+  await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
+    .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test('empty filtered page is not interpreted as a live stock balance', async () => {
+  const empty = {...data, observations: []};
+  const {client, transport} = server(empty);
+  await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
+    .resolves.toEqual(empty);
+  expect(transport).toHaveBeenCalledTimes(1);
+});
