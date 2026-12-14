@@ -21,9 +21,11 @@ type State = Readonly<{
   scope: Scope; loaded: boolean; page: number; hasNext: boolean;
   observations: readonly InternalUnverifiedStockObservation[];
   filter: Filter | null;
+  serverFilter: Filter | null;
 }>;
 const empty = (scope: Scope): State => ({
   scope, loaded: false, page: 0, hasNext: false, observations: [], filter: null,
+  serverFilter: null,
 });
 
 /** Onaysız mağaza sayım gözlemi, asla mevcut/rezerv/satılabilir stok değil. */
@@ -99,6 +101,7 @@ export default function InternalStockObservationPanel({
   }, [view.observations, view.filter]);
   if (!allowed()) return null;
   const message = notice?.scope === bound ? notice.text : '';
+  const activeFilter = view.serverFilter ?? view.filter;
   const hasNext = view.loaded && view.hasNext && view.page < 1000;
   const styles = StyleSheet.create({
     panel: {backgroundColor: palette.surface, borderColor: palette.border,
@@ -131,7 +134,7 @@ export default function InternalStockObservationPanel({
   }
 
   function selectFilter(item: InternalUnverifiedStockObservation | null) {
-    if (!isCurrent() || busy || pending.current || !view.loaded ||
+    if (!isCurrent() || busy || pending.current || !view.loaded || view.serverFilter ||
         renderedGeneration !== generation.current) return;
     if (item && !view.observations.includes(item)) return;
     if (!item && !view.filter) return;
@@ -142,10 +145,13 @@ export default function InternalStockObservationPanel({
     } : null});
   }
 
-  async function load(more: boolean) {
+  async function load(more: boolean, selectedServerFilter: Filter | null = null) {
     // A native callback may arrive after its request or another page has completed.
     if (!isCurrent() || busy || pending.current ||
         renderedGeneration !== generation.current || (more && !hasNext)) return;
+    // A server query may start only from the current, explicitly selected local pair.
+    if (selectedServerFilter && (more || selectedServerFilter !== view.filter)) return;
+    const serverFilter = more ? view.serverFilter : selectedServerFilter;
     const requestedPage = more ? view.page + 1 : 0;
     const epoch = ++generation.current;
     pending.current = true;
@@ -158,6 +164,7 @@ export default function InternalStockObservationPanel({
       }).listInternalStockObservations({
         accessToken: bound.bearer, merchantId, storeId,
         page: requestedPage, limit: 20,
+        ...(serverFilter ?? {}),
       });
       if (epoch !== generation.current || !isCurrent()) return;
       const prior = more ? view.observations : [];
@@ -166,14 +173,16 @@ export default function InternalStockObservationPanel({
         if (item.status !== 'PROPOSED_UNVERIFIED' ||
             item.merchantId.toLowerCase() !== merchantId.toLowerCase() ||
             item.storeId.toLowerCase() !== storeId.toLowerCase() ||
-            ids.has(item.id.toLowerCase())) {
+            ids.has(item.id.toLowerCase()) ||
+            (serverFilter && (item.productId.toLowerCase() !== serverFilter.productId.toLowerCase() ||
+              item.unitProposalId.toLowerCase() !== serverFilter.unitProposalId.toLowerCase()))) {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
         ids.add(item.id.toLowerCase());
       }
       setSnapshot({scope: bound, loaded: true, page: requestedPage,
         hasNext: result.hasNext, observations: [...prior, ...result.observations],
-        filter: more ? view.filter : null});
+        filter: more ? view.filter : null, serverFilter});
     } catch (error) {
       if (epoch !== generation.current || !isCurrent()) return;
       // Historical count read failures never substitute cache or computed stock.
@@ -203,28 +212,40 @@ export default function InternalStockObservationPanel({
       </Pressable>
       {view.loaded && view.observations.length === 0 ? (
         <Text testID="internal-stock-observations-empty" style={styles.hint}>
-          Bu mağazada onaysız sayım gözlemi bulunamadı.
+          {view.serverFilter ? 'Bu sunucu sorgusunda eşleşen gözlem dönmedi.' :
+            'Bu mağazada onaysız sayım gözlemi bulunamadı.'}
         </Text>
       ) : null}
       {view.loaded ? (
         <Text testID="internal-stock-observations-loaded-count"
           accessibilityLiveRegion="polite" style={styles.hint}>
           {visible.length + ' / ' + view.observations.length + ' yüklenen gözlem'}
-          {' · Yalnız yüklenen geçmiş' + (hasNext ? ' (daha fazla sayfa var)' : '')}
+          {(view.serverFilter ? ' · Sunucu sorgusu, yalnız yüklenen sonuçlar' :
+            ' · Yalnız yüklenen geçmiş') + (hasNext ? ' (daha fazla sayfa var)' : '')}
         </Text>
       ) : null}
-      {view.filter ? (
+      {activeFilter ? (
         <>
           <Text testID="internal-stock-observations-active-filter" style={styles.hint}>
-            {'Ürün ve onaysız birim filtresi: ' + view.filter.productId + ' / ' +
-              view.filter.unitProposalId}
+            {(view.serverFilter ? 'Sunucu sorgusu: ' : 'Ürün ve onaysız birim filtresi: ') +
+              activeFilter.productId + ' / ' + activeFilter.unitProposalId}
           </Text>
+          {view.filter && !view.serverFilter ? (
+            <Pressable testID="internal-stock-observations-server-filter"
+              accessibilityRole="button" accessibilityLabel="Aynı ürün ve birimi sunucuda sorgula"
+              accessibilityState={{disabled: busy}} disabled={busy}
+              style={[styles.button, busy && styles.disabled]}
+              onPress={() => {void load(false, view.filter);}}>
+              <Text style={styles.buttonText}>Aynı ürün ve birimi sunucuda sorgula</Text>
+            </Pressable>
+          ) : null}
           <Pressable testID="internal-stock-observations-clear-filter"
             accessibilityRole="button" accessibilityLabel="Sayım gözlemi filtresini temizle"
             accessibilityState={{disabled: busy}} disabled={busy}
             style={[styles.button, busy && styles.disabled]}
-            onPress={() => selectFilter(null)}>
-            <Text style={styles.buttonText}>Tüm yüklenen gözlemler</Text>
+            onPress={() => {if (view.serverFilter) void load(false); else selectFilter(null);}}>
+            <Text style={styles.buttonText}>{view.serverFilter ?
+              'Tüm geçmişi yeniden sorgula' : 'Tüm yüklenen gözlemler'}</Text>
           </Pressable>
         </>
       ) : null}
@@ -237,7 +258,7 @@ export default function InternalStockObservationPanel({
           <Text style={styles.hint}>
             Gözlenen atom miktarı: {String(item.quantityAtoms)} (STOK BAKİYESİ DEĞİL)
           </Text>
-          {!view.filter ? (
+          {!activeFilter ? (
             <Pressable testID={'internal-stock-observation-filter-' + item.id}
               accessibilityRole="button" accessibilityLabel="Bu ürün ve onaysız birimi filtrele"
               accessibilityState={{disabled: busy}} disabled={busy}
