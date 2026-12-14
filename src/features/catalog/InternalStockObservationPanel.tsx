@@ -49,7 +49,9 @@ export default function InternalStockObservationPanel({
   }
   const bound = scopeRef.current;
   const [snapshot, setSnapshot] = useState<State>(() => empty(bound));
-  const [notice, setNotice] = useState<Readonly<{scope: Scope; text: string}> | null>(null);
+  const [notice, setNotice] = useState<Readonly<{
+    scope: Scope; text: string; retryFilter: Filter | null;
+  }> | null>(null);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const renderedGeneration = generation.current;
@@ -101,6 +103,7 @@ export default function InternalStockObservationPanel({
   }, [view.observations, view.filter]);
   if (!allowed()) return null;
   const message = notice?.scope === bound ? notice.text : '';
+  const retryFilter = notice?.scope === bound ? notice.retryFilter : null;
   const activeFilter = view.serverFilter ?? view.filter;
   const hasNext = view.loaded && view.hasNext && view.page < 1000;
   const styles = StyleSheet.create({
@@ -149,10 +152,12 @@ export default function InternalStockObservationPanel({
     // A native callback may arrive after its request or another page has completed.
     if (!isCurrent() || busy || pending.current ||
         renderedGeneration !== generation.current || (more && !hasNext)) return;
-    // A new server query or refresh can use only the current verified pair.
+    // Only the current verified pair or a scope-bound transient failure may
+    // supply a manual server query. Never recover a pair from error payloads.
     if (selectedServerFilter && (more ||
         (selectedServerFilter !== view.filter &&
-          selectedServerFilter !== view.serverFilter))) return;
+          selectedServerFilter !== view.serverFilter &&
+          selectedServerFilter !== retryFilter))) return;
     const serverFilter = more ? view.serverFilter : selectedServerFilter;
     const requestedPage = more ? view.page + 1 : 0;
     const epoch = ++generation.current;
@@ -189,7 +194,12 @@ export default function InternalStockObservationPanel({
       if (epoch !== generation.current || !isCurrent()) return;
       // Historical count read failures never substitute cache or computed stock.
       setSnapshot(empty(bound));
-      setNotice({scope: bound, text: feedback(error)});
+      // Retain only the query intent for a transient transport failure, not
+      // successful filter state or evidence. A manual retry starts at page zero.
+      const transient = error instanceof PosApiFailure &&
+        (error.kind === 'NETWORK_UNAVAILABLE' || error.kind === 'TIMEOUT');
+      setNotice({scope: bound, text: feedback(error),
+        retryFilter: transient ? serverFilter : null});
     } finally {
       if (epoch === generation.current && isCurrent()) {
         pending.current = false;
@@ -291,6 +301,21 @@ export default function InternalStockObservationPanel({
       {message ? (
         <Text testID="internal-stock-observations-notice"
           accessibilityLiveRegion="polite" style={styles.notice}>{message}</Text>
+      ) : null}
+      {retryFilter ? (
+        <>
+          <Text style={styles.hint}>
+            Önceki sonuçlar temizlendi. Aynı sorgu ilk sayfadan yeniden başlar.
+          </Text>
+          <Pressable testID="internal-stock-observations-retry-filter"
+            accessibilityRole="button"
+            accessibilityLabel="Aynı ürün ve birim sorgusunu baştan dene"
+            accessibilityState={{disabled: busy}} disabled={busy}
+            style={[styles.button, busy && styles.disabled]}
+            onPress={() => {void load(false, retryFilter);}}>
+            <Text style={styles.buttonText}>Aynı ürün ve birim sorgusunu baştan dene</Text>
+          </Pressable>
+        </>
       ) : null}
     </View>
   );
