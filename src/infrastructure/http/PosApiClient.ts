@@ -1499,6 +1499,7 @@ export function createPosApiClient(options: PosApiOptions) {
       matches: (status: number, value: unknown) => boolean;
     }> = 200,
     query = '',
+    requiredResponseHeader?: Readonly<{name: string; value: string}>,
   ): Promise<unknown> {
     // Build/validate headers before creating a timer. Invalid synchronous
     // credentials must not leave an orphan timer and unhandled rejection.
@@ -1546,6 +1547,12 @@ export function createPosApiClient(options: PosApiOptions) {
       }
       if (expectedStatus === 204) return undefined;
       try {
+        // Validate an opt-in success contract before consuming any response body.
+        // Missing/throwing native headers cannot silently widen a filtered read.
+        if (requiredResponseHeader &&
+            response.headers?.get(requiredResponseHeader.name) !== requiredResponseHeader.value) {
+          throw new PosApiFailure('INVALID_RESPONSE', undefined, diagnosticRequestId);
+        }
         const result = await Promise.race([response.json(), deadline]);
         if (controller.signal.aborted) {
           throw new PosApiFailure('TIMEOUT', undefined, diagnosticRequestId);
@@ -1959,7 +1966,9 @@ export function createPosApiClient(options: PosApiOptions) {
           ? '&productId=' + encodeURIComponent(productId) +
             '&unitProposalId=' + encodeURIComponent(unitProposalId) : '');
       const value = await request('/api/v1/internal-stock-count-proposals', 'GET',
-        verifiedAccessToken(input.accessToken), undefined, 200, query);
+        verifiedAccessToken(input.accessToken), undefined, 200, query,
+        productId !== undefined
+          ? {name: 'X-POS-Stock-History-Filter', value: 'exact-product-unit-v1'} : undefined);
       if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit',
           'hasNext', 'observations']) ||
           typeof value.merchantId !== 'string' || !UUID.test(value.merchantId) ||
