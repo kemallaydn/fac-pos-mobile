@@ -547,3 +547,129 @@ test('empty server query can refresh the same pair but a denied refresh clears e
     expect(read).toHaveBeenCalledTimes(5);
   }finally{v.close();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s filtered network failure permits only a fresh explicit same-pair retry', async scheme=>{
+    const replacement={...item,id:'00000042-0000-4000-8000-000000000001'};
+    const read=jest.fn().mockResolvedValueOnce(page([item]))
+      .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+      .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+      .mockResolvedValueOnce(page([replacement]));
+    setClient(read);
+    const v=render(session(),scheme);
+    const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+    const query={accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20,
+      productId:item.productId,unitProposalId:item.unitProposalId};
+    try{
+      await act(async()=>{press('refresh')();});
+      act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+      await act(async()=>{press('server-filter')();});
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith(query);
+      expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+      expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+      expect(v.nodes('internal-stock-observation-item-'+item.id)).toHaveLength(0);
+      expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+      const retry=press('retry-filter');
+      await act(async()=>{retry();retry();});
+      expect(read).toHaveBeenCalledTimes(3);
+      expect(read).toHaveBeenLastCalledWith(query);
+      await act(async()=>{retry();});
+      expect(read).toHaveBeenCalledTimes(3);
+      await act(async()=>{press('retry-filter')();});
+      expect(read).toHaveBeenCalledTimes(4);
+      expect(read).toHaveBeenLastCalledWith(query);
+      expect(v.nodes('internal-stock-observations-retry-filter')).toHaveLength(0);
+      expect(v.nodes('internal-stock-observation-item-'+replacement.id).length).toBeGreaterThan(0);
+      expect(v.nodes('internal-stock-observation-item-'+item.id)).toHaveLength(0);
+      expect(v.nodes('internal-stock-observations-active-filter').length).toBeGreaterThan(0);
+    }finally{v.close();}
+  },
+);
+
+test('failed filtered next page retries from zero without retaining earlier evidence',async()=>{
+  const first=observationRows(1,20).map(row=>({...row,
+    productId:item.productId,unitProposalId:item.unitProposalId}));
+  const read=jest.fn().mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(page(first,0,true))
+    .mockRejectedValueOnce(new PosApiFailure('TIMEOUT'))
+    .mockResolvedValueOnce(page([]));
+  setClient(read);
+  const v=render();
+  const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+  const query={accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20,
+    productId:item.productId,unitProposalId:item.unitProposalId};
+  try{
+    await act(async()=>{press('refresh')();});
+    act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+    await act(async()=>{press('server-filter')();});
+    expect(v.nodes('internal-stock-observation-item-'+first[0].id).length).toBeGreaterThan(0);
+    const oldMore=press('more');
+    await act(async()=>{oldMore();});
+    expect(read).toHaveBeenLastCalledWith({...query,page:1});
+    expect(v.nodes('internal-stock-observation-item-'+first[0].id)).toHaveLength(0);
+    expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    await act(async()=>{press('retry-filter')();});
+    expect(read).toHaveBeenLastCalledWith(query);
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(v.renderer.toJSON())).toContain('Bu sunucu sorgusunda eşleşen gözlem dönmedi.');
+    expect(v.nodes('internal-stock-observations-retry-filter')).toHaveLength(0);
+    await act(async()=>{oldMore();});
+    expect(read).toHaveBeenCalledTimes(4);
+  }finally{v.close();}
+});
+
+test.each(['FORBIDDEN','INVALID_RESPONSE','UNAUTHORIZED'] as const)(
+  '%s filtered failure never offers a retry intent',async kind=>{
+    const read=jest.fn().mockResolvedValueOnce(page([item]))
+      .mockRejectedValueOnce(new PosApiFailure(kind));
+    setClient(read);
+    const v=render();
+    try{
+      await act(async()=>{v.button('internal-stock-observations-refresh').props.onPress();});
+      act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+      await act(async()=>{v.button('internal-stock-observations-server-filter').props.onPress();});
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(v.nodes('internal-stock-observations-retry-filter')).toHaveLength(0);
+      expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+      expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    }finally{v.close();}
+  },
+);
+
+test('retry intent cannot survive session replacement or an unfiltered refresh',async()=>{
+  const read=jest.fn().mockResolvedValueOnce(page([item]))
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValueOnce(page([item]))
+    .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+    .mockResolvedValueOnce(page([item]));
+  setClient(read);
+  const initial=session(),v=render(initial);
+  const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+  const select=()=>act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+  try{
+    await act(async()=>{press('refresh')();});
+    select();
+    await act(async()=>{press('server-filter')();});
+    const staleRetry=press('retry-filter');
+    AppState.currentState='background';
+    await act(async()=>{staleRetry();});
+    expect(read).toHaveBeenCalledTimes(2);
+    AppState.currentState='active';
+    v.update({...initial,accessToken:'TOKEN_B'});
+    v.update(initial);
+    expect(v.nodes('internal-stock-observations-retry-filter')).toHaveLength(0);
+    await act(async()=>{staleRetry();});
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async()=>{press('refresh')();});
+    select();
+    await act(async()=>{press('server-filter')();});
+    const retry=press('retry-filter');
+    await act(async()=>{press('refresh')();});
+    expect(read).toHaveBeenLastCalledWith({accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20});
+    expect(v.nodes('internal-stock-observations-retry-filter')).toHaveLength(0);
+    await act(async()=>{retry();});
+    expect(read).toHaveBeenCalledTimes(5);
+  }finally{v.close();}
+});
