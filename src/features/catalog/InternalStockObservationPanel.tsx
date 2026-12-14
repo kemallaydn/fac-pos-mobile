@@ -149,8 +149,10 @@ export default function InternalStockObservationPanel({
     // A native callback may arrive after its request or another page has completed.
     if (!isCurrent() || busy || pending.current ||
         renderedGeneration !== generation.current || (more && !hasNext)) return;
-    // A server query may start only from the current, explicitly selected local pair.
-    if (selectedServerFilter && (more || selectedServerFilter !== view.filter)) return;
+    // A new server query or refresh can use only the current verified pair.
+    if (selectedServerFilter && (more ||
+        (selectedServerFilter !== view.filter &&
+          selectedServerFilter !== view.serverFilter))) return;
     const serverFilter = more ? view.serverFilter : selectedServerFilter;
     const requestedPage = more ? view.page + 1 : 0;
     const epoch = ++generation.current;
@@ -204,11 +206,13 @@ export default function InternalStockObservationPanel({
         miktar, onaylı ölçü birimi veya rezervasyon değildir.
       </Text>
       <Pressable testID="internal-stock-observations-refresh"
-        accessibilityRole="button" accessibilityLabel="Onaysız sayım gözlemlerini görüntüle"
+        accessibilityRole="button" accessibilityLabel={view.serverFilter ?
+          'Aynı ürün ve birim sorgusunu yenile' : 'Onaysız sayım gözlemlerini görüntüle'}
         accessibilityState={{disabled: busy}} disabled={busy}
         style={[styles.button, busy && styles.disabled]}
-        onPress={() => {void load(false);}}>
-        <Text style={styles.buttonText}>{busy ? 'Yükleniyor…' : 'Gözlemleri görüntüle / yenile'}</Text>
+        onPress={() => {void load(false, view.serverFilter);}}>
+        <Text style={styles.buttonText}>{busy ? 'Yükleniyor…' : view.serverFilter ?
+          'Aynı ürün ve birim sorgusunu yenile' : 'Gözlemleri görüntüle / yenile'}</Text>
       </Pressable>
       {view.loaded && view.observations.length === 0 ? (
         <Text testID="internal-stock-observations-empty" style={styles.hint}>
