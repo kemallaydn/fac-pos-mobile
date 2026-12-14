@@ -164,11 +164,11 @@ test('empty filtered page is not interpreted as a live stock balance', async () 
 
 test.each([
   ['absent headers', undefined],
-  ['missing marker', {get: () => null}],
-  ['unknown version', {get: () => 'exact-product-unit-v2'}],
-  ['wrong casing', {get: () => 'EXACT-PRODUCT-UNIT-V1'}],
-  ['combined duplicate', {get: () => markerValue + ', ' + markerValue}],
-  ['unreadable headers', {get: () => {throw Error('native header read failed');}}],
+  ['missing marker', {get: (): string | null => null}],
+  ['unknown version', {get: (): string | null => 'exact-product-unit-v2'}],
+  ['wrong casing', {get: (): string | null => 'EXACT-PRODUCT-UNIT-V1'}],
+  ['combined duplicate', {get: (): string | null => markerValue + ', ' + markerValue}],
+  ['unreadable headers', {get: (): string | null => {throw Error('native header read failed');}}],
 ] as const)('filtered success rejects %s before body decoding', async (_label, headers) => {
   for (const body of [data, {...data, observations: []}]) {
     const {client, transport, json} = server(body, 200, headers);
