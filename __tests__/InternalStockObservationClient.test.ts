@@ -14,12 +14,17 @@ const item = {id, merchantId, storeId, productId, unitProposalId,
   quantityAtoms: 1000000000000, status: 'PROPOSED_UNVERIFIED'};
 const data = {merchantId, storeId, page: 0, limit: 2,
   hasNext: false, observations: [item]};
-function server(body: unknown, status = 200) {
+const markerName = 'X-POS-Stock-History-Filter';
+const markerValue = 'exact-product-unit-v1';
+const exactMarker = {get: (name: string) => name === markerName ? markerValue : null};
+
+function server(body: unknown, status = 200, headers?: {get(name: string): string | null}) {
+  const json = jest.fn(async () => body);
   const transport: HttpTransport = jest.fn(async () => ({
-    status, ok: status >= 200 && status < 300,
-    json: async () => body,
+    status, ok: status >= 200 && status < 300, headers,
+    json,
   }));
-  return {transport, client: createPosApiClient({
+  return {transport, json, client: createPosApiClient({
     baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000,
   })};
 }
@@ -112,7 +117,7 @@ test('offline does not produce a cached or guessed stock observation', async () 
 });
 
 test('exact server dimension pair is encoded together and accepts case-insensitive matching rows', async () => {
-  const {client, transport} = server(data);
+  const {client, transport} = server(data, 200, exactMarker);
   const query = {...input, productId: productId.toUpperCase(), unitProposalId};
   await expect(client.listInternalStockObservations(query)).resolves.toEqual(data);
   const [url, options] = jest.mocked(transport).mock.calls[0];
@@ -143,7 +148,7 @@ test.each([
   {...item, productId: merchantId},
   {...item, unitProposalId: storeId},
 ])('server-filtered reader rejects a valid UUID belonging to the wrong dimension: %#', async row => {
-  const {client, transport} = server({...data, observations: [row]});
+  const {client, transport} = server({...data, observations: [row]}, 200, exactMarker);
   await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
     .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
   expect(transport).toHaveBeenCalledTimes(1);
@@ -151,8 +156,49 @@ test.each([
 
 test('empty filtered page is not interpreted as a live stock balance', async () => {
   const empty = {...data, observations: []};
-  const {client, transport} = server(empty);
+  const {client, transport} = server(empty, 200, exactMarker);
   await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
     .resolves.toEqual(empty);
   expect(transport).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['absent headers', undefined],
+  ['missing marker', {get: (): string | null => null}],
+  ['unknown version', {get: (): string | null => 'exact-product-unit-v2'}],
+  ['wrong casing', {get: (): string | null => 'EXACT-PRODUCT-UNIT-V1'}],
+  ['combined duplicate', {get: (): string | null => markerValue + ', ' + markerValue}],
+  ['unreadable headers', {get: (): string | null => {throw Error('native header read failed');}}],
+] as const)('filtered success rejects %s before body decoding', async (_label, headers) => {
+  for (const body of [data, {...data, observations: []}]) {
+    const {client, transport, json} = server(body, 200, headers);
+    await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
+      .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(json).not.toHaveBeenCalled();
+  }
+});
+
+test('later filtered pages require the marker independently of a prior successful page', async () => {
+  const first = {...data, limit: 1, hasNext: true};
+  const next = {...data, page: 1, limit: 1, observations: []};
+  const transport: HttpTransport = jest.fn()
+    .mockResolvedValueOnce({status: 200, ok: true, headers: exactMarker, json: async () => first})
+    .mockResolvedValueOnce({status: 200, ok: true, json: async () => next});
+  const client = createPosApiClient({baseUrl: 'https://pos.example.test', transport, timeoutMs: 1000});
+  const query = {...input, limit: 1, productId, unitProposalId};
+  await expect(client.listInternalStockObservations(query)).resolves.toEqual(first);
+  await expect(client.listInternalStockObservations({...query, page: 1}))
+    .rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  [401, 'UNAUTHORIZED'], [403, 'FORBIDDEN'], [404, 'HTTP_ERROR'], [500, 'HTTP_ERROR'],
+] as const)('filtered HTTP %d preserves failure without requiring a success marker', async (status, kind) => {
+  const {client, transport, json} = server(data, status);
+  await expect(client.listInternalStockObservations({...input, productId, unitProposalId}))
+    .rejects.toMatchObject({kind, status});
+  expect(transport).toHaveBeenCalledTimes(1);
+  expect(json).not.toHaveBeenCalled();
 });
