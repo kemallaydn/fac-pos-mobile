@@ -458,3 +458,92 @@ test('pending server-filtered read cannot survive a session round trip',async()=
     expect(read).toHaveBeenCalledTimes(2);
   }finally{v.close();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s refresh of a server-filtered history restarts the same pair without old pages',
+  async scheme => {
+    const first=observationRows(1,20);
+    const filtered=observationRows(21,20).map(row=>({
+      ...row, productId:item.productId, unitProposalId:item.unitProposalId,
+    }));
+    const last={...item,id:'00000041-0000-4000-8000-000000000001'};
+    const replacement={...item,id:'00000042-0000-4000-8000-000000000001'};
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const pending=new Promise<ReturnType<typeof page>>(resolve=>{finish=resolve;});
+    const read=jest.fn().mockResolvedValueOnce(page(first,0,true))
+      .mockResolvedValueOnce(page(filtered,0,true))
+      .mockResolvedValueOnce(page([last],1,false))
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(page(first,0,true));
+    setClient(read);
+    const v=render(session(),scheme);
+    const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+    const visible=(id:string)=>v.nodes('internal-stock-observation-item-'+id).length;
+    const query={accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20};
+    const pair={productId:item.productId,unitProposalId:item.unitProposalId};
+    try {
+      await act(async()=>{press('refresh')();});
+      act(()=>v.button('internal-stock-observation-filter-'+first[0].id).props.onPress());
+      await act(async()=>{press('server-filter')();});
+      const oldMore=press('more');
+      await act(async()=>{oldMore();});
+      expect(visible(last.id)).toBeGreaterThan(0);
+      expect(v.button('internal-stock-observations-refresh').props.accessibilityLabel)
+        .toBe('Aynı ürün ve birim sorgusunu yenile');
+      const refresh=press('refresh'),oldClear=press('clear-filter');
+      act(()=>{refresh();refresh();oldClear();oldMore();});
+      expect(read).toHaveBeenCalledTimes(4);
+      expect(read).toHaveBeenLastCalledWith({...query,...pair});
+      expect(visible(last.id)).toBe(0);
+      expect(visible(filtered[0].id)).toBe(0);
+      expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+      const disabledRefresh=press('refresh');
+      expect(v.button('internal-stock-observations-refresh').props.disabled).toBe(true);
+      await act(async()=>{finish(page([replacement]));await pending;});
+      expect(visible(replacement.id)).toBeGreaterThan(0);
+      expect(visible(last.id)).toBe(0);
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('Sunucu sorgusu');
+      await act(async()=>{refresh();disabledRefresh();oldMore();oldClear();});
+      expect(read).toHaveBeenCalledTimes(4);
+      await act(async()=>{press('clear-filter')();});
+      expect(read).toHaveBeenLastCalledWith(query);
+      expect(read).toHaveBeenCalledTimes(5);
+      expect(visible(first[0].id)).toBeGreaterThan(0);
+      expect(visible(replacement.id)).toBe(0);
+      expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+    }finally{v.close();}
+  },
+);
+
+test('empty server query can refresh the same pair but a denied refresh clears evidence',async()=>{
+  const read=jest.fn().mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([item]))
+    .mockRejectedValueOnce(new PosApiFailure('FORBIDDEN'))
+    .mockResolvedValueOnce(page([item]));
+  setClient(read);
+  const v=render();
+  const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+  const query={accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20};
+  const pair={productId:item.productId,unitProposalId:item.unitProposalId};
+  try{
+    await act(async()=>{press('refresh')();});
+    act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+    await act(async()=>{press('server-filter')();});
+    expect(v.nodes('internal-stock-observations-empty').length).toBeGreaterThan(0);
+    await act(async()=>{press('refresh')();});
+    expect(read).toHaveBeenLastCalledWith({...query,...pair});
+    expect(v.nodes('internal-stock-observation-item-'+item.id).length).toBeGreaterThan(0);
+    const deniedRefresh=press('refresh');
+    await act(async()=>{deniedRefresh();});
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    expect(v.nodes('internal-stock-observation-item-'+item.id)).toHaveLength(0);
+    expect(JSON.stringify(v.renderer.toJSON())).toContain('yetkin yok');
+    await act(async()=>{deniedRefresh();});
+    expect(read).toHaveBeenCalledTimes(4);
+    await act(async()=>{press('refresh')();});
+    expect(read).toHaveBeenLastCalledWith(query);
+    expect(read).toHaveBeenCalledTimes(5);
+  }finally{v.close();}
+});
