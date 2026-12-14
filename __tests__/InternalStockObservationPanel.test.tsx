@@ -355,3 +355,106 @@ test('failed pagination and scope replacement discard the local observation filt
     expect(read).toHaveBeenCalledTimes(3);
   }finally{v.close();}
 });
+
+test.each(['light','dark'] as const)(
+  '%s explicit server query starts at page zero and never mixes filtered and unfiltered rows',
+  async scheme => {
+    const first = observationRows(1,20);
+    const filtered = observationRows(21,20).map(row => ({
+      ...row, productId: item.productId, unitProposalId: item.unitProposalId,
+    }));
+    const last = {...item, id: '00000041-0000-4000-8000-000000000001'};
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const pending = new Promise<ReturnType<typeof page>>(resolve => {finish=resolve;});
+    const read = jest.fn().mockResolvedValueOnce(page(first,0,true))
+      .mockReturnValueOnce(pending).mockResolvedValueOnce(page([last],1,false))
+      .mockResolvedValueOnce(page(first,0,true));
+    setClient(read);
+    const v=render(session(),scheme);
+    const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+    const visible=(id:string)=>v.nodes('internal-stock-observation-item-'+id).length;
+    const count=()=>JSON.stringify(v.nodes('internal-stock-observations-loaded-count')[0].props.children);
+    const pair={productId:item.productId,unitProposalId:item.unitProposalId};
+    const query={accessToken:'TOKEN_A',merchantId,storeId,page:0,limit:20};
+    try {
+      await act(async()=>{press('refresh')();});
+      const oldMore=press('more');
+      act(()=>v.button('internal-stock-observation-filter-'+first[0].id).props.onPress());
+      expect(read).toHaveBeenCalledTimes(1);
+      const server=press('server-filter');
+      act(()=>{server();server();oldMore();});
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith({...query,...pair});
+      expect(visible(first[0].id)).toBe(0);
+      expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+      await act(async()=>{finish(page(filtered,0,true));await pending;});
+      expect(count()).toContain('20 / 20 yüklenen gözlem');
+      expect(count()).toContain('Sunucu sorgusu');
+      expect(visible(filtered[0].id)).toBeGreaterThan(0);
+      expect(visible(first[0].id)).toBe(0);
+      expect(v.nodes('internal-stock-observations-server-filter')).toHaveLength(0);
+      await act(async()=>{server();oldMore();});
+      expect(read).toHaveBeenCalledTimes(2);
+      await act(async()=>{press('more')();});
+      expect(read).toHaveBeenLastCalledWith({...query,...pair,page:1});
+      expect(count()).toContain('21 / 21 yüklenen gözlem');
+      expect(visible(last.id)).toBeGreaterThan(0);
+      const clear=press('clear-filter');
+      await act(async()=>{clear();});
+      expect(read).toHaveBeenLastCalledWith(query);
+      expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+      expect(visible(filtered[0].id)).toBe(0);
+      expect(visible(first[0].id)).toBeGreaterThan(0);
+      await act(async()=>{clear();});
+      expect(read).toHaveBeenCalledTimes(4);
+    }finally{v.close();}
+  },
+);
+
+test('wrong server dimension clears all results; empty filtered response stays query-specific',async()=>{
+  const first=observationRows(1,3);
+  const read=jest.fn().mockResolvedValueOnce(page(first))
+    .mockResolvedValueOnce(page([first[2]]))
+    .mockResolvedValueOnce(page(first))
+    .mockResolvedValueOnce(page([]));
+  setClient(read);
+  const v=render();
+  const press=(id:string)=>v.button('internal-stock-observations-'+id).props.onPress;
+  const select=()=>act(()=>v.button('internal-stock-observation-filter-'+first[0].id).props.onPress());
+  try {
+    await act(async()=>{press('refresh')();});
+    select();
+    await act(async()=>{press('server-filter')();});
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    expect(v.nodes('unverified-count-comparison-panel')).toHaveLength(0);
+    expect(JSON.stringify(v.renderer.toJSON())).toContain('doğrulanamadı');
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async()=>{press('refresh')();});
+    select();
+    await act(async()=>{press('server-filter')();});
+    expect(JSON.stringify(v.renderer.toJSON())).toContain('Bu sunucu sorgusunda eşleşen gözlem dönmedi.');
+    expect(v.nodes('internal-stock-observations-active-filter').length).toBeGreaterThan(0);
+    expect(v.nodes('internal-stock-observations-more')).toHaveLength(0);
+    expect(read).toHaveBeenCalledTimes(4);
+  }finally{v.close();}
+});
+
+test('pending server-filtered read cannot survive a session round trip',async()=>{
+  let finish!:(value:ReturnType<typeof page>)=>void;
+  const pending=new Promise<ReturnType<typeof page>>(resolve=>{finish=resolve;});
+  const read=jest.fn().mockResolvedValueOnce(page([item])).mockReturnValueOnce(pending);
+  setClient(read);
+  const initial=session(),v=render(initial);
+  try{
+    await act(async()=>{v.button('internal-stock-observations-refresh').props.onPress();});
+    act(()=>v.button('internal-stock-observation-filter-'+item.id).props.onPress());
+    const server=v.button('internal-stock-observations-server-filter').props.onPress;
+    act(()=>server());
+    v.update({...initial,accessToken:'TOKEN_B'});
+    v.update(initial);
+    await act(async()=>{finish(page([item]));await pending;server();});
+    expect(v.nodes('internal-stock-observations-loaded-count')).toHaveLength(0);
+    expect(v.nodes('internal-stock-observations-active-filter')).toHaveLength(0);
+    expect(read).toHaveBeenCalledTimes(2);
+  }finally{v.close();}
+});

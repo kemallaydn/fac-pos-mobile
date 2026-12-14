@@ -1,0 +1,9 @@
+# POS-ARCH-003 #327 | Explicit server-filtered observation history
+
+## STARTED | 2026-12-14 UTC
+
+Connected GitHub editor; no local checkout. Backend #302 exact-head Verify 988/988 SUCCESS merged 3c91cb5c94376671e9408883f96b75ccb79b5f7b. Mobile #435 exact-head JS 2077/2077 + Source Contracts SUCCESS merged 397b9e1edb2d6a9241741f8b766f20f7b989158e. Both post-merge main CI separate. Read merged backend OpenAPI optional productId + unitProposalId pair and unchanged bounded page response. Preserve local filtering; explicit server request from selected loaded pair restarts at page zero and retains exact selectors for manual next page. Never mix local/unfiltered pages with server-filtered pages; clearing server filter explicitly reloads all history. Client rejects partial/malformed pair and mismatched returned row; UI also validates pair. No automatic request, fallback, cache or stock/financial authority. Older servers can ignore optional selectors; response has no filter echo, so only returned matching rows can be verified, not completeness/older-server capability. Requires matched backend #302 for intended pagination semantics. Full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required.
+
+## PAUSED_CI
+
+Transport `91018736`, panel `6f5f17bd`, ten transport cases `44595d65`, four panel cases `9e362828`; project status updated. Explicit server query isolated from local/unfiltered pagination; stale gesture and scope guards preserved. No automatic request or fallback. Full local JS/device/staging NOT RUN. Require exact-head JS and Source Contracts SUCCESS, current base and mergeability before squash. Old-server optional filter support is not detectable from matching/empty unchanged response; use with backend #302. No financial/provider/production activation.
