@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState, type AppStateStatus} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import InternalStockObservationComparisonPanel from
   '../src/features/catalog/InternalStockObservationComparisonPanel';
@@ -13,6 +14,19 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+
+const initialAppState = AppState.currentState;
+beforeEach(() => {
+  AppState.currentState = 'active';
+  // RN's Jest AppState method is already a mock; mockRestore may clear its
+  // default implementation. Always install a removable subscription per test.
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({remove: jest.fn()} as
+    ReturnType<typeof AppState.addEventListener>);
+});
+afterEach(() => {
+  AppState.currentState = initialAppState;
+  jest.restoreAllMocks();
+});
 
 const merchantId = 'be7ce045-4323-41ed-b7a6-12604f4a495b';
 const storeId = 'ad9633af-c14e-4efc-bbba-2ca305a67e76';
@@ -248,4 +262,102 @@ test('unmount retires a pending comparison without requesting a second action', 
   view.close();
   await act(async () => {resolve(compared);await deferred;});
   expect(compare).toHaveBeenCalledTimes(1);
+});
+
+test.each(['light','dark'] as const)(
+  '%s settled comparison consumes its enabled submit while a fresh manual retry remains available',
+  async mode => {
+    const compare = jest.fn().mockResolvedValueOnce(compared)
+      .mockRejectedValueOnce(new PosApiFailure('NETWORK_UNAVAILABLE'))
+      .mockResolvedValueOnce(compared);
+    setClient(compare);
+    const v=render(session(), [row,newer], mode);
+    const submit=()=>v.button('unverified-count-compare-submit').props.onPress;
+    try {
+      v.choose('from',fromId);v.choose('to',toId);
+      const first=submit();
+      await act(async()=>{first();});
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(v.nodes('unverified-count-compare-result').length).toBeGreaterThan(0);
+      await act(async()=>{first();first();});
+      expect(compare).toHaveBeenCalledTimes(1);
+      const retry=submit();
+      await act(async()=>{retry();});
+      expect(compare).toHaveBeenCalledTimes(2);
+      expect(v.nodes('unverified-count-compare-result')).toHaveLength(0);
+      await act(async()=>{retry();first();});
+      expect(compare).toHaveBeenCalledTimes(2);
+      await v.submit();
+      expect(compare).toHaveBeenCalledTimes(3);
+      expect(v.nodes('unverified-count-compare-result').length).toBeGreaterThan(0);
+    }finally{v.close();}
+  },
+);
+
+test('background state blocks compare admission before the listener and retires pending evidence',async()=>{
+  let listener!:(state:AppStateStatus)=>void;
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_type,callback)=>{
+    listener=callback;
+    return {remove:jest.fn()} as ReturnType<typeof AppState.addEventListener>;
+  });
+  let finish!:(v:typeof compared)=>void;
+  const deferred=new Promise<typeof compared>(r=>{finish=r;});
+  const compare=jest.fn().mockReturnValueOnce(deferred).mockResolvedValueOnce(compared);
+  setClient(compare);
+  const v=render();
+  const submit=()=>v.button('unverified-count-compare-submit').props.onPress;
+  try{
+    v.choose('from',fromId);v.choose('to',toId);
+    const stale=submit();
+    AppState.currentState='background';
+    await act(async()=>{stale();});
+    expect(compare).not.toHaveBeenCalled();
+    AppState.currentState='active';
+    act(()=>submit()());
+    expect(compare).toHaveBeenCalledTimes(1);
+    AppState.currentState='inactive';
+    act(()=>listener('inactive'));
+    expect(v.button('unverified-count-compare-submit').props.disabled).toBe(true);
+    AppState.currentState='active';
+    act(()=>listener('active'));
+    await act(async()=>{finish(compared);await deferred;});
+    expect(v.nodes('unverified-count-compare-result')).toHaveLength(0);
+    v.choose('from',fromId);v.choose('to',toId);
+    act(()=>stale());
+    expect(compare).toHaveBeenCalledTimes(1);
+    await v.submit();
+    expect(compare).toHaveBeenCalledTimes(2);
+    expect(v.nodes('unverified-count-compare-result').length).toBeGreaterThan(0);
+  }finally{v.close();}
+});
+
+test('comparison presentation rejects a contradictory signed delta, including fractional evidence',async()=>{
+  const compare=jest.fn()
+    .mockResolvedValueOnce({...compared,deltaCountAtoms:26})
+    .mockResolvedValueOnce({...compared,deltaCountAtoms:-26.5})
+    .mockResolvedValueOnce(compared);
+  setClient(compare);
+  const v=render();
+  try{
+    v.choose('from',fromId);v.choose('to',toId);
+    for(let i=0;i<2;i++){
+      await v.submit();
+      expect(v.nodes('unverified-count-compare-result')).toHaveLength(0);
+      expect(JSON.stringify(v.renderer.toJSON())).toContain('doğrulanamadı');
+    }
+    await v.submit();
+    expect(compare).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(v.renderer.toJSON())).toContain('ONAYSIZ FARK: -26 atom');
+  }finally{v.close();}
+});
+
+test('invalid loaded observation quantities cannot be compared',()=>{
+  const compare=jest.fn();setClient(compare);
+  const v=render(session(),[row,{...newer,quantityAtoms:1000000000001}]);
+  try{
+    v.choose('from',fromId);v.choose('to',toId);
+    expect(v.button('unverified-count-compare-submit').props.disabled).toBe(true);
+    act(()=>v.button('unverified-count-compare-submit').props.onPress());
+    expect(compare).not.toHaveBeenCalled();
+  }finally{v.close();}
 });
