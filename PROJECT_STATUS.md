@@ -1,3 +1,7 @@
+## 2026-12-14 | POS-ARCH-003 #327 | Verify exact server-filtered history contract
+
+- Require the exact backend #304 response header on every filtered success before parsing JSON, including empty and later pages. Missing/unreadable/wrong/combined marker fails closed without retry or fallback; ordinary HTTP errors and unfiltered history remain compatible. Eleven additional Jest cases authored, existing dimension tests use the marker. Local full JS/device/staging NOT RUN; require exact-head JS/Source Contracts and merged backend #304. No new API shape, stock balance, price/payment/provider authority or production change. [Session](docs/agent/sessions/2026-12-14-verify-stock-history-filter-contract.md).
+
 ## 2026-12-14 | POS-ARCH-003 #327 | Refresh server-filtered stock observation history
 
 - Explicit refresh retains the current server-selected product/unit pair (including an empty matching page), restarts at page zero and drops previous pages/comparison choices; separate clear reloads unfiltered history. Stale/disabled callbacks, denied reads and session/foreground resets remain fail-closed. Three new Jest cases (light/dark and empty/denied refresh). No API, stock balance, price, payment or provider authority change. Matched backend #302 required; old-server filter support remains unproven by matching/empty rows. Full local JS/device/staging NOT RUN; require exact-head JS and Source Contracts SUCCESS. [Session](docs/agent/sessions/2026-12-14-stock-history-filtered-refresh.md).
