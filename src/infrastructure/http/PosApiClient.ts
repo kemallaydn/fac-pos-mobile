@@ -216,6 +216,7 @@ export type InternalCategoryReviewPage = Readonly<{
 export type InternalStockObservationQuery = Readonly<{
   accessToken: string; merchantId: string; storeId: string;
   page?: number; limit?: number;
+  productId?: string; unitProposalId?: string;
 }>;
 export type InternalUnverifiedStockObservation = Readonly<{
   id: string; merchantId: string; storeId: string;
@@ -1938,6 +1939,12 @@ export function createPosApiClient(options: PosApiOptions) {
           typeof input.storeId !== 'string' || !UUID.test(input.storeId)) {
         throw new PosApiFailure('CONFIGURATION');
       }
+      const {productId, unitProposalId} = input;
+      if ((productId !== undefined || unitProposalId !== undefined) &&
+          (typeof productId !== 'string' || !UUID.test(productId) ||
+           typeof unitProposalId !== 'string' || !UUID.test(unitProposalId))) {
+        throw new PosApiFailure('CONFIGURATION');
+      }
       const page = input.page ?? 0;
       const limit = input.limit ?? 20;
       if (!Number.isSafeInteger(page) || page < 0 || page > 1000 ||
@@ -1947,7 +1954,10 @@ export function createPosApiClient(options: PosApiOptions) {
       const query = '?merchantId=' + encodeURIComponent(input.merchantId) +
         '&storeId=' + encodeURIComponent(input.storeId) +
         '&page=' + encodeURIComponent(String(page)) +
-        '&limit=' + encodeURIComponent(String(limit));
+        '&limit=' + encodeURIComponent(String(limit)) +
+        (productId !== undefined && unitProposalId !== undefined
+          ? '&productId=' + encodeURIComponent(productId) +
+            '&unitProposalId=' + encodeURIComponent(unitProposalId) : '');
       const value = await request('/api/v1/internal-stock-count-proposals', 'GET',
         verifiedAccessToken(input.accessToken), undefined, 200, query);
       if (!strictObject(value, ['merchantId', 'storeId', 'page', 'limit',
@@ -1975,6 +1985,8 @@ export function createPosApiClient(options: PosApiOptions) {
               item.storeId.toLowerCase() !== input.storeId.toLowerCase() ||
               typeof item.productId !== 'string' || !UUID.test(item.productId) ||
               typeof item.unitProposalId !== 'string' || !UUID.test(item.unitProposalId) ||
+              (productId !== undefined && item.productId.toLowerCase() !== productId.toLowerCase()) ||
+              (unitProposalId !== undefined && item.unitProposalId.toLowerCase() !== unitProposalId.toLowerCase()) ||
               typeof item.quantityAtoms !== 'number' ||
               !Number.isSafeInteger(item.quantityAtoms) ||
               item.quantityAtoms < 0 || item.quantityAtoms > 1000000000000 ||
