@@ -1,5 +1,7 @@
 # Agent development rules — FAC POS Mobile
 
+**Current execution queue:** Read [issue execution queue and mandatory implementation brief](docs/agent/EXECUTION_QUEUE.md) before selecting or implementing an issue. Live GitHub and approved rules supersede historical snapshots.
+
 > **2026-12-05 USER CORRECTION:** The EXTERNAL ERP/HYBRID source direction from the wrongly pasted conversation is WITHDRAWN. Do not revive it. Continue independent POS cashier, internal catalog, inventory and payments with verified contracts only.
 
 
