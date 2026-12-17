@@ -1,3 +1,8 @@
+## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
+
+- Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.
+- Dokümantasyon envanteri ve dependency kontrolü yerel paket üzerinde çalıştırıldı. Repo tam CI, staging ve fiziksel cihaz testleri çalıştırılmadı. [Devir](docs/agent/sessions/2026-12-17-pos-mobile-issue-briefs.md).
+
 ## 2026-12-14 | POS-ARCH-003 #327 | Explicit filtered stock history transport recovery
 
 - On NETWORK_UNAVAILABLE/TIMEOUT only, retain the exact selected server query pair as a scope-bound manual retry intent; clear all previous evidence and comparison choices. Restart from page zero on explicit retry. No retry intent for invalid/denied/other failures, no automatic retry or fallback. Existing session/foreground/generation guards revoke obsolete actions; manual unfiltered refresh discards retry intent. Seven Jest cases authored (light/dark, next-page timeout, three non-retry failures, scope/refresh invalidation). Backend main a1060950 and mobile main 667f7d3d verified green before work. Full local JS/device/staging NOT RUN; exact-head JS and Source Contracts required. No API/stock balance/price/payment/provider or production authority changes. [Session](docs/agent/sessions/2026-12-14-stock-history-filter-retry.md).
