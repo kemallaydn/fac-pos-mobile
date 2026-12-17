@@ -3,7 +3,7 @@
 Snapshot 2026-12-17; live issues and code supersede this list. Partner: https://github.com/kemallaydn/fac-pos-backend/blob/main/docs/agent/EXECUTION_QUEUE.md.
 
 ## Priority and boundaries
-1. P0 internal catalog, unit identity, authorized pricing and stock evidence: backend #178 / mobile #327. Inspect current implementation and linked PRs; do not repeat completed source work. Proposed units, price and observations are not certified live inventory or sale authority.
+1. P0 internal catalog, unit identity, authorized pricing and stock evidence: [backend #178](https://github.com/kemallaydn/fac-pos-backend/issues/178) (closed historical epic, not activation evidence) / [mobile #327](https://github.com/kemallaydn/fac-pos-mobile/issues/327) (open). Inspect current implementation and linked PRs; do not repeat completed source work. Proposed units, price and observations are not certified live inventory or sale authority.
 2. P0 safe basket and draft lifecycle, scope and restart recovery; server owns price/tax/stock and transaction decisions. No client guesses or automatic payment retry.
 3. P1 sale/payment/refund/fiscal and device acceptance only after explicit applicable authority, verified contracts and hardware. Keep default-off gates closed; external ERP/PMS/HYBRID sourcing withdrawn 2026-12-05.
 4. P1 responsive cashier UX, accessibility and physical device/staging evidence; P2 measured performance and release readiness. Priorities are planning guidance, not approval to activate financial features.

@@ -23,7 +23,7 @@ Kanonik alanlar ve erişim kararları backend'e aittir. Aşağıdaki maddeler ak
 
 - **Amaç, kaynak ve UI akışı:** `PriceLookupPanel.tsx` bağımsız Fiyat Gör; `CatalogPanel.tsx` Kasa kimlik arama. Barkod string (baş sıfırlar korunur), geçerli kapsam ve seçili terminalle eşleşen kimliği göster; Kasa dışı akış sepete yazmaz.
 - **API, veri ve yetki:** `PosApiClient` iç katalog lookup DTO’ları, server `FOUND/NOT_FOUND/UNKNOWN`, barkod/terminal mismatch fail closed. Yetkili fiyat yoksa sayı, kampanya veya stok uydurma; mobil DB yok.
-- **Uygulama sırası:** [#75](https://github.com/kemallaydn/fac-pos-mobile/issues/75), [#174](https://github.com/kemallaydn/fac-pos-mobile/issues/174), [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) Mobil önkoşullar plan önerisidir; mevcut issue gate'lerini değiştirmez.
+- **Uygulama sırası:** [#75](https://github.com/kemallaydn/fac-pos-mobile/issues/75) ve [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) kapsam kanıtıyla mevcut manuel kimlik sorgusunu doğrula. [#174](https://github.com/kemallaydn/fac-pos-mobile/issues/174) içindeki mevcut Fiyat Gör arayüzü yeniden kullanılır; #174 kapanışı #77 için engel değildir.
 - **Test, hata ve kabul kanıtı:** Aynı ve farklı barkod; 401/403, timeout, offline, yanlış dönen barkod, input edit ile önceki satırın temizliği, stale cevap; #78 cihaz kabulü ayrı. Kod varsa tam PR head CI; donanım, sağlayıcı veya canlı kabul ayrı. Eksik kanıtla issue kapanmaz.
 
 ## Issue 78: LEG-010 [CAT]: Sorgu sırasında scanner odak ve Enter davranışı
@@ -32,7 +32,7 @@ Kanonik alanlar ve erişim kararları backend'e aittir. Aşağıdaki maddeler ak
 
 - **Amaç, kaynak ve UI akışı:** Kasa ve Fiyat Gör’de `useBarcodeReadIntent`, terminal epoch ve `CatalogBarcodeInput` / TextInput submit kullanıcı yolunu karakterize et. Eski 500 ms ham olay buffer’ı sadece legacy kanıtı, modern HID/SDK eşdeğeri değil.
 - **API, veri ve yetki:** Mevcut salt okunur lookup; yalnız odaklı alan, güncel barkod ve aynı terminal ile bir çağrı. SDK attach/detach onayı yoksa manuel fallback; finans yazması yok.
-- **Uygulama sırası:** [#77](https://github.com/kemallaydn/fac-pos-mobile/issues/77) Mobil önkoşullar plan önerisidir; mevcut issue gate'lerini değiştirmez.
+- **Uygulama sırası:** Önce [#77](https://github.com/kemallaydn/fac-pos-mobile/issues/77) kapsamındaki manuel kimlik sorgusunun çalıştığını doğrula; ardından fiziksel HID ile odak ve Enter kontrolünü yap. Buradaki sıra #77'nin GitHub'da kapanmasını beklemeyi gerektirmez.
 - **Test, hata ve kabul kanıtı:** Barkod hızlı değer update + aynı frame Enter, baş sıfır, prefix/suffix/64-char, Tab/blur, repeat, iki rapid barkod, ekran çıkış ve offline sonrası manuel. Jest yanında gerçek Android HID log/screenshot; `GET` sayısıyla doğrula. [#151](https://github.com/kemallaydn/fac-pos-mobile/issues/151) donanım kabulü bunun çıktısını kullanır. Kod varsa tam PR head CI; donanım, sağlayıcı veya canlı kabul ayrı. Eksik kanıtla issue kapanmaz.
 
 ## Issue 79: LEG-013 [CAT]: Ürün arama modalı ve seçim sonucu
@@ -86,7 +86,7 @@ Kanonik alanlar ve erişim kararları backend'e aittir. Aşağıdaki maddeler ak
 
 - **Amaç, kaynak ve UI akışı:** Exact main `PriceLookupPanel.tsx` ayrı Fiyat Gör, `InternalProductSearchDialog` ve shared terminal state mevcut. Tarihsel PMS/stockPriceNo/Hopi fiyat kaynağını canlı kural sayma; bu issue'nun PMS fiyat maddesi 5 Aralık scope düzeltmesiyle sadece tarihsel.
 - **API, veri ve yetki:** Aktif hedef internal verified scoped quote/price; kimlik lookup do not expose numbers. Backend endpoint gerekirse ayrı onay; identity-only preserved, no basket calls.
-- **Uygulama sırası:** [#75](https://github.com/kemallaydn/fac-pos-mobile/issues/75), [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177); [Backend #160](https://github.com/kemallaydn/fac-pos-backend/issues/160) — legacy pricing research, aktif fiyat otoritesi değil Mobil önkoşullar plan önerisidir; mevcut issue gate'lerini değiştirmez.
+- **Uygulama sırası:** [#75](https://github.com/kemallaydn/fac-pos-mobile/issues/75) ve [#177](https://github.com/kemallaydn/fac-pos-mobile/issues/177) kapsam kanıtıyla manuel kimlik akışı ilerleyebilir. [#78](https://github.com/kemallaydn/fac-pos-mobile/issues/78) yalnız fiziksel scanner kabulü için gerekir; manuel işin önkoşulu değildir. [Backend #160](https://github.com/kemallaydn/fac-pos-backend/issues/160) legacy fiyat araştırmasıdır, aktif fiyat otoritesi değildir.
 - **Test, hata ve kabul kanıtı:** Manual/HID/SDK ayrı, search invalid/timeout/wrong response, SKU/currency/expiry/role, selected terminal state. Doküman testi fiziksel cihaz kabulü değil. Kod varsa tam PR head CI; donanım, sağlayıcı veya canlı kabul ayrı. Eksik kanıtla issue kapanmaz.
 
 ## Issue 327: POS-ARCH-003-IMPL: Mobil dahili katalog, fiyat, stok ve Kasa epic'i

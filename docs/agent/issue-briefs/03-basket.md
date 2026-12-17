@@ -56,7 +56,7 @@ Kanonik alanlar ve erişim kararları backend'e aittir. Aşağıdaki maddeler ak
 [GitHub #89](https://github.com/kemallaydn/fac-pos-mobile/issues/89) · [Pinli legacy kaynak](https://github.com/kemallaydn/mobile-sales-new/blob/6e58d67e28e2383cfb5152a43b7ae5d874d92718/src/screens/SalesMain/TotalPriceItem.js) · Mevcut kanıt kapısı: `authoritative-price`
 
 - **Amaç, kaynak ve UI akışı:** `CashierWorkspace`/`CashierOverview` içinde identity-only özet; fiyat yetkisi yoksa ara toplam 'kullanılamıyor', ödeme disabled. Sunucu quote ve satır ordinal/KDV/para birimi/expiry kanıtından önce gerçek toplam hesaplama yok.
-- **API, veri ve yetki:** Mevcut price-draft bir teklif değildir. Backend #207 ve #327 yetkili quote kontratına bağlı; mobil tablo ve hesap default-off.
+- **API, veri ve yetki:** Mevcut price-draft bir teklif değildir. Yetkili quote için backend #207 / mobil #327 takip edilir; mobil tablo ve hesap default-off.
 - **Uygulama sırası:** [#85](https://github.com/kemallaydn/fac-pos-mobile/issues/85), [#327](https://github.com/kemallaydn/fac-pos-mobile/issues/327); [Backend #207](https://github.com/kemallaydn/fac-pos-backend/issues/207) — yetkili quote/issuance gate Mobil önkoşullar plan önerisidir; mevcut issue gate'lerini değiştirmez.
 - **Test, hata ve kabul kanıtı:** Empty, UNKNOWN, expired version, wrong store, missing price, cross-currency, stale total: para ve ödeme açılmaz. İleride yetkili quote E2E + revoked guard ayrı. Kod varsa tam PR head CI; donanım, sağlayıcı veya canlı kabul ayrı. Eksik kanıtla issue kapanmaz.
 
