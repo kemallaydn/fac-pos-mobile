@@ -136,7 +136,10 @@ function QuantityEntry({palette, barcode, description, quantity, onQuantity}: Pr
           onChangeText={change}
           onSubmitEditing={() => {if (!padOpen) apply();}}
           keyboardType="number-pad"
-          maxLength={3}
+          // Let one overflow character reach change(): a native cap of 3
+          // silently truncates a paste such as 1000 to the valid count 100.
+          // change()/apply() still accept at most 3 digits and never >999.
+          maxLength={4}
           selectTextOnFocus={true}
           style={s.input}
         />

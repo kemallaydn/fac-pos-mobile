@@ -1,3 +1,7 @@
+## 2026-12-24 | LEG-024 #88 | Reject oversized native quantity input
+
+- Quantity editor allows one overflow character through the native input cap so the existing 1–999 validator can reject oversized pasted values instead of silently accepting a truncated quantity. Identity-only basket scope, guard, keypad behavior and financial defaults unchanged. Reproduced 1000 → 100 truncation in a simulated native `maxLength` boundary before the fix; 34 focused and 2,114 full Jest tests pass; TypeScript and lint pass. Physical Android paste/IME and quantity policy acceptance remain NOT RUN; issue remains partial. [Session](docs/agent/sessions/2026-12-24T1626Z-pos-mobile-cloud-baseline.md).
+
 ## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
 
 - Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.
