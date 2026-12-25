@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-007 #76 | Current manual logout intent and immutable revoke bearer
+
+- Old empty-basket logout cannot bypass new basket warning; active exact operator/store/basket scope gates first/confirm actions. Original bearer captured before local disposal; local-first and ambiguous remote revoke behavior unchanged. Focused 28/28; combined 119/119 Jest suites / 2141 tests, 291/291 source contracts and TypeScript/diff-check PASS. CI/device/staging NOT RUN; #76 stays open. [Session](docs/agent/sessions/2026-12-25-leg-007-logout-current-intent.md).
+
 ## 2026-12-25 | LEG-006 #75/#76 | Current store-choice scope guard
 
 - Retained initial store radio from empty basket cannot bypass current nonempty confirmation. Render-bound actor, scope, basket presence, A-B-A and in-place bearer validation preserve current selection behavior. No API/schema/price/payment change. Combined 119/119 Jest suites / 2138 tests, 291/291 source contracts and TypeScript/diff-check PASS; CI/physical/staging NOT RUN; #75/#76 remain open. [Session](docs/agent/sessions/2026-12-25-leg-006-store-choice-intent.md).

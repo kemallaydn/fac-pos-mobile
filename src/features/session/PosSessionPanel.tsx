@@ -143,7 +143,7 @@ export default function PosSessionPanel({
       merchantId: selectedStore?.merchantId ?? null, storeId: selectedStore?.storeId ?? null};
   }
   const storeChoiceScope = storeChoiceRef.current;
-  const isStoreChoiceCurrent = () => mounted.current &&
+  const isOperatorActionCurrent = () => mounted.current &&
     storeChoiceRef.current === storeChoiceScope &&
     storeChoiceScope.bearer === session?.accessToken &&
     storeChoiceScope.actorId === session?.user.id &&
@@ -236,7 +236,7 @@ export default function PosSessionPanel({
   }, [session, selectedStore?.merchantId, selectedStore?.storeId, hasUnpricedBasket]);
 
   function selectStoreSafely(merchantId: string, storeId: string) {
-    if (!isStoreChoiceCurrent() || !session || signingOut.current || !sessionHasValidScope(session)) return;
+    if (!isOperatorActionCurrent() || !session || signingOut.current || !sessionHasValidScope(session)) return;
     const choice = selectAuthorizedStore(session.context, merchantId, storeId);
     if (!choice) return;
     if (selectedStore?.merchantId === choice.merchantId &&
@@ -273,7 +273,7 @@ export default function PosSessionPanel({
   function confirmStoreSwitch(expectedIntent: StoreSwitchIntent) {
     // Bind destructive confirmation to the exact rendered request, not the
     // most recent ref value (which may point to another store).
-    if (!isStoreChoiceCurrent() || pendingStoreSwitchRef.current !== expectedIntent) return;
+    if (!isOperatorActionCurrent() || pendingStoreSwitchRef.current !== expectedIntent) return;
     const intent = expectedIntent;
     pendingStoreSwitchRef.current = null;
     setPendingStoreSwitch(null);
@@ -396,11 +396,12 @@ export default function PosSessionPanel({
   }
 
   async function signOut() {
-    if (!mounted.current || !session || signingOut.current ||
+    if (!isOperatorActionCurrent() || !session || signingOut.current ||
         currentLogoutScope.current.session !== session ||
         currentLogoutScope.current.baseUrl !== baseUrl ||
         currentLogoutScope.current.merchantId !== (selectedStore?.merchantId ?? null) ||
         currentLogoutScope.current.storeId !== (selectedStore?.storeId ?? null)) return;
+    const originalBearer = session.accessToken;
     const request: LogoutRequest = {
       session, baseUrl,
       merchantId: selectedStore?.merchantId ?? null,
@@ -442,7 +443,7 @@ export default function PosSessionPanel({
     onLocalLogout();
     try {
       await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
-        .logout(session.accessToken);
+        .logout(originalBearer);
       if (mayShowRemoteResult()) setNotice('Sunucu oturumu da iptal edildi.');
     } catch {
       if (mayShowRemoteResult()) {
@@ -458,7 +459,7 @@ export default function PosSessionPanel({
   }
 
   function requestManualLogout() {
-    if (!session || signingOut.current ||
+    if (!isOperatorActionCurrent() || !session || signingOut.current ||
         currentLogoutScope.current.session !== session ||
         currentLogoutScope.current.baseUrl !== baseUrl ||
         currentLogoutScope.current.merchantId !== (selectedStore?.merchantId ?? null) ||
@@ -481,7 +482,7 @@ export default function PosSessionPanel({
   }
 
   function confirmManualLogout(expected: {session: PosSessionSnapshot}) {
-    if (logoutIntentRef.current !== expected || expected.session !== session ||
+    if (!isOperatorActionCurrent() || logoutIntentRef.current !== expected || expected.session !== session ||
         !hasUnpricedBasket || signingOut.current) return;
     logoutIntentRef.current = null;
     setLogoutIntent(null);

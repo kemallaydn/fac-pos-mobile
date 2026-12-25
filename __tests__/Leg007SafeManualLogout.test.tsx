@@ -273,3 +273,35 @@ test('old direct logout button cannot cross store or origin change', async () =>
     await act(async () => {await Promise.resolve();});
   } finally {act(() => a.renderer.unmount());}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s stale empty-basket logout cannot bypass current nonempty warning', async color => {
+    const a = setup({color});
+    try {
+      const stale = a.button('pos-logout-button')!.props.onPress;
+      act(() => {a.renderer.update(<PosSessionPanel {...a.props} hasUnpricedBasket/>);});
+      await act(async () => {stale();});
+      expect(a.onLocalLogout).not.toHaveBeenCalled();
+      expect(a.logout).not.toHaveBeenCalled();
+      a.tap('pos-logout-button');
+      expect(a.onLocalLogout).not.toHaveBeenCalled();
+      a.tap('logout-basket-confirm');
+      await act(async () => {await Promise.resolve();});
+      expect(a.onLocalLogout).toHaveBeenCalledTimes(1);
+      expect(a.logout).toHaveBeenCalledTimes(1);
+    } finally {act(() => a.renderer.unmount());}
+  },
+);
+
+test('local logout cannot substitute the bearer used for remote revocation', async () => {
+  const a = setup();
+  const mutable = session as PosSessionSnapshot & {accessToken:string};
+  a.onLocalLogout.mockImplementation(() => {mutable.accessToken = 'new-bearer-after-local-disposal';});
+  try {
+    a.tap('pos-logout-button');
+    await act(async () => {await Promise.resolve();});
+    expect(a.logout).toHaveBeenCalledWith(token);
+    expect(a.logout).not.toHaveBeenCalledWith('new-bearer-after-local-disposal');
+  } finally {mutable.accessToken=token; act(() => a.renderer.unmount());}
+});
