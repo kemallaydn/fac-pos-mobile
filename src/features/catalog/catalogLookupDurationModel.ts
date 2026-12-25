@@ -24,3 +24,15 @@ export function getLookupDurationMs(start: number, finish: number): number | nul
   if (elapsed < 0 || elapsed > 120_000) return null;
   return Math.round(elapsed);
 }
+
+/** Nearest rank, only bounded in-memory completed successful lookup samples. */
+export const MAX_LOOKUP_SAMPLES=20;
+export function appendLookupSample(samples:readonly number[],duration:number|null):readonly number[]{
+ if(duration===null||!Number.isSafeInteger(duration)||duration<0||duration>120000)return samples;
+ return [...samples.slice(-(MAX_LOOKUP_SAMPLES-1)),duration];
+}
+export function summarizeLookupSamples(samples:readonly number[]){
+ if(samples.length<2||samples.length>MAX_LOOKUP_SAMPLES||samples.some(n=>!Number.isSafeInteger(n)||n<0||n>120000))return null;
+ const ordered=[...samples].sort((a,b)=>a-b);
+ return {count:ordered.length,p50:ordered[Math.ceil(ordered.length*0.5)-1],p95:ordered[Math.ceil(ordered.length*0.95)-1]};
+}

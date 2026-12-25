@@ -1,3 +1,4 @@
+import {useLookupTimingSummary} from './useLookupTimingSummary';
 import {useBarcodeEntryMode} from '../terminal/useBarcodeEntryMode';
 import BarcodeInputModeControl from '../terminal/BarcodeInputModeControl';
 import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
@@ -200,8 +201,9 @@ export default function CatalogPanel({
     isInputCurrent: inCurrentTerminalInput,
     invalidate: invalidateTerminalSelection,
   } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
+  const timingSummary=useLookupTimingSummary(terminalViewScope,terminalId);
   const {current:inForeground,active:foreground}=useForegroundReadGate(()=>{
-    requestVersion.current++;terminalLoader.current.invalidate();activeLookup.current=null;
+    timingSummary.clear();requestVersion.current++;terminalLoader.current.invalidate();activeLookup.current=null;
     barcodeIntent.invalidate('');setBarcode('');setFound(null);latestFoundRef.current=null;
     setBusy(false);setLoadingTerminals(false);setRetryScope(null);setSupportCode(null);
     setLookupDuration(null);setNotice('');clearIntentRef.current=null;setClearIntent(null);setConfirmClear(false);
@@ -308,7 +310,7 @@ export default function CatalogPanel({
     draftEvidenceRef.current=null;draftEvidenceCallback.current?.(null);
     const version = ++requestVersion.current;
     // Retire retained terminal handlers before the next React commit.
-    invalidateTerminalSelection();
+    timingSummary.clear();invalidateTerminalSelection();
     barcodeIntent.invalidate('');
     activeLookup.current = null;
     clearTerminalCandidates();
@@ -363,7 +365,7 @@ export default function CatalogPanel({
       return;
     }
     draftEvidenceRef.current=null;draftEvidenceCallback.current?.(null);
-    invalidateTerminalSelection(true);
+    timingSummary.clear();invalidateTerminalSelection(true);
     barcodeIntent.invalidate('');
     requestVersion.current++;
     activeLookup.current = null;
@@ -434,8 +436,9 @@ export default function CatalogPanel({
     };
     activeLookup.current = currentRequest;
     const startedAt = captureLookupClockMs();
-    const recordCompletedDuration = () => {
+    const recordCompletedDuration = (successful=false) => {
       const duration = getLookupDurationMs(startedAt, captureLookupClockMs());
+      if(successful)timingSummary.record(duration);
       setLookupDuration(duration === null ? null : {
         terminalScope: terminalViewScope, terminalId, barcode,
         milliseconds: duration,
@@ -459,7 +462,7 @@ export default function CatalogPanel({
         setNotice('Oturum süresi doldu. Yeniden giriş yap.');
         return;
       }
-      recordCompletedDuration();
+      recordCompletedDuration(true);
       if (result.status === 'FOUND') {
         if (!result.item || result.item.barcode !== barcode) {
           setNotice('PMS farklı barkod döndürdü. Ürün güvenlik nedeniyle eklenmedi.');
@@ -661,6 +664,9 @@ export default function CatalogPanel({
                   visibleLookupDuration + ' ms. Okuyucu süresi dahil değil.'}
               </Text>
             ) : null}
+            {foreground&&sessionHasValidScope(session)&&inTerminalEpoch()&&inCurrentTerminalSelection()&&terminalListLoaded&&timingSummary.summary?<Text testID="catalog-lookup-summary" style={s.hint} accessibilityRole="text">
+              {'Yerel başarılı sunucu sorguları ('+timingSummary.summary.count+'): p50 '+timingSummary.summary.p50+' ms · p95 '+timingSummary.summary.p95+' ms. Okuyucu süresi dahil değil.'}
+            </Text>:null}
             {showNetworkRetry ? (
               <ReadOnlyIdentityNetworkNotice
                 palette={palette} testIDPrefix="catalog" enabled={canLookup}

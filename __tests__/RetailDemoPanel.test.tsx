@@ -117,3 +117,17 @@ test('sample alternate method lookup cannot change example quote or enable tende
   expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
  }finally{act(()=>renderer.unmount());}
 });
+
+test('release mode never mounts the development-only rehearsal surface',()=>{
+ const runtime=globalThis as unknown as {__DEV__:boolean};
+ const previous=runtime.__DEV__;
+ let renderer:ReactTestRenderer.ReactTestRenderer|undefined;
+ try{
+  runtime.__DEV__=false;
+  act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('light')}/>);});
+  expect(renderer!.toJSON()).toBeNull();
+ }finally{
+  if(renderer)act(()=>renderer!.unmount());
+  runtime.__DEV__=previous;
+ }
+});

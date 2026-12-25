@@ -982,3 +982,23 @@ test('Fiyat Gör ignores old foreground read callback and late result before bac
     expect(renderer.root.findAllByProps({testID:'price-lookup-found'}).length).toBeGreaterThan(0);
   }finally{act(()=>renderer.unmount());spy.mockRestore();}
 });
+
+test('Fiyat Gör local timing summary excludes failed requests and retires on terminal list refresh',async()=>{
+  const subscription=jest.spyOn(AppState,'addEventListener').mockImplementation(()=>({remove:jest.fn()}));
+  lookupCatalog.mockRejectedValueOnce(new PosApiFailure('TIMEOUT'));
+  const {renderer,button}=mount();
+  const summary=()=>renderer.root.findAllByProps({testID:'price-lookup-summary'}).find(n=>n.props.accessibilityRole==='text');
+  const input=()=>renderer.root.findByProps({testID:'price-lookup-barcode'}).props;
+  try{
+    await act(async()=>button('price-lookup-load-terminals')!.props.onPress());
+    act(()=>button('price-lookup-terminal-'+terminalId)!.props.onPress());
+    act(()=>input().onChangeText(barcode));await act(async()=>button('price-lookup-search')!.props.onPress());
+    expect(summary()).toBeUndefined();
+    await act(async()=>button('price-lookup-search')!.props.onPress());
+    expect(summary()).toBeUndefined();
+    await act(async()=>button('price-lookup-search')!.props.onPress());
+    expect(summary()?.props.children).toMatch(/\(2\): p50 \d+ ms · p95 \d+ ms/);
+    await act(async()=>button('price-lookup-load-terminals')!.props.onPress());
+    expect(summary()).toBeUndefined();
+  }finally{act(()=>renderer.unmount());subscription.mockRestore();}
+});

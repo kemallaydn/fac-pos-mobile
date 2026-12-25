@@ -1,3 +1,7 @@
+## 2026-12-25 | Combined source-only retail candidate | Independent #162 + demo
+
+- Exact demo 5793eb5 and independent real read-only lookup summary 1598232 tested together. Existing P0 files unchanged in demo before adding exact timing paths. Explicit release-mode source guard verifies development rehearsal not mounted with __DEV__ false; no actual provider, finance, device, production authority. Full 131 suites /2206 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. All 96 issues open: 86 partial source/example evidence, 10 non-verified sensitive gates. No main or P0 integration mutation.
+
 ## 2026-12-25 | LEG-098 #131 / LEG-099 #132 / LEG-100 #133 | Example provider reports
 
 - Disconnected bank/device, transit and credit account sample reports, explicit unknown versus empty versus example totals, kind changes clear prior fixtures, no actual provider, settlement, X/Z, device or closing. Full 131 suites /2202 Jest, 298 Node, 85 Python, TS/diff PASS, lint 0 errors/120 inherited warnings. 86 partial /10 not verified, all 96 still open; remaining security-sensitive gates explicitly documented.

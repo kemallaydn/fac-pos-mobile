@@ -1,0 +1,4 @@
+# LEG-142 #162 / POS-UX-008 — bounded local HTTP lookup timing summary
+START exact P0 307d76c261a9d954d6785aad453e7e4eba3e194d; independent from demo. Existing current one-lookup duration omits physical scanner; add local bounded last 20 validated successful read timings, count + nearest-rank p50/p95 after 2 samples in Kasa/Fiyat Gör. Filter stale scope and terminal, erase on list refresh, terminal change, background, session, no barcode/actor/token/network telemetry, no physical latency/SLA claim. Failure duration remains single-read existing behavior. Native benchmark/device acceptance explicitly not run.
+
+END: full 120 suites/2179 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint 0 errors/120 inherited warnings. Both real read-only source paths, no native/hardware measurement, CI, deployment or issue closure. Physical focus metrics and actual device baseline remain unverified.
