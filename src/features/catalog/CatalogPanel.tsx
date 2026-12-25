@@ -1,3 +1,5 @@
+import {useBarcodeEntryMode} from '../terminal/useBarcodeEntryMode';
+import BarcodeInputModeControl from '../terminal/BarcodeInputModeControl';
 import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
 import React, {useEffect, useRef, useState} from 'react';
 import type {CashierDraftEvidence} from '../cashier/cashierDraftEvidence';
@@ -383,7 +385,7 @@ export default function CatalogPanel({
   function editBarcode(value: string) {
     // The first selected-terminal barcode event may share the native batch.
     // Old nonempty-terminal callbacks are never bridged.
-    if (!inCurrentTerminalScope(true) || !barcodeIntent.acceptInput(value)) return;
+    if (!entryMode.current() || !inCurrentTerminalScope(true) || !barcodeIntent.acceptInput(value)) return;
     requestVersion.current++;
     activeLookup.current = null;
     setBarcode(value);
@@ -414,7 +416,7 @@ export default function CatalogPanel({
     if (!session || !verifiedStore || !sessionHasValidScope(session) ||
         !UUID.test(terminalId) || !visibleTerminals.some(t =>
           t.id === terminalId && canSelectTerminal(t)) ||
-        !BARCODE.test(barcode) || !barcodeIntent.canSubmit() ||
+        !BARCODE.test(barcode) || !entryMode.current() || !barcodeIntent.canSubmit() ||
         busy || loadingTerminals ||
         activeLookup.current !== null || !inCurrentTerminalScope() ||
         currentScope.current.session !== session ||
@@ -541,6 +543,9 @@ export default function CatalogPanel({
     busy,
     loadingTerminals,
   });
+  const entryMode=useBarcodeEntryMode({scope:terminalViewScope,terminalId,enabled:canRefocusBarcode,
+    isAuthorized:()=>inCurrentChildBasketScope()&&activeLookup.current===null&&!terminalLoader.current.isLoading(),
+    inputRef:barcodeInputRef,onChanged:()=>barcodeIntent.invalidate(barcode)});
   const shownFound = foreground && terminalListLoaded &&
     inTerminalEpoch() ? currentCatalogFound({
       found, session, store: verifiedStore, baseUrl, terminalId, barcode,
@@ -601,10 +606,13 @@ export default function CatalogPanel({
               ürün kimliği listeye eklenir. Fiyat ve ödeme yoktur.
             </Text>
             <Text style={s.label}>Barkod</Text>
+            <BarcodeInputModeControl palette={palette} mode={entryMode.mode} enabled={canRefocusBarcode}
+              onToggle={entryMode.toggle} testID="catalog-barcode-entry-mode"/>
             <CatalogBarcodeInput
               ref={barcodeInputRef}
               palette={palette}
               value={barcode}
+              showSoftInputOnFocus={entryMode.mode==='MANUAL'}
               onChangeText={editBarcode}
               onSubmit={() => {void lookup(quickScan);}}
             />

@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-134 #157 / LEG-010 #78 | Explicit barcode entry mode
+
+- Kasa and Fiyat Gör offer a scoped screen-keyboard versus physical keyboard/reader preference. RN showSoftInputOnFocus changes only after authorized explicit action; existing text preserved, old mode input/Enter callbacks retired, busy requests cannot switch, and quick scan/financial authority unchanged. Combined 120/120 Jest suites / 2172 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. Physical HID/IME deferred by user. [Session](docs/agent/sessions/2026-12-25-leg-134-barcode-input-mode.md).
+
 ## 2026-12-25 | LEG-028 #92 | Verified cashier draft status
 
 - Kasa single status header now projects existing exact UNPRICED save/recent/history acknowledgement, short draft reference/version, dirty items, pending and unverified outcomes. Scope, route, terminal, verified deletion or lifecycle retire references; interrupted pending status remains unverified. No financial sale or price authority. 5 actual Kasa path tests and combined 120/120 Jest suites / 2169 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. SDK/device work deferred per user. [Session](docs/agent/sessions/2026-12-25-leg-028-cashier-verified-draft-status.md).

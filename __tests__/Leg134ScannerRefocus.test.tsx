@@ -234,3 +234,35 @@ test.each(['light', 'dark'] as const)(
 const priorIdentityReadLifecycle=AppState.currentState;
 beforeEach(()=>{AppState.currentState='active';});
 afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
+
+test('Kasa scanner/manual mode changes only keyboard policy and retires old input actions',async()=>{
+  const code='000123';const lookupCatalog=jest.fn().mockResolvedValue({status:'FOUND',item:{barcode:code,stockCode:'S-1',description:'Ürün'}});
+  const eligibleTerminals=jest.fn().mockResolvedValue({terminals:[{id:terminalId,code:'POS-01'}]});
+  jest.mocked(createPosApiClient).mockReturnValue({eligibleTerminals,lookupCatalog} as unknown as ReturnType<typeof createPosApiClient>);
+  const a=render(session,selected,'light');
+  try{
+    const input=()=>a.renderer.root.findByProps({testID:'catalog-barcode-input'});
+    const mode=()=>a.button('catalog-barcode-entry-mode')!;
+    expect(mode().props.disabled).toBe(true);expect(input().props.showSoftInputOnFocus).toBe(true);
+    act(()=>mode().props.onPress());expect(eligibleTerminals).not.toHaveBeenCalled();
+    await act(async()=>{a.button('catalog-terminal-load')!.props.onPress();});
+    act(()=>a.button('catalog-terminal-choice-'+terminalId)!.props.onPress());
+    expect(mode().props.disabled).toBe(false);
+    act(()=>input().props.onChangeText(code));
+    const oldEnter=input().props.onSubmitEditing,oldInput=input().props.onChangeText,oldToggle=mode().props.onPress;
+    act(()=>oldToggle());expect(input().props.showSoftInputOnFocus).toBe(false);
+    expect(input().props.value).toBe(code);expect(mode().props.accessibilityState.checked).toBe(true);
+    act(()=>{oldEnter();oldInput('987');oldToggle();});
+    expect(input().props.value).toBe(code);expect(input().props.showSoftInputOnFocus).toBe(false);
+    expect(lookupCatalog).not.toHaveBeenCalled();expect(a.effects.onAdd).not.toHaveBeenCalled();
+    await act(async()=>{input().props.onSubmitEditing();});expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(lookupCatalog).toHaveBeenCalledWith({accessToken:session.accessToken,merchantId,storeId,terminalId,barcode:code});
+    expect(a.effects.onAdd).not.toHaveBeenCalled();
+    act(()=>mode().props.onPress());expect(input().props.showSoftInputOnFocus).toBe(true);
+    expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    const stale=mode().props.onPress;
+    act(()=>a.renderer.update(<CatalogPanel {...a.props} session={{...session,accessToken:'NEW_JWT'}} />));
+    act(()=>stale());expect(input().props.showSoftInputOnFocus).toBe(true);
+    expect(mode().props.disabled).toBe(true);
+  }finally{act(()=>a.renderer.unmount());}
+});

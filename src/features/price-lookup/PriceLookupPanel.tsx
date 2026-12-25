@@ -1,3 +1,5 @@
+import {useBarcodeEntryMode} from '../terminal/useBarcodeEntryMode';
+import BarcodeInputModeControl from '../terminal/BarcodeInputModeControl';
 import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
 import React, {useEffect, useReducer, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -209,6 +211,9 @@ export default function PriceLookupPanel({
     canSelectTerminal(selectedTerminal) && !busy &&
     !loadingTerminals && activeLookup.current === null;
 
+  const entryMode=useBarcodeEntryMode({scope:terminalViewScope,terminalId,enabled:canRefocus,
+    isAuthorized:()=>inForeground()&&inTerminalEpoch()&&inCurrentTerminalSelection()&&currentTerminalList()&&activeLookup.current===null&&!terminalLoader.current.isLoading(),
+    inputRef:barcodeInputRef,onChanged:()=>barcodeIntent.invalidate(barcode)});
   async function loadTerminals() {
     if (!inForeground() || !session || !store || !sessionHasValidScope(session) ||
         !inTerminalEpoch() || !inCurrentTerminalSelection() ||
@@ -274,7 +279,7 @@ export default function PriceLookupPanel({
   function editBarcode(value: string) {
     // Accept scanner input in the same React batch as a valid selection,
     // but never let a retained old list callback edit a refreshed scope.
-    if (!inForeground() || !sessionHasValidScope(session) || !inTerminalEpoch() ||
+    if (!entryMode.current() || !inForeground() || !sessionHasValidScope(session) || !inTerminalEpoch() ||
         !inCurrentTerminalInput() || !currentTerminalList() ||
         !barcodeIntent.acceptInput(value)) return;
     requestVersion.current++;
@@ -289,7 +294,7 @@ export default function PriceLookupPanel({
   }
 
   function startNextBarcode() {
-    if (!inForeground() || !canRefocus || !barcode || !sessionHasValidScope(session) ||
+    if (!entryMode.current() || !inForeground() || !canRefocus || !barcode || !sessionHasValidScope(session) ||
         !selectedTerminal || !canSelectTerminal(selectedTerminal) ||
         !currentTerminalList() || !inCurrentTerminalSelection() ||
         !barcodeIntent.canSubmit() || activeLookup.current !== null ||
@@ -302,7 +307,7 @@ export default function PriceLookupPanel({
     // Repeated Enter events can invoke the same stale render callback before
     // React paints the busy state. The live ref, not a captured boolean, is
     // the authoritative in-flight duplicate-request guard.
-    if (!inForeground() || !session || !store || !selectedTerminal || !canLookup ||
+    if (!entryMode.current() || !inForeground() || !session || !store || !selectedTerminal || !canLookup ||
         !barcodeIntent.canSubmit() ||
         !inTerminalEpoch() || !inCurrentTerminalSelection() ||
         !canSelectTerminal(selectedTerminal) ||
@@ -401,12 +406,15 @@ export default function PriceLookupPanel({
             />
           ) : null}
           <Text style={s.label}>Ürün barkodu</Text>
+          <BarcodeInputModeControl palette={palette} mode={entryMode.mode} enabled={canRefocus}
+            onToggle={entryMode.toggle} testID="price-lookup-barcode-entry-mode"/>
           <TextInput testID="price-lookup-barcode"
             ref={barcodeInputRef}
             accessibilityLabel="Fiyat Gör ürün barkodu"
             value={scopeMatches ? barcode : ''}
             onChangeText={editBarcode}
             editable={foreground && !!selectedTerminal && !busy}
+            showSoftInputOnFocus={entryMode.mode==='MANUAL'}
             maxLength={64}
             autoCapitalize="none" autoCorrect={false}
             submitBehavior="submit" returnKeyType="done"

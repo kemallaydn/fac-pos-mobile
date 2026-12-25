@@ -233,3 +233,46 @@ test.each(['light', 'dark'] as const)(
 const priorIdentityReadLifecycle=AppState.currentState;
 beforeEach(()=>{AppState.currentState='active';});
 afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
+
+test('Fiyat Gör input mode switches software keyboard policy without query, preserves code and rejects old submit',async()=>{
+  const a=mount();
+  try{
+    const input=()=>a.renderer.root.findByProps({testID:'price-lookup-barcode'});
+    const mode=()=>a.button('price-lookup-barcode-entry-mode')!;
+    expect(mode().props.disabled).toBe(true);expect(input().props.showSoftInputOnFocus).toBe(true);
+    await act(async()=>{a.button('price-lookup-load-terminals')!.props.onPress();});
+    act(()=>a.button('price-lookup-terminal-'+terminalId)!.props.onPress());
+    act(()=>input().props.onChangeText(barcode));
+    const oldEnter=input().props.onSubmitEditing,oldEdit=input().props.onChangeText,oldMode=mode().props.onPress;
+    act(()=>oldMode());expect(mode().props.accessibilityState.checked).toBe(true);
+    expect(input().props.showSoftInputOnFocus).toBe(false);expect(input().props.value).toBe(barcode);
+    act(()=>{oldEnter();oldEdit('000');oldMode();});
+    expect(a.lookupCatalog).not.toHaveBeenCalled();expect(input().props.value).toBe(barcode);
+    await act(async()=>{input().props.onSubmitEditing();});expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(a.renderer.root.findAllByProps({testID:'price-lookup-found'}).length).toBeGreaterThan(0);
+    act(()=>mode().props.onPress());expect(input().props.showSoftInputOnFocus).toBe(true);
+    expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(a.renderer.root.findAllByProps({testID:'catalog-add-button'})).toHaveLength(0);
+    const stale=mode().props.onPress;
+    act(()=>a.renderer.update(<PriceLookupPanel {...a.props} session={{...session,accessToken:'NEW_JWT'}}/>));
+    act(()=>stale());expect(input().props.showSoftInputOnFocus).toBe(true);expect(mode().props.disabled).toBe(true);
+  }finally{act(()=>a.renderer.unmount());}
+});
+
+test('retained input mode control cannot switch during an admitted lookup',async()=>{
+  const a=mount();
+  try{
+    await act(async()=>{a.button('price-lookup-load-terminals')!.props.onPress();});
+    act(()=>a.button('price-lookup-terminal-'+terminalId)!.props.onPress());
+    const input=()=>a.renderer.root.findByProps({testID:'price-lookup-barcode'});
+    act(()=>input().props.onChangeText(barcode));
+    const oldMode=a.button('price-lookup-barcode-entry-mode')!.props.onPress;
+    let resolve!:(value:unknown)=>void;const pending=new Promise(r=>{resolve=r;});a.lookupCatalog.mockReturnValueOnce(pending);
+    act(()=>input().props.onSubmitEditing());expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(a.button('price-lookup-barcode-entry-mode')!.props.disabled).toBe(true);
+    act(()=>oldMode());expect(input().props.showSoftInputOnFocus).toBe(true);
+    await act(async()=>{resolve({status:'FOUND',item:{barcode,stockCode:'A',description:'Ürün'}});await pending;});
+    expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    act(()=>a.button('price-lookup-barcode-entry-mode')!.props.onPress());expect(input().props.showSoftInputOnFocus).toBe(false);
+  }finally{act(()=>a.renderer.unmount());}
+});

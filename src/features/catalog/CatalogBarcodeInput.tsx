@@ -7,6 +7,7 @@ type Props = Readonly<{
   value: string;
   onChangeText(value: string): void;
   onSubmit(): void;
+  showSoftInputOnFocus?:boolean;
 }>;
 
 /**
@@ -15,7 +16,7 @@ type Props = Readonly<{
  * requests and basket mutation. A native scanner SDK is not connected here.
  */
 const CatalogBarcodeInput = forwardRef<React.ComponentRef<typeof TextInput>, Props>(
-  function CatalogBarcodeInput({palette, value, onChangeText, onSubmit}, ref) {
+  function CatalogBarcodeInput({palette, value, onChangeText, onSubmit,showSoftInputOnFocus=true}, ref) {
     const styles = StyleSheet.create({
       input: {
         minHeight: layoutTokens.minTouchTarget,
@@ -38,6 +39,7 @@ const CatalogBarcodeInput = forwardRef<React.ComponentRef<typeof TextInput>, Pro
         accessibilityLabel="Ürün barkodu"
         style={styles.input}
         value={value}
+        showSoftInputOnFocus={showSoftInputOnFocus}
         onChangeText={onChangeText}
         placeholder="Barkod gir veya klavye tarayıcısıyla okut"
         placeholderTextColor={palette.muted}
