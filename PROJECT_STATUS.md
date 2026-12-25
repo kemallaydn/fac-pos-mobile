@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-032 #95 / LEG-133 #156 | Rehearsal amount keypad and open-issue ledger
+
+- Existing exact AmountEntryPad mounted for isolated demo card/cash entry; explicit cancel, zero reset, bounded amount and no simulation while pad open. Full 122 suites /2181 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Individual 96 open issue acceptance recorded in docs/agent/OPEN_ISSUE_ACCOUNTING_2026-12-25.md: 51 partial, 45 not verified. No issue closure, actual fiscal/provider authority, native or CI proof.
+
 ## 2026-12-25 | Retail rehearsal | Development-only synthetic cashier
 
 - Separate disconnected developer Settings rehearsal: example items, count and manual net grams, configurable example VAT/discount, exact integer minor quote, split tender/change, simulated preview/HOLD/decline. Explicit non-fiscal labels; no real data, network, charge, provider, device, persistence, financial endpoint or production enablement. 122 Jest suites / 2180 tests, 298 Node, 85 Python, TypeScript and diff pass; lint 0 errors/120 inherited warnings. Backend demo adapter not yet integrated. See session and GS1/GIB links.

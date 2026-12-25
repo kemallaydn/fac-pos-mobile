@@ -29,3 +29,23 @@ test('development cashier rehearsal supports weighted product, split tender and 
     press('retail-demo-close');expect(renderer.root.findAllByProps({testID:'retail-demo'})).toHaveLength(0);
   }finally{act(()=>renderer.unmount());}
 });
+
+test('shared exact keypad accepts decimal card and cash separately; cancel preserves amount',()=>{
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('dark')}/>);});
+  const action=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function');
+  const press=(id:string)=>act(()=>action(id)!.props.onPress());
+  const input=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onChangeText==='function')!;
+  try{
+    press('retail-demo-open');press('retail-demo-add-DEMO-BREAD');
+    press('retail-demo-card-pad');press('amount-key-CLEAR');press('amount-key-5');press('amount-key-decimal');press('amount-key-2');press('amount-key-5');
+    expect(action('retail-demo-preview')).toBeUndefined();
+    press('amount-entry-accept');expect(input('retail-demo-card').props.value).toBe('5.25');
+    press('retail-demo-card-pad');press('amount-key-CLEAR');press('amount-key-1');press('amount-entry-cancel');
+    expect(input('retail-demo-card').props.value).toBe('5.25');
+    press('retail-demo-cash-pad');press('amount-key-CLEAR');press('amount-key-1');press('amount-key-0');press('amount-entry-accept');
+    expect(input('retail-demo-cash').props.value).toBe('10.00');
+    expect(action('retail-demo-preview')).toBeDefined();
+    press('retail-demo-clear-card');expect(input('retail-demo-card').props.value).toBe('0');
+  }finally{act(()=>renderer.unmount());}
+});

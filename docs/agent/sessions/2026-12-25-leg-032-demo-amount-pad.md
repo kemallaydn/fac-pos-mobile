@@ -1,0 +1,4 @@
+# LEG-032 #95 / LEG-133 #156 — demo amount pad
+START exact demo 5861f7afdbf97109286584b7ec8c46b87a20d4e0. Existing exact AmountEntryPad is a tested prototype, not connected to the demo. Mount for explicit synthetic card/cash amount entry, scoped cancel, clear-to-zero separate action, bounded demo amount and disable simulation until pad is closed. Preserve text input for typing/paste and separate counted/gram input. No financial route, actual payment, device or acceptance closure; physical accessibility and canonical production pricing/tender policy remain open.
+
+END: 6 focused / full 122 suites and 2181 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Live 96 issue accounting recorded, 51 partial, 45 not verified. Actual device/provider/contract acceptance excluded; no closure, main, CI or deployment.
