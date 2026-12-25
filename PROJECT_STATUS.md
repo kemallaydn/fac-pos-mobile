@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-098 #131 / LEG-099 #132 / LEG-100 #133 | Example provider reports
+
+- Disconnected bank/device, transit and credit account sample reports, explicit unknown versus empty versus example totals, kind changes clear prior fixtures, no actual provider, settlement, X/Z, device or closing. Full 131 suites /2202 Jest, 298 Node, 85 Python, TS/diff PASS, lint 0 errors/120 inherited warnings. 86 partial /10 not verified, all 96 still open; remaining security-sensitive gates explicitly documented.
+
 ## 2026-12-25 | LEG-111–118 #139–144 | Example collections and cash movement review
 
 - Isolated example web bill status, real provider link disabled, simulated UNKNOWN, local cancel, other operations menu and distinct advance/withdrawal sample forms with exact amount/reason/limit review. No actual funds, balance, provider, custody or ledger. Full 130 suites /2200 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 83 partial /13 not verified, 0 closure.

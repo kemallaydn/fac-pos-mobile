@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoProviderReportPanel from './DemoProviderReportPanel';
 import DemoCollectionsPanel from './DemoCollectionsPanel';
 import DemoOutputPanel from './DemoOutputPanel';
 import DemoBenefitPanel from './DemoBenefitPanel';
@@ -117,6 +118,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
       <Text style={styles.caution}>Deneme dağılımı tutarı tam karşılamalı.</Text>}
     <DemoOfferPanel palette={palette} revision={JSON.stringify([customerEpoch,lines.map(l=>[l.product.id,l.quantity]),discount,tax,card,cash])}
       hasBasket={!!quote} hasCard={cardMinor!==null&&cardMinor>0} locked={outcome!==null}/>
+    <DemoProviderReportPanel key={'report-'+customerEpoch} palette={palette}/>
     <DemoCollectionsPanel key={'collect-'+customerEpoch} palette={palette} locked={outcome!==null}/>
     <DemoBenefitPanel key={'benefit-'+customerEpoch} palette={palette} locked={outcome!==null}/>
     {quote?.total===0?<Text testID="retail-demo-zero-blocked" style={styles.caution}>Sıfır tutarlı örnek belge tamamlanmaz; gerçek belge kuralı doğrulanmadı.</Text>:null}
