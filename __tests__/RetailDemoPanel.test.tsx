@@ -99,3 +99,19 @@ test('sample tender requires explicit current review; changing card retires and 
     expect(action('retail-demo-review')).toBeUndefined();expect(action('retail-demo-preview')).toBeUndefined();
   }finally{act(()=>renderer.unmount());}
 });
+
+test('sample alternate method lookup cannot change example quote or enable tender',()=>{
+ let renderer!:ReactTestRenderer.ReactTestRenderer;
+ act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('light')}/>);});
+ const action=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function');
+ const press=(id:string)=>act(()=>action(id)!.props.onPress());
+ const change=(id:string,value:string)=>act(()=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onChangeText==='function')!.props.onChangeText(value));
+ const quote=()=>renderer.root.findAllByProps({testID:'retail-demo-quote'})[0].findAll(n=>typeof n.props.children==='string').map(n=>n.props.children);
+ try{
+  press('retail-demo-open');press('retail-demo-add-DEMO-BREAD');const before=quote();
+  press('demo-benefit-open');change('demo-benefit-code','DEMO-GIFT-001');press('demo-benefit-lookup');
+  change('demo-benefit-units','80');press('demo-benefit-ok');press('demo-benefit-review');
+  expect(quote()).toEqual(before);expect(action('retail-demo-review')).toBeUndefined();
+  expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
+ }finally{act(()=>renderer.unmount());}
+});

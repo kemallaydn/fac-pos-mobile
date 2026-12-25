@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoBenefitPanel from './DemoBenefitPanel';
 import DemoFiscalRecipientPanel,{EXAMPLE_RECIPIENT_RULE} from './DemoFiscalRecipientPanel';
 import DemoOfferPanel from './DemoOfferPanel';
 import DemoPartySelector from './DemoPartySelector';
@@ -114,6 +115,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
       <Text style={styles.caution}>Deneme dağılımı tutarı tam karşılamalı.</Text>}
     <DemoOfferPanel palette={palette} revision={JSON.stringify([customerEpoch,lines.map(l=>[l.product.id,l.quantity]),discount,tax,card,cash])}
       hasBasket={!!quote} hasCard={cardMinor!==null&&cardMinor>0} locked={outcome!==null}/>
+    <DemoBenefitPanel key={'benefit-'+customerEpoch} palette={palette} locked={outcome!==null}/>
     {quote?.total===0?<Text testID="retail-demo-zero-blocked" style={styles.caution}>Sıfır tutarlı örnek belge tamamlanmaz; gerçek belge kuralı doğrulanmadı.</Text>:null}
     {action('retail-demo-review','Örnek ödeme dağılımını incele',()=>{
       if(!locked.current&&!padRef.current&&tender&&reviewScope.current.epoch===reviewEpoch)setReviewed(reviewEpoch);
