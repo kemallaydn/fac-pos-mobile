@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-006 #75 | Current context exact store identity
+
+- Current auth context decoder matches existing V1 `pos_stores` unique merchant code and global UUID primary key; duplicate same-merchant exact code or UUID across merchants is rejected. Names, code case and same code across different merchants preserved. Combined 119/119 Jest suites / 2164 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN; #75 remains open. [Session](docs/agent/sessions/2026-12-25-leg-006-context-store-identity.md).
+
 ## 2026-12-25 | LEG-001 #73 / LEG-006 #75 | Exact authentication expiry instant
 
 - Login response and volatile-session scope/timer validate existing strict ISO instant consistent with backend Java Instant. Impossible normalized dates, zone-less and date-only expiry fail closed, maintaining correct offset/fraction and bounded timer. Combined 119/119 Jest suites / 2164 tests, 296/296 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-leg-001-exact-expiry.md).

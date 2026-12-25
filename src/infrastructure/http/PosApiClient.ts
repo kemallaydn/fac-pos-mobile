@@ -663,6 +663,7 @@ function decodePosContext(value: unknown): CurrentPosContext {
   }
 
   const seenMerchants = new Set<string>();
+  const seenStores = new Set<string>();
   const merchants: AuthorizedPosMerchant[] = value.merchants.map((entry: unknown) => {
     if (!strictObject(entry, ['id', 'name', 'role', 'stores']) ||
         typeof entry.id !== 'string' || !UUID.test(entry.id) ||
@@ -672,15 +673,16 @@ function decodePosContext(value: unknown): CurrentPosContext {
       throw new PosApiFailure('INVALID_RESPONSE');
     }
     seenMerchants.add(entry.id.toLowerCase());
-    const seenStores = new Set<string>();
+    const seenCodes = new Set<string>();
     const stores: AuthorizedPosStore[] = entry.stores.map((store: unknown) => {
       if (!strictObject(store, ['id', 'code', 'name']) ||
           typeof store.id !== 'string' || !UUID.test(store.id) ||
           !validText(store.code, 40) || !validText(store.name, 200) ||
-          seenStores.has(store.id.toLowerCase())) {
+          seenStores.has(store.id.toLowerCase()) || seenCodes.has(store.code)) {
         throw new PosApiFailure('INVALID_RESPONSE');
       }
       seenStores.add(store.id.toLowerCase());
+      seenCodes.add(store.code);
       return {id: store.id, code: store.code, name: store.name};
     });
     return {id: entry.id, name: entry.name, role: entry.role as PosMerchantRole, stores};

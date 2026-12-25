@@ -96,3 +96,26 @@ test('network failures never become successful merchant selection', async () => 
     failure('NETWORK_UNAVAILABLE'),
   );
 });
+
+
+test('context rejects globally repeated store UUIDs and same-merchant exact code collisions',async()=>{
+  const original=response();const merchant=original.merchants[0];const secondMerchantId='12345678-aaaa-4bbb-8ccc-000000000001';
+  const repeatedStore={...merchant.stores[0],id:storeId.toUpperCase(),code:'OTHER'};
+  for(const payload of [
+    {...original,merchants:[merchant,{...merchant,id:secondMerchantId,stores:[repeatedStore]}]},
+    {...original,merchants:[{...merchant,stores:[merchant.stores[0],{...merchant.stores[0],id:anotherStoreId}]}]},
+  ]){
+    let requests=0;
+    await assert.rejects(api(async()=>{requests++;return ok(payload);}).context('token'),failure('INVALID_RESPONSE'));
+    assert.equal(requests,1);
+  }
+});
+
+test('context preserves exact code case and duplicate names, same codes in distinct merchants',async()=>{
+  const original=response();const first=original.merchants[0];
+  const payload={...original,merchants:[
+    {...first,stores:[first.stores[0],{...first.stores[0],id:anotherStoreId,code:'s-01'}]},
+    {...first,id:'12345678-aaaa-4bbb-8ccc-000000000001',stores:[{...first.stores[0],id:'12345678-aaaa-4bbb-8ccc-000000000002'}]},
+  ]};
+  assert.deepEqual(await api(async()=>ok(payload)).context('token'),payload);
+});
