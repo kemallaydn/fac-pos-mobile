@@ -955,8 +955,7 @@ function decodeIdentityDraft(value: unknown): IdentityDraftSnapshot {
       typeof value.terminalId !== 'string' || !UUID.test(value.terminalId) ||
       value.status !== 'UNPRICED' ||
       !validIdentityDraftVersion(value.version) ||
-      typeof value.updatedAt !== 'string' ||
-      !Number.isFinite(Date.parse(value.updatedAt)) ||
+      !validIsoDate(value.updatedAt) ||
       !Array.isArray(value.items) || value.items.length < 1 ||
       value.items.length > 80) {
     throw new PosApiFailure('INVALID_RESPONSE');

@@ -194,3 +194,25 @@ test('draft revisions are bounded int32; final revision remains readable and del
   }]})).ownIdentityDraftHistory(scope);
   assert.equal(history.drafts[0].version,max);
 });
+
+
+test('all identity draft snapshots require exact ISO instants, never merely parseable dates',async()=>{
+  const operations=[
+    client=>client.saveIdentityDraft({...scope,lines:[item]}),
+    client=>client.saveIdentityDraft({...scope,draftId,expectedVersion:1,lines:[item]}),
+    client=>client.getIdentityDraft({...scope,draftId}),
+    client=>client.recentIdentityDraft(scope),
+  ];
+  for (const [i,operation] of operations.entries()) {
+    const version=i===1?2:1;
+    for(const updatedAt of ['2026-02-30T12:00:00Z','2026-11-21T24:00:00Z','2026-11-21','2026-11-21T12:00:00','2026-11-21 12:00:00Z']){
+      let reads=0;
+      await assert.rejects(operation(api(async()=>{reads++;return response({...snapshot,version,updatedAt});})),kind('INVALID_RESPONSE'));
+      assert.equal(reads,1);
+    }
+    for(const updatedAt of ['2026-11-21T12:00:00Z','2026-11-21T12:00:00.123456Z','2026-11-21T15:00:00.123456+03:00']){
+      const body={...snapshot,version,updatedAt};
+      assert.deepEqual(await operation(api(async()=>response(body))),body);
+    }
+  }
+});
