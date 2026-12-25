@@ -1,3 +1,7 @@
+## 2026-12-25 | Retail rehearsal | Development-only synthetic cashier
+
+- Separate disconnected developer Settings rehearsal: example items, count and manual net grams, configurable example VAT/discount, exact integer minor quote, split tender/change, simulated preview/HOLD/decline. Explicit non-fiscal labels; no real data, network, charge, provider, device, persistence, financial endpoint or production enablement. 122 Jest suites / 2180 tests, 298 Node, 85 Python, TypeScript and diff pass; lint 0 errors/120 inherited warnings. Backend demo adapter not yet integrated. See session and GS1/GIB links.
+
 ## 2026-12-25 | LEG-095 #129 | Istanbul report date shortcuts
 
 - Authorized read-only day report now includes explicit Bugün/Dün date shortcuts, evaluated on action in Istanbul local day; manual date remains. Changed date retires pending/result state; same selected date preserves verified result; stale actions cannot overwrite new selection. No automatic requests or closing control. 2176/2176 Jest in 120 suites, 298 Node, 85 Python source/SQLite, TypeScript, diff check, lint 0 errors/120 inherited warnings. Source only; certified X, native/device, CI and staging remain unverified.
