@@ -81,12 +81,16 @@ export function searchCatalogDraft(
   search: string,
 ): CatalogDraftLine[] {
   if (typeof search !== 'string') return [];
-  const term = search.trim().slice(0, 64).toLocaleLowerCase('tr-TR');
-  if (!term) return [...lines];
+  const text = search.trim().slice(0, 64);
+  if (!text) return [...lines];
+  const displayTerm = text.toLocaleLowerCase('tr-TR');
+  const identityTerm = text.toLowerCase();
+  // Human-readable names use Turkish casing; scanner/SKU literals do not.
+  // Folding is only for search, never for row identity or quantity merging.
   return lines.filter(line =>
-    [line.description, line.stockCode, line.barcode].some(value =>
-      value.toLocaleLowerCase('tr-TR').includes(term),
-    ),
+    line.description.toLocaleLowerCase('tr-TR').includes(displayTerm) ||
+    line.stockCode.toLowerCase().includes(identityTerm) ||
+    line.barcode.toLowerCase().includes(identityTerm),
   );
 }
 

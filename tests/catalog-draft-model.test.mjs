@@ -110,3 +110,18 @@ test('basket sorting is deterministic, locale-aware and never mutates saved draf
   assert.notStrictEqual(sortCatalogDraft(rows, 'entered'), rows);
   assert.equal(catalogDraftItemCount(rows), 18);
 });
+
+
+test('basket search uses Turkish names and locale-invariant identity codes without changing rows', () => {
+  const rows = [
+    {...item, description:'Işık', stockCode:'I-01', barcode:'00I-01', quantity:2},
+    {...item, description:'İçecek', stockCode:'SKU-02', barcode:'0I-01', quantity:5},
+  ];
+  const before = JSON.stringify(rows);
+  assert.deepEqual(searchCatalogDraft(rows, 'ışık'), [rows[0]]);
+  assert.deepEqual(searchCatalogDraft(rows, 'içecek'), [rows[1]]);
+  assert.deepEqual(searchCatalogDraft(rows, 'i-01'), rows);
+  assert.deepEqual(searchCatalogDraft(rows, '00i-01'), [rows[0]]);
+  assert.equal(JSON.stringify(rows), before);
+  assert.equal(catalogDraftItemCount(rows), 7);
+});

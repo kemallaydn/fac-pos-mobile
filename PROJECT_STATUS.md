@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-021 #85 | Local basket identity filter casing
+
+- Turkish product descriptions and locale-invariant SKU/barcode filtering now match separately; literal barcode identity, leading zeros, row count, quantity/order and merging unchanged. Real Kasa TextInput regression plus pure model tests. Combined 119/119 Jest suites / 2128 tests, 290/290 source contracts, TypeScript and diff-check PASS. CI/physical/staging NOT RUN; #85 remains open. [Session](docs/agent/sessions/2026-12-25-leg-021-basket-identity-filter.md).
+
 ## 2026-12-25 | LEG-022 #86 | Basket filter presentation callback scope
 
 - Filter edits retire retained invisible row quantity/remove actions synchronously, including batched A-B-A. Current controls remain usable; same text no-op, no change to original basket/undo/API or money. Focused tests 10/10, combined 119/119 Jest suites / 2127 tests, TypeScript and 289/289 source contracts PASS; scoped lint 0 errors (6 warnings). CI/physical/staging NOT RUN, #86 remains open. [Session](docs/agent/sessions/2026-12-25-leg-022-basket-visible-action.md).

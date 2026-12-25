@@ -90,3 +90,32 @@ test.each(['light', 'dark'] as const)('%s: cashier sorts visible basket with che
   expect(onReplace).not.toHaveBeenCalled();
   act(() => renderer.unmount());
 });
+
+
+test('basket input finds ASCII SKU under Turkish locale without merging or editing rows', () => {
+  const onQuantity = jest.fn();
+  const fixture = [
+    {...rows[0], barcode:'00I-01', stockCode:'I-01'},
+    {...rows[1], barcode:'0I-01', stockCode:'SKU-02'},
+  ];
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {renderer = ReactTestRenderer.create(<CatalogPanel
+    palette={getPosPalette('light')} baseUrl="https://pos.example.test"
+    session={authorizedSession} selectedStore={authorizedStore} lines={fixture}
+    onAdd={jest.fn()} onBatchAdd={jest.fn()} onQuantity={onQuantity}
+    onClear={jest.fn()} onReplace={jest.fn()}/>);});
+  const search = (value:string) => act(() => {
+    renderer.root.findByProps({testID:'basket-search-input'}).props.onChangeText(value);
+  });
+  const hasRow = (barcode:string) => renderer.root.findAllByProps({testID:'basket-line-' + barcode}).length > 0;
+  try {
+    search('i-01');
+    expect(hasRow('00I-01')).toBe(true);
+    expect(hasRow('0I-01')).toBe(true);
+    search('00i-01');
+    expect(hasRow('00I-01')).toBe(true);
+    expect(hasRow('0I-01')).toBe(false);
+    expect(onQuantity).not.toHaveBeenCalled();
+    expect(fixture.map(row => row.quantity)).toEqual([2,8]);
+  } finally {act(() => renderer.unmount());}
+});
