@@ -154,3 +154,33 @@ test('an open quantity keypad is retired across origin A-B-A, including new conf
     expect(onQuantity.mock.calls).toEqual([[barcode,8]]);
   }finally{act(()=>renderer.unmount());}
 });
+
+
+test.each(['light', 'dark'] as const)(
+  '%s hidden and restored basket rows reject stale quantity/remove controls', scheme => {
+    const onQuantity = jest.fn();
+    const props = {palette:getPosPalette(scheme),baseUrl:'https://pos.example.test',
+      session,selectedStore:store,lines:[line],onAdd:jest.fn(),onBatchAdd:jest.fn(),
+      onQuantity,onClear:jest.fn(),onReplace:jest.fn()};
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {renderer = ReactTestRenderer.create(<CatalogPanel {...props}/>);});
+    const action = (id:string) => renderer.root.findAllByProps({testID:id})
+      .find(node => typeof node.props.onPress === 'function')!.props.onPress;
+    const search = () => renderer.root.findByProps({testID:'basket-search-input'}).props.onChangeText;
+    try {
+      const oldRemove = action('basket-remove-' + barcode);
+      const oldPlus = action('basket-plus-' + barcode);
+      act(() => {search()('no matching row'); oldRemove(); oldPlus();});
+      expect(onQuantity).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({testID:'basket-line-' + barcode})).toHaveLength(0);
+      act(() => {search()('');});
+      act(() => {oldRemove(); oldPlus();});
+      expect(onQuantity).not.toHaveBeenCalled();
+      const nextRemove = action('basket-remove-' + barcode);
+      act(() => {const change=search(); change('no matching row'); change(''); nextRemove();});
+      expect(onQuantity).not.toHaveBeenCalled();
+      act(() => {action('basket-remove-' + barcode)();});
+      expect(onQuantity.mock.calls).toEqual([[barcode,0]]);
+    } finally {act(() => renderer.unmount());}
+  },
+);

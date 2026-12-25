@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-022 #86 | Basket filter presentation callback scope
+
+- Filter edits retire retained invisible row quantity/remove actions synchronously, including batched A-B-A. Current controls remain usable; same text no-op, no change to original basket/undo/API or money. Focused tests 10/10, combined 119/119 Jest suites / 2127 tests, TypeScript and 289/289 source contracts PASS; scoped lint 0 errors (6 warnings). CI/physical/staging NOT RUN, #86 remains open. [Session](docs/agent/sessions/2026-12-25-leg-022-basket-visible-action.md).
+
 ## 2026-12-25 | P0 Mobile source integration
 
 - Combined four exact feature refs for #88/#327/#92; source/test paths disjoint and all individual status/session records retained. Combined 119/119 Jest suites / 2125 tests, TypeScript and 289/289 source contracts PASS. CI, actual Android/staging/provider NOT RUN; no main merge. [Integration session](docs/agent/sessions/2026-12-25-p0-mobile-integration.md).

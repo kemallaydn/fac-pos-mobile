@@ -121,7 +121,17 @@ export default function CatalogPanel({
   const [loadingTerminals, setLoadingTerminals] = useState(false);
   const [barcode, setBarcode] = useState('');
   const barcodeIntent = useBarcodeReadIntent(barcode);
-  const [basketSearch, setBasketSearch] = useState('');
+  // Each actual filter edit retires row callbacks, even A → B → A in
+  // one React batch. The ref advances synchronously before native presses.
+  const [basketSearchState, setBasketSearchState] = useState({text: '', revision: 0});
+  const basketSearchRef = useRef(basketSearchState);
+  const basketSearch = basketSearchState.text;
+  function setBasketSearch(text: string) {
+    if (basketSearchRef.current.text === text) return;
+    const next = {text, revision: basketSearchRef.current.revision + 1};
+    basketSearchRef.current = next;
+    setBasketSearchState(next);
+  }
   const [basketSort, setBasketSort] = useState<CatalogDraftSort>('entered');
   const [found, setFound] = useState<ScopedCatalogFound | null>(null);
   // A stale rendered add action must not consume a newer FOUND identity.
@@ -733,6 +743,7 @@ export default function CatalogPanel({
               // quantity, a removed/re-added identity, or another store scope.
               const current = linesRef.current.find(item => item.barcode === barcode);
               if (barcode !== line.barcode || current !== line ||
+                  basketSearchState !== basketSearchRef.current ||
                   !inTerminalEpoch() ||
                   !sessionHasValidScope(session) || !verifiedStore ||
                   currentScope.current.session !== session ||
