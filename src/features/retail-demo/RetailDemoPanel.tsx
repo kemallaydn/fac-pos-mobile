@@ -24,6 +24,8 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
   const locked=useRef(false);
   const [pad,setPad]=useState<'card'|'cash'|null>(null);
   const [padWarning,setPadWarning]=useState('');
+  const [reviewed,setReviewed]=useState<object|null>(null);
+  const reviewScope=useRef<{signature:string;epoch:object}>({signature:'',epoch:{}});
   const padRef=useRef<'card'|'cash'|null>(null);
   const openPad=(field:'card'|'cash')=>{if(!locked.current&&!padRef.current){padRef.current=field;setPad(field);setPadWarning('');}};
   const closePad=()=>{padRef.current=null;setPad(null);};
@@ -35,7 +37,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     caution:{color:palette.caution,fontWeight:'800',fontSize:15},
     input:{color:palette.ink,borderWidth:1,borderColor:palette.border,borderRadius:8,minHeight:layoutTokens.minTouchTarget,padding:space.md},
   });
-  const reset=()=>{setCustomerEpoch(old=>old+1);locked.current=false;closePad();setPadWarning('');setLines([]);setGrams('500');setDiscount('0');setTax('');setCard('0');setCash('0');setOutcome(null);};
+  const reset=()=>{setReviewed(null);setCustomerEpoch(old=>old+1);locked.current=false;closePad();setPadWarning('');setLines([]);setGrams('500');setDiscount('0');setTax('');setCard('0');setCash('0');setOutcome(null);};
   const action=(id:string,label:string,onPress:()=>void,disabled=false)=>disabled
     ?<PosActionButton key={id} palette={palette} testID={id} label={label} accessibilityLabel={label} disabled/>
     :<PosActionButton key={id} palette={palette} testID={id} label={label} accessibilityLabel={label} onPress={onPress}/>;
@@ -47,7 +49,13 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
   const quote=discountBps===null||tax!==''&&taxBps===null?null:makeDemoQuote(lines,discountBps,taxBps);
   const cardMinor=parseDemoMinor(card),cashMinor=parseDemoMinor(cash);
   const tender=quote&&cardMinor!==null&&cashMinor!==null?allocateDemoTender(quote.total,cardMinor,cashMinor):null;
-  const simulate=(next:'PREVIEW'|'HOLD'|'DECLINED')=>{if(!locked.current&&!padRef.current&&tender){locked.current=true;setOutcome(next);}};
+  const signature=JSON.stringify([customerEpoch,lines.map(l=>[l.product.id,l.quantity]),discount,tax,card,cash,pad]);
+  if(reviewScope.current.signature!==signature)reviewScope.current={signature,epoch:{}};
+  const reviewEpoch=reviewScope.current.epoch;
+  const reviewCurrent=reviewed===reviewEpoch;
+  const simulate=(next:'PREVIEW'|'HOLD'|'DECLINED')=>{
+    if(!locked.current&&!padRef.current&&tender&&reviewCurrent&&reviewScope.current.epoch===reviewEpoch){locked.current=true;setOutcome(next);}
+  };
   if(!__DEV__)return null;
   if(!open)return action('retail-demo-open','Deneme kasasını aç (geliştirme)',()=>setOpen(true));
   return <View testID="retail-demo" style={styles.panel}>
@@ -106,9 +114,18 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
       <Text style={styles.caution}>Deneme dağılımı tutarı tam karşılamalı.</Text>}
     <DemoOfferPanel palette={palette} revision={JSON.stringify([customerEpoch,lines.map(l=>[l.product.id,l.quantity]),discount,tax,card,cash])}
       hasBasket={!!quote} hasCard={cardMinor!==null&&cardMinor>0} locked={outcome!==null}/>
-    {action('retail-demo-preview','Başarılı senaryo önizle',()=>simulate('PREVIEW'),!tender||outcome!==null||pad!==null)}
-    {action('retail-demo-hold','Belirsiz senaryo önizle',()=>simulate('HOLD'),!tender||outcome!==null||pad!==null)}
-    {action('retail-demo-decline','Reddedilen senaryo önizle',()=>simulate('DECLINED'),!tender||outcome!==null||pad!==null)}
+    {quote?.total===0?<Text testID="retail-demo-zero-blocked" style={styles.caution}>Sıfır tutarlı örnek belge tamamlanmaz; gerçek belge kuralı doğrulanmadı.</Text>:null}
+    {action('retail-demo-review','Örnek ödeme dağılımını incele',()=>{
+      if(!locked.current&&!padRef.current&&tender&&reviewScope.current.epoch===reviewEpoch)setReviewed(reviewEpoch);
+    },!tender||outcome!==null||pad!==null)}
+    {reviewCurrent&&tender?<View testID="retail-demo-reviewed">
+      <Text style={styles.caution}>Yalnız deneme dağılımı · Gerçek kart bilgisi veya tahsilat yok.</Text>
+      <Text style={styles.text}>Örnek kart: {formatDemoMinor(tender.card)} · Örnek nakit: {formatDemoMinor(tender.cashApplied)} · Para üstü: {formatDemoMinor(tender.change)}</Text>
+      {action('retail-demo-review-cancel','Örnek incelemeyi iptal et',()=>{if(!locked.current&&reviewScope.current.epoch===reviewEpoch){reviewScope.current={signature,epoch:{}};setReviewed(null);}},outcome!==null)}
+    </View>:null}
+    {action('retail-demo-preview','Başarılı senaryo önizle',()=>simulate('PREVIEW'),!tender||!reviewCurrent||outcome!==null||pad!==null)}
+    {action('retail-demo-hold','Belirsiz senaryo önizle',()=>simulate('HOLD'),!tender||!reviewCurrent||outcome!==null||pad!==null)}
+    {action('retail-demo-decline','Reddedilen senaryo önizle',()=>simulate('DECLINED'),!tender||!reviewCurrent||outcome!==null||pad!==null)}
     {outcome?<View testID="retail-demo-outcome">
       <Text style={styles.caution}>{outcome==='PREVIEW'?'SİMÜLASYON · Mali değeri yok · Tahsilat yapılmadı':outcome==='HOLD'?'SİMÜLASYON · Belirsiz sonuç · Yeniden tahsilat yok':'SİMÜLASYON · Reddedilen örnek · Tahsilat yapılmadı'}</Text>
       {outcome==='PREVIEW'&&quote&&tender?<Text style={styles.text}>Örnek önizleme: {formatDemoMinor(quote.total)} · Kart {formatDemoMinor(tender.card)} · Nakit {formatDemoMinor(tender.cashApplied)}</Text>:null}

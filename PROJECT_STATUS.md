@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-047 #102 / LEG-049 #104 / LEG-057 #106 / LEG-060 #107 | Synthetic tender confirmation
+
+- Explicit current demo allocation review required before scenario result; changed amount/quote/pad, cancel or reset retires old review. Local sample zero total blocked pending actual fiscal policy. No real card data, PSP, reversal, document or actual financial action. Full 127 suites /2193 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 66 partial /30 not verified, 0 closure.
+
 ## 2026-12-25 | LEG-103 #135 / LEG-104 #136 / LEG-108 #137 | Example recipient and print preference
 
 - Explicit injected versioned fictional threshold; below/equal/above tests, synthetic individual/company identity, conditional example fields, clear cancel/type changes, separate print preference, no actual document or printer. Only synthetic success can show rehearsal. Full 127 suites /2192 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 62 partial /34 not verified, 0 closure.

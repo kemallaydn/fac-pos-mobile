@@ -17,7 +17,7 @@ test('development cashier rehearsal supports weighted product, split tender and 
     expect(action('retail-demo-preview')).toBeUndefined();
     change('retail-demo-card','20');change('retail-demo-cash','50');
     const staleCash=input('retail-demo-cash').props.onChangeText;
-    press('retail-demo-preview');
+    press('retail-demo-review');press('retail-demo-preview');
     expect(JSON.stringify(renderer.toJSON())).toContain('Mali değeri yok');
     expect(action('demo-refund-open')).toBeDefined();
     expect(action('demo-fiscal-open')).toBeDefined();
@@ -26,7 +26,7 @@ test('development cashier rehearsal supports weighted product, split tender and 
     expect(JSON.stringify(renderer.toJSON())).toContain('5,20 TL');
     press('retail-demo-reset');expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
     press('retail-demo-add-DEMO-BREAD');change('retail-demo-cash','20');
-    press('retail-demo-hold');expect(JSON.stringify(renderer.toJSON())).toContain('Yeniden tahsilat yok');
+    press('retail-demo-review');press('retail-demo-hold');expect(JSON.stringify(renderer.toJSON())).toContain('Yeniden tahsilat yok');
     expect(action('demo-refund-open')).toBeUndefined();
     expect(action('demo-fiscal-open')).toBeUndefined();
     expect(action('retail-demo-preview')).toBeUndefined();
@@ -49,6 +49,7 @@ test('shared exact keypad accepts decimal card and cash separately; cancel prese
     expect(input('retail-demo-card').props.value).toBe('5.25');
     press('retail-demo-cash-pad');press('amount-key-CLEAR');press('amount-key-1');press('amount-key-0');press('amount-entry-accept');
     expect(input('retail-demo-cash').props.value).toBe('10.00');
+    expect(action('retail-demo-preview')).toBeUndefined();press('retail-demo-review');
     expect(action('retail-demo-preview')).toBeDefined();
     press('retail-demo-clear-card');expect(input('retail-demo-card').props.value).toBe('0');
   }finally{act(()=>renderer.unmount());}
@@ -77,5 +78,24 @@ test('example campaign selection does not alter synthetic quote or start payment
     press('demo-offer-basket-a');
     const after=quote().findAll(n=>typeof n.props.children==='string').map(n=>n.props.children);
     expect(after).toEqual(before);expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
+  }finally{act(()=>renderer.unmount());}
+});
+
+test('sample tender requires explicit current review; changing card retires and zero never completes',()=>{
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('light')}/>);});
+  const action=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function');
+  const press=(id:string)=>act(()=>action(id)!.props.onPress());
+  const change=(id:string,value:string)=>act(()=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onChangeText==='function')!.props.onChangeText(value));
+  try{
+    press('retail-demo-open');press('retail-demo-add-DEMO-BREAD');change('retail-demo-cash','20');
+    expect(action('retail-demo-preview')).toBeUndefined();press('retail-demo-review');
+    const oldPreview=action('retail-demo-preview')!.props.onPress;
+    change('retail-demo-card','5');expect(action('retail-demo-preview')).toBeUndefined();act(()=>oldPreview());
+    expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
+    press('retail-demo-review');const canceledPreview=action('retail-demo-preview')!.props.onPress;press('retail-demo-review-cancel');act(()=>canceledPreview());
+    expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);expect(action('retail-demo-review')).toBeDefined();expect(action('retail-demo-preview')).toBeUndefined();
+    change('retail-demo-discount','100');expect(renderer.root.findAllByProps({testID:'retail-demo-zero-blocked'}).length).toBeGreaterThan(0);
+    expect(action('retail-demo-review')).toBeUndefined();expect(action('retail-demo-preview')).toBeUndefined();
   }finally{act(()=>renderer.unmount());}
 });
