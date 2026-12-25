@@ -1,4 +1,10 @@
 import React from 'react';
+import {AppState} from 'react-native';
+
+// These tests simulate a user typing in a foreground screen.
+const originalState = AppState.currentState;
+beforeEach(() => {AppState.currentState = 'active';});
+afterEach(() => {AppState.currentState = originalState;});
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import App from '../App';
 import PosNavigationMenu from '../src/app/navigation/PosNavigationMenu';

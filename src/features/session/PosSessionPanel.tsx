@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {describeSignInFailure} from './describeSignInFailure';
 import {
@@ -182,6 +182,8 @@ export default function PosSessionPanel({
   const passwordScopeRef = useRef<LoginScope | null>(null);
   // Retained native submit closures must never reuse previously typed secrets.
   // Input handlers also update this synchronously before React re-renders.
+  const loginLifecycleEpoch = useRef(0);
+  const [renderedLoginLifecycleEpoch, setRenderedLoginLifecycleEpoch] = useState(0);
   const latestCredentials = useRef({email, password});
   latestCredentials.current = {email, password};
   const mounted = useRef(true);
@@ -190,7 +192,7 @@ export default function PosSessionPanel({
   const inFlight = useRef(false);
   const s = stylesFor(palette);
   const valid = sessionHasValidScope(session);
-  const canSignIn = !busy && loginScope.session === null &&
+  const canSignIn = !busy && AppState.currentState === 'active' && loginScope.session === null &&
     passwordScopeRef.current === loginScope &&
     !!baseUrl.trim() && !!email.trim() && !!password;
 
@@ -218,6 +220,23 @@ export default function PosSessionPanel({
       logoutRequestRef.current = null;
       signingOut.current = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' || loginScopeRef.current.session !== null || signingOut.current) return;
+      setRenderedLoginLifecycleEpoch(++loginLifecycleEpoch.current);
+      // Do not preserve an anonymous login intent while the app is suspended.
+      // Existing late-response handling revokes any issued JWT at its origin.
+      generation.current += 1;
+      inFlight.current = false;
+      passwordScopeRef.current = null;
+      latestCredentials.current = {...latestCredentials.current, password: ''};
+      setPassword('');
+      setBusy(false);
+      setNotice('');
+    });
+    return () => subscription.remove();
   }, []);
 
   // A stale confirmation never survives a changed session or an emptied
@@ -306,7 +325,9 @@ export default function PosSessionPanel({
       : null;
 
   function changeEmail(value: string) {
-    if (!mounted.current || loginScopeRef.current !== loginScope ||
+    if (!mounted.current || AppState.currentState !== 'active' ||
+        renderedLoginLifecycleEpoch !== loginLifecycleEpoch.current ||
+        loginScopeRef.current !== loginScope ||
         loginScope.session !== null || inFlight.current) return;
     // Revoke retained submit handlers in the *same native event batch*,
     // not only when React eventually re-renders the changed field.
@@ -315,7 +336,9 @@ export default function PosSessionPanel({
   }
 
   function changePassword(value: string) {
-    if (!mounted.current || loginScopeRef.current !== loginScope ||
+    if (!mounted.current || AppState.currentState !== 'active' ||
+        renderedLoginLifecycleEpoch !== loginLifecycleEpoch.current ||
+        loginScopeRef.current !== loginScope ||
         loginScope.session !== null || inFlight.current) return;
     passwordScopeRef.current = loginScope;
     latestCredentials.current = {...latestCredentials.current, password: value};
@@ -323,7 +346,9 @@ export default function PosSessionPanel({
   }
 
   async function signIn() {
-    if (!mounted.current || loginScopeRef.current !== loginScope ||
+    if (!mounted.current || AppState.currentState !== 'active' ||
+        renderedLoginLifecycleEpoch !== loginLifecycleEpoch.current ||
+        loginScopeRef.current !== loginScope ||
         loginScope.session !== null || inFlight.current ||
         passwordScopeRef.current !== loginScope ||
         !baseUrl.trim() || !email.trim() || !password ||
@@ -332,10 +357,13 @@ export default function PosSessionPanel({
     loginAttemptVersion.current += 1;
     inFlight.current = true;
     const request = ++generation.current;
-    const isCurrent = () => mounted.current &&
+    const isCurrent = () => mounted.current && AppState.currentState === 'active' &&
       loginScopeRef.current === loginScope &&
       loginScope.session === null && request === generation.current;
     const enteredPassword = password;
+    // Retire the consumed plaintext before scheduling the React update.
+    passwordScopeRef.current = null;
+    latestCredentials.current = {...latestCredentials.current, password: ''};
     setPassword('');
     setBusy(true);
     setNotice('');

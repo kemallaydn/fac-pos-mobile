@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState, type AppStateStatus} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import PosSessionPanel from '../src/features/session/PosSessionPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -58,8 +59,17 @@ function harness(color: 'light' | 'dark' = 'light') {
   return {renderer, authenticated, render, input, submit, type};
 }
 
-beforeEach(() => {jest.mocked(createPosApiClient).mockReset();});
-afterEach(() => {jest.restoreAllMocks();});
+const originalState=AppState.currentState;
+let lifecycle: ((state: AppStateStatus)=>void) | undefined;
+beforeEach(() => {
+  AppState.currentState='active'; lifecycle=undefined;
+  jest.mocked(createPosApiClient).mockReset();
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{
+    lifecycle=listener as (state:AppStateStatus)=>void;
+    return {remove:jest.fn()};
+  });
+});
+afterEach(() => {AppState.currentState=originalState;jest.restoreAllMocks();});
 
 test.each(['light', 'dark'] as const)(
   '%s: a password-login result from old origin cannot open new scope and is revoked on original API',
@@ -344,4 +354,46 @@ test('editing login inputs is rejected while login is pending and after unmount'
   expect(() => {emailInput('post-unmount@example.test'); passInput('POST_UNMOUNT');})
     .not.toThrow();
   expect(passwordLogin).toHaveBeenCalledTimes(1);
+});
+
+
+test('foreground loss clears password and retires typed submit; fresh active login works', async () => {
+  const passwordLogin=jest.fn().mockResolvedValue(credentials('FRESH_TOKEN'));
+  jest.mocked(createPosApiClient).mockReturnValue({passwordLogin,context:jest.fn().mockResolvedValue(context),logout:jest.fn()} as unknown as ReturnType<typeof createPosApiClient>);
+  const h=harness();
+  try {
+    h.type();const stale=h.submit().props.onPress;
+    const staleInput=h.input('pos-login-password').props.onChangeText;
+    AppState.currentState='background';act(()=>lifecycle?.('background'));
+    expect(h.input('pos-login-password').props.value).toBe('');
+    await act(async()=>{stale();});
+    expect(passwordLogin).not.toHaveBeenCalled();
+    AppState.currentState='active';act(()=>lifecycle?.('active'));
+    act(()=>staleInput('old-native-password'));
+    expect(h.input('pos-login-password').props.value).toBe('');
+    await act(async()=>{stale();});
+    expect(passwordLogin).not.toHaveBeenCalled();
+    h.type();await act(async()=>{h.submit().props.onPress();});
+    expect(passwordLogin).toHaveBeenCalledTimes(1);
+    expect(h.authenticated).toHaveBeenCalledTimes(1);
+  } finally {act(()=>h.renderer.unmount());}
+});
+
+test('late JWT from suspended login is revoked at original API, never admitted', async()=>{
+  const pending=deferred<ReturnType<typeof credentials>>();
+  const logout=jest.fn().mockResolvedValue(undefined);
+  const readContext=jest.fn();
+  const passwordLogin=jest.fn().mockReturnValue(pending.promise);
+  jest.mocked(createPosApiClient).mockReturnValue({passwordLogin,context:readContext,logout} as unknown as ReturnType<typeof createPosApiClient>);
+  const h=harness();
+  try {
+    h.type();act(()=>{h.submit().props.onPress();});
+    AppState.currentState='inactive';act(()=>lifecycle?.('inactive'));
+    AppState.currentState='active';act(()=>lifecycle?.('active'));
+    await act(async()=>{pending.resolve(credentials('STALE_TOKEN'));});
+    expect(logout).toHaveBeenCalledWith('STALE_TOKEN');
+    expect(readContext).not.toHaveBeenCalled();
+    expect(h.authenticated).not.toHaveBeenCalled();
+    expect(h.input('pos-login-password').props.value).toBe('');
+  } finally {act(()=>h.renderer.unmount());}
 });

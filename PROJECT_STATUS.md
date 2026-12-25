@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-001 #73 | Login foreground credential and callback retirement
+
+- Confirmed foreground admits anonymous credential input/submit. Leaving foreground retires typed password and native IME actions, cancels pending admission and revokes late JWT at original API using existing flow. Consumed plaintext cleared synchronously. Combined 119/119 Jest suites / 2143 tests, 291/291 source contracts, TypeScript/diff-check PASS; two existing fixture files explicitly model active screen. CI/staging/device NOT RUN; #73 stays open. [Session](docs/agent/sessions/2026-12-25-leg-001-login-foreground.md).
+
 ## 2026-12-25 | LEG-007 #76 | Current manual logout intent and immutable revoke bearer
 
 - Old empty-basket logout cannot bypass new basket warning; active exact operator/store/basket scope gates first/confirm actions. Original bearer captured before local disposal; local-first and ambiguous remote revoke behavior unchanged. Focused 28/28; combined 119/119 Jest suites / 2141 tests, 291/291 source contracts and TypeScript/diff-check PASS. CI/device/staging NOT RUN; #76 stays open. [Session](docs/agent/sessions/2026-12-25-leg-007-logout-current-intent.md).
