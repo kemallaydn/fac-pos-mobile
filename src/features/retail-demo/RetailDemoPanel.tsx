@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoRefundPanel from './DemoRefundPanel';
 import DemoCustomerPanel from './DemoCustomerPanel';
 import AmountEntryPad from '../cashier/AmountEntryPad';
 import {formatEntryMinor} from '../../domain/sales/amountEntry';
@@ -105,5 +106,6 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
       <Text style={styles.caution}>{outcome==='PREVIEW'?'SİMÜLASYON · Mali değeri yok · Tahsilat yapılmadı':outcome==='HOLD'?'SİMÜLASYON · Belirsiz sonuç · Yeniden tahsilat yok':'SİMÜLASYON · Reddedilen örnek · Tahsilat yapılmadı'}</Text>
       {outcome==='PREVIEW'&&quote&&tender?<Text style={styles.text}>Örnek önizleme: {formatDemoMinor(quote.total)} · Kart {formatDemoMinor(tender.card)} · Nakit {formatDemoMinor(tender.cashApplied)}</Text>:null}
     </View>:null}
+    {outcome==='PREVIEW'&&quote&&tender?<DemoRefundPanel palette={palette} total={quote.total}/>:null}
   </View>;
 }

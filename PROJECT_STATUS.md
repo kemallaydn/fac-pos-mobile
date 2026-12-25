@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-086 #124 / LEG-092 #127 / LEG-093 #128 | Isolated example refund review
+
+- Synthetic refund preview reachable after successful rehearsal only, never HOLD/DECLINED. Positive exact bounded example amount, sample reason, full/partial review, edit invalidation and cancellation. Explicitly no refund sent, real operator/fiscal/provider authorization or production route. Full 124 suites /2186 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 54 partial /42 not verified, 0 closure.
+
 ## 2026-12-25 | LEG-078 #118 / LEG-079 #119 / LEG-084 #122 | Synthetic customer form rehearsal
 
 - Developer-only synthetic customer form requires example-only values, field-bound validation, dependent fictional province/district, cancellation and whole rehearsal reset. No actual CRM create, real customer data, API, persistence, fiscal identifier or payment authority. Full 123 suites /2184 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Ledger: 54 partial /42 not verified of 96 open, 0 closures.
