@@ -1,4 +1,5 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import OwnDraftHistoryPanel from '../src/features/catalog/OwnDraftHistoryPanel';
 import {getPosPalette} from '../src/design-system/posTheme';
@@ -9,6 +10,10 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+
+const initialAppState = AppState.currentState;
+beforeEach(() => { AppState.currentState = 'active'; });
+afterEach(() => { AppState.currentState = initialAppState; });
 
 const merchantId='47b92363-b8a2-4cc3-8dc1-a27782a282c1';
 const storeId='cf76e9b0-dbc8-4654-b52b-7f9449a4cbd2';
@@ -899,4 +904,69 @@ test('draft reference no-match keeps server pagination available and resets on p
     expect(view.onRestore).not.toHaveBeenCalled();
     expect(view.onDeleted).not.toHaveBeenCalled();
   } finally {act(()=>view.renderer.unmount());}
+});
+
+
+test.each(['background','inactive','unknown'] as const)(
+  'confirmed draft deletion cannot dispatch while %s before lifecycle callback', async state => {
+    const remove = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue({
+      ownIdentityDraftHistory: jest.fn().mockResolvedValue({drafts:[summary]}),
+      deleteIdentityDraft: remove,
+    } as unknown as ReturnType<typeof createPosApiClient>);
+    const view = render();
+    try {
+      await act(async () => {view.button('draft-history-load').props.onPress();});
+      act(() => {view.button('draft-history-delete-' + draftId).props.onPress();});
+      const confirm = view.button('draft-history-delete-confirm').props.onPress;
+      AppState.currentState = state;
+      await act(async () => {confirm();});
+      expect(remove).not.toHaveBeenCalled();
+      expect(view.onDeleted).not.toHaveBeenCalled();
+    } finally {act(() => view.renderer.unmount());}
+  },
+);
+
+test('a mutated bearer cannot replace the authorized draft-confirmation actor before rerender', async () => {
+  const remove = jest.fn();
+  const read = jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory: jest.fn().mockResolvedValue({drafts:[summary]}),
+    deleteIdentityDraft: remove, getIdentityDraft: read,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  const mutable = session as PosSessionSnapshot & {accessToken: string};
+  const original = mutable.accessToken;
+  try {
+    await act(async () => {view.button('draft-history-load').props.onPress();});
+    act(() => {view.button('draft-history-delete-' + draftId).props.onPress();});
+    const confirm = view.button('draft-history-delete-confirm').props.onPress;
+    mutable.accessToken = 'changed-before-render';
+    await act(async () => {confirm();});
+    expect(remove).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(view.onDeleted).not.toHaveBeenCalled();
+  } finally {mutable.accessToken = original; act(() => view.renderer.unmount());}
+});
+
+
+test('late restore response before background lifecycle event cannot create a preview', async () => {
+  let finish!: (value: IdentityDraftSnapshot) => void;
+  const pending = new Promise<IdentityDraftSnapshot>(resolve => {finish = resolve;});
+  const read = jest.fn().mockReturnValue(pending);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    ownIdentityDraftHistory: jest.fn().mockResolvedValue({drafts:[summary]}),
+    getIdentityDraft: read,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  try {
+    await act(async () => {view.button('draft-history-load').props.onPress();});
+    act(() => {view.button('draft-history-row-' + draftId).props.onPress();});
+    act(() => {view.button('draft-history-confirm').props.onPress();});
+    expect(read).toHaveBeenCalledTimes(1);
+    AppState.currentState = 'background';
+    await act(async () => {finish(snapshot); await pending;});
+    expect(view.renderer.root.findAllByProps({testID:'draft-history-restore-preview'})).toHaveLength(0);
+    expect(view.onRestore).not.toHaveBeenCalled();
+  } finally {act(() => view.renderer.unmount());}
 });

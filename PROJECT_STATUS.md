@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-028 #92 | Confirmed draft-action scope
+
+- Existing owned draft history read/versioned delete/two-read restore now admits native callbacks only in confirmed active foreground and with immutable rendered bearer/actor/expiry/context/store primitive checks. Blocks late background preview and same-object bearer changes. Existing no-retry, exact revision, and UNPRICED constraints unchanged. Full Jest 119/119 suites / 2117 tests, TypeScript, 289/289 source contracts passed. CI/physical/staging NOT RUN; #92 remains open. [Session](docs/agent/sessions/2026-12-25-leg-028-draft-action-scope.md).
+
 ## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
 
 - Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.
