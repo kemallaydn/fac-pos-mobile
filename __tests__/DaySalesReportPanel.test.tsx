@@ -205,3 +205,59 @@ test('initial report action is usable and only a fresh action retries an error',
     expect(readSaleRecovery).toHaveBeenCalledTimes(1);
   } finally {act(()=>renderer.unmount());}
 });
+
+test('Istanbul date shortcuts use action time and never read until explicit report action',async()=>{
+  const clock=jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-24T20:59:59Z'));
+  const report=jest.fn().mockImplementation(async (query:{day:string})=>emptyReport(query.day));
+  jest.mocked(createPosApiClient).mockReturnValue({daySalesRefundReport:report} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const date=()=>renderer.root.findAllByProps({testID:'day-sales-date'}).find(n=>typeof n.props.onChangeText==='function')!;
+  const press=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  try{
+    expect(date().props.value).toBe('2026-12-24');
+    clock.mockReturnValue(Date.parse('2026-12-24T21:00:00Z'));
+    act(()=>press('day-sales-today')());
+    expect(date().props.value).toBe('2026-12-25');
+    expect(report).not.toHaveBeenCalled();
+    act(()=>press('day-sales-yesterday')());
+    expect(date().props.value).toBe('2026-12-24');
+    expect(report).not.toHaveBeenCalled();
+    await act(async()=>press('day-sales-load')());
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith({accessToken:'jwt-test',merchantId,storeId,day:'2026-12-24'});
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'}).length).toBeGreaterThan(0);
+    act(()=>press('day-sales-yesterday')());
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'}).length).toBeGreaterThan(0);
+    act(()=>press('day-sales-today')());
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'})).toHaveLength(0);
+    expect(report).toHaveBeenCalledTimes(1);
+  } finally {act(()=>renderer.unmount());clock.mockRestore();}
+});
+
+test('a date change retires in-flight report and obsolete shortcut/input callbacks',async()=>{
+  const clock=jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-24T21:00:00Z'));
+  let resolve!:(value:ReturnType<typeof emptyReport>)=>void;
+  const report=jest.fn().mockReturnValueOnce(new Promise(r=>{resolve=r;}))
+    .mockImplementation(async (query:{day:string})=>emptyReport(query.day));
+  jest.mocked(createPosApiClient).mockReturnValue({daySalesRefundReport:report} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(component(session));});
+  const date=()=>renderer.root.findAllByProps({testID:'day-sales-date'}).find(n=>typeof n.props.onChangeText==='function')!;
+  const press=(id:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  try{
+    const oldInput=date().props.onChangeText,oldYesterday=press('day-sales-yesterday');
+    act(()=>press('day-sales-load')());
+    act(()=>press('day-sales-yesterday')());
+    expect(date().props.value).toBe('2026-12-24');
+    await act(async()=>{resolve(emptyReport('2026-12-25'));});
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'})).toHaveLength(0);
+    act(()=>press('day-sales-today')());
+    act(()=>{oldInput('2026-12-23');oldYesterday();});
+    expect(date().props.value).toBe('2026-12-25');
+    await act(async()=>press('day-sales-load')());
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findAllByProps({testID:'day-sales-result'}).length).toBeGreaterThan(0);
+    expect(readSaleRecovery).toHaveBeenCalledTimes(1);
+  } finally {act(()=>renderer.unmount());clock.mockRestore();}
+});

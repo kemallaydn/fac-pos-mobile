@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-095 #129 | Istanbul report date shortcuts
+
+- Authorized read-only day report now includes explicit Bugün/Dün date shortcuts, evaluated on action in Istanbul local day; manual date remains. Changed date retires pending/result state; same selected date preserves verified result; stale actions cannot overwrite new selection. No automatic requests or closing control. 2176/2176 Jest in 120 suites, 298 Node, 85 Python source/SQLite, TypeScript, diff check, lint 0 errors/120 inherited warnings. Source only; certified X, native/device, CI and staging remain unverified.
+
 ## 2026-12-25 | LEG-030 #94 / LEG-131 #154 / LEG-137 #160 | Compact cashier dock
 
 - Handheld sticky summary supports compact and expanded presentation; 1.6x large-text default compact, user choice survives keyboard transitions, existing counts and unavailable amount remain explicit, compact payment closed and expanded payment disabled. Already visible keyboard prevents dock mount. Combined 120/120 Jest suites / 2174 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. Actual device/layout/IME deferred. [Session](docs/agent/sessions/2026-12-25-leg-030-compact-cashier-dock.md).

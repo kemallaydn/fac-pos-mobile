@@ -22,10 +22,10 @@ export function formatReportMinor(minor:string, digits:number):string {
   const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
   return digits===0?grouped:grouped+','+padded.slice(-digits);
 }
-const today=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+const istanbulDay=(daysAgo=0)=>new Date(Date.now()+3*3600000-daysAgo*86400000).toISOString().slice(0,10);
 
 export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,storeId}:Props) {
-  const [day,setDay]=useState(today);
+  const [day,setDay]=useState(()=>istanbulDay());
   const [storedReport,setReport]=useState<DaySalesRefundReport|null>(null);
   const [cashReport,setCashReport]=useState<DaySalesCashReport|null>(null);
   const [assessment,setAssessment]=useState<DayCloseAssessment|null>(null);
@@ -66,6 +66,7 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
   },[invalidate,session,session.accessToken,session.accessTokenExpiresAt,session.user.id,session.context,merchantId,storeId,baseUrl]);
 
   function changeDay(next:string) {
+    if(!isCurrent(renderedRequest)||next===day)return;
     invalidate();setDay(next);
   }
   function isCurrent(request:RequestIdentity):boolean{
@@ -139,6 +140,8 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
       backgroundColor:palette.surfaceAlt,justifyContent:'center',borderRadius:10,
       paddingHorizontal:space.md,marginTop:space.md},
     input:{color:palette.ink,fontSize:16},
+    quickDates:{flexDirection:'row',flexWrap:'wrap',gap:space.sm},
+    quickDate:{flexGrow:1,minWidth:110,alignItems:'center'},
     buttonText:{color:palette.ink,fontWeight:'700'},
     warning:{color:palette.caution,marginTop:space.sm,lineHeight:21},
   });
@@ -146,6 +149,15 @@ export default function DaySalesReportPanel({palette,baseUrl,session,merchantId,
   return <View style={s.card} testID="day-sales-report-panel">
     <Text style={s.title}>Günlük satış özeti</Text>
     <Text style={s.hint}>Orijinal satışın rezervasyon günü · İstanbul · Son 90 gün. İadeler satış gününe göre gösterilir; iade günü cirosu, mali kapanış veya banka mutabakatı değildir.</Text>
+    <View style={s.quickDates}>
+      {([['today','Bugün',0],['yesterday','Dün',1]] as const).map(([key,label,daysAgo])=>
+        <Pressable key={key} testID={'day-sales-'+key} accessibilityRole="button"
+          accessibilityLabel={label+' rapor tarihini seç'} disabled={!foreground}
+          accessibilityState={{disabled:!foreground}} style={[s.control,s.quickDate]}
+          onPress={()=>changeDay(istanbulDay(daysAgo))}>
+          <Text style={s.buttonText}>{label}</Text>
+        </Pressable>)}
+    </View>
     <TextInput style={[s.control,s.input]} value={day} onChangeText={changeDay}
       testID="day-sales-date" accessibilityLabel="Rapor tarihi, yıl ay gün" autoCorrect={false}
       autoCapitalize="none" maxLength={10} placeholder="YYYY-AA-GG" placeholderTextColor={palette.muted}/>
