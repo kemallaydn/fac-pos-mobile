@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-MOB-020 | OWNER audit current read/page scope
+
+- Owner operational audit panel binds current actor/bearer/context/store/API and confirmed foreground. Consumed page action cannot replay stale keyset cursor, old scope cannot repopulate sensitive audit rows, and unknown lifecycle prevents read/late display. Existing local staff/terminal filters and explicit manual loading preserved. Combined 119/119 Jest suites / 2162 tests, 294/294 Node contracts, TypeScript/diff-check PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-owner-audit-current-page.md).
+
 ## 2026-12-25 | Foreground hook dependency follow-up and broader verification
 
 - Stabilize foreground guard callback per lifecycle epoch and declare Kasa focus effect dependency. Full lint now 0 errors / 120 inherited warnings; combined 119/119 Jest suites / 2160 tests, 294/294 Node contracts, 85/85 Python SQLite/source harness, TypeScript/diff-check PASS. Python tests are SQL/source harness, not Android instrumentation or physical acceptance. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-foreground-hook-deps.md).

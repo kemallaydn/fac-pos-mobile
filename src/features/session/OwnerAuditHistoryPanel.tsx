@@ -1,5 +1,7 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useCallback,useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
+import {useTerminalScopeIdentity} from '../terminal/useTerminalScopeIdentity';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type OwnerAuditAction, type OwnerAuditEntry,
@@ -44,6 +46,14 @@ export default function OwnerAuditHistoryPanel({
   const [kind, setKind] = useState<'ALL' | 'STAFF' | 'TERMINAL'>('ALL');
   const generation = useRef(0);
   const inFlight = useRef(false);
+  const [revision,setRevision]=useState(0);
+  const {scope,isCurrent:currentScope}=useTerminalScopeIdentity({session,baseUrl,merchantId,storeId});
+  const [boundScope,setBoundScope]=useState(scope);
+  const reset=useCallback(()=>{
+    setRevision(++generation.current);inFlight.current=false;setEvents([]);
+    setBeforeAt(null);setBeforeId(null);setLoaded(false);setBusy(false);setKind('ALL');setNotice('');
+  },[]);
+  const {current:inForeground,active:foreground}=useForegroundReadGate(reset);
 
   const s = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border,
@@ -65,48 +75,21 @@ export default function OwnerAuditHistoryPanel({
       minHeight: layoutTokens.minTouchTarget, justifyContent: 'center'},
     selected: {borderColor: palette.accent, backgroundColor: palette.accentSoft},
   });
-  const authorized = () => sessionHasValidScope(session) &&
+  const authorized = () => boundScope===scope&&currentScope()&&inForeground()&&sessionHasValidScope(session) &&
     session.context.merchants.some(m =>
       m.id === merchantId && m.role === 'OWNER' &&
       m.stores.some(store => store.id === storeId));
 
+  useEffect(()=>{reset();setBoundScope(scope);},[scope,reset]);
   useEffect(() => () => {generation.current++;}, []);
-  useEffect(() => {
-    // Sensitive, bounded OWNER audit metadata must not survive an app switch.
-    // Invalidate pending pages before they can repopulate hidden history.
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
-      generation.current++;
-      inFlight.current = false;
-      setEvents([]);
-      setBeforeAt(null);
-      setBeforeId(null);
-      setBusy(false);
-      setLoaded(false);
-      setNotice('');
-      setKind('ALL');
-    });
-    return () => subscription.remove();
-  }, []);
-  useEffect(() => {
-    generation.current++;
-    inFlight.current = false;
-    setEvents([]);
-    setBeforeAt(null);
-    setBeforeId(null);
-    setLoaded(false);
-    setBusy(false);
-    setKind('ALL');
-    setNotice('');
-  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      session.context, baseUrl, merchantId, storeId]);
 
   async function load(more: boolean) {
-    if (!authorized() || inFlight.current ||
+    if (!authorized() || busy || inFlight.current || revision!==generation.current ||
         (more && (!loaded || !beforeAt || !beforeId))) return;
     const cursorAt = more ? beforeAt : null;
     const cursorId = more ? beforeId : null;
     const requestId = ++generation.current;
+    setRevision(requestId);
     inFlight.current = true;
     setBusy(true);
     setNotice('');
@@ -134,7 +117,7 @@ export default function OwnerAuditHistoryPanel({
       setLoaded(true);
       if (!updated.length) setNotice('Bu işletmede gösterilebilecek işlem geçmişi yok.');
     } catch (error) {
-      if (requestId === generation.current) {
+      if (requestId === generation.current && authorized()) {
         // Revoked authority or malformed server history invalidates even
         // earlier pages. Plain network loss keeps verified rows for retry.
         const unsafe = error instanceof PosApiFailure &&
@@ -164,7 +147,7 @@ export default function OwnerAuditHistoryPanel({
     }
   }
 
-  if (!authorized()) return null;
+  if (!foreground||!authorized()) return null;
   const filtered = events.filter(row =>
     kind === 'ALL' || (kind === 'TERMINAL' ? isTerminal(row.action) : !isTerminal(row.action)));
   const merchantStores = session.context.merchants.find(m => m.id === merchantId)?.stores ?? [];
@@ -187,7 +170,7 @@ export default function OwnerAuditHistoryPanel({
               <Pressable key={value} testID={'owner-audit-filter-'+value}
                 accessibilityRole="button"
                 accessibilityState={{selected: kind === value}}
-                onPress={() => setKind(value)}
+                onPress={() => {if(authorized()&&revision===generation.current)setKind(value);}}
                 style={[s.filter, kind === value && s.selected]}>
                 <Text style={s.buttonText}>
                   {value === 'ALL' ? 'Tümü' : value === 'STAFF' ? 'Personel' : 'Terminal'}

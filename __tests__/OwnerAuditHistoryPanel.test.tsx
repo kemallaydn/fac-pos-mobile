@@ -252,3 +252,45 @@ test('background switch removes previously loaded audit data without auto-refetc
     listener.mockRestore();
   }
 });
+
+const priorAuditState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorAuditState;});
+
+test('retained cursor cannot replay old page or borrow in-place changed owner bearer',async()=>{
+  const listener=jest.spyOn(AppState,'addEventListener').mockImplementation(()=>({remove:jest.fn()}));
+  const actor={...session};const first={merchantId,events:[storeEvent],nextBeforeAt:date,nextBeforeId:id1};
+  const second={merchantId,events:[terminalEvent],nextBeforeAt:null,nextBeforeId:null};
+  const api=jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValue(first);
+  jest.mocked(createPosApiClient).mockReturnValue({ownerAuditHistory:api} as unknown as ReturnType<typeof createPosApiClient>);
+  const view=mount(actor);
+  const press=(id:string)=>view.renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  await act(async()=>{press('owner-audit-load')();});const oldMore=press('owner-audit-more');
+  await act(async()=>{oldMore();});expect(api).toHaveBeenCalledTimes(2);
+  await act(async()=>{oldMore();});expect(api).toHaveBeenCalledTimes(2);
+  expect(view.rows(id2).length).toBeGreaterThan(0);
+  const oldLoad=press('owner-audit-load');actor.accessToken='NEW_OWNER_JWT';
+  act(()=>oldLoad());expect(api).toHaveBeenCalledTimes(2);
+  view.update(actor);expect(view.rows(id1)).toHaveLength(0);expect(view.rows(id2)).toHaveLength(0);
+  await act(async()=>{press('owner-audit-load')();});
+  expect(api).toHaveBeenCalledWith({accessToken:'NEW_OWNER_JWT',merchantId,limit:20});
+  act(()=>view.renderer.unmount());listener.mockRestore();
+});
+
+test('unknown lifecycle blocks old owner audit GET and late data before event',async()=>{
+  type State=import('react-native').AppStateStatus;
+  let emit!:(state:State)=>void;const listener=jest.spyOn(AppState,'addEventListener').mockImplementation((_event,fn)=>{emit=fn;return {remove:jest.fn()};});
+  let finish!:(value:unknown)=>void;const pending=new Promise(resolve=>{finish=resolve;});
+  const body={merchantId,events:[storeEvent],nextBeforeAt:null,nextBeforeId:null};
+  const api=jest.fn().mockReturnValueOnce(pending).mockResolvedValue(body);
+  jest.mocked(createPosApiClient).mockReturnValue({ownerAuditHistory:api} as unknown as ReturnType<typeof createPosApiClient>);
+  const view=mount();const press=()=>view.renderer.root.findAllByProps({testID:'owner-audit-load'}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  try{
+    const stale=press();AppState.currentState='unknown';act(()=>stale());expect(api).not.toHaveBeenCalled();
+    AppState.currentState='active';act(()=>stale());expect(api).toHaveBeenCalledTimes(1);
+    AppState.currentState='unknown';await act(async()=>{finish(body);await pending;});expect(view.rows(id1)).toHaveLength(0);
+    act(()=>emit('unknown'));act(()=>{AppState.currentState='active';emit('active');});
+    act(()=>stale());expect(api).toHaveBeenCalledTimes(1);
+    await act(async()=>{press()();});expect(api).toHaveBeenCalledTimes(2);expect(view.rows(id1).length).toBeGreaterThan(0);
+  }finally{act(()=>view.renderer.unmount());listener.mockRestore();}
+});
