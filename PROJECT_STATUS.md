@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-028 #92 | Save and recent draft actor fence
+
+- The POS-MOB-008 existing POST, versioned PUT and recent GET callbacks bind immutable render-time bearer, actor, expiry, context and store primitives. In-place bearer replacement cannot issue old actions or acknowledge a prior save. No endpoint/schema/finance change or automatic retry; in-flight background mutation handling unchanged. 25/25 focused Jest, 119/119 full suites / 2114 tests, TypeScript and 289/289 source contracts passed. CI/physical/staging NOT RUN; #92 remains open. [Session](docs/agent/sessions/2026-12-25-leg-028-recent-draft-scope.md).
+
 ## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
 
 - Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.

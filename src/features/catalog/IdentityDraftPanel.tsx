@@ -131,7 +131,18 @@ export default function IdentityDraftPanel({
     disabled: {opacity: 0.45},
   });
 
-  const current = () => latestScope.current.session === session &&
+  // A retained native callback must use the actor and store that were
+  // rendered, even if a caller mutates either object before a rerender.
+  const bearer = session.accessToken;
+  const expiresAt = session.accessTokenExpiresAt;
+  const actorId = session.user.id;
+  const context = session.context;
+  const merchantId = store.merchantId;
+  const storeId = store.storeId;
+  const current = () => session.accessToken === bearer &&
+    session.accessTokenExpiresAt === expiresAt && session.user.id === actorId &&
+    session.context === context && store.merchantId === merchantId &&
+    store.storeId === storeId && latestScope.current.session === session &&
     latestScope.current.baseUrl === baseUrl &&
     latestScope.current.terminalId === terminalId &&
     latestScope.current.store.merchantId === store.merchantId &&
@@ -140,8 +151,7 @@ export default function IdentityDraftPanel({
     session.context.merchants.some(m =>
       m.id === store.merchantId && m.stores.some(row => row.id === store.storeId));
   const scope = () => ({
-    accessToken: session.accessToken, merchantId: store.merchantId,
-    storeId: store.storeId, terminalId,
+    accessToken: bearer, merchantId, storeId, terminalId,
   });
   const matchesSaved = saved && saved.merchantId === store.merchantId &&
     saved.storeId === store.storeId && saved.terminalId === terminalId;
