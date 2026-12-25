@@ -1,7 +1,7 @@
 import React from 'react';
 import {Keyboard, View} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
-import CashierKeyboardAwareDock from '../src/features/cashier/CashierKeyboardAwareDock';
+import CashierKeyboardAwareDock,{defaultCompactCashierDock} from '../src/features/cashier/CashierKeyboardAwareDock';
 import {getPosPalette} from '../src/design-system/posTheme';
 
 const privateLine = {
@@ -103,4 +103,48 @@ test('unverified store never exposes stale identity/quantity even after keyboard
     if (renderer) act(() => renderer.unmount());
     listener.mockRestore();
   }
+});
+
+
+test('large text defaults compact, explicit expansion persists through keyboard and count changes',()=>{
+  expect(defaultCompactCashierDock(1.59)).toBe(false);expect(defaultCompactCashierDock(1.6)).toBe(true);
+  expect(defaultCompactCashierDock(2)).toBe(true);expect(defaultCompactCashierDock(NaN)).toBe(false);
+  const listeners=new Map<string,()=>void>();
+  const listen=jest.spyOn(Keyboard,'addListener').mockImplementation((name,cb)=>{listeners.set(name,()=>cb({} as Parameters<typeof cb>[0]));return {remove:jest.fn()};});
+  const visible=jest.spyOn(Keyboard,'isVisible').mockReturnValue(false);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  const props={palette:getPosPalette('dark'),scoped:true,lines:[privateLine]};
+  const screen=(quantity:number,fontScale:number)=><CashierKeyboardAwareDock {...props} lines={[{...privateLine,quantity}]} fontScale={fontScale}/>;
+  try{
+    act(()=>{renderer=ReactTestRenderer.create(screen(3,2));});
+    const toggle=()=>renderer.root.findAllByProps({testID:'cashier-dock-toggle'}).find(n=>typeof n.props.onPress==='function')!;
+    const amount=()=>renderer.root.findByProps({testID:'cashier-amount-unavailable'});
+    expect(toggle().props.accessibilityState.expanded).toBe(false);
+    expect(amount().props.children).toContain('Ödeme kapalı');
+    expect(renderer.root.findAllByProps({testID:'cashier-payment-disabled'})).toHaveLength(0);
+    expect(renderer.root.findByProps({testID:'cashier-quantity-count'}).props.children).toEqual(['Toplam adet: ',3]);
+    act(()=>toggle().props.onPress());expect(toggle().props.accessibilityState.expanded).toBe(true);
+    const payment=()=>renderer.root.findAllByProps({testID:'cashier-payment-disabled'}).find(n=>n.props.accessibilityRole==='button')!;
+    expect(payment().props.disabled).toBe(true);expect(payment().props.onPress).toBeUndefined();
+    act(()=>listeners.get('keyboardDidShow')!());expect(renderer.root.findAllByProps({testID:'cashier-handheld-dock'})).toHaveLength(0);
+    act(()=>listeners.get('keyboardDidHide')!());expect(toggle().props.accessibilityState.expanded).toBe(true);
+    act(()=>renderer.update(screen(7,2)));expect(toggle().props.accessibilityState.expanded).toBe(true);
+    expect(renderer.root.findByProps({testID:'cashier-quantity-count'}).props.children).toEqual(['Toplam adet: ',7]);
+    act(()=>toggle().props.onPress());expect(toggle().props.accessibilityState.expanded).toBe(false);
+    expect(amount().props.children).toContain('Kullanılamıyor');
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('Private test product');
+  }finally{if(renderer)act(()=>renderer.unmount());listen.mockRestore();visible.mockRestore();}
+});
+
+test('already visible software keyboard suppresses dock on mount until explicit hide event',()=>{
+  const listeners=new Map<string,()=>void>();
+  const listen=jest.spyOn(Keyboard,'addListener').mockImplementation((name,cb)=>{listeners.set(name,()=>cb({} as Parameters<typeof cb>[0]));return {remove:jest.fn()};});
+  const visible=jest.spyOn(Keyboard,'isVisible').mockReturnValue(true);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  try{
+    act(()=>{renderer=ReactTestRenderer.create(<CashierKeyboardAwareDock palette={getPosPalette('light')} lines={[privateLine]} scoped={true}/>);});
+    expect(renderer.root.findAllByProps({testID:'cashier-handheld-dock'})).toHaveLength(0);
+    act(()=>listeners.get('keyboardDidHide')!());
+    expect(renderer.root.findAllByProps({testID:'cashier-handheld-dock'}).length).toBeGreaterThan(0);
+  }finally{if(renderer)act(()=>renderer.unmount());listen.mockRestore();visible.mockRestore();}
 });

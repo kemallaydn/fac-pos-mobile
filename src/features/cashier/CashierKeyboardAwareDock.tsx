@@ -8,6 +8,7 @@ type Props = Readonly<{
   palette: PosPalette;
   lines: readonly CatalogDraftLine[];
   scoped: boolean;
+  fontScale?:number;
 }>;
 
 /**
@@ -15,8 +16,13 @@ type Props = Readonly<{
  * software keyboard, but never touch the scanner, basket or payment authority.
  * The parent mounts this exclusively for the phone Kasa route.
  */
-export default function CashierKeyboardAwareDock(props: Props) {
-  const [softwareKeyboardVisible, setSoftwareKeyboardVisible] = useState(false);
+export function defaultCompactCashierDock(fontScale:number):boolean {
+  return Number.isFinite(fontScale)&&fontScale>=1.6;
+}
+export default function CashierKeyboardAwareDock({fontScale=1,...props}: Props) {
+  const [softwareKeyboardVisible, setSoftwareKeyboardVisible] = useState(()=>Keyboard.isVisible?.()===true);
+  const [compactPreference,setCompactPreference]=useState<boolean|null>(null);
+  const compact=compactPreference??defaultCompactCashierDock(fontScale);
 
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => {
@@ -34,5 +40,5 @@ export default function CashierKeyboardAwareDock(props: Props) {
   if (softwareKeyboardVisible) {
     return null;
   }
-  return <CashierHandheldDock {...props} />;
+  return <CashierHandheldDock {...props} compact={compact} onToggleCompact={()=>setCompactPreference(!compact)}/>;
 }

@@ -571,6 +571,7 @@ export default function PosAppShell() {
             </ScrollView>
             {activeRoute === 'operations' && !tablet ? (
               <CashierKeyboardAwareDock
+                fontScale={fontScale}
                 palette={palette}
                 scoped={cashierScoped}
                 lines={basket.lines}

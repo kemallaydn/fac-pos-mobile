@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-030 #94 / LEG-131 #154 / LEG-137 #160 | Compact cashier dock
+
+- Handheld sticky summary supports compact and expanded presentation; 1.6x large-text default compact, user choice survives keyboard transitions, existing counts and unavailable amount remain explicit, compact payment closed and expanded payment disabled. Already visible keyboard prevents dock mount. Combined 120/120 Jest suites / 2174 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. Actual device/layout/IME deferred. [Session](docs/agent/sessions/2026-12-25-leg-030-compact-cashier-dock.md).
+
 ## 2026-12-25 | LEG-134 #157 / LEG-010 #78 | Explicit barcode entry mode
 
 - Kasa and Fiyat Gör offer a scoped screen-keyboard versus physical keyboard/reader preference. RN showSoftInputOnFocus changes only after authorized explicit action; existing text preserved, old mode input/Enter callbacks retired, busy requests cannot switch, and quick scan/financial authority unchanged. Combined 120/120 Jest suites / 2172 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. Physical HID/IME deferred by user. [Session](docs/agent/sessions/2026-12-25-leg-134-barcode-input-mode.md).

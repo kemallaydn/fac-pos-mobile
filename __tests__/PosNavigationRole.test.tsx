@@ -148,6 +148,11 @@ test('CASHIER selected scope retains unpriced Kasa and disabled payment only', a
   press(renderer, 'nav-operations');
   expect(screenExists(renderer, 'screen-operations')).toBe(true);
   expect(screenExists(renderer, 'cashier-handheld-dock')).toBe(true);
+  const dockToggle=renderer.root.findAllByProps({testID:'cashier-dock-toggle'}).find(item=>typeof item.props.onPress==='function');
+  if(dockToggle?.props.accessibilityState.expanded===false){
+    expect(renderer.root.findByProps({testID:'cashier-amount-unavailable'}).props.children).toContain('Ödeme kapalı');
+    act(()=>dockToggle.props.onPress());
+  }
   const checkout = renderer.root.findAllByProps({testID: 'cashier-payment-disabled'})
     .find(item => item.props.accessibilityRole === 'button');
   expect(checkout?.props.disabled).toBe(true);

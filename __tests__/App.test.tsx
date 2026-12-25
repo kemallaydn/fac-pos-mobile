@@ -60,6 +60,13 @@ test('renders a non-financial POS shell with local phone navigation', () => {
   expect(screenExists('cashier-summary-column')).toBe(true);
   expect(screenExists('cashier-recent-group')).toBe(true);
   expect(screenExists('cashier-amount-unavailable')).toBe(true);
+  // The fixture may use large text. Compact still explicitly masks payment;
+  // expand to exercise the same permanently disabled checkout button.
+  const toggle=renderer.root.findAllByProps({testID:'cashier-dock-toggle'}).find(item=>typeof item.props.onPress==='function');
+  if(toggle?.props.accessibilityState.expanded===false){
+    expect(renderer.root.findByProps({testID:'cashier-amount-unavailable'}).props.children).toContain('Ödeme kapalı');
+    act(()=>toggle.props.onPress());
+  }
   const cashierJson = JSON.stringify(renderer.toJSON());
   expect(cashierJson.split('"testID":"cashier-amount-unavailable"').length - 1).toBe(1);
   expect(cashierJson.split('"testID":"cashier-payment-disabled"').length - 1).toBe(1);
