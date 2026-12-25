@@ -519,3 +519,45 @@ test('retained disabled save callbacks cannot act after a request settles', asyn
     expect(saveIdentityDraft.mock.calls[1][0]).toMatchObject({draftId,expectedVersion:1});
   } finally {act(() => view.renderer.unmount());}
 });
+
+
+test('save and recent restore cannot consume a mutated bearer before rerender', async () => {
+  const saveIdentityDraft = jest.fn();
+  const recentIdentityDraft = jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft, recentIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  const mutable = session as PosSessionSnapshot & {accessToken: string};
+  const original = mutable.accessToken;
+  try {
+    const save = view.button('identity-draft-save').props.onPress;
+    act(() => {view.button('identity-draft-restore').props.onPress();});
+    const restore = view.button('identity-draft-restore').props.onPress;
+    mutable.accessToken = 'replacement-before-render';
+    await act(async () => {save(); restore();});
+    expect(saveIdentityDraft).not.toHaveBeenCalled();
+    expect(recentIdentityDraft).not.toHaveBeenCalled();
+    expect(view.onReplace).not.toHaveBeenCalled();
+  } finally {mutable.accessToken = original; act(() => view.renderer.unmount());}
+});
+
+test('an earlier save acknowledgement cannot acknowledge the replacement bearer', async () => {
+  let finish!: (value:IdentityDraftSnapshot) => void;
+  const pending = new Promise<IdentityDraftSnapshot>(resolve => {finish = resolve;});
+  const saveIdentityDraft = jest.fn().mockReturnValue(pending);
+  jest.mocked(createPosApiClient).mockReturnValue({
+    saveIdentityDraft,
+  } as unknown as ReturnType<typeof createPosApiClient>);
+  const view = render();
+  const mutable = session as PosSessionSnapshot & {accessToken: string};
+  const original = mutable.accessToken;
+  try {
+    act(() => {view.button('identity-draft-save').props.onPress();});
+    mutable.accessToken = 'replacement-before-render';
+    await act(async () => {finish(snapshot); await pending;});
+    expect(saveIdentityDraft).toHaveBeenCalledTimes(1);
+    expect(view.renderer.root.findAllByProps({testID:'identity-draft-version'})).toHaveLength(0);
+    expect(view.onReplace).not.toHaveBeenCalled();
+  } finally {mutable.accessToken = original; act(() => view.renderer.unmount());}
+});

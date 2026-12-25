@@ -1,3 +1,23 @@
+## 2026-12-25 | P0 Mobile source integration
+
+- Combined four exact feature refs for #88/#327/#92; source/test paths disjoint and all individual status/session records retained. Combined 119/119 Jest suites / 2125 tests, TypeScript and 289/289 source contracts PASS. CI, actual Android/staging/provider NOT RUN; no main merge. [Integration session](docs/agent/sessions/2026-12-25-p0-mobile-integration.md).
+
+## 2026-12-25 | LEG-028 #92 | Save and recent draft actor fence
+
+- The POS-MOB-008 existing POST, versioned PUT and recent GET callbacks bind immutable render-time bearer, actor, expiry, context and store primitives. In-place bearer replacement cannot issue old actions or acknowledge a prior save. No endpoint/schema/finance change or automatic retry; in-flight background mutation handling unchanged. 25/25 focused Jest, 119/119 full suites / 2114 tests, TypeScript and 289/289 source contracts passed. CI/physical/staging NOT RUN; #92 remains open. [Session](docs/agent/sessions/2026-12-25-leg-028-recent-draft-scope.md).
+
+## 2026-12-25 | LEG-028 #92 | Confirmed draft-action scope
+
+- Existing owned draft history read/versioned delete/two-read restore now admits native callbacks only in confirmed active foreground and with immutable rendered bearer/actor/expiry/context/store primitive checks. Blocks late background preview and same-object bearer changes. Existing no-retry, exact revision, and UNPRICED constraints unchanged. Full Jest 119/119 suites / 2117 tests, TypeScript, 289/289 source contracts passed. CI/physical/staging NOT RUN; #92 remains open. [Session](docs/agent/sessions/2026-12-25-leg-028-draft-action-scope.md).
+
+## 2026-12-25 | POS-ARCH-003 #327 | Confirmed foreground catalog admission
+
+- Admin product list rejects native read/selection callbacks during background, inactive and unknown lifecycle states; late response before lifecycle callback cannot render stale evidence. Only confirmed active foreground allows manual reads. No API/schema/price/stock/payment changes. 41/41 focused Jest, 119/119 full Jest suites / 2116 tests, TypeScript and 289/289 source-contract tests passed in isolated cloud. CI and physical Android/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-pos-arch-003-catalog-foreground.md). #327 remains open.
+
+## 2026-12-24 | LEG-024 #88 | Reject oversized native quantity input
+
+- Quantity editor allows one overflow character through the native input cap so the existing 1–999 validator can reject oversized pasted values instead of silently accepting a truncated quantity. Identity-only basket scope, guard, keypad behavior and financial defaults unchanged. Reproduced 1000 → 100 truncation in a simulated native `maxLength` boundary before the fix; 34 focused and 2,114 full Jest tests pass; TypeScript and lint pass. Physical Android paste/IME and quantity policy acceptance remain NOT RUN; issue remains partial. [Session](docs/agent/sessions/2026-12-24T1626Z-pos-mobile-cloud-baseline.md).
+
 ## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
 
 - Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.

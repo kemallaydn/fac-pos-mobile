@@ -28,7 +28,7 @@ function setup(quantity = 1) {
 test('cashier can enter 40 directly instead of tapping plus 39 times', () => {
   const v = setup();
   expect(v.input().props.keyboardType).toBe('number-pad');
-  expect(v.input().props.maxLength).toBe(3);
+  expect(v.input().props.maxLength).toBe(4);
   act(() => {v.input().props.onChangeText('40');});
   expect(v.input().props.value).toBe('40');
   act(() => {v.apply().props.onPress();});
@@ -273,5 +273,36 @@ test('a fresh valid keypad entry can replace a rejected keyboard paste',()=>{
     act(()=>press('basket-qty-keypad-confirm-'+barcode)());
     expect(v.onQuantity.mock.calls).toEqual([[8]]);
     expect(v.renderer.root.findAllByProps({testID:'basket-qty-warning-'+barcode})).toHaveLength(0);
+  }finally{act(()=>v.renderer.unmount());}
+});
+
+test('native length limit cannot turn an oversized paste into an accepted count',()=>{
+  const v=setup(7);
+  try{
+    // React Native applies maxLength before invoking onChangeText. Reproduce
+    // that boundary: a three-character cap would turn 1000 into 100.
+    const nativePaste=(value:string)=>act(()=>{
+      const props=v.input().props;
+      props.onChangeText(value.slice(0,props.maxLength));
+    });
+    for(const oversized of ['1000','9999','0001','12345']){
+      nativePaste(oversized);
+      act(()=>v.apply().props.onPress());
+      expect(v.onQuantity).not.toHaveBeenCalled();
+      expect(v.input().props.value).toBe('7');
+      expect(v.renderer.root.findAllByProps({testID:'basket-qty-warning-'+barcode}).length).toBeGreaterThan(0);
+    }
+    nativePaste('099');
+    act(()=>v.apply().props.onPress());
+    expect(v.onQuantity.mock.calls).toEqual([[99]]);
+  }finally{act(()=>v.renderer.unmount());}
+});
+
+test('native overflow sentinel still accepts the exact maximum quantity',()=>{
+  const v=setup(7);
+  try{
+    act(()=>v.input().props.onChangeText('999'));
+    act(()=>v.apply().props.onPress());
+    expect(v.onQuantity.mock.calls).toEqual([[999]]);
   }finally{act(()=>v.renderer.unmount());}
 });

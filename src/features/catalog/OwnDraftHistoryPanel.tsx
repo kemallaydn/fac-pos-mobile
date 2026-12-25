@@ -154,7 +154,20 @@ export default function OwnDraftHistoryPanel({
     warning: {color: palette.caution, marginTop: space.sm, lineHeight: 21},
   });
 
-  const current = () => mounted.current && latestScope.current.session === session &&
+  // Capture the rendered primitives: callers may mutate an object in place
+  // before React delivers its next render. Never substitute a new bearer or
+  // store in a confirmation admitted against the previous snapshot.
+  const bearer = session.accessToken;
+  const expiresAt = session.accessTokenExpiresAt;
+  const actorId = session.user.id;
+  const context = session.context;
+  const merchantId = store.merchantId;
+  const storeId = store.storeId;
+  const current = () => mounted.current && AppState.currentState === 'active' &&
+    session.accessToken === bearer && session.accessTokenExpiresAt === expiresAt &&
+    session.user.id === actorId && session.context === context &&
+    store.merchantId === merchantId && store.storeId === storeId &&
+    latestScope.current.session === session &&
     latestScope.current.baseUrl === baseUrl &&
     latestScope.current.terminalId === terminalId &&
     latestScope.current.store.merchantId === store.merchantId &&
@@ -164,8 +177,7 @@ export default function OwnDraftHistoryPanel({
       merchant.id === store.merchantId &&
       merchant.stores.some(selected => selected.id === store.storeId));
   const scope = () => ({
-    accessToken: session.accessToken, merchantId: store.merchantId,
-    storeId: store.storeId, terminalId,
+    accessToken: bearer, merchantId, storeId, terminalId,
   });
   const message = (error: unknown) => {
     if (error instanceof PosApiFailure) {

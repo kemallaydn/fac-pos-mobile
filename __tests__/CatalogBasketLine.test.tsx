@@ -89,7 +89,7 @@ test('existing typed quantity editor still updates only its own barcode', () => 
   const {renderer, onQuantity, button} = mount(3);
   const input = renderer.root.findByProps({testID: 'basket-qty-input-' + id});
   expect(input.props.keyboardType).toBe('number-pad');
-  expect(input.props.maxLength).toBe(3);
+  expect(input.props.maxLength).toBe(4);
   act(() => input.props.onChangeText('12'));
   act(() => button('basket-qty-apply-' + id)!.props.onPress());
   expect(onQuantity).toHaveBeenCalledTimes(1);
