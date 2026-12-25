@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoCustomerPanel from './DemoCustomerPanel';
 import AmountEntryPad from '../cashier/AmountEntryPad';
 import {formatEntryMinor} from '../../domain/sales/amountEntry';
 import PosActionButton from '../../design-system/components/PosActionButton';
@@ -9,6 +10,7 @@ import {allocateDemoTender,DEMO_PRODUCTS,type DemoLine,formatDemoMinor,makeDemoQ
 /** Development rehearsal: no session, network, persistence, scanner or provider. */
 export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>){
   const [open,setOpen]=useState(false);
+  const [customerEpoch,setCustomerEpoch]=useState(0);
   const [lines,setLines]=useState<readonly DemoLine[]>([]);
   const [grams,setGrams]=useState('500');
   const [discount,setDiscount]=useState('0');
@@ -29,7 +31,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     caution:{color:palette.caution,fontWeight:'800',fontSize:15},
     input:{color:palette.ink,borderWidth:1,borderColor:palette.border,borderRadius:8,minHeight:layoutTokens.minTouchTarget,padding:space.md},
   });
-  const reset=()=>{locked.current=false;closePad();setPadWarning('');setLines([]);setGrams('500');setDiscount('0');setTax('');setCard('0');setCash('0');setOutcome(null);};
+  const reset=()=>{setCustomerEpoch(old=>old+1);locked.current=false;closePad();setPadWarning('');setLines([]);setGrams('500');setDiscount('0');setTax('');setCard('0');setCash('0');setOutcome(null);};
   const action=(id:string,label:string,onPress:()=>void,disabled=false)=>disabled
     ?<PosActionButton key={id} palette={palette} testID={id} label={label} accessibilityLabel={label} disabled/>
     :<PosActionButton key={id} palette={palette} testID={id} label={label} accessibilityLabel={label} onPress={onPress}/>;
@@ -49,6 +51,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     <Text style={styles.caution}>Yalnız sentetik örnek veriler. Tahsilat, mali fiş, stok hareketi, iade ve gerçek müşteri kaydı oluşturulmaz.</Text>
     {action('retail-demo-close','Denemeyi kapat',()=>{reset();setOpen(false);})}
     {action('retail-demo-reset','Yeni deneme başlat',reset)}
+    <DemoCustomerPanel key={customerEpoch} palette={palette}/>
     <Text style={styles.title}>Örnek ürünler</Text>
     {input('retail-demo-grams','Elma net gram (manuel deneme)',grams,setGrams)}
     {DEMO_PRODUCTS.map(product=>action('retail-demo-add-'+product.id,product.name+' · '+formatDemoMinor(product.netMinor)+(product.unit==='GRAM'?'/kg':'/adet'),()=>{

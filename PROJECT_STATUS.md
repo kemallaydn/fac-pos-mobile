@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-078 #118 / LEG-079 #119 / LEG-084 #122 | Synthetic customer form rehearsal
+
+- Developer-only synthetic customer form requires example-only values, field-bound validation, dependent fictional province/district, cancellation and whole rehearsal reset. No actual CRM create, real customer data, API, persistence, fiscal identifier or payment authority. Full 123 suites /2184 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Ledger: 54 partial /42 not verified of 96 open, 0 closures.
+
 ## 2026-12-25 | LEG-032 #95 / LEG-133 #156 | Rehearsal amount keypad and open-issue ledger
 
 - Existing exact AmountEntryPad mounted for isolated demo card/cash entry; explicit cancel, zero reset, bounded amount and no simulation while pad open. Full 122 suites /2181 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Individual 96 open issue acceptance recorded in docs/agent/OPEN_ISSUE_ACCOUNTING_2026-12-25.md: 51 partial, 45 not verified. No issue closure, actual fiscal/provider authority, native or CI proof.

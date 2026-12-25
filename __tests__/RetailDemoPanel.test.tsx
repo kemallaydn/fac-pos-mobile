@@ -49,3 +49,15 @@ test('shared exact keypad accepts decimal card and cash separately; cancel prese
     press('retail-demo-clear-card');expect(input('retail-demo-card').props.value).toBe('0');
   }finally{act(()=>renderer.unmount());}
 });
+
+test('new retail rehearsal clears the independent synthetic customer form',()=>{
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('light')}/>);});
+  const press=(id:string)=>act(()=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!.props.onPress());
+  try{
+    press('retail-demo-open');press('demo-customer-open');press('demo-customer-fixture');press('demo-customer-preview');
+    expect(renderer.root.findAllByProps({testID:'demo-customer-verified'}).length).toBeGreaterThan(0);
+    press('retail-demo-reset');expect(renderer.root.findAllByProps({testID:'demo-customer-form'})).toHaveLength(0);
+    press('demo-customer-open');expect(renderer.root.findAllByProps({testID:'demo-customer-name'}).find(n=>typeof n.props.onChangeText==='function')!.props.value).toBe('');
+  }finally{act(()=>renderer.unmount());}
+});

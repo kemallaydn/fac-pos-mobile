@@ -1,0 +1,4 @@
+# LEG-078 #118 / LEG-079 #119 / LEG-084 #122 — synthetic customer rehearsal
+START exact 68b3ca307fda46e0cf5a9952a99650d2124c6ee6. Reusable example form with non-real identity/contact values, field-bound errors, dependent synthetic district list and cancellation without persistence. Only development rehearsal; no actual customer identity, phone lookup, CRM authorization, network or API, storage, fiscal identifier, or live promotion. Real field requirement, source, privacy and duplicate policy still require owner/backend approval.
+
+END: full 123 suites/2184 Jest, 298 Node, 85 Python, TypeScript/diff checked, lint zero errors/120 inherited warnings. 54 partial and 42 not verified in exact 96-open ledger; no issue closure. Fictitious reference values, no production CRM, PII persistence, real identity or financial authority. Actual policy/authorization/provider/device remains separate.
