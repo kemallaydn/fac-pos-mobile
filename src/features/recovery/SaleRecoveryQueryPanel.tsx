@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {useRecoveryReadScope} from './useRecoveryReadScope';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
 import {canonicalPosApiOrigin,createPosApiClient,type SaleRecoveryStatus,type SaleRecoveryReconciliation,type ReconciliationReason,type SaleRecoveryEvidencePage,type SaleRecoveryReviewPage,type SaleRecoveryReviewEntry} from '../../infrastructure/http/PosApiClient';
 import {sessionHasValidScope,type PosSessionSnapshot} from '../session/posSessionModel';
@@ -38,12 +39,18 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const [previewVerified,setPreviewVerified]=useState(false);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
+  const {scope,current:currentScope}=useRecoveryReadScope(session,merchantId,storeId,baseUrl);
+  const [boundScope,setBoundScope]=useState(scope);
   const generation=useRef(0);
   const pending=useRef(false);
+  const intent=useRef(0);
+  const [renderIntent,setRenderIntent]=useState(0);
+  const retireIntent=()=>{intent.current++;setRenderIntent(intent.current);};
   const [foregroundEpoch,setForegroundEpoch]=useState(0);
   const mounted=useRef(true);
   const lifecycle=useRef({active:AppState.currentState==='active',epoch:0});
-  const inForeground=()=>mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
+  const inForeground=()=>boundScope===scope&&currentScope()&&mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
+  const currentIntent=()=>inForeground()&&renderIntent===intent.current;
   const allowed=canQuerySaleRecovery(session,merchantId,storeId);
   const holdSubmissionAvailable=!!getRuntimeHoldReviewJournal();
   let origin='';
@@ -53,10 +60,10 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     mounted.current=true;
     const invalidate=()=>{generation.current++;pending.current=false;};
     const reset=()=>{
-      invalidate();setTerminal('');setTransaction('');setConfirmed(false);
+      invalidate();retireIntent();setTerminal('');setTransaction('');setConfirmed(false);
       setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setBusy(false);
     };
-    reset();
+    reset();setBoundScope(scope);
     const sub=AppState.addEventListener('change',state=>{
       const active=state==='active';
       if(lifecycle.current.active===active)return;
@@ -64,18 +71,19 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       setForegroundEpoch(lifecycle.current.epoch);reset();
     });
     return ()=>{mounted.current=false;invalidate();sub.remove();};
-  },[session,merchantId,storeId,baseUrl]);
+  },[scope]);
 
   function change(setter:(value:string)=>void,value:string) {
     if(!inForeground())return;
-    generation.current++;pending.current=false;
+    generation.current++;pending.current=false;retireIntent();
     setter(value);setConfirmed(false);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setBusy(false);
   }
 
   const scopedValid=allowed && !!origin && UUID.test(terminal.trim());
   const valid=scopedValid && UUID.test(transaction.trim());
   async function query() {
-    if(!inForeground()||pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    if(!currentIntent()||pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setConfirmed(false);
     try {
@@ -91,7 +99,8 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   }
 
   async function queryLocal() {
-    if(!inForeground()||pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    if(!currentIntent()||pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setConfirmed(false);
     try {
@@ -112,8 +121,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   }
 
   async function queryCase() {
-    if(!inForeground()||pending.current || !result?.openReconciliation || !origin ||
+    if(!currentIntent()||pending.current || !result?.openReconciliation || !origin ||
         !canQuerySaleRecovery(session,merchantId,storeId))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');
     try {
@@ -133,8 +143,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     session.context.merchants.some(m=>m.id===merchantId&&m.role==='OWNER'&&m.stores.some(st=>st.id===storeId));
 
   async function queryEvidence(page:number) {
-    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!currentIntent()||pending.current||!handoff||!origin||!canReviewEvidence()||
         (page!==0&&(!evidence?.hasNext||page!==evidence.page+1)))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');
     try{
@@ -151,13 +162,14 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   }
 
   function selectPreview(evidenceId:string) {
-    if(!inForeground()||pending.current||!handoff||!evidence||!canReviewEvidence()||!origin)return;
+    if(!currentIntent()||pending.current||!handoff||!evidence||!canReviewEvidence()||!origin)return;
     const entry=evidence.entries.find(row=>row.evidenceId===evidenceId&&row.disposition==='HOLD');
     if(!entry)return;
-    setPreview({handoff,entry,page:evidence.page,limit:20});setPreviewVerified(false);setNotice('');
+    retireIntent();setPreview({handoff,entry,page:evidence.page,limit:20});setPreviewVerified(false);setNotice('');
   }
   async function verifyPreview(){
-    if(!inForeground()||pending.current||!preview||!origin||!canReviewEvidence())return;
+    if(!currentIntent()||pending.current||!preview||!origin||!canReviewEvidence())return;
+    retireIntent();
     const token=++generation.current;
     const current=()=>token===generation.current&&inForeground();
     pending.current=true;setBusy(true);setPreviewVerified(false);setNotice('');
@@ -174,8 +186,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   }
 
   async function queryReviews(page:number) {
-    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!currentIntent()||pending.current||!handoff||!origin||!canReviewEvidence()||
         (page!==0&&(!reviews?.hasNext||page!==reviews.page+1)))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setReviews(null);setCheckedReview(null);setPreview(null);setPreviewVerified(false);setNotice('');
     try{
@@ -191,8 +204,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     }
   }
   async function queryReviewStatus(entry:SaleRecoveryReviewEntry) {
-    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!currentIntent()||pending.current||!handoff||!origin||!canReviewEvidence()||
         !reviews?.entries.some(row=>row.requestId===entry.requestId))return;
+    retireIntent();
     const token=++generation.current;
     pending.current=true;setBusy(true);setCheckedReview(null);setPreview(null);setPreviewVerified(false);setNotice('');
     try{
@@ -253,7 +267,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       placeholder="İşlem UUID" onChangeText={value=>change(setTransaction,value)}/>
     <Pressable testID="sale-recovery-confirm" accessibilityRole="button" disabled={!valid||busy}
       accessibilityState={{disabled:!valid||busy}} style={s.button}
-      onPress={()=>{if(inForeground()&&valid&&!pending.current){setConfirmed(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');}}}>
+      onPress={()=>{if(currentIntent()&&valid&&!pending.current){retireIntent();setConfirmed(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');}}}>
       <Text style={s.buttonText}>Kimlikler bu sunucuya ait, doğruladım</Text>
     </Pressable>
     {confirmed ? <Pressable testID="sale-recovery-query" accessibilityRole="button" disabled={!valid||busy}
@@ -337,7 +351,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
             </Pressable>
             <Pressable testID="hold-preview-cancel" accessibilityRole="button" disabled={busy}
               accessibilityState={{disabled:busy}} style={s.button}
-              onPress={()=>{if(inForeground()&&!pending.current){setPreview(null);setPreviewVerified(false);}}}>
+              onPress={()=>{if(currentIntent()&&!pending.current){retireIntent();setPreview(null);setPreviewVerified(false);}}}>
               <Text style={s.buttonText}>Vazgeç</Text>
             </Pressable>
             {previewVerified?<Text testID="hold-preview-verified" accessibilityLiveRegion="polite" style={s.warning}>

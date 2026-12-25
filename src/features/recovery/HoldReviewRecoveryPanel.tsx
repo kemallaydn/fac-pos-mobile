@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,StyleSheet,Text,View} from 'react-native';
+import {useRecoveryReadScope} from './useRecoveryReadScope';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
 import {createPosApiClient,type SaleRecoveryReviewEntry} from '../../infrastructure/http/PosApiClient';
 import type {PosSessionSnapshot} from '../session/posSessionModel';
@@ -13,18 +14,20 @@ const labels:Record<SaleRecoveryReviewEntry['state'],string>={
 };
 export default function HoldReviewRecoveryPanel({palette,baseUrl,session,merchantId,storeId}:Props){
   const [state,setState]=useState<State>('IDLE');
+  const {scope,current:currentScope}=useRecoveryReadScope(session,merchantId,storeId,baseUrl);
+  const [boundScope,setBoundScope]=useState(scope);
   const generation=useRef(0);
   const pending=useRef(false);
   const [foregroundEpoch,setForegroundEpoch]=useState(0);
   const mounted=useRef(true);
   const lifecycle=useRef({active:AppState.currentState==='active',epoch:0});
-  const inForeground=()=>mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
+  const inForeground=()=>boundScope===scope&&currentScope()&&mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
   const allowed=canInspectHoldRecovery(session,merchantId,storeId);
   useEffect(()=>{
     mounted.current=true;
     const invalidate=()=>{generation.current++;pending.current=false;};
     const reset=()=>{invalidate();setState('IDLE');};
-    reset();
+    reset();setBoundScope(scope);
     const sub=AppState.addEventListener('change',next=>{
       const active=next==='active';
       if(lifecycle.current.active===active)return;
@@ -32,7 +35,7 @@ export default function HoldReviewRecoveryPanel({palette,baseUrl,session,merchan
       setForegroundEpoch(lifecycle.current.epoch);reset();
     });
     return ()=>{mounted.current=false;invalidate();sub.remove();};
-  },[baseUrl,session,merchantId,storeId]);
+  },[scope]);
   async function inspect(){
     if(!inForeground()||pending.current||!allowed)return;
     const token=++generation.current;

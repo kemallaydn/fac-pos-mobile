@@ -224,3 +224,33 @@ test('unknown lifecycle cannot admit retained read or publish late status, resum
   expect(renderer.root.findAllByProps({testID:'sale-recovery-result'}).length).toBeGreaterThan(0);
   act(()=>renderer.unmount());act(()=>fresh());expect(query).toHaveBeenCalledTimes(2);
 });
+
+test('confirmed query cannot be replayed after edited identifiers or same-object bearer change',async()=>{
+  const actor={...session};
+  const result={merchantId,storeId,terminalId,clientTransactionId,openReconciliation:true};
+  const query=jest.fn().mockResolvedValue(result);
+  const handoff=jest.fn();
+  jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query,saleRecoveryReconciliation:handoff} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(actor));});
+  const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+  const prepare=()=>{
+    act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+    act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+    return node('sale-recovery-query','onPress').props.onPress as ()=>void;
+  };
+  const stale=prepare();
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(storeId));
+  act(()=>stale());expect(query).not.toHaveBeenCalled();
+  const beforeScope=prepare();actor.accessToken='JWT_NEW';
+  act(()=>beforeScope());expect(query).not.toHaveBeenCalled();
+  await act(async()=>{renderer.update(panel(actor));});
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-query'})).toHaveLength(0);
+  const fresh=prepare();await act(async()=>{fresh();});
+  expect(query).toHaveBeenCalledWith({accessToken:'JWT_NEW',merchantId,storeId,terminalId,clientTransactionId});
+  const oldCase=node('sale-recovery-case-query','onPress').props.onPress as ()=>void;
+  act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(storeId));
+  act(()=>oldCase());expect(handoff).not.toHaveBeenCalled();
+  act(()=>renderer.unmount());
+});

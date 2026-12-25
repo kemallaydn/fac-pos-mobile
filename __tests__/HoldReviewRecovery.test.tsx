@@ -126,3 +126,23 @@ test('hold inspection requires active lifecycle and rejects retained handler aft
   expect(readPendingHoldReview).toHaveBeenCalledTimes(1);
   expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
 });
+
+test('inspection retained callback cannot borrow a replaced bearer in same session object',async()=>{
+  const actor={...session};
+  const {client}=setup();
+  jest.mocked(createPosApiClient).mockReturnValue(client as unknown as ReturnType<typeof createPosApiClient>);
+  jest.mocked(readPendingHoldReview).mockResolvedValue(pending);
+  const panel=()=> <HoldReviewRecoveryPanel palette={getPosPalette('light')} {...input} session={actor}/>;
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel());});
+  const press=()=>renderer.root.findAllByProps({testID:'hold-recovery-inspect'}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  const stale=press();actor.accessToken='JWT_NEW';
+  act(()=>stale());expect(readPendingHoldReview).not.toHaveBeenCalled();
+  await act(async()=>{renderer.update(panel());});
+  act(()=>stale());expect(readPendingHoldReview).not.toHaveBeenCalled();
+  const fresh=press();await act(async()=>{fresh();});
+  expect(readPendingHoldReview).toHaveBeenCalledTimes(1);
+  expect(client.saleRecoveryReviewStatus).toHaveBeenCalledWith({terminalId,clientTransactionId,caseId,requestId,merchantId,storeId,accessToken:'JWT_NEW'});
+  expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
+  act(()=>renderer.unmount());
+});

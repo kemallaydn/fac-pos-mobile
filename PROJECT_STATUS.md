@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-MOB-039/041/044 | Exact recovery read intent
+
+- Shared memory-only operator/store/API scope binds exact actor, context, bearer, expiration and role, retiring old recovery read callbacks and state. Explicit status/case/evidence/review/preview actions are revision-bound to current input/result, so edited IDs do not reuse old confirmation. Combined 119/119 Jest suites / 2156 tests, 293/293 source contracts and TypeScript/diff-check PASS. No financial writes or external acceptance. [Session](docs/agent/sessions/2026-12-25-sale-recovery-current-intent.md).
+
 ## 2026-12-25 | POS-MOB-039/044/045 | Read-only recovery foreground
 
 - Sale recovery status/case/evidence/review/preview GETs and HOLD restart inspection now require confirmed active lifecycle. Unknown lifecycle blocks native callbacks, late read display and resumed stale foreground handlers. Existing local record/HOLD behavior and optional submission coordinator unchanged. Combined 119/119 Jest suites / 2154 tests, 293/293 source contracts, TypeScript/diff-check PASS; CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-sale-recovery-foreground.md).
