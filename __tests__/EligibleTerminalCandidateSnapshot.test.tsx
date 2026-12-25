@@ -83,3 +83,25 @@ test('retained old candidate callback cannot revive an old list after refresh or
     expect(state.terminals).toHaveLength(0);
   } finally {act(() => renderer.unmount());}
 });
+
+
+test('same-object actor/context changes retire previous eligible candidate callbacks',()=>{
+  const mutable={...session};
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<Probe auth={mutable}/>);});
+  try {
+    const first=[{id:id1,code:'POS-01'}];
+    act(()=>{state.accept(first);});
+    const select=state.canSelect;const accept=state.accept;
+    const replacement='6d90a095-19d5-4aad-9908-144b43bed051';
+    mutable.user={...session.user,id:replacement};
+    mutable.context={...session.context,userId:replacement};
+    expect(select(first[0])).toBe(false);
+    expect(accept(first)).toBe(false);
+    act(()=>{renderer.update(<Probe auth={mutable}/>);});
+    expect(state.terminals).toHaveLength(0);
+    expect(state.canSelect(first[0])).toBe(false);
+    act(()=>{state.accept([{id:id2,code:'POS-02'}]);});
+    expect(state.canSelect({id:id2,code:'POS-02'})).toBe(true);
+  } finally {act(()=>renderer.unmount());}
+});

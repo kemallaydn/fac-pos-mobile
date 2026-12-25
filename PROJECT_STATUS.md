@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-REF-001 #177 | Terminal exact actor scope
+
+- Shared loader and React terminal selection bind captured actor, expiry, context and merchant role in addition to bearer/store, rejecting reused-object authority changes and late callbacks. Exact ID/code frozen candidate and existing read-only contract unchanged. Combined 119/119 Jest suites / 2144 tests, 293/293 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; #177 stays open. [Session](docs/agent/sessions/2026-12-25-pos-ref-001-terminal-actor-scope.md).
+
 ## 2026-12-25 | LEG-001 #73 | Login foreground credential and callback retirement
 
 - Confirmed foreground admits anonymous credential input/submit. Leaving foreground retires typed password and native IME actions, cancels pending admission and revokes late JWT at original API using existing flow. Consumed plaintext cleared synchronously. Combined 119/119 Jest suites / 2143 tests, 291/291 source contracts, TypeScript/diff-check PASS; two existing fixture files explicitly model active screen. CI/staging/device NOT RUN; #73 stays open. [Session](docs/agent/sessions/2026-12-25-leg-001-login-foreground.md).

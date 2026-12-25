@@ -52,11 +52,18 @@ export function createEligibleTerminalLoader() {
       const merchantId = store.merchantId;
       const storeId = store.storeId;
       const accessToken = input.session.accessToken;
+      const actorId = input.session.user.id;
+      const expiresAt = input.session.accessTokenExpiresAt;
+      const context = input.session.context;
+      const role = context.merchants.find(m => m.id === merchantId)?.role;
       const ticket = ++generation;
       loading = true;
       const stillValid = () => {
         if (ticket !== generation || !input.isCurrent() ||
-            input.session?.accessToken !== accessToken) return false;
+            input.session?.accessToken !== accessToken ||
+            input.session.user.id !== actorId || input.session.accessTokenExpiresAt !== expiresAt ||
+            input.session.context !== context ||
+            context.merchants.find(m => m.id === merchantId)?.role !== role) return false;
         const currentStore = resolveVerifiedTerminalStore(
           input.session, input.selectedStore);
         return currentStore?.merchantId === merchantId &&

@@ -156,3 +156,28 @@ test('in-place token rotation discards old terminal response', async () => {
   assert.deepEqual(await pending, {kind: 'STALE', terminals: []});
   assert.equal(loader.isLoading(), false);
 });
+
+
+test('in-place actor and context replacement with same token/store discards old terminal response', async () => {
+  const loader=createEligibleTerminalLoader();
+  const changed={...session};
+  const pending=deferred();
+  const read=loader.load({...input(()=>pending.promise),session:changed});
+  const newId='6d90a095-19d5-4aad-9908-144b43bed051';
+  changed.user={...session.user,id:newId};
+  changed.context={...session.context,userId:newId};
+  pending.resolve({terminals});
+  assert.deepEqual(await read,{kind:'STALE',terminals:[]});
+  assert.equal(loader.isLoading(),false);
+});
+
+test('in-place merchant role change discards pending terminal eligibility', async () => {
+  const loader=createEligibleTerminalLoader();
+  const changed={...session,context:{...session.context,merchants:session.context.merchants.map(m=>({...m}))}};
+  const pending=deferred();
+  const read=loader.load({...input(()=>pending.promise),session:changed});
+  changed.context.merchants[0].role='AUDITOR';
+  pending.resolve({terminals});
+  assert.deepEqual(await read,{kind:'STALE',terminals:[]});
+  assert.equal(loader.isLoading(),false);
+});

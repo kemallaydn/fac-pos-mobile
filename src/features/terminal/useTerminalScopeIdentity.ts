@@ -12,6 +12,10 @@ export type TerminalViewScope = Readonly<{
 // bearer value private to the identity fence; never expose or log it.
 type BoundTerminalScope = TerminalViewScope & Readonly<{
   accessTokenAtBind: string | null;
+  actorAtBind: string | null;
+  expiresAtBind: string | null;
+  contextAtBind: PosSessionSnapshot['context'] | null;
+  roleAtBind: string | null;
 }>;
 
 /**
@@ -30,16 +34,26 @@ export function useTerminalScopeIdentity({
   isCurrent(): boolean;
 }> {
   const accessTokenAtBind = session?.accessToken ?? null;
+  const actorAtBind = session?.user?.id ?? null;
+  const expiresAtBind = session?.accessTokenExpiresAt ?? null;
+  const contextAtBind = session?.context ?? null;
+  const roleAtBind = session?.context?.merchants?.find(m => m.id === merchantId)?.role ?? null;
   const currentRef = useRef<BoundTerminalScope>({
     session, baseUrl, merchantId, storeId, accessTokenAtBind,
+    actorAtBind, expiresAtBind, contextAtBind, roleAtBind,
   });
   if (currentRef.current.session !== session ||
       currentRef.current.baseUrl !== baseUrl ||
       currentRef.current.merchantId !== merchantId ||
       currentRef.current.storeId !== storeId ||
-      currentRef.current.accessTokenAtBind !== accessTokenAtBind) {
+      currentRef.current.accessTokenAtBind !== accessTokenAtBind ||
+      currentRef.current.actorAtBind !== actorAtBind ||
+      currentRef.current.expiresAtBind !== expiresAtBind ||
+      currentRef.current.contextAtBind !== contextAtBind ||
+      currentRef.current.roleAtBind !== roleAtBind) {
     currentRef.current = {
       session, baseUrl, merchantId, storeId, accessTokenAtBind,
+      actorAtBind, expiresAtBind, contextAtBind, roleAtBind,
     };
   }
   const scope = currentRef.current;
@@ -54,7 +68,12 @@ export function useTerminalScopeIdentity({
   // The next render also installs a new scope identity for that new token.
   const isCurrent = useCallback(
     () => mounted.current && currentRef.current === scope &&
-      scope.accessTokenAtBind === (scope.session?.accessToken ?? null),
+      scope.accessTokenAtBind === (scope.session?.accessToken ?? null) &&
+      scope.actorAtBind === (scope.session?.user?.id ?? null) &&
+      scope.expiresAtBind === (scope.session?.accessTokenExpiresAt ?? null) &&
+      scope.contextAtBind === (scope.session?.context ?? null) &&
+      scope.roleAtBind === (scope.session?.context?.merchants?.find(
+        m => m.id === scope.merchantId)?.role ?? null),
     [scope],
   );
   return {scope, isCurrent};
