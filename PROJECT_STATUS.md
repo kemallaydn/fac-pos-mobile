@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-027 #91 / LEG-082 #120 / LEG-085 #123 | Synthetic party selection
+
+- Example-only local lookup for pretend customer card/phone and seller name/code, explicit selection, stale result invalidation, cancel preserves choice, line-level seller and reset. No real person/CRM/provider/commission or production authority. Full 125 suites /2188 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 57 partial /39 not verified, 0 closure.
+
 ## 2026-12-25 | LEG-086 #124 / LEG-092 #127 / LEG-093 #128 | Isolated example refund review
 
 - Synthetic refund preview reachable after successful rehearsal only, never HOLD/DECLINED. Positive exact bounded example amount, sample reason, full/partial review, edit invalidation and cancellation. Explicitly no refund sent, real operator/fiscal/provider authorization or production route. Full 124 suites /2186 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 54 partial /42 not verified, 0 closure.

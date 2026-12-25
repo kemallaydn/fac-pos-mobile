@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoPartySelector from './DemoPartySelector';
 import DemoRefundPanel from './DemoRefundPanel';
 import DemoCustomerPanel from './DemoCustomerPanel';
 import AmountEntryPad from '../cashier/AmountEntryPad';
@@ -53,6 +54,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     {action('retail-demo-close','Denemeyi kapat',()=>{reset();setOpen(false);})}
     {action('retail-demo-reset','Yeni deneme başlat',reset)}
     <DemoCustomerPanel key={customerEpoch} palette={palette}/>
+    <DemoPartySelector key={'customer-'+customerEpoch} kind='customer' id='customer' palette={palette} locked={outcome!==null}/>
     <Text style={styles.title}>Örnek ürünler</Text>
     {input('retail-demo-grams','Elma net gram (manuel deneme)',grams,setGrams)}
     {DEMO_PRODUCTS.map(product=>action('retail-demo-add-'+product.id,product.name+' · '+formatDemoMinor(product.netMinor)+(product.unit==='GRAM'?'/kg':'/adet'),()=>{
@@ -68,6 +70,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     },outcome!==null||product.unit==='GRAM'&&(!parseDemoInteger(grams,99999))))}
     {lines.map(l=><View key={l.product.id}>
       <Text style={styles.text}>{l.product.name} · {l.quantity} {l.product.unit==='GRAM'?'g':'adet'}</Text>
+      <DemoPartySelector kind='seller' id={l.product.id} palette={palette} locked={outcome!==null}/>
       {action('retail-demo-remove-'+l.product.id,l.product.name+' kaldır',()=>{if(!locked.current)setLines(old=>old.filter(x=>x.product.id!==l.product.id));},outcome!==null)}
     </View>)}
     {input('retail-demo-discount','Örnek indirim yüzdesi',discount,setDiscount)}
