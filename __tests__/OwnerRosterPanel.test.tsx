@@ -266,3 +266,49 @@ test('background switch clears roster and requires explicit fetch on foreground'
     listener.mockRestore();
   }
 });
+
+const priorRosterState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorRosterState;});
+
+test('old roster page cannot replay or borrow an in-place rotated owner bearer',async()=>{
+  const listener=jest.spyOn(AppState,'addEventListener').mockImplementation(()=>({remove:jest.fn()}));
+  const actor={...session};const secondId='bbbbbbbb-aaaa-4bbb-8ccc-000000000001';
+  const first={merchantId,operators:[owner],nextAfterUserId:ownerId};
+  const second={merchantId,operators:[{...owner,userId:secondId,displayName:'İkinci'}],nextAfterUserId:null};
+  const api=jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValue(first);
+  jest.mocked(createPosApiClient).mockReturnValue({ownerOperatorRoster:api} as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render(actor);
+  try{
+    await act(async()=>{view.button('owner-roster-load').props.onPress();});
+    const stale=view.button('owner-roster-more').props.onPress;
+    await act(async()=>{stale();});expect(api).toHaveBeenCalledTimes(2);
+    await act(async()=>{stale();});expect(api).toHaveBeenCalledTimes(2);
+    expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+secondId}).length).toBeGreaterThan(0);
+    const oldLoad=view.button('owner-roster-load').props.onPress;
+    actor.accessToken='NEW_OWNER_JWT';act(()=>oldLoad());expect(api).toHaveBeenCalledTimes(2);
+    view.update(actor);expect(view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId})).toHaveLength(0);
+    await act(async()=>{view.button('owner-roster-load').props.onPress();});
+    expect(api).toHaveBeenCalledWith({accessToken:'NEW_OWNER_JWT',merchantId,limit:20});
+  }finally{act(()=>view.renderer.unmount());listener.mockRestore();}
+});
+
+test('unknown foreground blocks staff read and discards late identities before event',async()=>{
+  type State=import('react-native').AppStateStatus;
+  let emit!:(state:State)=>void;const listener=jest.spyOn(AppState,'addEventListener').mockImplementation((_event,fn)=>{emit=fn;return {remove:jest.fn()};});
+  let finish!:(value:unknown)=>void;const pending=new Promise(resolve=>{finish=resolve;});
+  const body={merchantId,operators:[owner],nextAfterUserId:null};
+  const api=jest.fn().mockReturnValueOnce(pending).mockResolvedValue(body);
+  jest.mocked(createPosApiClient).mockReturnValue({ownerOperatorRoster:api} as unknown as ReturnType<typeof createPosApiClient>);
+  const view=render();const rows=()=>view.renderer.root.findAllByProps({testID:'owner-roster-row-'+ownerId});
+  try{
+    const stale=view.button('owner-roster-load').props.onPress;
+    AppState.currentState='unknown';act(()=>stale());expect(api).not.toHaveBeenCalled();
+    AppState.currentState='active';act(()=>stale());expect(api).toHaveBeenCalledTimes(1);
+    AppState.currentState='unknown';await act(async()=>{finish(body);await pending;});expect(rows()).toHaveLength(0);
+    act(()=>emit('unknown'));act(()=>{AppState.currentState='active';emit('active');});
+    act(()=>stale());expect(api).toHaveBeenCalledTimes(1);
+    await act(async()=>{view.button('owner-roster-load').props.onPress();});
+    expect(api).toHaveBeenCalledTimes(2);expect(rows().length).toBeGreaterThan(0);
+  }finally{act(()=>view.renderer.unmount());listener.mockRestore();}
+});

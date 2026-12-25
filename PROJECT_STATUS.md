@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-MOB-019 | OWNER roster current scope and page
+
+- Existing read-only staff roster now binds current actor/bearer/context/store/API and confirmed foreground. Consumed page action cannot replay stale cursor and old scope cannot display names or send new GET. Existing local name/role filters and explicit read preserved. Combined 119/119 Jest suites / 2164 tests, 294/294 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-owner-roster-current-page.md).
+
 ## 2026-12-25 | POS-MOB-020 | OWNER audit current read/page scope
 
 - Owner operational audit panel binds current actor/bearer/context/store/API and confirmed foreground. Consumed page action cannot replay stale keyset cursor, old scope cannot repopulate sensitive audit rows, and unknown lifecycle prevents read/late display. Existing local staff/terminal filters and explicit manual loading preserved. Combined 119/119 Jest suites / 2162 tests, 294/294 Node contracts, TypeScript/diff-check PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-owner-audit-current-page.md).

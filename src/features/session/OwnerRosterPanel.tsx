@@ -1,5 +1,7 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import React, {useCallback,useEffect, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
+import {useTerminalScopeIdentity} from '../terminal/useTerminalScopeIdentity';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, PosApiFailure, type OperatorRosterEntry,
@@ -30,6 +32,14 @@ export default function OwnerRosterPanel({
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'OWNER' | 'MANAGER' | 'CASHIER' | 'AUDITOR'>('ALL');
   const generation = useRef(0);
   const pending = useRef(false);
+  const [revision,setRevision]=useState(0);
+  const {scope,isCurrent:currentScope}=useTerminalScopeIdentity({session,baseUrl,merchantId,storeId});
+  const [boundScope,setBoundScope]=useState(scope);
+  const reset=useCallback(()=>{
+    setRevision(++generation.current);pending.current=false;setOperators([]);setNext(null);
+    setLoaded(false);setBusy(false);setNotice('');setSearch('');setRoleFilter('ALL');
+  },[]);
+  const {current:inForeground,active:foreground}=useForegroundReadGate(reset);
   const s = StyleSheet.create({
     card: {backgroundColor: palette.surface, borderColor: palette.border,
       borderWidth: 1, borderRadius: 16, padding: space.lg, marginTop: space.lg},
@@ -54,42 +64,13 @@ export default function OwnerRosterPanel({
     activeFilter: {borderColor: palette.accent, backgroundColor: palette.accentSoft},
   });
 
-  const authorized = () => sessionHasValidScope(session) &&
+  const authorized = () => boundScope===scope&&currentScope()&&inForeground()&&sessionHasValidScope(session) &&
     session.context.merchants.some(m =>
       m.id === merchantId && m.role === 'OWNER' &&
       m.stores.some(store => store.id === storeId));
 
+  useEffect(()=>{reset();setBoundScope(scope);},[scope,reset]);
   useEffect(() => () => {generation.current++;}, []);
-  useEffect(() => {
-    // Owner staff identities are on-screen only: never keep them in a
-    // backgrounded app or reuse an in-flight page after an app switch.
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
-      generation.current++;
-      pending.current = false;
-      setOperators([]);
-      setNext(null);
-      setLoaded(false);
-      setBusy(false);
-      setNotice('');
-      setSearch('');
-      setRoleFilter('ALL');
-    });
-    return () => subscription.remove();
-  }, []);
-  useEffect(() => {
-    // Authentication/host/tenant change invalidates all cached staff metadata.
-    generation.current++;
-    pending.current = false;
-    setOperators([]);
-    setNext(null);
-    setLoaded(false);
-    setBusy(false);
-    setNotice('');
-    setSearch('');
-    setRoleFilter('ALL');
-  }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
-      session.context, baseUrl, merchantId, storeId]);
 
   const describe = (error: unknown) => {
     if (error instanceof PosApiFailure) {
@@ -104,9 +85,10 @@ export default function OwnerRosterPanel({
   };
 
   async function load(more: boolean) {
-    if (!authorized() || pending.current || (more && (!loaded || !next))) return;
+    if (!authorized() || busy || revision!==generation.current || pending.current || (more && (!loaded || !next))) return;
     const cursor = more ? next : null;
     const token = ++generation.current;
+    setRevision(token);
     pending.current = true;
     setBusy(true);
     setNotice('');
@@ -131,7 +113,7 @@ export default function OwnerRosterPanel({
       setLoaded(true);
       if (!combined.length) setNotice('Bu işletme için aktif üyelik bulunamadı.');
     } catch (error) {
-      if (token === generation.current) {
+      if (token === generation.current && authorized()) {
         // Authorization revocation OR malformed server output means all
         // cached records and the cursor are untrusted, even after page 1.
         // Pure network loss retains already verified page data for retry.
@@ -157,7 +139,7 @@ export default function OwnerRosterPanel({
     }
   }
 
-  if (!authorized()) return null;
+  if (!foreground||!authorized()) return null;
 
   // Presentation only; server authorization and cursor pagination are unchanged.
   // This filters only pages already fetched, never the entire merchant roster.
@@ -187,14 +169,14 @@ export default function OwnerRosterPanel({
           <TextInput testID="owner-roster-search" accessibilityLabel="Yüklenen personelde isim ara"
             placeholder="Yüklenen personelde isim ara"
             placeholderTextColor={palette.muted}
-            style={s.input} value={search} onChangeText={setSearch}
+            style={s.input} value={search} onChangeText={value=>{if(authorized()&&revision===generation.current)setSearch(value);}}
             maxLength={80} autoCorrect={false}/>
           <View style={s.filterRow} testID="owner-roster-role-filters">
             {(['ALL', 'OWNER', 'MANAGER', 'CASHIER', 'AUDITOR'] as const).map(role => (
               <Pressable key={role} testID={'owner-roster-filter-' + role}
                 accessibilityRole="button"
                 accessibilityState={{selected: role === roleFilter}}
-                onPress={() => setRoleFilter(role)}
+                onPress={() => {if(authorized()&&revision===generation.current)setRoleFilter(role);}}
                 style={[s.filter, role === roleFilter && s.activeFilter]}>
                 <Text style={s.buttonText}>{role === 'ALL' ? 'Tümü' : role}</Text>
               </Pressable>
