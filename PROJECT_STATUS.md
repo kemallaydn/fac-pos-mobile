@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-139 #161 | Confirmed foreground backend reachability probe
+
+- Cashier anonymous GET ping now starts only in active lifecycle, pauses on every other state and never publishes stale reachability after unknown transition. Poll interval/manual-only identity retry and no financial replay unchanged. Focused 34/34; combined 119/119 Jest suites / 2134 tests, 291/291 source contracts, TypeScript/diff-check PASS. CI/physical/staging NOT RUN; #161 stays open. [Session](docs/agent/sessions/2026-12-25-leg-139-confirmed-foreground-ping.md).
+
 ## 2026-12-25 | LEG-006 #75 | Fail-closed bearer/session UI admission
 
 - UI scope rejects malformed actor/context/expiry and blank or CR/LF bearer matching existing HTTP syntax guard, without granting server authorization. Operational navigation demotes on invalid scope. Combined 119/119 Jest suites / 2131 tests, 291/291 source contracts, TypeScript and diff-check PASS. CI/physical/staging NOT RUN; #75 remains open. [Session](docs/agent/sessions/2026-12-25-leg-006-session-bearer-validity.md).

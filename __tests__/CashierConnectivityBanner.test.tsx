@@ -509,3 +509,48 @@ test.each(['light', 'dark'] as const)(
     } finally {act(() => renderer.unmount());}
   },
 );
+
+
+test.each(['unknown', 'extension'] as const)(
+  'initial %s lifecycle pauses ping until an active event', async state => {
+    AppState.currentState = state;
+    const ping = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(createPosApiClient).mockReturnValue(
+      {ping} as unknown as ReturnType<typeof createPosApiClient>,
+    );
+    const renderer = await mount('https://pos.example.test');
+    try {
+      expect(ping).not.toHaveBeenCalled();
+      expect(retry(renderer).props.disabled).toBe(true);
+      act(() => jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS * 3));
+      expect(ping).not.toHaveBeenCalled();
+      AppState.currentState = 'active';
+      await act(async () => listener?.('active'));
+      expect(ping).toHaveBeenCalledTimes(1);
+      expect(notice(renderer).props.accessibilityLabel).toContain('Sunucu sürecine erişildi');
+    } finally {act(() => renderer.unmount());}
+  },
+);
+
+test('unknown lifecycle event retires in-flight ping and never presents stale UP', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => {finish = resolve;});
+  const ping = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+  jest.mocked(createPosApiClient).mockReturnValue(
+    {ping} as unknown as ReturnType<typeof createPosApiClient>,
+  );
+  const renderer = await mount('https://pos.example.test');
+  try {
+    expect(ping).toHaveBeenCalledTimes(1);
+    AppState.currentState = 'unknown';
+    act(() => listener?.('unknown'));
+    await act(async () => {finish(); await pending;});
+    expect(retry(renderer).props.disabled).toBe(true);
+    expect(notice(renderer).props.accessibilityLabel).not.toContain('Sunucu sürecine erişildi');
+    act(() => jest.advanceTimersByTime(CASHIER_READONLY_PING_INTERVAL_MS * 2));
+    expect(ping).toHaveBeenCalledTimes(1);
+    AppState.currentState = 'active';
+    await act(async () => listener?.('active'));
+    expect(ping).toHaveBeenCalledTimes(2);
+  } finally {act(() => renderer.unmount());}
+});

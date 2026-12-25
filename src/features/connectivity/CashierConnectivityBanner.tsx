@@ -31,7 +31,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   const manualRetryEpoch = useRef(0);
   const renderedRetryEpoch = manualRetryEpoch.current;
   const inFlight = useRef(false);
-  const active = useRef(true);
+  const active = useRef(AppState.currentState === 'active');
   // A->B->A must create a fresh origin identity even if its URL text
   // matches an older native retry callback. No credentials are captured.
   const originRef = useRef({baseUrl});
@@ -82,8 +82,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
   }, [baseUrl, origin]);
 
   useEffect(() => {
-    active.current = AppState.currentState !== 'background' &&
-      AppState.currentState !== 'inactive';
+    active.current = AppState.currentState === 'active';
     if (!baseUrl.trim()) {
       setObservation({origin, stage: 'unconfigured'});
       return;
@@ -98,7 +97,7 @@ export default function CashierConnectivityBanner({palette, baseUrl}: Props) {
       if (active.current) void check();
     }, CASHIER_READONLY_PING_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', next => {
-      if (next === 'background' || next === 'inactive') {
+      if (next !== 'active') {
         manualRetryEpoch.current += 1;
         active.current = false;
         generation.current += 1; // Do not publish stale responses.
