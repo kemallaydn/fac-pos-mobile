@@ -84,3 +84,15 @@ test('unrecognized runtime role is never assumed to be a cashier', () => {
   ]}};
   expect(visiblePosRoutes(corrupted, selected, now)).toEqual(safe);
 });
+
+
+test.each(['', '  ', 'broken\r\nheader'])(
+  'malformed bearer immediately demotes a previously available cashier route', accessToken => {
+    const valid = session('OWNER');
+    expect(visiblePosRoutes(valid, selected, now)).toEqual(all);
+    const routes = visiblePosRoutes({...valid, accessToken}, selected, now);
+    expect(routes).toEqual(safe);
+    expect(resolveVisiblePosRoute('operations', routes)).toBe('home');
+    expect(resolveVisiblePosRoute('price-lookup', routes)).toBe('home');
+  },
+);

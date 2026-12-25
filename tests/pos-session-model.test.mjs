@@ -53,3 +53,17 @@ test('bounded timer expires at exact deadline and rejects invalid clock values',
   assert.equal(sessionExpiryTimerDelayMs({...snapshot, accessTokenExpiresAt: 'broken'}, start), 0);
   assert.equal(sessionExpiryTimerDelayMs(snapshot, NaN), 0);
 });
+
+
+test('invalid bearer or malformed actor context cannot leave a valid UI scope', () => {
+  for (const accessToken of ['', '   ', 'x\r\ny', null, 123]) {
+    assert.equal(sessionHasValidScope({...snapshot, accessToken}), false);
+  }
+  for (const user of [null, {}, {id:''}, {id:123}]) {
+    assert.equal(sessionHasValidScope({...snapshot, user}), false);
+  }
+  for (const context of [null, {}, {userId, merchants:null}]) {
+    assert.equal(sessionHasValidScope({...snapshot, context}), false);
+  }
+  assert.equal(sessionHasValidScope(snapshot), true);
+});

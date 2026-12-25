@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-006 #75 | Fail-closed bearer/session UI admission
+
+- UI scope rejects malformed actor/context/expiry and blank or CR/LF bearer matching existing HTTP syntax guard, without granting server authorization. Operational navigation demotes on invalid scope. Combined 119/119 Jest suites / 2131 tests, 291/291 source contracts, TypeScript and diff-check PASS. CI/physical/staging NOT RUN; #75 remains open. [Session](docs/agent/sessions/2026-12-25-leg-006-session-bearer-validity.md).
+
 ## 2026-12-25 | LEG-021 #85 | Local basket identity filter casing
 
 - Turkish product descriptions and locale-invariant SKU/barcode filtering now match separately; literal barcode identity, leading zeros, row count, quantity/order and merging unchanged. Real Kasa TextInput regression plus pure model tests. Combined 119/119 Jest suites / 2128 tests, 290/290 source contracts, TypeScript and diff-check PASS. CI/physical/staging NOT RUN; #85 remains open. [Session](docs/agent/sessions/2026-12-25-leg-021-basket-identity-filter.md).

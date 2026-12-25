@@ -26,7 +26,16 @@ export function sessionHasValidScope(
   now: number = Date.now(),
 ): boolean {
   return !!session &&
+    // Same bearer syntax as the HTTP admission boundary. UI validity is
+    // never proof of a server-verified JWT, but impossible credentials
+    // must not leave a cashier workspace or scoped actions visible.
+    typeof session.accessToken === 'string' && !!session.accessToken.trim() &&
+    !/[\r\n]/.test(session.accessToken) &&
+    typeof session.user?.id === 'string' && !!session.user.id.trim() &&
+    typeof session.context?.userId === 'string' &&
+    Array.isArray(session.context.merchants) &&
     session.user.id.toLowerCase() === session.context.userId.toLowerCase() &&
+    typeof session.accessTokenExpiresAt === 'string' &&
     Number.isFinite(Date.parse(session.accessTokenExpiresAt)) &&
     Date.parse(session.accessTokenExpiresAt) > now;
 }
