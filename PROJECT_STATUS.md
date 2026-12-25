@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-ARCH-003 #327 | Confirmed foreground catalog admission
+
+- Admin product list rejects native read/selection callbacks during background, inactive and unknown lifecycle states; late response before lifecycle callback cannot render stale evidence. Only confirmed active foreground allows manual reads. No API/schema/price/stock/payment changes. 41/41 focused Jest, 119/119 full Jest suites / 2116 tests, TypeScript and 289/289 source-contract tests passed in isolated cloud. CI and physical Android/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-pos-arch-003-catalog-foreground.md). #327 remains open.
+
 ## 2026-12-17 | FAC POS Mobile | Açık issue teknik briefleri
 
 - Doğrulanmış 96 açık issue için [modüler hazırlık, contract ve kabul briefleri](docs/agent/issue-briefs/README.md) eklendi; canlı issue test ve kapanışına dokunulmadı. [Aktif ve tarihsel mimari ayrımı](docs/architecture/CURRENT_AND_HISTORICAL.md) eklendi. Kaynak snapshot `52609c49d04dc7db2df63558d191f4d0437a121e`; bu çalışma ürün kodu, cihaz veya finansal yetki değişikliği değildir.

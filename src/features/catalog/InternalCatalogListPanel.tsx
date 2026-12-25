@@ -81,7 +81,8 @@ export default function InternalCatalogListPanel({
       (currentMerchant?.role === 'OWNER' || currentMerchant?.role === 'MANAGER') &&
       currentMerchant.stores.some(store => store.id === storeId);
   };
-  const isCurrent = () => scopeRef.current === bound && allowed() &&
+  const isCurrent = () => AppState.currentState === 'active' &&
+    scopeRef.current === bound && allowed() &&
     session.accessToken === bound.bearer && session.user.id === bound.userId &&
     session.accessTokenExpiresAt === bound.expiresAt &&
     session.context.merchants.find(m => m.id === merchantId)?.role === bound.role;

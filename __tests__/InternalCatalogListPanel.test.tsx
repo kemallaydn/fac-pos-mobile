@@ -16,6 +16,9 @@ jest.mock('../src/infrastructure/http/PosApiClient', () => ({
   ...jest.requireActual('../src/infrastructure/http/PosApiClient'),
   createPosApiClient: jest.fn(),
 }));
+const initialAppState = AppState.currentState;
+beforeEach(() => { AppState.currentState = 'active'; });
+afterEach(() => { AppState.currentState = initialAppState; });
 const userId = '1d621c68-eeb2-4e99-ae4c-9ea0f4967877';
 const merchantId = 'be7ce045-4323-41ed-b7a6-12604f4a495b';
 const storeId = 'ad9633af-c14e-4efc-bbba-2ca305a67e76';
@@ -913,4 +916,38 @@ test('admin empty search result distinguishes a filter from the whole active cat
     expect(String(nodes('internal-catalog-empty')[0].props.children)).toContain('Bu işletmede');
     expect(list).toHaveBeenNthCalledWith(2,{accessToken:'MEMORY_A',merchantId,storeId,page:0,limit:20});
   }finally{act(()=>v.renderer.unmount());}
+});
+
+
+test.each(['background', 'inactive', 'unknown'] as const)(
+  'catalog blocks native reads in %s until confirmed active', async state => {
+    const list = jest.fn().mockResolvedValue(page([product]));
+    setClient(list);
+    AppState.currentState = state;
+    const view = render();
+    try {
+      await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+      expect(list).not.toHaveBeenCalled();
+      expect(view.rows()).toHaveLength(0);
+      AppState.currentState = 'active';
+      await act(async () => {view.button('internal-catalog-refresh').props.onPress();});
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(view.rows().length).toBeGreaterThan(0);
+    } finally {act(() => view.renderer.unmount());}
+  },
+);
+
+test('a response before the background event is delivered cannot show catalog evidence', async () => {
+  let finish!: (result: ReturnType<typeof page>) => void;
+  const pending = new Promise<ReturnType<typeof page>>(resolve => {finish = resolve;});
+  const list = jest.fn().mockReturnValue(pending);
+  setClient(list);
+  const view = render();
+  try {
+    act(() => {view.button('internal-catalog-refresh').props.onPress();});
+    expect(list).toHaveBeenCalledTimes(1);
+    AppState.currentState = 'background';
+    await act(async () => {finish(page([product])); await pending;});
+    expect(view.rows()).toHaveLength(0);
+  } finally {act(() => view.renderer.unmount());}
 });
