@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-MOB-039/044/045 | Read-only recovery foreground
+
+- Sale recovery status/case/evidence/review/preview GETs and HOLD restart inspection now require confirmed active lifecycle. Unknown lifecycle blocks native callbacks, late read display and resumed stale foreground handlers. Existing local record/HOLD behavior and optional submission coordinator unchanged. Combined 119/119 Jest suites / 2154 tests, 293/293 source contracts, TypeScript/diff-check PASS; CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-sale-recovery-foreground.md).
+
 ## 2026-12-25 | LEG-013 #79 / POS-ARCH-003 #327 | Exact catalog SKU integrity
 
 - Shared identity HTTP decoder and manager/terminal accumulated catalog pages reject distinct products sharing an exact merchant SKU, consistent with backend V36 UNIQUE (merchant_id, sku). Case and leading zero distinctions preserved; no endpoint/schema change. Combined 119/119 Jest suites / 2152 tests, 293/293 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-catalog-exact-sku.md).

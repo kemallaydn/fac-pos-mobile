@@ -4,7 +4,7 @@ import SaleRecoveryQueryPanel from '../src/features/recovery/SaleRecoveryQueryPa
 import {getPosPalette} from '../src/design-system/posTheme';
 import {createPosApiClient} from '../src/infrastructure/http/PosApiClient';
 import {readPendingHoldReview} from '../src/infrastructure/sqlite/HoldReviewRead';
-import {AppState} from 'react-native';
+import {AppState,type AppStateStatus} from 'react-native';
 import type {PosSessionSnapshot} from '../src/features/session/posSessionModel';
 
 jest.mock('../src/infrastructure/http/PosApiClient',()=>({
@@ -19,6 +19,9 @@ const userId=terminalId;
 const session:PosSessionSnapshot={accessToken:'jwt-test',accessTokenExpiresAt:'2099-01-01T00:00:00Z',
   user:{id:userId,displayName:'Operator'},context:{userId,merchants:[{id:merchantId,name:'Merchant',
     role:'OWNER',stores:[{id:storeId,name:'Store',code:'S'}]}]}};
+const originalState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';jest.clearAllMocks();});
+afterEach(()=>{AppState.currentState=originalState;jest.restoreAllMocks();});
 function panel(snapshot:PosSessionSnapshot) {
   return <SaleRecoveryQueryPanel palette={getPosPalette('light')} baseUrl="https://pos.example.test"
     session={snapshot} merchantId={merchantId} storeId={storeId}/>;
@@ -186,4 +189,38 @@ test('OWNER chooses evidence and explicitly verifies preview without submission;
     if(renderer)act(()=>renderer.unmount());
     AppState.currentState=previous;
   }
+});
+
+
+test('unknown lifecycle cannot admit retained read or publish late status, resume retires old handlers',async()=>{
+  const listeners=new Set<(state:AppStateStatus)=>void>();
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{listeners.add(listener);return {remove:()=>{listeners.delete(listener);}};});
+  let complete!:(value:unknown)=>void;
+  const pending=new Promise(resolve=>{complete=resolve;});
+  const query=jest.fn().mockReturnValueOnce(pending).mockResolvedValue({merchantId,storeId,terminalId,clientTransactionId,openReconciliation:false});
+  jest.mocked(createPosApiClient).mockReturnValue({saleRecoveryStatus:query} as unknown as ReturnType<typeof createPosApiClient>);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(panel(session));});
+  const node=(id:string,method:string)=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props[method]==='function')!;
+  const prepare=()=>{
+    act(()=>node('sale-recovery-terminal','onChangeText').props.onChangeText(terminalId));
+    act(()=>node('sale-recovery-transaction','onChangeText').props.onChangeText(clientTransactionId));
+    act(()=>node('sale-recovery-confirm','onPress').props.onPress());
+    return node('sale-recovery-query','onPress').props.onPress as ()=>void;
+  };
+  const stale=prepare();
+  AppState.currentState='unknown';act(()=>stale());
+  expect(query).not.toHaveBeenCalled();
+  AppState.currentState='active';act(()=>stale());
+  expect(query).toHaveBeenCalledTimes(1);
+  AppState.currentState='unknown';
+  await act(async()=>{complete({merchantId,storeId,terminalId,clientTransactionId,openReconciliation:true});await pending;});
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-result'})).toHaveLength(0);
+  act(()=>{for(const listener of [...listeners])listener('unknown');});
+  act(()=>{AppState.currentState='active';for(const listener of [...listeners])listener('active');});
+  act(()=>stale());expect(query).toHaveBeenCalledTimes(1);
+  const fresh=prepare();await act(async()=>{fresh();});
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(renderer.root.findAllByProps({testID:'sale-recovery-result'}).length).toBeGreaterThan(0);
+  act(()=>renderer.unmount());act(()=>fresh());expect(query).toHaveBeenCalledTimes(2);
 });

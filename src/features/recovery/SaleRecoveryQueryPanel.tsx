@@ -40,23 +40,34 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const [busy,setBusy]=useState(false);
   const generation=useRef(0);
   const pending=useRef(false);
+  const [foregroundEpoch,setForegroundEpoch]=useState(0);
+  const mounted=useRef(true);
+  const lifecycle=useRef({active:AppState.currentState==='active',epoch:0});
+  const inForeground=()=>mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
   const allowed=canQuerySaleRecovery(session,merchantId,storeId);
   const holdSubmissionAvailable=!!getRuntimeHoldReviewJournal();
   let origin='';
   try {origin=canonicalPosApiOrigin(baseUrl.trim());} catch { /* invalid origin blocks query */ }
 
   useEffect(()=>{
+    mounted.current=true;
     const invalidate=()=>{generation.current++;pending.current=false;};
     const reset=()=>{
       invalidate();setTerminal('');setTransaction('');setConfirmed(false);
       setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setBusy(false);
     };
     reset();
-    const sub=AppState.addEventListener('change',state=>{if(state!=='active')reset();});
-    return ()=>{invalidate();sub.remove();};
+    const sub=AppState.addEventListener('change',state=>{
+      const active=state==='active';
+      if(lifecycle.current.active===active)return;
+      lifecycle.current={active,epoch:lifecycle.current.epoch+1};
+      setForegroundEpoch(lifecycle.current.epoch);reset();
+    });
+    return ()=>{mounted.current=false;invalidate();sub.remove();};
   },[session,merchantId,storeId,baseUrl]);
 
   function change(setter:(value:string)=>void,value:string) {
+    if(!inForeground())return;
     generation.current++;pending.current=false;
     setter(value);setConfirmed(false);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setBusy(false);
   }
@@ -64,44 +75,44 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const scopedValid=allowed && !!origin && UUID.test(terminal.trim());
   const valid=scopedValid && UUID.test(transaction.trim());
   async function query() {
-    if(pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    if(!inForeground()||pending.current || !valid || !confirmed || !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setConfirmed(false);
     try {
       const next=await createPosApiClient({baseUrl:origin,timeoutMs:8000}).saleRecoveryStatus({
         accessToken:session.accessToken,merchantId,storeId,terminalId:terminal.trim(),clientTransactionId:transaction.trim(),
       });
-      if(token===generation.current && canQuerySaleRecovery(session,merchantId,storeId))setResult(next);
+      if(token===generation.current&&inForeground() && canQuerySaleRecovery(session,merchantId,storeId))setResult(next);
     } catch {
-      if(token===generation.current)setNotice('Sunucu kaydı doğrulanamadı. Bu durum ödeme yapılmadığı anlamına gelmez.');
+      if(token===generation.current&&inForeground())setNotice('Sunucu kaydı doğrulanamadı. Bu durum ödeme yapılmadığı anlamına gelmez.');
     } finally {
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
 
   async function queryLocal() {
-    if(pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
+    if(!inForeground()||pending.current || !scopedValid || !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');setConfirmed(false);
     try {
       const next=await queryScopedSaleRecovery({baseUrl:origin,session,merchantId,storeId,terminalId:terminal.trim()}, {
         client:createPosApiClient({baseUrl:origin,timeoutMs:8000}),
         read:readScopedSaleRecovery,
-        isCurrent:()=>token===generation.current && AppState.currentState!=='background' && AppState.currentState!=='inactive',
+        isCurrent:()=>token===generation.current&&inForeground(),
       });
-      if(token===generation.current && canQuerySaleRecovery(session,merchantId,storeId)){
+      if(token===generation.current&&inForeground() && canQuerySaleRecovery(session,merchantId,storeId)){
         setResult(next);
         if(next===null)setNotice('Cihazda eşleşen kayıt yok. Bu durum banka sonucu değildir.');
       }
     } catch {
-      if(token===generation.current)setNotice('Cihaz kaydı güvenli biçimde doğrulanamadı. Yeniden ödeme veya kayıt silme yapılamaz.');
+      if(token===generation.current&&inForeground())setNotice('Cihaz kaydı güvenli biçimde doğrulanamadı. Yeniden ödeme veya kayıt silme yapılamaz.');
     } finally {
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
 
   async function queryCase() {
-    if(pending.current || !result?.openReconciliation || !origin ||
+    if(!inForeground()||pending.current || !result?.openReconciliation || !origin ||
         !canQuerySaleRecovery(session,merchantId,storeId))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');
@@ -110,9 +121,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
         accessToken:session.accessToken,merchantId,storeId,
         terminalId:result.terminalId,clientTransactionId:result.clientTransactionId,
       });
-      if(token===generation.current && canQuerySaleRecovery(session,merchantId,storeId))setHandoff(next);
+      if(token===generation.current&&inForeground() && canQuerySaleRecovery(session,merchantId,storeId))setHandoff(next);
     } catch {
-      if(token===generation.current)setNotice('Mutabakat kaydı doğrulanamadı. Bu durum satışın çözümlendiği anlamına gelmez.');
+      if(token===generation.current&&inForeground())setNotice('Mutabakat kaydı doğrulanamadı. Bu durum satışın çözümlendiği anlamına gelmez.');
     } finally {
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
@@ -122,7 +133,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
     session.context.merchants.some(m=>m.id===merchantId&&m.role==='OWNER'&&m.stores.some(st=>st.id===storeId));
 
   async function queryEvidence(page:number) {
-    if(pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
         (page!==0&&(!evidence?.hasNext||page!==evidence.page+1)))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');
@@ -131,25 +142,24 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
         accessToken:session.accessToken,merchantId,storeId,terminalId:handoff.terminalId,
         clientTransactionId:handoff.clientTransactionId,caseId:handoff.caseId,page,limit:20,
       });
-      if(token===generation.current&&canReviewEvidence())setEvidence(next);
+      if(token===generation.current&&inForeground()&&canReviewEvidence())setEvidence(next);
     }catch{
-      if(token===generation.current)setNotice('Kanıt geçmişi doğrulanamadı. Bu durum ödeme veya mutabakat sonucu değildir.');
+      if(token===generation.current&&inForeground())setNotice('Kanıt geçmişi doğrulanamadı. Bu durum ödeme veya mutabakat sonucu değildir.');
     }finally{
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
 
   function selectPreview(evidenceId:string) {
-    if(pending.current||!handoff||!evidence||!canReviewEvidence()||!origin)return;
+    if(!inForeground()||pending.current||!handoff||!evidence||!canReviewEvidence()||!origin)return;
     const entry=evidence.entries.find(row=>row.evidenceId===evidenceId&&row.disposition==='HOLD');
     if(!entry)return;
     setPreview({handoff,entry,page:evidence.page,limit:20});setPreviewVerified(false);setNotice('');
   }
   async function verifyPreview(){
-    if(pending.current||!preview||!origin||!canReviewEvidence()||
-        AppState.currentState==='background'||AppState.currentState==='inactive')return;
+    if(!inForeground()||pending.current||!preview||!origin||!canReviewEvidence())return;
     const token=++generation.current;
-    const current=()=>token===generation.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive';
+    const current=()=>token===generation.current&&inForeground();
     pending.current=true;setBusy(true);setPreviewVerified(false);setNotice('');
     try{
       await verifyHoldReviewPreview({origin,session,merchantId,storeId,preview},{
@@ -164,7 +174,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   }
 
   async function queryReviews(page:number) {
-    if(pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
         (page!==0&&(!reviews?.hasNext||page!==reviews.page+1)))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setReviews(null);setCheckedReview(null);setPreview(null);setPreviewVerified(false);setNotice('');
@@ -173,15 +183,15 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
         accessToken:session.accessToken,merchantId,storeId,terminalId:handoff.terminalId,
         clientTransactionId:handoff.clientTransactionId,caseId:handoff.caseId,page,limit:20,
       });
-      if(token===generation.current&&canReviewEvidence())setReviews(next);
+      if(token===generation.current&&inForeground()&&canReviewEvidence())setReviews(next);
     }catch{
-      if(token===generation.current)setNotice('İnceleme talepleri doğrulanamadı. İşlem blokajı sürer.');
+      if(token===generation.current&&inForeground())setNotice('İnceleme talepleri doğrulanamadı. İşlem blokajı sürer.');
     }finally{
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
   }
   async function queryReviewStatus(entry:SaleRecoveryReviewEntry) {
-    if(pending.current||!handoff||!origin||!canReviewEvidence()||
+    if(!inForeground()||pending.current||!handoff||!origin||!canReviewEvidence()||
         !reviews?.entries.some(row=>row.requestId===entry.requestId))return;
     const token=++generation.current;
     pending.current=true;setBusy(true);setCheckedReview(null);setPreview(null);setPreviewVerified(false);setNotice('');
@@ -193,9 +203,9 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       if(next.entry.evidenceId.toLowerCase()!==entry.evidenceId.toLowerCase()||
           next.entry.ownRequest!==entry.ownRequest||next.entry.requestedAt!==entry.requestedAt||
           next.entry.expiresAt!==entry.expiresAt)throw new Error('Review identity mismatch');
-      if(token===generation.current&&canReviewEvidence())setCheckedReview(next.entry);
+      if(token===generation.current&&inForeground()&&canReviewEvidence())setCheckedReview(next.entry);
     }catch{
-      if(token===generation.current)setNotice('Talep durumu doğrulanamadı. İşlem blokajı sürer.');
+      if(token===generation.current&&inForeground())setNotice('Talep durumu doğrulanamadı. İşlem blokajı sürer.');
     }finally{
       if(token===generation.current){pending.current=false;setBusy(false);}
     }
@@ -203,7 +213,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
   const reviewLabels:Record<SaleRecoveryReviewEntry['state'],string>={
     PENDING:'Bekliyor',EXPIRED:'Süresi doldu',HOLD_APPROVED:'Blokaj onaylandı',REJECTED:'İnceleme talebi reddedildi',
   };
-  if(!allowed)return null;
+  if(!allowed||!inForeground())return null;
   const s=StyleSheet.create({
     card:{borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,borderRadius:16,padding:space.lg,marginTop:space.lg},
     title:{color:palette.ink,fontWeight:'800',fontSize:18},
@@ -243,7 +253,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
       placeholder="İşlem UUID" onChangeText={value=>change(setTransaction,value)}/>
     <Pressable testID="sale-recovery-confirm" accessibilityRole="button" disabled={!valid||busy}
       accessibilityState={{disabled:!valid||busy}} style={s.button}
-      onPress={()=>{if(valid&&!pending.current){setConfirmed(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');}}}>
+      onPress={()=>{if(inForeground()&&valid&&!pending.current){setConfirmed(true);setResult(null);setHandoff(null);setEvidence(null);setPreview(null);setPreviewVerified(false);setReviews(null);setCheckedReview(null);setNotice('');}}}>
       <Text style={s.buttonText}>Kimlikler bu sunucuya ait, doğruladım</Text>
     </Pressable>
     {confirmed ? <Pressable testID="sale-recovery-query" accessibilityRole="button" disabled={!valid||busy}
@@ -327,7 +337,7 @@ export default function SaleRecoveryQueryPanel({palette,baseUrl,session,merchant
             </Pressable>
             <Pressable testID="hold-preview-cancel" accessibilityRole="button" disabled={busy}
               accessibilityState={{disabled:busy}} style={s.button}
-              onPress={()=>{if(!pending.current){setPreview(null);setPreviewVerified(false);}}}>
+              onPress={()=>{if(inForeground()&&!pending.current){setPreview(null);setPreviewVerified(false);}}}>
               <Text style={s.buttonText}>Vazgeç</Text>
             </Pressable>
             {previewVerified?<Text testID="hold-preview-verified" accessibilityLiveRegion="polite" style={s.warning}>

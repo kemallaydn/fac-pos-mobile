@@ -1,5 +1,5 @@
 import React from 'react';
-import {AppState} from 'react-native';
+import {AppState,type AppStateStatus} from 'react-native';
 import ReactTestRenderer,{act} from 'react-test-renderer';
 import HoldReviewRecoveryPanel from '../src/features/recovery/HoldReviewRecoveryPanel';
 import {inspectPendingHoldReview} from '../src/features/recovery/inspectPendingHoldReview';
@@ -29,7 +29,7 @@ const entry={requestId,evidenceId,ownRequest:true,state:'PENDING' as const,
 const response={merchantId,storeId,terminalId,clientTransactionId,caseId,entry};
 const original=AppState.currentState;
 beforeEach(()=>{AppState.currentState='active';jest.clearAllMocks();});
-afterEach(()=>{AppState.currentState=original;});
+afterEach(()=>{AppState.currentState=original;jest.restoreAllMocks();});
 function setup(){
   const client={context:jest.fn().mockResolvedValue(session.context),
     saleRecoveryReviewStatus:jest.fn().mockResolvedValue(response),
@@ -101,4 +101,28 @@ test('OWNER must explicitly inspect; manager cannot see recovery panel',async()=
   await act(async()=>{renderer.update(render(manager));});
   expect(renderer.root.findAllByProps({testID:'hold-recovery-panel'})).toHaveLength(0);
   act(()=>renderer.unmount());
+});
+
+
+test('hold inspection requires active lifecycle and rejects retained handler after resume',async()=>{
+  let emit!:(value:AppStateStatus)=>void;
+  jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{emit=listener;return {remove:jest.fn()};});
+  const {client}=setup();
+  jest.mocked(createPosApiClient).mockReturnValue(client as unknown as ReturnType<typeof createPosApiClient>);
+  jest.mocked(readPendingHoldReview).mockResolvedValue(pending);
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  await act(async()=>{renderer=ReactTestRenderer.create(<HoldReviewRecoveryPanel palette={getPosPalette('light')} {...input}/>);});
+  const press=()=>renderer.root.findAllByProps({testID:'hold-recovery-inspect'}).find(n=>typeof n.props.onPress==='function')!.props.onPress as ()=>void;
+  const stale=press();
+  AppState.currentState='unknown';act(()=>stale());
+  expect(readPendingHoldReview).not.toHaveBeenCalled();
+  act(()=>emit('unknown'));
+  act(()=>{AppState.currentState='active';emit('active');});
+  act(()=>stale());expect(readPendingHoldReview).not.toHaveBeenCalled();
+  const fresh=press();await act(async()=>{fresh();});
+  expect(readPendingHoldReview).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({testID:'hold-recovery-found'}).length).toBeGreaterThan(0);
+  act(()=>renderer.unmount());act(()=>fresh());
+  expect(readPendingHoldReview).toHaveBeenCalledTimes(1);
+  expect(client.submitSaleRecoveryReview).not.toHaveBeenCalled();
 });

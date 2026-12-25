@@ -15,18 +15,28 @@ export default function HoldReviewRecoveryPanel({palette,baseUrl,session,merchan
   const [state,setState]=useState<State>('IDLE');
   const generation=useRef(0);
   const pending=useRef(false);
+  const [foregroundEpoch,setForegroundEpoch]=useState(0);
+  const mounted=useRef(true);
+  const lifecycle=useRef({active:AppState.currentState==='active',epoch:0});
+  const inForeground=()=>mounted.current&&lifecycle.current.active&&lifecycle.current.epoch===foregroundEpoch&&AppState.currentState==='active';
   const allowed=canInspectHoldRecovery(session,merchantId,storeId);
   useEffect(()=>{
+    mounted.current=true;
     const invalidate=()=>{generation.current++;pending.current=false;};
     const reset=()=>{invalidate();setState('IDLE');};
     reset();
-    const sub=AppState.addEventListener('change',next=>{if(next!=='active')reset();});
-    return ()=>{invalidate();sub.remove();};
+    const sub=AppState.addEventListener('change',next=>{
+      const active=next==='active';
+      if(lifecycle.current.active===active)return;
+      lifecycle.current={active,epoch:lifecycle.current.epoch+1};
+      setForegroundEpoch(lifecycle.current.epoch);reset();
+    });
+    return ()=>{mounted.current=false;invalidate();sub.remove();};
   },[baseUrl,session,merchantId,storeId]);
   async function inspect(){
-    if(pending.current||!allowed||AppState.currentState==='background'||AppState.currentState==='inactive')return;
+    if(!inForeground()||pending.current||!allowed)return;
     const token=++generation.current;
-    const isCurrent=()=>token===generation.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive';
+    const isCurrent=()=>token===generation.current&&inForeground();
     pending.current=true;setState('CHECKING');
     try{
       const result=await inspectPendingHoldReview({baseUrl:baseUrl.trim(),session,merchantId,storeId},{
@@ -39,7 +49,7 @@ export default function HoldReviewRecoveryPanel({palette,baseUrl,session,merchan
       if(token===generation.current)pending.current=false;
     }
   }
-  if(!allowed)return null;
+  if(!allowed||!inForeground())return null;
   const s=StyleSheet.create({
     box:{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:space.md,marginTop:space.md},
     title:{fontWeight:'800',color:palette.ink},
