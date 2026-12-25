@@ -1,3 +1,7 @@
+## 2026-12-25 | Foreground hook dependency follow-up and broader verification
+
+- Stabilize foreground guard callback per lifecycle epoch and declare Kasa focus effect dependency. Full lint now 0 errors / 120 inherited warnings; combined 119/119 Jest suites / 2160 tests, 294/294 Node contracts, 85/85 Python SQLite/source harness, TypeScript/diff-check PASS. Python tests are SQL/source harness, not Android instrumentation or physical acceptance. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-foreground-hook-deps.md).
+
 ## 2026-12-25 | POS-UX-027/039/040 #251/#275/#277 | Batch barcode foreground scope
 
 - Existing batch preflight and final revalidation require confirmed foreground and exact bound operator/context/bearer plus terminal. Unknown lifecycle blocks remaining groups of three and late preview or atomic add; resumed old callback retires. Existing 12-scan limit, basket, two-step confirmation and atomic identity-only add unchanged. Combined 119/119 Jest suites / 2160 tests, 294/294 contracts and TypeScript/diff-check PASS; CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-batch-foreground-scope.md).

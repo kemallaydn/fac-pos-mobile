@@ -230,7 +230,7 @@ export default function CatalogPanel({
     })) {
       barcodeInputRef.current?.focus();
     }
-  }, [foreground,quickScan, terminalId, visibleTerminals, terminalViewScope, session,
+  }, [foreground,inForeground,quickScan, terminalId, visibleTerminals, terminalViewScope, session,
     selectedStore?.merchantId, selectedStore?.storeId, hasVerifiedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
