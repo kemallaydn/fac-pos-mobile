@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-013 #79 / POS-ARCH-003 #327 | Exact catalog SKU integrity
+
+- Shared identity HTTP decoder and manager/terminal accumulated catalog pages reject distinct products sharing an exact merchant SKU, consistent with backend V36 UNIQUE (merchant_id, sku). Case and leading zero distinctions preserved; no endpoint/schema change. Combined 119/119 Jest suites / 2152 tests, 293/293 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-catalog-exact-sku.md).
+
 ## 2026-12-25 | POS-REF-001 #177 | Terminal exact actor scope
 
 - Shared loader and React terminal selection bind captured actor, expiry, context and merchant role in addition to bearer/store, rejecting reused-object authority changes and late callbacks. Exact ID/code frozen candidate and existing read-only contract unchanged. Combined 119/119 Jest suites / 2144 tests, 293/293 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; #177 stays open. [Session](docs/agent/sessions/2026-12-25-pos-ref-001-terminal-actor-scope.md).

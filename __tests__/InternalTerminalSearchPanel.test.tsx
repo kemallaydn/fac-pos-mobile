@@ -203,13 +203,13 @@ test('double press shares one in-flight request', async () => {
   } finally {view.dispose();}
 });
 
-test('page 1 duplicates invalidate prior read-only page', async () => {
+test.each(['id', 'sku'])('page 1 duplicates invalidate prior read-only page: %s', async (kind) => {
   const first:InternalProductListItem[]=Array.from({length:20},(_,i)=>({
     id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
     sku:'S'+i,description:'Elma '+i,barcodes:['00'+i],
   }));
   const fetch=jest.fn().mockResolvedValueOnce(page(first,0,true))
-    .mockResolvedValueOnce(page([first[0]],1,false));
+    .mockResolvedValueOnce(page([kind === 'id' ? first[0] : {...first[0], id: '2005f337-2e39-4d03-813c-775b18af3608', barcodes: ['987']}],1,false));
   setClient(fetch);
   const view=render();
   try {
@@ -653,7 +653,7 @@ test.each(['light','dark'] as const)(
 test('reselecting A after B, filtering and terminal changes retire stale alias actions', async () => {
   const lookup = jest.fn();
   const {search} = barcodeClient(lookup);
-  const pear = {...product,id:'17709d58-5d03-49cb-a66d-074b60a1d2a7',barcodes:['0023']};
+  const pear = {...product,id:'17709d58-5d03-49cb-a66d-074b60a1d2a7',sku:'SKU-PEAR',barcodes:['0023']};
   search.mockResolvedValue(page([product,pear]));
   const actor = session();
   const v = render(actor);

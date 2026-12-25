@@ -224,12 +224,14 @@ export default function InternalTerminalSearchPanel({
       if (generation.current !== epoch || !current() || queryRef.current !== query) return;
       const previous = more ? visiblePage.products : [];
       const ids = new Set(previous.map(item => item.id.toLowerCase()));
+      const skus = new Set(previous.map(item => item.sku));
       const codes = new Set(previous.flatMap(item => item.barcodes));
       for (const item of response.products) {
-        if (ids.has(item.id.toLowerCase()) || item.barcodes.some(b => codes.has(b))) {
+        if (ids.has(item.id.toLowerCase()) || skus.has(item.sku) || item.barcodes.some(b => codes.has(b))) {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
         ids.add(item.id.toLowerCase());
+        skus.add(item.sku);
         item.barcodes.forEach(b => codes.add(b));
       }
       setPage({scope, query, loaded: true,

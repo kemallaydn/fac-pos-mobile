@@ -889,17 +889,19 @@ function decodeInternalIdentityProductPage(
   }
   const ids = new Set<string>();
   const codes = new Set<string>();
+  const skus = new Set<string>();
   const products: InternalProductListItem[] = value.products.map((entry: unknown) => {
     if (!strictObject(entry, ['id', 'sku', 'description', 'barcodes']) ||
         typeof entry.id !== 'string' || !UUID.test(entry.id) ||
         ids.has(entry.id.toLowerCase()) ||
-        typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) ||
+        typeof entry.sku !== 'string' || !BARCODE.test(entry.sku) || skus.has(entry.sku) ||
         !isValidInternalCatalogLabel(entry.description, 200) ||
         !Array.isArray(entry.barcodes) ||
         entry.barcodes.length < 1 || entry.barcodes.length > 200) {
       throw new PosApiFailure('INVALID_RESPONSE');
     }
     ids.add(entry.id.toLowerCase());
+    skus.add(entry.sku);
     const barcodes: string[] = entry.barcodes.map((barcode: unknown) => {
       if (typeof barcode !== 'string' || !BARCODE.test(barcode) ||
           codes.has(barcode)) throw new PosApiFailure('INVALID_RESPONSE');

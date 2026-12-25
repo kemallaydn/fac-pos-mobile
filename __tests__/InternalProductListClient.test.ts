@@ -151,3 +151,15 @@ test('network loss never triggers a second request or silent internal fallback',
   expect(error.kind).toBe('NETWORK_UNAVAILABLE');
   expect(transport).toHaveBeenCalledTimes(1);
 });
+
+const alternateSkuRow = {...one, id: '2005f337-2e39-4d03-813c-775b18af3608', barcodes: ['987']};
+
+test('distinct product IDs cannot share an exact SKU', async () => {
+  const {client} = server({...ok, products: [one, alternateSkuRow]});
+  await expect(client.listInternalProducts(input)).rejects.toMatchObject({kind: 'INVALID_RESPONSE'});
+});
+
+test.each([['SKU-A', 'sku-a'], ['001', '1']])('distinct exact SKUs %s and %s remain valid', async (firstSku, secondSku) => {
+  const result = {...ok, products: [{...one, sku: firstSku}, {...alternateSkuRow, sku: secondSku}]};
+  await expect(server(result).client.listInternalProducts(input)).resolves.toEqual(result);
+});

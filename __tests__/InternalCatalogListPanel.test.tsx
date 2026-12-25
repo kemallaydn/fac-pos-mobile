@@ -191,14 +191,14 @@ test('page 0 then page 1 appends bounded identities without duplicate requests',
   act(()=>view.renderer.unmount());
 });
 
-test('duplicate product on subsequent page clears the earlier snapshot', async()=>{
+test.each(['id', 'sku'])('duplicate product on subsequent page clears the earlier snapshot: %s', async(kind)=>{
   const first: InternalProductListItem[]=Array.from({length:20},(_,i)=>({
     id:String(i+1).padStart(8,'0')+'-0000-4000-8000-000000000001',
     sku:'A'+i,description:'Ürün '+i,barcodes:['0'+i],
   }));
   const list=jest.fn()
     .mockResolvedValueOnce(page(first,0,true))
-    .mockResolvedValueOnce(page([first[0]],1,false));
+    .mockResolvedValueOnce(page([kind === 'id' ? first[0] : {...first[0], id: '2005f337-2e39-4d03-813c-775b18af3608', barcodes: ['987']}],1,false));
   setClient(list);
   const view=render();
   await act(async()=>{view.button('internal-catalog-refresh').props.onPress();});

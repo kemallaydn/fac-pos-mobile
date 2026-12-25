@@ -229,13 +229,15 @@ export default function InternalCatalogListPanel({
       // No duplicated or shifted product / barcode page may append.
       const prior = more ? page.products : [];
       const ids = new Set(prior.map(item => item.id.toLowerCase()));
+      const skus = new Set(prior.map(item => item.sku));
       const barcodes = new Set(prior.flatMap(item => item.barcodes));
       for (const row of response.products) {
-        if (ids.has(row.id.toLowerCase()) ||
+        if (ids.has(row.id.toLowerCase()) || skus.has(row.sku) ||
             row.barcodes.some(barcode => barcodes.has(barcode))) {
           throw new PosApiFailure('INVALID_RESPONSE');
         }
         ids.add(row.id.toLowerCase());
+        skus.add(row.sku);
         row.barcodes.forEach(barcode => barcodes.add(barcode));
       }
       setView({
