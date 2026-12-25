@@ -1,5 +1,6 @@
 import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
 import React, {useEffect, useRef, useState} from 'react';
+import type {CashierDraftEvidence} from '../cashier/cashierDraftEvidence';
 import IdentityDraftPanel from './IdentityDraftPanel';
 import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
 import CatalogBasketLine from './CatalogBasketLine';
@@ -55,6 +56,7 @@ type Props = Readonly<{
   onQuantity(barcode: string, quantity: number): void;
   onClear(): void;
   onReplace(items: CatalogDraftLine[]): void;
+  onDraftEvidence?(value:CashierDraftEvidence|null):void;
 }>;
 
 function stylesFor(p: PosPalette) {
@@ -114,8 +116,10 @@ function describeLookupError(error: unknown): string {
  */
 export default function CatalogPanel({
   palette, baseUrl, session, selectedStore, lines, onAdd, onBatchAdd,
-  onQuantity, onClear, onReplace,
+  onQuantity, onClear, onReplace,onDraftEvidence,
 }: Props) {
+  const draftEvidenceCallback=useRef(onDraftEvidence);draftEvidenceCallback.current=onDraftEvidence;
+  const draftEvidenceRef=useRef<CashierDraftEvidence|null>(null);
   const [terminalId, setTerminalId] = useState('');
   const [loadedHistoryDraft, setLoadedHistoryDraft] = useState<IdentityDraftSnapshot | null>(null);
   const [deletedSavedDraftId, setDeletedSavedDraftId] = useState<string | null>(null);
@@ -199,6 +203,8 @@ export default function CatalogPanel({
     barcodeIntent.invalidate('');setBarcode('');setFound(null);latestFoundRef.current=null;
     setBusy(false);setLoadingTerminals(false);setRetryScope(null);setSupportCode(null);
     setLookupDuration(null);setNotice('');clearIntentRef.current=null;setClearIntent(null);setConfirmClear(false);
+    const status:CashierDraftEvidence|null=draftEvidenceRef.current?.kind==='CHECKING'?{kind:'UNVERIFIED'}:null;
+    draftEvidenceRef.current=status;draftEvidenceCallback.current?.(status);
   });
   const hasVerifiedStore = verifiedStore !== null;
   const currentScope = useRef({session, baseUrl, terminalId,
@@ -266,6 +272,7 @@ export default function CatalogPanel({
     setNotice('');
     setRetryScope(null);
     setLookupDuration(null);
+    draftEvidenceRef.current=null;draftEvidenceCallback.current?.(null);
   }, [baseUrl, session, selectedStore?.merchantId, selectedStore?.storeId, clearTerminalCandidates, setNotice]);
 
   // Render-time scope gate: a previously mounted native handler must never
@@ -296,6 +303,7 @@ export default function CatalogPanel({
       setNotice('Ürün listesi dolu. Terminal listesini yenilemeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
+    draftEvidenceRef.current=null;draftEvidenceCallback.current?.(null);
     const version = ++requestVersion.current;
     // Retire retained terminal handlers before the next React commit.
     invalidateTerminalSelection();
@@ -352,6 +360,7 @@ export default function CatalogPanel({
       setNotice('Ürün listesi dolu. Terminal değiştirmeden önce taslağı kaydet veya Listeyi temizle işlemini açıkça onayla.');
       return;
     }
+    draftEvidenceRef.current=null;draftEvidenceCallback.current?.(null);
     invalidateTerminalSelection(true);
     barcodeIntent.invalidate('');
     requestVersion.current++;
@@ -844,6 +853,7 @@ export default function CatalogPanel({
           onReplace={items => {
             if (inCurrentChildBasketScope()) onReplace(items);
           }}
+          onDraftEvidence={value=>{if(inCurrentChildBasketScope()){draftEvidenceRef.current=value;onDraftEvidence?.(value);}}}
           adoptedDraft={loadedHistoryDraft}
           deletedDraftId={deletedSavedDraftId}
         />

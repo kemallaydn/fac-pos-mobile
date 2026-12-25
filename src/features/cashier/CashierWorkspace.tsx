@@ -4,6 +4,7 @@ import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme
 import PosActionButton from '../../design-system/components/PosActionButton';
 import type {CatalogDraftLine} from '../catalog/catalogDraftModel';
 import CashierOverview from './CashierOverview';
+import type {CashierDraftEvidence} from './cashierDraftEvidence';
 import CashierIdentityDraftStatusHeader from './CashierIdentityDraftStatusHeader';
 
 export type CashierLayoutMode =
@@ -43,6 +44,7 @@ type Props = Readonly<{
   fontScale?: number;
   scoped: boolean;
   lines: readonly CatalogDraftLine[];
+  draftEvidence?:CashierDraftEvidence | null;
   /** When phone has a pinned status dock, keep only recent products inline. */
   inlineSummaryMode?: 'full' | 'recent-only';
   onOpenPriceLookup(): void;
@@ -56,7 +58,7 @@ type Props = Readonly<{
  */
 export default function CashierWorkspace({
   palette, viewportWidth, tablet, fontScale = 1, scoped, lines,
-  inlineSummaryMode = 'full', onOpenPriceLookup, children,
+  inlineSummaryMode = 'full', onOpenPriceLookup, children,draftEvidence,
 }: Props) {
   const mode = getCashierLayoutMode(viewportWidth, tablet, fontScale);
   const wide = mode === 'wide-tablet';
@@ -96,7 +98,7 @@ export default function CashierWorkspace({
   return (
     <>
       <CashierIdentityDraftStatusHeader
-        palette={palette} scoped={scoped} lines={lines}
+        palette={palette} scoped={scoped} lines={lines} evidence={draftEvidence}
       />
       <View testID="cashier-workspace" style={styles.workspace}>
         {wide ? (

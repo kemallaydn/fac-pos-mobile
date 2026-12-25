@@ -20,6 +20,7 @@ import CatalogPanel from '../features/catalog/CatalogPanel';
 import InternalProductAdminPanel from '../features/catalog/InternalProductAdminPanel';
 import InternalCatalogListPanel from '../features/catalog/InternalCatalogListPanel';
 import PriceLookupPanel from '../features/price-lookup/PriceLookupPanel';
+import type {CashierDraftEvidence} from '../features/cashier/cashierDraftEvidence';
 import CashierWorkspace from '../features/cashier/CashierWorkspace';
 import CashierKeyboardAwareDock from '../features/cashier/CashierKeyboardAwareDock';
 import {
@@ -48,6 +49,10 @@ import {resolveVisiblePosRoute, visiblePosRoutes} from './navigation/posNavigati
 type BasketNativeEventScope = Readonly<{
   session: PosSessionSnapshot | null;
   accessToken: string | null;
+  actorId:string|null;
+  expiresAt:string|null;
+  context:PosSessionSnapshot['context']|null;
+  role:string|null;
   merchantId: string | null;
   storeId: string | null;
   baseUrl: string;
@@ -177,6 +182,7 @@ export default function PosAppShell() {
   const [baseUrl, setBaseUrl] = useState('');
   const [session, setSession] = useState<PosSessionSnapshot | null>(null);
   const [selectedStore, setSelectedStore] = useState<PosStoreSelection | null>(null);
+  const [draftEvidence,setDraftEvidence]=useState<Readonly<{scope:BasketNativeEventScope;value:CashierDraftEvidence|null}>|null>(null);
   const [basket, dispatchBasket] = useReducer(basketHistoryReducer, initialBasketHistory);
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionRef = useRef<PosSessionSnapshot | null>(null);
@@ -191,6 +197,8 @@ export default function PosAppShell() {
   // Capture bearer/store/route by VALUE, not only a reused session pointer.
   const nextBasketScope: BasketNativeEventScope = {
     session, accessToken: session?.accessToken ?? null,
+    actorId:session?.user?.id??null,expiresAt:session?.accessTokenExpiresAt??null,context:session?.context??null,
+    role:session?.context?.merchants?.find(m=>m.id===selectedStore?.merchantId)?.role??null,
     merchantId: selectedStore?.merchantId ?? null,
     storeId: selectedStore?.storeId ?? null, baseUrl, route: activeRoute,
   };
@@ -198,6 +206,8 @@ export default function PosAppShell() {
   const priorBasketScope = basketScopeRef.current;
   if (priorBasketScope.session !== nextBasketScope.session ||
       priorBasketScope.accessToken !== nextBasketScope.accessToken ||
+      priorBasketScope.actorId!==nextBasketScope.actorId||priorBasketScope.expiresAt!==nextBasketScope.expiresAt||
+      priorBasketScope.context!==nextBasketScope.context||priorBasketScope.role!==nextBasketScope.role||
       priorBasketScope.merchantId !== nextBasketScope.merchantId ||
       priorBasketScope.storeId !== nextBasketScope.storeId ||
       priorBasketScope.baseUrl !== nextBasketScope.baseUrl ||
@@ -459,6 +469,7 @@ export default function PosAppShell() {
                       scoped={cashierScoped}
                       inlineSummaryMode={tablet ? 'full' : 'recent-only'}
                       lines={basket.lines}
+                      draftEvidence={draftEvidence?.scope===boundBasketScope?draftEvidence.value:null}
                       onOpenPriceLookup={() => selectRoute('price-lookup')}>
                     {session && selectedStore ? (
                       <Pressable
@@ -492,6 +503,14 @@ export default function PosAppShell() {
                         dispatchIfCurrentBasket({type: 'quantity', barcode, quantity})}
                       onClear={() => dispatchIfCurrentBasket({type: 'clear'})}
                       onReplace={items => dispatchIfCurrentBasket({type: 'restore', lines: items})}
+                      onDraftEvidence={value=>{
+                        if(basketScopeRef.current===boundBasketScope&&sessionRef.current===session&&
+                          activeRoute==='operations'&&cashierScoped&&sessionHasValidScope(session)&&
+                          session?.accessToken===boundBasketScope.accessToken&&session?.user.id===boundBasketScope.actorId&&
+                          session?.accessTokenExpiresAt===boundBasketScope.expiresAt&&session?.context===boundBasketScope.context&&
+                          session?.context.merchants.find(m=>m.id===boundBasketScope.merchantId)?.role===boundBasketScope.role)
+                          setDraftEvidence({scope:boundBasketScope,value});
+                      }}
                     />
                     </CashierWorkspace>
                     <Text style={s.sectionTitle} accessibilityRole="header">Diğer planlanan işlemler</Text>

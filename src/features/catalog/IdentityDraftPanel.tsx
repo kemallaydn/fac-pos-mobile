@@ -4,6 +4,7 @@ import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme
 import {
   createPosApiClient, MAX_IDENTITY_DRAFT_VERSION, PosApiFailure, type IdentityDraftSnapshot,
 } from '../../infrastructure/http/PosApiClient';
+import {acknowledgedCashierDraft,type CashierDraftEvidence} from '../cashier/cashierDraftEvidence';
 import type {CatalogDraftLine} from './catalogDraftModel';
 import {
   sessionHasValidScope, type PosSessionSnapshot, type PosStoreSelection,
@@ -20,6 +21,7 @@ type Props = Readonly<{
   /** Selected, independently fetched historical draft. Keeps next save on its actual ID/version. */
   adoptedDraft?: IdentityDraftSnapshot | null;
   deletedDraftId?: string | null;
+  onDraftEvidence?(value:CashierDraftEvidence|null):void;
 }>;
 
 type RestoreIntent = Readonly<{fingerprint: string}>;
@@ -40,7 +42,7 @@ function explain(error: unknown): string {
 /** Remote identity metadata, NEVER financial checkout or offline journal. */
 export default function IdentityDraftPanel({
   palette, baseUrl, session, store, terminalId, lines, onReplace, adoptedDraft,
-  deletedDraftId,
+  deletedDraftId,onDraftEvidence,
 }: Props) {
   const [saved, setSaved] = useState<IdentityDraftSnapshot | null>(null);
   // Compare against the exact last server-acknowledged product list, not
@@ -49,6 +51,7 @@ export default function IdentityDraftPanel({
   const [busy, setBusy] = useState(false);
   const [restoreIntent, setRestoreIntent] = useState<RestoreIntent | null>(null);
   const [notice, setNotice] = useState('');
+  const evidenceCallback=useRef(onDraftEvidence);evidenceCallback.current=onDraftEvidence;
   const generation = useRef(0);
   // Publish a new action epoch even when a request settles in one React batch.
   const [renderedGeneration, setRenderedGeneration] = useState(0);
@@ -72,6 +75,7 @@ export default function IdentityDraftPanel({
     setRestoreIntent(null);
     setSaved(null);
     setAcknowledgedLines(null);
+    evidenceCallback.current?.(null);
     setNotice('');
   }, [session.accessToken, session.user.id, session.accessTokenExpiresAt,
       session.context, store.merchantId, store.storeId, terminalId, baseUrl]);
@@ -94,6 +98,7 @@ export default function IdentityDraftPanel({
     setRestoreIntent(null);
     setSaved(adoptedDraft);
     setAcknowledgedLines(JSON.stringify(adoptedDraft.items));
+    evidenceCallback.current?.(acknowledgedCashierDraft(adoptedDraft));
     setNotice('Seçili taslak açıldı. Sonraki kaydetme bu taslağın sürümünü günceller.');
   }, [adoptedDraft, session, store.merchantId, store.storeId, terminalId]);
 
@@ -104,6 +109,7 @@ export default function IdentityDraftPanel({
       setBusy(false);
       setSaved(null);
       setAcknowledgedLines(null);
+      evidenceCallback.current?.(null);
       restoreIntentRef.current = null;
       setRestoreIntent(null);
       setNotice('Kayıtlı taslak silindi. Sepet korundu; yeni kaydet yeni kayıt oluşturur.');
@@ -169,6 +175,7 @@ export default function IdentityDraftPanel({
     restoreIntentRef.current = null;
     setRestoreIntent(null);
     setNotice('');
+    onDraftEvidence?.({kind:'CHECKING'});
     const captured = linesRef.current.map(item => ({...item}));
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
@@ -181,6 +188,7 @@ export default function IdentityDraftPanel({
       if (id !== generation.current || !current()) return;
       setSaved(result);
       setAcknowledgedLines(JSON.stringify(result.items));
+      onDraftEvidence?.(acknowledgedCashierDraft(result));
       const changedDuringSave = JSON.stringify(linesRef.current) !== JSON.stringify(captured);
       setNotice(changedDuringSave
         ? 'Önceki liste sürümü kaydedildi; yerel liste değişti. Yeniden kaydet.'
@@ -188,7 +196,9 @@ export default function IdentityDraftPanel({
           ? 'Yeni fiyatsız taslak oluşturuldu. Eski taslak korunuyor.'
           : 'Ürün taslağı sunucuya kaydedildi. Bu işlem satış veya ödeme değildir.');
     } catch (error) {
-      if (id === generation.current && current()) setNotice(explain(error));
+      if (id === generation.current && current()) {
+        onDraftEvidence?.({kind:'UNVERIFIED'});setNotice(explain(error));
+      }
     } finally {
       if (id === generation.current && current()) {
         pending.current = false;
@@ -225,11 +235,13 @@ export default function IdentityDraftPanel({
     setNotice('');
     restoreIntentRef.current = null;
     setRestoreIntent(null);
+    onDraftEvidence?.({kind:'CHECKING'});
     try {
       const result = await createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000})
         .recentIdentityDraft(scope());
       if (id !== generation.current || !current()) return;
       if (JSON.stringify(linesRef.current) !== fingerprint) {
+        onDraftEvidence?.({kind:'UNVERIFIED'});
         setNotice('Liste geri yükleme sırasında değişti; yeni ürünlerin korunması için geri yükleme iptal edildi.');
         return;
       }
@@ -239,9 +251,12 @@ export default function IdentityDraftPanel({
         barcode: item.barcode, stockCode: item.stockCode,
         description: item.description, quantity: item.quantity,
       })));
+      onDraftEvidence?.(acknowledgedCashierDraft(result));
       setNotice('Son fiyatsız ürün taslağı geri yüklendi. Fiyat ve stok yeniden doğrulanmalı.');
     } catch (error) {
-      if (id === generation.current && current()) setNotice(explain(error));
+      if (id === generation.current && current()) {
+        onDraftEvidence?.({kind:'UNVERIFIED'});setNotice(explain(error));
+      }
     } finally {
       if (id === generation.current && current()) {
         pending.current = false;

@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-028 #92 | Verified cashier draft status
+
+- Kasa single status header now projects existing exact UNPRICED save/recent/history acknowledgement, short draft reference/version, dirty items, pending and unverified outcomes. Scope, route, terminal, verified deletion or lifecycle retire references; interrupted pending status remains unverified. No financial sale or price authority. 5 actual Kasa path tests and combined 120/120 Jest suites / 2169 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. SDK/device work deferred per user. [Session](docs/agent/sessions/2026-12-25-leg-028-cashier-verified-draft-status.md).
+
 ## 2026-12-25 | LEG-006 #75 | Current context exact store identity
 
 - Current auth context decoder matches existing V1 `pos_stores` unique merchant code and global UUID primary key; duplicate same-merchant exact code or UUID across merchants is rejected. Names, code case and same code across different merchants preserved. Combined 119/119 Jest suites / 2164 tests, 298/298 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN; #75 remains open. [Session](docs/agent/sessions/2026-12-25-leg-006-context-store-identity.md).
