@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-006 #75/#76 | Current store-choice scope guard
+
+- Retained initial store radio from empty basket cannot bypass current nonempty confirmation. Render-bound actor, scope, basket presence, A-B-A and in-place bearer validation preserve current selection behavior. No API/schema/price/payment change. Combined 119/119 Jest suites / 2138 tests, 291/291 source contracts and TypeScript/diff-check PASS; CI/physical/staging NOT RUN; #75/#76 remain open. [Session](docs/agent/sessions/2026-12-25-leg-006-store-choice-intent.md).
+
 ## 2026-12-25 | LEG-139 #161 | Confirmed foreground backend reachability probe
 
 - Cashier anonymous GET ping now starts only in active lifecycle, pauses on every other state and never publishes stale reachability after unknown transition. Poll interval/manual-only identity retry and no financial replay unchanged. Focused 34/34; combined 119/119 Jest suites / 2134 tests, 291/291 source contracts, TypeScript/diff-check PASS. CI/physical/staging NOT RUN; #161 stays open. [Session](docs/agent/sessions/2026-12-25-leg-139-confirmed-foreground-ping.md).

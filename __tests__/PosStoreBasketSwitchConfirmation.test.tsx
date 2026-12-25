@@ -180,3 +180,47 @@ test('a canceled B intent cannot act on a newly opened B intent', () => {
     expect(a.onSelect).toHaveBeenCalledTimes(1);
   } finally {act(() => a.renderer.unmount());}
 });
+
+
+test.each(['light','dark'] as const)(
+  '%s old empty-basket store choice cannot skip current confirmation', scheme => {
+    const a = mount(false, scheme);
+    try {
+      const stale = a.button('store-' + storeBId)!.props.onPress;
+      act(() => {a.renderer.update(<PosSessionPanel {...a.props} hasUnpricedBasket/>);});
+      act(() => {stale();});
+      expect(a.onSelect).not.toHaveBeenCalled();
+      expect(a.button('store-switch-basket-confirm')).toBeUndefined();
+      a.press('store-' + storeBId);
+      expect(a.onSelect).not.toHaveBeenCalled();
+      a.press('store-switch-basket-confirm');
+      expect(a.onSelect).toHaveBeenCalledTimes(1);
+    } finally {act(() => a.renderer.unmount());}
+  },
+);
+
+test('store choice from first A cannot revive after session A-B-A', () => {
+  const a = mount(false);
+  try {
+    const stale = a.button('store-' + storeBId)!.props.onPress;
+    act(() => {a.renderer.update(<PosSessionPanel {...a.props} session={{...session}}/>);});
+    act(() => {a.renderer.update(<PosSessionPanel {...a.props}/>);});
+    act(() => {stale();});
+    expect(a.onSelect).not.toHaveBeenCalled();
+    a.press('store-' + storeBId);
+    expect(a.onSelect).toHaveBeenCalledTimes(1);
+  } finally {act(() => a.renderer.unmount());}
+});
+
+
+test('in-place bearer replacement cannot authorize earlier store choice', () => {
+  const a = mount(false);
+  const mutable = session as PosSessionSnapshot & {accessToken:string};
+  const original = mutable.accessToken;
+  try {
+    const stale = a.button('store-' + storeBId)!.props.onPress;
+    mutable.accessToken = 'replacement-before-render';
+    act(() => {stale();});
+    expect(a.onSelect).not.toHaveBeenCalled();
+  } finally {mutable.accessToken = original; act(() => a.renderer.unmount());}
+});

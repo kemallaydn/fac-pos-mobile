@@ -125,6 +125,29 @@ export default function PosSessionPanel({
   const [pendingStoreSwitch, setPendingStoreSwitch] = useState<StoreSwitchIntent | null>(null);
   // Consume the intent synchronously so duplicate press events do nothing.
   const pendingStoreSwitchRef = useRef<StoreSwitchIntent | null>(null);
+  // A native store radio from an empty basket must not bypass the current
+  // nonempty basket confirmation, even across A → B → A scope changes.
+  const storeChoiceRef = useRef({session, baseUrl, hasUnpricedBasket,
+    bearer: session?.accessToken, actorId: session?.user.id, expiresAt: session?.accessTokenExpiresAt,
+    merchantId: selectedStore?.merchantId ?? null, storeId: selectedStore?.storeId ?? null});
+  const previousStoreChoice = storeChoiceRef.current;
+  if (previousStoreChoice.session !== session || previousStoreChoice.baseUrl !== baseUrl ||
+      previousStoreChoice.hasUnpricedBasket !== hasUnpricedBasket ||
+      previousStoreChoice.bearer !== session?.accessToken ||
+      previousStoreChoice.actorId !== session?.user.id ||
+      previousStoreChoice.expiresAt !== session?.accessTokenExpiresAt ||
+      previousStoreChoice.merchantId !== (selectedStore?.merchantId ?? null) ||
+      previousStoreChoice.storeId !== (selectedStore?.storeId ?? null)) {
+    storeChoiceRef.current = {session, baseUrl, hasUnpricedBasket,
+      bearer: session?.accessToken, actorId: session?.user.id, expiresAt: session?.accessTokenExpiresAt,
+      merchantId: selectedStore?.merchantId ?? null, storeId: selectedStore?.storeId ?? null};
+  }
+  const storeChoiceScope = storeChoiceRef.current;
+  const isStoreChoiceCurrent = () => mounted.current &&
+    storeChoiceRef.current === storeChoiceScope &&
+    storeChoiceScope.bearer === session?.accessToken &&
+    storeChoiceScope.actorId === session?.user.id &&
+    storeChoiceScope.expiresAt === session?.accessTokenExpiresAt;
   const signingOut = useRef(false);
   const logoutRequestRef = useRef<LogoutRequest | null>(null);
   // This also changes while the session prop stays null and a new login starts.
@@ -213,7 +236,7 @@ export default function PosSessionPanel({
   }, [session, selectedStore?.merchantId, selectedStore?.storeId, hasUnpricedBasket]);
 
   function selectStoreSafely(merchantId: string, storeId: string) {
-    if (!session || signingOut.current || !sessionHasValidScope(session)) return;
+    if (!isStoreChoiceCurrent() || !session || signingOut.current || !sessionHasValidScope(session)) return;
     const choice = selectAuthorizedStore(session.context, merchantId, storeId);
     if (!choice) return;
     if (selectedStore?.merchantId === choice.merchantId &&
@@ -250,7 +273,7 @@ export default function PosSessionPanel({
   function confirmStoreSwitch(expectedIntent: StoreSwitchIntent) {
     // Bind destructive confirmation to the exact rendered request, not the
     // most recent ref value (which may point to another store).
-    if (pendingStoreSwitchRef.current !== expectedIntent) return;
+    if (!isStoreChoiceCurrent() || pendingStoreSwitchRef.current !== expectedIntent) return;
     const intent = expectedIntent;
     pendingStoreSwitchRef.current = null;
     setPendingStoreSwitch(null);
