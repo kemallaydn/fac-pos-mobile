@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
+import {useTerminalScopeIdentity} from '../terminal/useTerminalScopeIdentity';
 import {layoutTokens, space, type PosPalette} from '../../design-system/posTheme';
 import {
   createPosApiClient, type CatalogIdentityItem,
@@ -54,6 +56,11 @@ export default function BulkBarcodePanel({
     return ticket;
   }, []);
   const pending = useRef(false);
+  const {scope,isCurrent:currentScope}=useTerminalScopeIdentity({session,baseUrl,merchantId:store.merchantId,storeId:store.storeId});
+  const {current:inForeground,active:foreground}=useForegroundReadGate(()=>{
+    advanceGeneration();pending.current=false;previewRef.current=null;setPreview(null);
+    rawRef.current='';setRaw('');setBusy(false);setNotice('');
+  });
   // Latest render wins over native handlers retained from an old operator.
   const latestScope = useRef({session, baseUrl, store, terminalId});
   latestScope.current = {session, baseUrl, store, terminalId};
@@ -83,7 +90,7 @@ export default function BulkBarcodePanel({
       marginTop: space.md, paddingTop: space.md},
   });
 
-  const authorized = () => latestScope.current.session === session &&
+  const authorizedScope = () => currentScope() && latestScope.current.session === session &&
     latestScope.current.baseUrl === baseUrl &&
     latestScope.current.terminalId === terminalId &&
     latestScope.current.store.merchantId === store.merchantId &&
@@ -91,6 +98,7 @@ export default function BulkBarcodePanel({
     sessionHasValidScope(session) &&
     session.context.merchants.some(m =>
       m.id === store.merchantId && m.stores.some(x => x.id === store.storeId));
+  const authorized=()=>inForeground()&&authorizedScope();
 
   useEffect(() => () => {generation.current++; previewRef.current = null;}, []);
   useEffect(() => {
@@ -100,9 +108,7 @@ export default function BulkBarcodePanel({
     previewRef.current = null;
     setPreview(null);
     setNotice('');
-  }, [baseUrl, session.accessToken, session.accessTokenExpiresAt,
-      session.context, session.user.id, store.merchantId, store.storeId, terminalId,
-      advanceGeneration]);
+  }, [scope,terminalId,advanceGeneration]);
   useEffect(() => {
     advanceGeneration();
     pending.current = false;
@@ -110,20 +116,6 @@ export default function BulkBarcodePanel({
     setPreview(null);
     setBusy(false);
   }, [lines, advanceGeneration]);
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
-      advanceGeneration();
-      pending.current = false;
-      previewRef.current = null;
-      setPreview(null);
-      rawRef.current = '';
-      setRaw('');
-      setBusy(false);
-      setNotice('');
-    });
-    return () => listener.remove();
-  }, [advanceGeneration]);
 
   function edit(value: string) {
     if (!authorized()) return;
@@ -142,13 +134,16 @@ export default function BulkBarcodePanel({
    * bounded group of three read-only lookups avoids unbounded request bursts.
    */
   async function verify(scanned: readonly string[], ticket: number) {
+    if(ticket!==generation.current||!authorized())throw new Error('STALE_BARCODE_BATCH');
+    const bearer=session.accessToken;
     const api = createPosApiClient({baseUrl: baseUrl.trim(), timeoutMs: 8000});
     const unique = [...new Set(scanned)];
     const identities = new Map<string, CatalogIdentityItem>();
     for (let i = 0; i < unique.length; i += 3) {
+      if(ticket!==generation.current||!authorized())throw new Error('STALE_BARCODE_BATCH');
       const group = unique.slice(i, i + 3);
       const rows = await Promise.all(group.map(barcode => api.lookupCatalog({
-        accessToken: session.accessToken,
+        accessToken: bearer,
         merchantId: store.merchantId, storeId: store.storeId, terminalId, barcode,
       })));
       if (ticket !== generation.current || !authorized()) {
@@ -281,7 +276,7 @@ export default function BulkBarcodePanel({
     }
   }
 
-  if (!authorized()) return null;
+  if (!authorizedScope()) return null;
   return (
     <View testID="catalog-batch-panel" style={s.card}>
       <Text style={s.title}>Toplu barkod ekle · UNPRICED</Text>
@@ -291,17 +286,17 @@ export default function BulkBarcodePanel({
         doğrulanmadan ürün listesi değişmez.
       </Text>
       <TextInput testID="catalog-batch-input" accessibilityLabel="Toplu barkod listesi"
-        style={s.input} value={raw} onChangeText={edit} multiline
+        style={s.input} value={raw} onChangeText={edit} multiline editable={foreground}
         maxLength={820} autoCapitalize="none" autoCorrect={false}
         placeholder="Her satıra bir barkod" placeholderTextColor={palette.muted}/>
       <Pressable testID="catalog-batch-verify" accessibilityRole="button"
-        disabled={busy || !raw.trim()}
-        accessibilityState={{disabled: busy || !raw.trim()}}
+        disabled={!foreground || busy || !raw.trim()}
+        accessibilityState={{disabled: !foreground || busy || !raw.trim()}}
         onPress={() => {void prepare();}}
         style={[s.action, (busy || !raw.trim()) && s.disabled]}>
         <Text style={s.text}>{busy ? 'Doğrulanıyor…' : 'Tüm barkodları doğrula'}</Text>
       </Pressable>
-      {preview && previewRef.current === preview &&
+      {foreground && preview && previewRef.current === preview &&
           preview.fingerprint === JSON.stringify(lines) ? (
         <View testID="catalog-batch-preview">
           <Text testID="catalog-batch-summary" style={s.hint}>

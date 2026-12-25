@@ -564,3 +564,49 @@ test.each(['light','dark'] as const)(
     }
   },
 );
+
+const initialBatchAppState=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=initialBatchAppState;});
+
+test('unconfirmed foreground stops remaining batch lookup groups and retires old verify after resume',async()=>{
+  type State=import('react-native').AppStateStatus;
+  let emit!:(state:State)=>void;
+  const listen=jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{emit=listener;return {remove:jest.fn()};});
+  const resolvers:Array<()=>void>=[];
+  const lookup=jest.fn().mockImplementation(({barcode}:{barcode:string})=>new Promise(resolve=>{
+    resolvers.push(()=>resolve({status:'FOUND',item:{barcode,stockCode:'SKU-'+barcode,description:'Ürün'}}));
+  }));
+  jest.mocked(createPosApiClient).mockReturnValue({lookupCatalog:lookup} as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();const view=mount(onBatchAdd);
+  try{
+    view.edit('0001\n0002\n0003\n0004');const stale=view.button('catalog-batch-verify').props.onPress;
+    AppState.currentState='unknown';act(()=>stale());expect(lookup).not.toHaveBeenCalled();
+    AppState.currentState='active';act(()=>stale());expect(lookup).toHaveBeenCalledTimes(3);
+    AppState.currentState='unknown';await act(async()=>{resolvers.forEach(resolve=>resolve());});
+    expect(lookup).toHaveBeenCalledTimes(3);expect(onBatchAdd).not.toHaveBeenCalled();
+    expect(view.renderer.root.findAllByProps({testID:'catalog-batch-preview'})).toHaveLength(0);
+    act(()=>emit('unknown'));act(()=>{AppState.currentState='active';emit('active');});
+    act(()=>stale());expect(lookup).toHaveBeenCalledTimes(3);
+    lookup.mockResolvedValue({status:'FOUND',item:apple});view.edit(apple.barcode);
+    await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+    await act(async()=>{view.button('catalog-batch-apply').props.onPress();});
+    expect(onBatchAdd).toHaveBeenCalledWith([apple]);expect(lookup).toHaveBeenCalledTimes(5);
+  }finally{act(()=>view.renderer.unmount());listen.mockRestore();}
+});
+
+test('in-place bearer change cannot lend new credential to retained batch verify or preview',async()=>{
+  const listen=jest.spyOn(AppState,'addEventListener').mockImplementation(()=>({remove:jest.fn()}));
+  const actor={...session};const lookup=jest.fn().mockResolvedValue({status:'FOUND',item:apple});
+  jest.mocked(createPosApiClient).mockReturnValue({lookupCatalog:lookup} as unknown as ReturnType<typeof createPosApiClient>);
+  const onBatchAdd=jest.fn();const view=mount(onBatchAdd);
+  try{
+    view.update(actor,[]);view.edit(apple.barcode);
+    const stale=view.button('catalog-batch-verify').props.onPress;actor.accessToken='FRESH_JWT';
+    act(()=>stale());expect(lookup).not.toHaveBeenCalled();
+    view.update(actor,[]);await act(async()=>{view.button('catalog-batch-verify').props.onPress();});
+    expect(lookup).toHaveBeenCalledWith({accessToken:'FRESH_JWT',merchantId,storeId,terminalId,barcode:apple.barcode});
+    const staleApply=view.button('catalog-batch-apply').props.onPress;actor.accessToken='NEXT_JWT';
+    await act(async()=>{staleApply();});expect(lookup).toHaveBeenCalledTimes(1);expect(onBatchAdd).not.toHaveBeenCalled();
+  }finally{act(()=>view.renderer.unmount());listen.mockRestore();}
+});

@@ -1,3 +1,7 @@
+## 2026-12-25 | POS-UX-027/039/040 #251/#275/#277 | Batch barcode foreground scope
+
+- Existing batch preflight and final revalidation require confirmed foreground and exact bound operator/context/bearer plus terminal. Unknown lifecycle blocks remaining groups of three and late preview or atomic add; resumed old callback retires. Existing 12-scan limit, basket, two-step confirmation and atomic identity-only add unchanged. Combined 119/119 Jest suites / 2160 tests, 294/294 contracts and TypeScript/diff-check PASS; CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-batch-foreground-scope.md).
+
 ## 2026-12-25 | LEG-009 #77 / LEG-010 #78 | Confirmed foreground identity reads
 
 - Kasa and independent Fiyat Gör use a separate foreground read epoch. Unknown state blocks terminal/barcode GET and quick-scan FOUND before lifecycle event; background retires read/native callbacks and clears transient identity, while selected terminal and unpriced basket remain. No auto-query after resume. Combined 119/119 Jest suites / 2158 tests, 294/294 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-leg-009-foreground-identity.md).
