@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-111–118 #139–144 | Example collections and cash movement review
+
+- Isolated example web bill status, real provider link disabled, simulated UNKNOWN, local cancel, other operations menu and distinct advance/withdrawal sample forms with exact amount/reason/limit review. No actual funds, balance, provider, custody or ledger. Full 130 suites /2200 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 83 partial /13 not verified, 0 closure.
+
 ## 2026-12-25 | LEG-062 #109 / LEG-109 #138 / LEG-101 #134 / LEG-126 #150 | Example receipt/report output status
 
 - Separate illustrative QR/SMS/email/print receipt and report print channel, explicit sample ready/failure/UNKNOWN independent of original outcome. No actual QR payload, contact, share, print, certified report or retry. Full 129 suites /2198 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint 0 errors/120 inherited warnings. 77 partial /19 not verified, 0 closure.
