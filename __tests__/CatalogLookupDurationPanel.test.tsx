@@ -126,3 +126,17 @@ test('late stale A result cannot show duration to B or a replaced session', asyn
 const priorIdentityReadLifecycle=AppState.currentState;
 beforeEach(()=>{AppState.currentState='active';});
 afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
+
+test('authorized successful timing samples accumulate locally, failure excluded, terminal refresh clears',async()=>{
+  const lookupCatalog=jest.fn().mockResolvedValueOnce(result).mockRejectedValueOnce(new PosApiFailure('TIMEOUT')).mockResolvedValue(result);
+  const v=fixture('light',lookupCatalog);
+  const summary=()=>v.renderer.root.findAllByProps({testID:'catalog-lookup-summary'}).find(n=>n.props.accessibilityRole==='text');
+  const type=(value:string)=>act(()=>v.renderer.root.findByProps({testID:'catalog-barcode-input'}).props.onChangeText(value));
+  try{
+    await v.prepare();await v.lookup();expect(summary()).toBeUndefined();
+    type('8690000000013');await v.lookup();expect(summary()).toBeUndefined();
+    type('8690000000014');await v.lookup();expect(summary()?.props.children).toMatch(/\(2\): p50 \d+ ms · p95 \d+ ms/);
+    type('8690000000015');expect(summary()).toBeDefined();
+    await act(async()=>v.button('catalog-terminal-load').props.onPress());expect(summary()).toBeUndefined();
+  }finally{act(()=>v.renderer.unmount());}
+});

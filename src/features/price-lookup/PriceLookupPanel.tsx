@@ -1,3 +1,4 @@
+import {useLookupTimingSummary} from '../catalog/useLookupTimingSummary';
 import {useBarcodeEntryMode} from '../terminal/useBarcodeEntryMode';
 import BarcodeInputModeControl from '../terminal/BarcodeInputModeControl';
 import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
@@ -137,8 +138,9 @@ export default function PriceLookupPanel({
   const [, publishLookup] = useReducer((revision: number) => revision + 1, 0);
   const activeLookup = useRef<number | null>(null);
   const terminalLoader = useRef(createEligibleTerminalLoader());
+  const timingSummary=useLookupTimingSummary(terminalViewScope,terminalId);
   const {current:inForeground,active:foreground}=useForegroundReadGate(()=>{
-    requestVersion.current++;terminalLoader.current.invalidate();activeLookup.current=null;
+    timingSummary.clear();requestVersion.current++;terminalLoader.current.invalidate();activeLookup.current=null;
     barcodeIntent.invalidate('');setBarcode('');setFound(null);setBusy(false);setLoadingTerminals(false);
     setLookupDuration(null);setSupportCode(null);setRetryScope(null);setNotice('');
   });
@@ -220,7 +222,7 @@ export default function PriceLookupPanel({
         loadingTerminals || busy ||
         terminalLoader.current.isLoading()) return;
     const version = ++requestVersion.current;
-    invalidateTerminalSelection();
+    timingSummary.clear();invalidateTerminalSelection();
     barcodeIntent.invalidate('');
     activeLookup.current = null;
     clearTerminalCandidates();
@@ -262,7 +264,7 @@ export default function PriceLookupPanel({
         !sessionHasValidScope(session) || !inCurrentTerminalSelection() ||
         !canSelectTerminal(selected) ||
         terminalLoader.current.isLoading()) return;
-    invalidateTerminalSelection(true);
+    timingSummary.clear();invalidateTerminalSelection(true);
     barcodeIntent.invalidate('');
     requestVersion.current++;
     activeLookup.current = null;
@@ -326,8 +328,9 @@ export default function PriceLookupPanel({
     setNotice('');
     setRetryScope(null);
     const startedAt = captureLookupClockMs();
-    const recordDuration = () => {
+    const recordDuration = (successful=false) => {
       const milliseconds = getLookupDurationMs(startedAt, captureLookupClockMs());
+      if(successful)timingSummary.record(milliseconds);
       setLookupDuration(milliseconds === null ? null : {version, milliseconds});
     };
     try {
@@ -339,7 +342,7 @@ export default function PriceLookupPanel({
         barcode: requestedBarcode,
       });
       if (!isCurrent(version, session, store)) return;
-      recordDuration();
+      recordDuration(true);
       const outcome = decidePriceLookup(response, requestedBarcode);
       if (outcome.kind === 'FOUND') {
         setFound({
@@ -470,6 +473,9 @@ export default function PriceLookupPanel({
                 ' ms. Okuyucu süresi dahil değil.'}
             </Text>
           ) : null}
+          {foreground&&scopeMatches&&sessionHasValidScope(session)&&inTerminalEpoch()&&inCurrentTerminalSelection()&&timingSummary.summary?<Text testID="price-lookup-summary" style={s.intro} accessibilityRole="text">
+            {'Yerel başarılı sunucu sorguları ('+timingSummary.summary.count+'): p50 '+timingSummary.summary.p50+' ms · p95 '+timingSummary.summary.p95+' ms. Okuyucu süresi dahil değil.'}
+          </Text>:null}
           {showNetworkRetry ? (
             <ReadOnlyIdentityNetworkNotice
               palette={palette} testIDPrefix="price-lookup"

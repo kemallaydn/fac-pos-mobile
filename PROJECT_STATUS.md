@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-142 #162 | Scoped local HTTP timing summary
+
+- Independent P0 source candidate (not retail demo): bounded last 20 successful authorized completed identity HTTP lookup timings, local count/nearest-rank p50/p95 after 2 samples. Scope and selection reset, no barcode/token/PII in samples, no physical scanner/focus/SLA claim; failed requests excluded from aggregate. Full 120 suites /2179 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. Physical device benchmark, CI, live and issue closure remain separate.
+
 ## 2026-12-25 | LEG-095 #129 | Istanbul report date shortcuts
 
 - Authorized read-only day report now includes explicit Bugün/Dün date shortcuts, evaluated on action in Istanbul local day; manual date remains. Changed date retires pending/result state; same selected date preserves verified result; stale actions cannot overwrite new selection. No automatic requests or closing control. 2176/2176 Jest in 120 suites, 298 Node, 85 Python source/SQLite, TypeScript, diff check, lint 0 errors/120 inherited warnings. Source only; certified X, native/device, CI and staging remain unverified.
