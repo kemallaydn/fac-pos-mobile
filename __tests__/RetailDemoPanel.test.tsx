@@ -63,3 +63,17 @@ test('new retail rehearsal clears the independent synthetic customer form',()=>{
     press('demo-customer-open');expect(renderer.root.findAllByProps({testID:'demo-customer-name'}).find(n=>typeof n.props.onChangeText==='function')!.props.value).toBe('');
   }finally{act(()=>renderer.unmount());}
 });
+
+test('example campaign selection does not alter synthetic quote or start payment',()=>{
+  let renderer!:ReactTestRenderer.ReactTestRenderer;
+  act(()=>{renderer=ReactTestRenderer.create(<RetailDemoPanel palette={getPosPalette('light')}/>);});
+  const press=(id:string)=>act(()=>renderer.root.findAllByProps({testID:id}).find(n=>typeof n.props.onPress==='function')!.props.onPress());
+  const quote=()=>renderer.root.findAllByProps({testID:'retail-demo-quote'})[0];
+  try{
+    press('retail-demo-open');press('retail-demo-add-DEMO-BREAD');
+    const before=quote().findAll(n=>typeof n.props.children==='string').map(n=>n.props.children);
+    press('demo-offer-basket-a');
+    const after=quote().findAll(n=>typeof n.props.children==='string').map(n=>n.props.children);
+    expect(after).toEqual(before);expect(renderer.root.findAllByProps({testID:'retail-demo-outcome'})).toHaveLength(0);
+  }finally{act(()=>renderer.unmount());}
+});

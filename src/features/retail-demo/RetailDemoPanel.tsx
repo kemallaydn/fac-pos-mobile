@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoOfferPanel from './DemoOfferPanel';
 import DemoPartySelector from './DemoPartySelector';
 import DemoRefundPanel from './DemoRefundPanel';
 import DemoCustomerPanel from './DemoCustomerPanel';
@@ -102,6 +103,8 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
     {padWarning?<Text style={styles.caution} accessibilityLiveRegion="polite">{padWarning}</Text>:null}
     {tender?<Text style={styles.text}>Nakit uygulanan: {formatDemoMinor(tender.cashApplied)} · Para üstü: {formatDemoMinor(tender.change)}</Text>:
       <Text style={styles.caution}>Deneme dağılımı tutarı tam karşılamalı.</Text>}
+    <DemoOfferPanel palette={palette} revision={JSON.stringify([customerEpoch,lines.map(l=>[l.product.id,l.quantity]),discount,tax,card,cash])}
+      hasBasket={!!quote} hasCard={cardMinor!==null&&cardMinor>0} locked={outcome!==null}/>
     {action('retail-demo-preview','Başarılı senaryo önizle',()=>simulate('PREVIEW'),!tender||outcome!==null||pad!==null)}
     {action('retail-demo-hold','Belirsiz senaryo önizle',()=>simulate('HOLD'),!tender||outcome!==null||pad!==null)}
     {action('retail-demo-decline','Reddedilen senaryo önizle',()=>simulate('DECLINED'),!tender||outcome!==null||pad!==null)}
