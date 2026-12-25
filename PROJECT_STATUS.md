@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-103 #135 / LEG-104 #136 / LEG-108 #137 | Example recipient and print preference
+
+- Explicit injected versioned fictional threshold; below/equal/above tests, synthetic individual/company identity, conditional example fields, clear cancel/type changes, separate print preference, no actual document or printer. Only synthetic success can show rehearsal. Full 127 suites /2192 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 62 partial /34 not verified, 0 closure.
+
 ## 2026-12-25 | LEG-040 #96 / LEG-041 #97 | Example campaign review
 
 - Distinct example basket/payment selection, available/expired/excluded, disabled after outcome, no sample card method without card amount, revision reset and consumed stale callback. Explicitly no quote reprice or actual eligibility; unchanged synthetic quote test. Full 126 suites /2190 Jest, 298 Node, 85 Python, TypeScript/diff PASS, lint zero errors/120 inherited warnings. 59 partial /37 not verified, 0 closure.
