@@ -67,3 +67,16 @@ test('invalid bearer or malformed actor context cannot leave a valid UI scope', 
   }
   assert.equal(sessionHasValidScope(snapshot), true);
 });
+
+
+test('malformed but parseable expiry denies UI and timer; valid time zone remains exact',()=>{
+  const now=Date.parse('2098-12-31T23:59:59Z');
+  for(const accessTokenExpiresAt of ['2099-02-30T12:00:00Z','2099-01-01T24:00:00Z','2099-01-01','2099-01-01T12:00:00']){
+    const changed={...snapshot,accessTokenExpiresAt};
+    assert.equal(sessionHasValidScope(changed,now),false);
+    assert.equal(sessionExpiryTimerDelayMs(changed,now),0);
+  }
+  const offset={...snapshot,accessTokenExpiresAt:'2099-01-01T03:00:00.123456+03:00'};
+  assert.equal(sessionHasValidScope(offset,now),true);
+  assert.equal(sessionExpiryTimerDelayMs(offset,now),1123);
+});

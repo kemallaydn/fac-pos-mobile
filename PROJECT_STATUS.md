@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-001 #73 / LEG-006 #75 | Exact authentication expiry instant
+
+- Login response and volatile-session scope/timer validate existing strict ISO instant consistent with backend Java Instant. Impossible normalized dates, zone-less and date-only expiry fail closed, maintaining correct offset/fraction and bounded timer. Combined 119/119 Jest suites / 2164 tests, 296/296 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-leg-001-exact-expiry.md).
+
 ## 2026-12-25 | POS-MOB-019 | OWNER roster current scope and page
 
 - Existing read-only staff roster now binds current actor/bearer/context/store/API and confirmed foreground. Consumed page action cannot replay stale cursor and old scope cannot display names or send new GET. Existing local name/role filters and explicit read preserved. Combined 119/119 Jest suites / 2164 tests, 294/294 Node contracts, 85/85 Python SQLite/source harness, TS/diff PASS, lint 0 errors/120 inherited warnings. CI/device/staging NOT RUN. [Session](docs/agent/sessions/2026-12-25-owner-roster-current-page.md).

@@ -1,3 +1,4 @@
+import {validIsoDate} from '../../infrastructure/http/PosApiClient.ts';
 import type {
   AuthorizedPosMerchant,
   AuthorizedPosStore,
@@ -35,8 +36,7 @@ export function sessionHasValidScope(
     typeof session.context?.userId === 'string' &&
     Array.isArray(session.context.merchants) &&
     session.user.id.toLowerCase() === session.context.userId.toLowerCase() &&
-    typeof session.accessTokenExpiresAt === 'string' &&
-    Number.isFinite(Date.parse(session.accessTokenExpiresAt)) &&
+    validIsoDate(session.accessTokenExpiresAt) &&
     Date.parse(session.accessTokenExpiresAt) > now;
 }
 
@@ -68,7 +68,7 @@ export function sessionExpiryTimerDelayMs(
   session: PosSessionSnapshot,
   now: number = Date.now(),
 ): number {
+  if (!validIsoDate(session.accessTokenExpiresAt) || !Number.isFinite(now)) return 0;
   const expiresAt = Date.parse(session.accessTokenExpiresAt);
-  if (!Number.isFinite(expiresAt) || !Number.isFinite(now)) return 0;
   return Math.max(0, Math.min(expiresAt - now, 2_147_483_647));
 }

@@ -1594,8 +1594,7 @@ export function createPosApiClient(options: PosApiOptions) {
     if (!strictObject(value, ['accessToken', 'accessTokenExpiresAt', 'user']) ||
         typeof value.accessToken !== 'string' || !value.accessToken.trim() ||
         value.accessToken.length > 8192 || /[\s]/.test(value.accessToken) ||
-        typeof value.accessTokenExpiresAt !== 'string' ||
-        !Number.isFinite(Date.parse(value.accessTokenExpiresAt)) ||
+        !validIsoDate(value.accessTokenExpiresAt) ||
         Date.parse(value.accessTokenExpiresAt) <= Date.now() ||
         !strictObject(value.user, ['id', 'displayName']) ||
         typeof value.user.id !== 'string' || !UUID.test(value.user.id) ||

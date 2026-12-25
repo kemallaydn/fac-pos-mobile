@@ -89,3 +89,16 @@ test('an uncertain logout transport does not claim server-side revocation', asyn
   await assert.rejects(client(async () => {throw new Error('drop');})
     .logout('token'), kind('NETWORK_UNAVAILABLE'));
 });
+
+
+test('login rejects normalized or zone-less expiry strings and preserves valid ISO instant',async()=>{
+  for(const accessTokenExpiresAt of ['2099-02-30T12:00:00Z','2099-01-01T24:00:00Z','2099-01-01','2099-01-01T12:00:00']){
+    let calls=0;
+    await assert.rejects(client(async()=>{calls++;return ok({...expected(),accessTokenExpiresAt});}).passwordLogin('cashier@example.test','password'),kind('INVALID_RESPONSE'));
+    assert.equal(calls,1);
+  }
+  for(const accessTokenExpiresAt of ['2099-01-01T00:00:00.123456Z','2099-01-01T03:00:00+03:00']){
+    const result={...expected(),accessTokenExpiresAt};
+    assert.deepEqual(await client(async()=>ok(result)).passwordLogin('cashier@example.test','password'),result);
+  }
+});
