@@ -21,6 +21,7 @@ test('development cashier rehearsal supports weighted product, split tender and 
     expect(JSON.stringify(renderer.toJSON())).toContain('Mali değeri yok');
     expect(action('demo-refund-open')).toBeDefined();
     expect(action('demo-fiscal-open')).toBeDefined();
+    expect(action('demo-output-open')).toBeDefined();
     expect(JSON.stringify(renderer.toJSON())).toContain('5,20 TL');
     act(()=>staleCash('0'));
     expect(JSON.stringify(renderer.toJSON())).toContain('5,20 TL');
@@ -29,6 +30,7 @@ test('development cashier rehearsal supports weighted product, split tender and 
     press('retail-demo-review');press('retail-demo-hold');expect(JSON.stringify(renderer.toJSON())).toContain('Yeniden tahsilat yok');
     expect(action('demo-refund-open')).toBeUndefined();
     expect(action('demo-fiscal-open')).toBeUndefined();
+    expect(action('demo-output-open')).toBeUndefined();
     expect(action('retail-demo-preview')).toBeUndefined();
     press('retail-demo-close');expect(renderer.root.findAllByProps({testID:'retail-demo'})).toHaveLength(0);
   }finally{act(()=>renderer.unmount());}

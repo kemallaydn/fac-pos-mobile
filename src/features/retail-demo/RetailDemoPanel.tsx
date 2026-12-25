@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {StyleSheet,Text,TextInput,View} from 'react-native';
 import {layoutTokens,space,type PosPalette} from '../../design-system/posTheme';
+import DemoOutputPanel from './DemoOutputPanel';
 import DemoBenefitPanel from './DemoBenefitPanel';
 import DemoFiscalRecipientPanel,{EXAMPLE_RECIPIENT_RULE} from './DemoFiscalRecipientPanel';
 import DemoOfferPanel from './DemoOfferPanel';
@@ -132,6 +133,7 @@ export default function RetailDemoPanel({palette}:Readonly<{palette:PosPalette}>
       <Text style={styles.caution}>{outcome==='PREVIEW'?'SİMÜLASYON · Mali değeri yok · Tahsilat yapılmadı':outcome==='HOLD'?'SİMÜLASYON · Belirsiz sonuç · Yeniden tahsilat yok':'SİMÜLASYON · Reddedilen örnek · Tahsilat yapılmadı'}</Text>
       {outcome==='PREVIEW'&&quote&&tender?<Text style={styles.text}>Örnek önizleme: {formatDemoMinor(quote.total)} · Kart {formatDemoMinor(tender.card)} · Nakit {formatDemoMinor(tender.cashApplied)}</Text>:null}
     </View>:null}
+    {outcome==='PREVIEW'&&quote&&tender?<DemoOutputPanel palette={palette}/>:null}
     {outcome==='PREVIEW'&&quote&&tender?<DemoFiscalRecipientPanel palette={palette} total={quote.total} rule={EXAMPLE_RECIPIENT_RULE}/>:null}
     {outcome==='PREVIEW'&&quote&&tender?<DemoRefundPanel palette={palette} total={quote.total}/>:null}
   </View>;
