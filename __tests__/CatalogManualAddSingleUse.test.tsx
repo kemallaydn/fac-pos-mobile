@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
@@ -107,4 +108,37 @@ test('failed host add remains retryable without duplicating a successful add', a
     expect(onAdd).toHaveBeenCalledTimes(2);
     expect(a.renderer.root.findAllByProps({testID: 'catalog-add-button'})).toHaveLength(0);
   } finally {act(() => a.renderer.unmount());}
+});
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
+
+test('quick scan cannot auto-add late FOUND outside confirmed foreground; old Enter retires on resume',async()=>{
+  type State=import('react-native').AppStateStatus;
+  const listeners=new Set<(state:State)=>void>();
+  const spy=jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{listeners.add(listener);return {remove:()=>{listeners.delete(listener);}};});
+  const onAdd=jest.fn();const a=await mount(onAdd,'light');
+  try{
+    act(()=>a.button('catalog-quick-scan-toggle').props.onPress());
+    const input=()=>a.renderer.root.findByProps({testID:'catalog-barcode-input'});
+    act(()=>input().props.onChangeText(barcodeA));
+    const oldEnter=input().props.onSubmitEditing;
+    AppState.currentState='unknown';act(()=>oldEnter());expect(a.lookupCatalog).not.toHaveBeenCalled();
+    AppState.currentState='active';
+    let complete!:(result:unknown)=>void;
+    const late=new Promise(resolve=>{complete=resolve;});a.lookupCatalog.mockReturnValueOnce(late);
+    act(()=>oldEnter());expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    AppState.currentState='unknown';
+    await act(async()=>{complete({status:'FOUND',item:{barcode:barcodeA,stockCode:'SKU-A',description:'A'}});await late;});
+    expect(onAdd).not.toHaveBeenCalled();
+    act(()=>{for(const fn of [...listeners])fn('unknown');});
+    act(()=>{AppState.currentState='active';for(const fn of [...listeners])fn('active');});
+    act(()=>oldEnter());expect(a.lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(a.button('catalog-terminal-choice-'+terminalId)).toBeDefined();
+    act(()=>input().props.onChangeText(barcodeB));
+    await act(async()=>{input().props.onSubmitEditing();});
+    expect(a.lookupCatalog).toHaveBeenCalledTimes(2);
+    expect(onAdd).toHaveBeenCalledWith({barcode:barcodeB,stockCode:'SKU-'+barcodeB,description:'Doğrulanmış kimlik'});
+  }finally{act(()=>a.renderer.unmount());spy.mockRestore();}
 });

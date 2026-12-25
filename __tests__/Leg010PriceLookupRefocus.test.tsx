@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import PriceLookupPanel from '../src/features/price-lookup/PriceLookupPanel';
@@ -228,3 +229,7 @@ test.each(['light', 'dark'] as const)(
     }
   },
 );
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});

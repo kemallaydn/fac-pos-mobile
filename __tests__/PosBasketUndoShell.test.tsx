@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import PosAppShell from '../src/app/PosAppShell';
@@ -485,3 +486,7 @@ test.each(['role', 'expiry'] as const)(
     }
   },
 );
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});

@@ -1,3 +1,4 @@
+import {useForegroundReadGate} from '../terminal/useForegroundReadGate';
 import React, {useEffect, useRef, useState} from 'react';
 import IdentityDraftPanel from './IdentityDraftPanel';
 import OwnDraftHistoryPanel from './OwnDraftHistoryPanel';
@@ -193,6 +194,12 @@ export default function CatalogPanel({
     isInputCurrent: inCurrentTerminalInput,
     invalidate: invalidateTerminalSelection,
   } = useTerminalSelectionEpoch(terminalViewScope, terminalId, inTerminalEpoch);
+  const {current:inForeground,active:foreground}=useForegroundReadGate(()=>{
+    requestVersion.current++;terminalLoader.current.invalidate();activeLookup.current=null;
+    barcodeIntent.invalidate('');setBarcode('');setFound(null);latestFoundRef.current=null;
+    setBusy(false);setLoadingTerminals(false);setRetryScope(null);setSupportCode(null);
+    setLookupDuration(null);setNotice('');clearIntentRef.current=null;setClearIntent(null);setConfirmClear(false);
+  });
   const hasVerifiedStore = verifiedStore !== null;
   const currentScope = useRef({session, baseUrl, terminalId,
     merchantId: verifiedStore?.merchantId, storeId: verifiedStore?.storeId});
@@ -214,7 +221,7 @@ export default function CatalogPanel({
   // Focus only for an authenticated operator with an explicitly selected,
   // server-returned terminal. Never auto-focus a locked/foreign store.
   useEffect(() => {
-    if (shouldFocusCatalogBarcode({
+    if (inForeground() && shouldFocusCatalogBarcode({
       quickScan,
       validScope: sessionHasValidScope(session),
       storeVerified: hasVerifiedStore,
@@ -223,7 +230,7 @@ export default function CatalogPanel({
     })) {
       barcodeInputRef.current?.focus();
     }
-  }, [quickScan, terminalId, visibleTerminals, terminalViewScope, session,
+  }, [foreground,quickScan, terminalId, visibleTerminals, terminalViewScope, session,
     selectedStore?.merchantId, selectedStore?.storeId, hasVerifiedStore]);
 
   // Quantity edits, scans, or restores revoke any previous clear confirmation.
@@ -264,7 +271,7 @@ export default function CatalogPanel({
   // Render-time scope gate: a previously mounted native handler must never
   // clear a newer operator's basket or change a newly selected terminal.
   const inCurrentTerminalScope = (allowInitialInput = false) =>
-    inTerminalEpoch() &&
+    inForeground() && inTerminalEpoch() &&
     (allowInitialInput ? inCurrentTerminalInput() : inCurrentTerminalSelection()) &&
     !!session && !!verifiedStore &&
     sessionHasValidScope(session) &&
@@ -304,7 +311,7 @@ export default function CatalogPanel({
     setLookupDuration(null);
     setLoadingTerminals(true);
     onClear();
-    const stillCurrent = () => inTerminalEpoch() &&
+    const stillCurrent = () => inForeground() && inTerminalEpoch() &&
       version === requestVersion.current &&
       currentScope.current.session === session &&
       currentScope.current.baseUrl === baseUrl &&
@@ -409,7 +416,7 @@ export default function CatalogPanel({
     // Guard delayed replies against a new render before effect cleanup.
     const belongsToCurrentScope = () => {
       const current = currentScope.current;
-      return inTerminalEpoch() && currentRequest === requestVersion.current &&
+      return inForeground() && inTerminalEpoch() && currentRequest === requestVersion.current &&
         current.session === session && current.baseUrl === baseUrl &&
         current.merchantId === verifiedStore.merchantId &&
         current.storeId === verifiedStore.storeId;
@@ -498,26 +505,26 @@ export default function CatalogPanel({
     searchCatalogDraft(scopedLines, basketSearch), basketSort);
   // Render-time check prevents old A->B->A, terminal and barcode timings
   // from being shown as current even before React effect cleanup.
-  const visibleLookupDuration = sessionHasValidScope(session) &&
+  const visibleLookupDuration = foreground && sessionHasValidScope(session) &&
     !!verifiedStore && inTerminalEpoch() && terminalListLoaded &&
     lookupDuration?.terminalScope === terminalViewScope &&
     lookupDuration.terminalId === terminalId &&
     lookupDuration.barcode === barcode
       ? lookupDuration.milliseconds : null;
-  const showNetworkRetry = inTerminalEpoch() && scopedIdentityRetryVisible({
+  const showNetworkRetry = foreground && inTerminalEpoch() && scopedIdentityRetryVisible({
     retryScope, session, store: verifiedStore, baseUrl, terminalId, barcode,
   });
-  const canLookup = sessionHasValidScope(session) && !!verifiedStore &&
+  const canLookup = foreground && sessionHasValidScope(session) && !!verifiedStore &&
     UUID.test(terminalId) && visibleTerminals.some(t =>
       t.id === terminalId && canSelectTerminal(t)) &&
     BARCODE.test(barcode) && !busy && !loadingTerminals;
   // The code identifies only the current failed read, never a financial request.
-  const visibleSupportCode = supportCode?.version === requestVersion.current &&
+  const visibleSupportCode = foreground && supportCode?.version === requestVersion.current &&
     supportCode.terminalScope === terminalViewScope && inTerminalEpoch() &&
     sessionHasValidScope(session) && !!verifiedStore && !!notice && !busy &&
     !loadingTerminals && (supportCode.kind === 'terminals' || canLookup)
     ? supportCode.requestId : null;
-  const canRefocusBarcode = UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
+  const canRefocusBarcode = foreground && UUID.test(terminalId) && canRequestCatalogBarcodeFocus({
     validScope: sessionHasValidScope(session),
     storeVerified: hasVerifiedStore,
     terminalId,
@@ -525,7 +532,7 @@ export default function CatalogPanel({
     busy,
     loadingTerminals,
   });
-  const shownFound = terminalListLoaded &&
+  const shownFound = foreground && terminalListLoaded &&
     inTerminalEpoch() ? currentCatalogFound({
       found, session, store: verifiedStore, baseUrl, terminalId, barcode,
     }) : null;
@@ -550,8 +557,8 @@ export default function CatalogPanel({
             <Pressable
               testID="catalog-terminal-load"
               accessibilityRole="button"
-              disabled={busy || loadingTerminals}
-              accessibilityState={{disabled: busy || loadingTerminals}}
+              disabled={!foreground || busy || loadingTerminals}
+              accessibilityState={{disabled: !foreground || busy || loadingTerminals}}
               onPress={() => {void loadTerminals();}}
               style={[s.action, (busy || loadingTerminals) && s.disabled]}>
               <Text style={s.actionText}>

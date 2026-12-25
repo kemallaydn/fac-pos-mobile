@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
@@ -119,3 +120,7 @@ test('basket input finds ASCII SKU under Turkish locale without merging or editi
     expect(fixture.map(row => row.quantity)).toEqual([2,8]);
   } finally {act(() => renderer.unmount());}
 });
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});

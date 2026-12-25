@@ -1,3 +1,7 @@
+## 2026-12-25 | LEG-009 #77 / LEG-010 #78 | Confirmed foreground identity reads
+
+- Kasa and independent Fiyat Gör use a separate foreground read epoch. Unknown state blocks terminal/barcode GET and quick-scan FOUND before lifecycle event; background retires read/native callbacks and clears transient identity, while selected terminal and unpriced basket remain. No auto-query after resume. Combined 119/119 Jest suites / 2158 tests, 294/294 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; issues remain open. [Session](docs/agent/sessions/2026-12-25-leg-009-foreground-identity.md).
+
 ## 2026-12-25 | LEG-028 #92 | Exact draft snapshot timestamp
 
 - Shared create/update acknowledgement and recent/by-ID snapshot decoder uses existing strict ISO instant validator, matching draft history and preserving legitimate fractions/offsets. Impossible calendar dates, normalized midnight, date-only and zone-less values rejected; no extra request or retry. Combined 119/119 Jest suites / 2156 tests, 294/294 source contracts, TypeScript/diff-check PASS. CI/device/staging NOT RUN; #92 remains open. [Session](docs/agent/sessions/2026-12-25-leg-028-draft-exact-instant.md).

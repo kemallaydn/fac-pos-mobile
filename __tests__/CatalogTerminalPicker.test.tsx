@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
@@ -1300,3 +1301,7 @@ test('Kasa rejects a stale failed read support code after the operator changes',
     expect(onAdd).not.toHaveBeenCalled();
   } finally {act(() => renderer.unmount());}
 });
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});

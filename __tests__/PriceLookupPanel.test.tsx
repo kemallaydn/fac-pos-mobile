@@ -949,3 +949,36 @@ test('old Fiyat Gör HTTP failure cannot publish its support code in a new scope
     expect(lookupCatalog).toHaveBeenCalledTimes(2);
   } finally {act(() => renderer.unmount());}
 });
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
+
+test('Fiyat Gör ignores old foreground read callback and late result before background event',async()=>{
+  type State=import('react-native').AppStateStatus;
+  const listeners=new Set<(state:State)=>void>();
+  const spy=jest.spyOn(AppState,'addEventListener').mockImplementation((_event,listener)=>{listeners.add(listener);return {remove:()=>{listeners.delete(listener);}};});
+  const {renderer,button}=mount();
+  try{
+    await act(async()=>{button('price-lookup-load-terminals')!.props.onPress();});
+    act(()=>button('price-lookup-terminal-'+terminalId)!.props.onPress());
+    const input=()=>renderer.root.findByProps({testID:'price-lookup-barcode'});
+    act(()=>input().props.onChangeText(barcode));
+    const stale=button('price-lookup-search')!.props.onPress;
+    AppState.currentState='unknown';act(()=>stale());expect(lookupCatalog).not.toHaveBeenCalled();
+    AppState.currentState='active';let complete!:(value:unknown)=>void;
+    const pending=new Promise(resolve=>{complete=resolve;});lookupCatalog.mockReturnValueOnce(pending);
+    act(()=>stale());expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    AppState.currentState='unknown';
+    await act(async()=>{complete({status:'FOUND',item:{barcode,stockCode:'SKU-A',description:'A'}});await pending;});
+    expect(renderer.root.findAllByProps({testID:'price-lookup-found'})).toHaveLength(0);
+    act(()=>{for(const fn of [...listeners])fn('unknown');});
+    act(()=>{AppState.currentState='active';for(const fn of [...listeners])fn('active');});
+    act(()=>stale());expect(lookupCatalog).toHaveBeenCalledTimes(1);
+    expect(button('price-lookup-terminal-'+terminalId)).toBeDefined();
+    act(()=>input().props.onChangeText(barcode));
+    await act(async()=>{button('price-lookup-search')!.props.onPress();});
+    expect(lookupCatalog).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findAllByProps({testID:'price-lookup-found'}).length).toBeGreaterThan(0);
+  }finally{act(()=>renderer.unmount());spy.mockRestore();}
+});

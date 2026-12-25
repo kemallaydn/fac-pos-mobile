@@ -1,3 +1,4 @@
+import {AppState} from 'react-native';
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import CatalogPanel from '../src/features/catalog/CatalogPanel';
@@ -121,3 +122,7 @@ test('late stale A result cannot show duration to B or a replaced session', asyn
     expect(lookupCatalog).toHaveBeenCalledTimes(1);
   }finally{act(()=>v.renderer.unmount());}
 });
+
+const priorIdentityReadLifecycle=AppState.currentState;
+beforeEach(()=>{AppState.currentState='active';});
+afterEach(()=>{AppState.currentState=priorIdentityReadLifecycle;});
